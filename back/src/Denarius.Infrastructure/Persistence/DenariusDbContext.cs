@@ -10,6 +10,7 @@ public class DenariusDbContext(DbContextOptions<DenariusDbContext> options) : Db
 
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
+    public DbSet<Account> Accounts => Set<Account>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

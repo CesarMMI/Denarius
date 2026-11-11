@@ -46,8 +46,8 @@ public class ReportsControllerTests
 
     private static readonly IEnumerable<MonthlyTransactionOutput> Transactions =
     [
-        new(new Transaction("Salário", new DateTime(2026, 9, 5, 0, 0, 0, DateTimeKind.Utc), 8000m, Guid.NewGuid()), new Category("Salário", new Color("#1E88E5"))),
-        new(new Transaction(null, new DateTime(2026, 9, 3, 0, 0, 0, DateTimeKind.Utc), -50m, Guid.NewGuid()), new Category("Mercado", new Color("#43A047")))
+        new(new Transaction("Salário", new DateTime(2026, 9, 5, 0, 0, 0, DateTimeKind.Utc), 8000m, Guid.NewGuid(), Guid.NewGuid()), new Category("Salário", new Color("#1E88E5"))),
+        new(new Transaction(null, new DateTime(2026, 9, 3, 0, 0, 0, DateTimeKind.Utc), -50m, Guid.NewGuid(), Guid.NewGuid()), new Category("Mercado", new Color("#43A047")))
     ];
 
     private static async Task<IHost> CreateHostAsync(

@@ -37,6 +37,9 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
         if (query.CategoryId is { } categoryId)
             transactions = transactions.Where(t => t.CategoryId == categoryId);
 
+        if (query.AccountId is { } accountId)
+            transactions = transactions.Where(t => t.AccountId == accountId);
+
         if (query.SortBy == TransactionSortField.CategoryName)
             return await ListOrderedByCategoryNameAsync(transactions, query.Ascending);
 
@@ -83,6 +86,11 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
     public async Task<bool> ExistsByCategoryIdAsync(Guid categoryId)
     {
         return await Context.Set<Transaction>().AnyAsync(t => t.CategoryId == categoryId);
+    }
+
+    public async Task<bool> ExistsByAccountIdAsync(Guid accountId)
+    {
+        return await Context.Set<Transaction>().AnyAsync(t => t.AccountId == accountId);
     }
 
     public async Task<IEnumerable<(int Year, int Month, decimal Income, decimal Expense)>> SumByMonthAsync(DateOnly from, DateOnly to)

@@ -10,7 +10,12 @@ info:
     A 1.3.0 (alteração de 2026-10-11 da feature 002) faz a busca por descrição ignorar também os acentos e fixa a ordem alfabética das
     descrições e dos nomes de categoria no português do Brasil, igual em qualquer ambiente. Os parâmetros, as
     respostas e o formato não mudam (mudança compatível: nenhum consumidor precisa mudar).
-  version: "1.3.0"
+    A 2.0.0 (2026-11-10, feature back/docs/features/004-contas) liga cada transação a uma conta. É
+    INCOMPATÍVEL: accountId passa a ser obrigatório no POST e no PUT, e quem não o envia recebe 400. Sai
+    sem versionar a rota, por exceção à B2 aprovada pelo usuário e registrada no plan.md da 004. O caminho
+    de migração é o consumidor passar a enviar accountId (para o front, a feature de contas do front).
+    As adições compatíveis são accountId em TransactionOutput e o filtro accountId na listagem.
+  version: "2.0.0"
 paths:
   /api/transactions:
     get:
@@ -51,6 +56,15 @@ paths:
             type: string
             format: uuid
           description: Mantém só as transações desta categoria.
+        - name: accountId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: >
+            Desde a 2.0.0. Mantém só as transações desta conta. Uma conta inexistente devolve lista
+            vazia, e não erro.
         - name: orderBy
           in: query
           required: false
@@ -80,7 +94,7 @@ paths:
                   $ref: '#/components/schemas/TransactionOutput'
         '400':
           description: >
-            Valor desconhecido de type ou orderBy, ou um categoryId malformado (problema de
+            Valor desconhecido de type ou orderBy, ou um categoryId ou accountId malformado (problema de
             validação do model binding produzido pelo [ApiController]).
           content:
             application/problem+json:
@@ -108,13 +122,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/TransactionOutput'
         '400':
-          description: Data, valor ou descrição inválidos.
+          description: Data, valor ou descrição inválidos, ou accountId ausente.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
         '404':
-          description: A categoria referenciada não existe.
+          description: A categoria ou a conta referenciada não existe.
           content:
             application/problem+json:
               schema:
@@ -139,13 +153,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TransactionOutput'
         '400':
-          description: Data, valor ou descrição inválidos.
+          description: Data, valor ou descrição inválidos, ou accountId ausente.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
         '404':
-          description: Não existe transação com o id informado, ou a categoria referenciada não existe.
+          description: >
+            Não existe transação com o id informado, ou a categoria ou a conta referenciada não existe.
+            Trocar o accountId move a transação para a outra conta.
           content:
             application/problem+json:
               schema:
@@ -211,7 +227,11 @@ components:
         categoryId:
           type: string
           format: uuid
-      required: [id, createdAt, updatedAt, date, value, categoryId]
+        accountId:
+          type: string
+          format: uuid
+          description: Desde a 2.0.0. A conta a que a transação pertence.
+      required: [id, createdAt, updatedAt, date, value, categoryId, accountId]
     CreateTransactionInput:
       type: object
       properties:
@@ -235,7 +255,13 @@ components:
           type: string
           format: uuid
           description: Precisa referenciar uma categoria existente.
-      required: [date, value, categoryId]
+        accountId:
+          type: string
+          format: uuid
+          description: >
+            Obrigatório desde a 2.0.0. Ausente ou vazio (Guid zero): 400. Precisa referenciar uma
+            conta existente; senão, 404.
+      required: [date, value, categoryId, accountId]
     UpdateTransactionInput:
       type: object
       properties:
@@ -256,7 +282,13 @@ components:
         categoryId:
           type: string
           format: uuid
-      required: [date, value, categoryId]
+        accountId:
+          type: string
+          format: uuid
+          description: >
+            Obrigatório desde a 2.0.0. Ausente ou vazio (Guid zero): 400. Precisa referenciar uma
+            conta existente; senão, 404.
+      required: [date, value, categoryId, accountId]
     ProblemDetails:
       type: object
       description: Problem details da RFC 7807, como gerados pelo GlobalExceptionHandler.

@@ -15,7 +15,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
     public async Task InitializeAsync()
     {
         await using var context = fixture.CreateContext();
-        await context.Database.ExecuteSqlRawAsync("""TRUNCATE TABLE "Transactions", "Categories" CASCADE""");
+        await context.Database.ExecuteSqlRawAsync("""TRUNCATE TABLE "Transactions", "Categories", "Accounts" CASCADE""");
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -33,15 +33,30 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         return category;
     }
 
-    private int _created;
+    private async Task<Account> AddAccountAsync(string name = "Carteira")
+    {
+        await using var context = fixture.CreateContext();
+        var account = new Account(name, new Color("#0000FF"));
+        context.Accounts.Add(account);
+        await context.SaveChangesAsync();
 
-    /// <summary>Adds the transactions with creation times that grow in the order given, across calls.</summary>
-    private async Task AddAsync(Category category, params (string? Description, DateTime Date, decimal Value)[] items)
+        return account;
+    }
+
+    private int _created;
+    private Account? _defaultAccount;
+
+    /// <summary>Adds the transactions, in an account shared by the test, with creation times that grow in the order given, across calls.</summary>
+    private async Task AddAsync(Category category, params (string? Description, DateTime Date, decimal Value)[] items) =>
+        await AddAsync(category, _defaultAccount ??= await AddAccountAsync(), items);
+
+    /// <summary>Adds the transactions in the given account, with creation times that grow in the order given, across calls.</summary>
+    private async Task AddAsync(Category category, Account account, params (string? Description, DateTime Date, decimal Value)[] items)
     {
         await using var context = fixture.CreateContext();
 
         foreach (var (description, date, value) in items)
-            context.Transactions.Add(new Transaction(description, date, value, category.Id) { CreatedAt = Utc(2026, 1, 1).AddMinutes(_created++) });
+            context.Transactions.Add(new Transaction(description, date, value, category.Id, account.Id) { CreatedAt = Utc(2026, 1, 1).AddMinutes(_created++) });
 
         await context.SaveChangesAsync();
     }
@@ -164,6 +179,84 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         Assert.Equal(["Show", "Cinema"], transactions.Select(t => t.Description));
         Assert.All(transactions, t => Assert.Equal(leisure.Id, t.CategoryId));
         Assert.Empty(await repository.ListAsync(new TransactionListQuery { CategoryId = Guid.NewGuid() }));
+    }
+
+    [Fact]
+    public async Task ListAsync_WithAccount_KeepsOnlyTransactionsOfThatAccount()
+    {
+        var category = await AddCategoryAsync();
+        var wallet = await AddAccountAsync("Carteira");
+        var bank = await AddAccountAsync("Banco");
+        await AddAsync(category, wallet, ("Cinema", Utc(2026, 8, 1), -100m));
+        await AddAsync(category, bank, ("Feira", Utc(2026, 8, 2), -80m));
+        await AddAsync(category, wallet, ("Show", Utc(2026, 8, 3), -200m));
+        await using var context = fixture.CreateContext();
+        var repository = new TransactionRepository(context);
+
+        var transactions = (await repository.ListAsync(new TransactionListQuery { AccountId = wallet.Id })).ToList();
+
+        Assert.Equal(["Show", "Cinema"], transactions.Select(t => t.Description));
+        Assert.All(transactions, t => Assert.Equal(wallet.Id, t.AccountId));
+        Assert.Empty(await repository.ListAsync(new TransactionListQuery { AccountId = Guid.NewGuid() }));
+    }
+
+    [Fact]
+    public async Task ListAsync_WithAccountAndOtherFilters_KeepsOnlyTransactionsMatchingAllOfThem()
+    {
+        var market = await AddCategoryAsync("Mercado");
+        var leisure = await AddCategoryAsync("Lazer");
+        var wallet = await AddAccountAsync("Carteira");
+        var bank = await AddAccountAsync("Banco");
+        await AddAsync(market, wallet, ("Feira", Utc(2026, 8, 2), -80m), ("Feira antiga", Utc(2026, 7, 2), -80m));
+        await AddAsync(market, bank, ("Feira no banco", Utc(2026, 8, 3), -80m));
+        await AddAsync(leisure, wallet, ("Feira de livros", Utc(2026, 8, 4), -30m));
+
+        var descriptions = await ListDescriptionsAsync(new TransactionListQuery
+        {
+            AccountId = wallet.Id,
+            CategoryId = market.Id,
+            From = Utc(2026, 8, 1),
+            To = Utc(2026, 9, 1)
+        });
+
+        Assert.Equal(["Feira"], descriptions);
+    }
+
+    [Fact]
+    public async Task ExistsByAccountIdAsync_WithTransactionsOfAnyDate_ReturnsTrueOnlyForThatAccount()
+    {
+        var category = await AddCategoryAsync();
+        var used = await AddAccountAsync("Usada");
+        var unused = await AddAccountAsync("Sem uso");
+        await AddAsync(category, used, ("Antiga", Utc(2020, 1, 1), -10m), ("Futura", Utc(2030, 1, 1), 10m));
+        await using var context = fixture.CreateContext();
+        var repository = new TransactionRepository(context);
+
+        Assert.True(await repository.ExistsByAccountIdAsync(used.Id));
+        Assert.False(await repository.ExistsByAccountIdAsync(unused.Id));
+        Assert.False(await repository.ExistsByAccountIdAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task Add_WithAnAccountThatDoesNotExist_IsRejectedByTheDatabase()
+    {
+        var category = await AddCategoryAsync();
+        await using var context = fixture.CreateContext();
+        context.Transactions.Add(new Transaction("Órfã", Utc(2026, 8, 1), -10m, category.Id, Guid.NewGuid()));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task DeleteAccount_WithTransactions_IsRejectedByTheDatabase()
+    {
+        var category = await AddCategoryAsync();
+        var account = await AddAccountAsync();
+        await AddAsync(category, account, ("Feira", Utc(2026, 8, 1), -10m));
+        await using var context = fixture.CreateContext();
+        context.Accounts.Remove(await context.Accounts.SingleAsync(a => a.Id == account.Id));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
     }
 
     [Fact]

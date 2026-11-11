@@ -1,4 +1,8 @@
-﻿using Denarius.Application.UseCases.Categories.Create;
+﻿using Denarius.Application.UseCases.Accounts.Create;
+using Denarius.Application.UseCases.Accounts.Delete;
+using Denarius.Application.UseCases.Accounts.List;
+using Denarius.Application.UseCases.Accounts.Update;
+using Denarius.Application.UseCases.Categories.Create;
 using Denarius.Application.UseCases.Categories.Delete;
 using Denarius.Application.UseCases.Categories.List;
 using Denarius.Application.UseCases.Categories.Update;
@@ -26,6 +30,11 @@ public static class DependencyInjection
         services.AddScoped<IUpdateCategoryUseCase, UpdateCategoryUseCase>();
         services.AddScoped<IDeleteCategoryUseCase, DeleteCategoryUseCase>();
         services.AddScoped<IListCategoriesUseCase, ListCategoriesUseCase>();
+
+        services.AddScoped<ICreateAccountUseCase, CreateAccountUseCase>();
+        services.AddScoped<IUpdateAccountUseCase, UpdateAccountUseCase>();
+        services.AddScoped<IDeleteAccountUseCase, DeleteAccountUseCase>();
+        services.AddScoped<IListAccountsUseCase, ListAccountsUseCase>();
 
         services.AddScoped<ICreateTransactionUseCase, CreateTransactionUseCase>();
         services.AddScoped<IUpdateTransactionUseCase, UpdateTransactionUseCase>();

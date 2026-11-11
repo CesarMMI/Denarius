@@ -1,0 +1,300 @@
+using Denarius.Domain.Entities;
+using Denarius.Domain.Repositories;
+using Denarius.Domain.ValueObjects;
+using Denarius.Infrastructure.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace Denarius.Infrastructure.Tests.Repositories;
+
+public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<PostgreSqlFixture>, IAsyncLifetime
+{
+    // "Today" is 2026-09-10 and the month asked for is September, unless a test says otherwise.
+    private static readonly DateOnly September = new(2026, 9, 1);
+    private static readonly DateOnly Tomorrow = new(2026, 9, 11);
+
+    public async Task InitializeAsync()
+    {
+        await using var context = fixture.CreateContext();
+        await context.Database.ExecuteSqlRawAsync("""TRUNCATE TABLE "Transactions", "Categories", "Accounts" CASCADE""");
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private static DateTime Utc(int year, int month, int day, int hour = 0, int minute = 0, int second = 0, int millisecond = 0) =>
+        new(year, month, day, hour, minute, second, millisecond, DateTimeKind.Utc);
+
+    private int _created;
+    private Category? _category;
+
+    /// <summary>Adds an account created after the ones before it.</summary>
+    private async Task<Account> AddAccountAsync(string name)
+    {
+        await using var context = fixture.CreateContext();
+        var account = new Account(name, new Color("#0000FF")) { CreatedAt = Utc(2026, 1, 1).AddMinutes(_created++) };
+        context.Accounts.Add(account);
+        await context.SaveChangesAsync();
+
+        return account;
+    }
+
+    private async Task AddTransactionsAsync(Account account, params (DateTime Date, decimal Value)[] items)
+    {
+        await using var context = fixture.CreateContext();
+
+        if (_category is null)
+        {
+            _category = new Category("Mercado", new Color("#FF0000"));
+            context.Categories.Add(_category);
+        }
+
+        foreach (var (date, value) in items)
+            context.Transactions.Add(new Transaction(null, date, value, _category.Id, account.Id));
+
+        await context.SaveChangesAsync();
+    }
+
+    private async Task<List<AccountBalances>> ListAsync(AccountListQuery query)
+    {
+        await using var context = fixture.CreateContext();
+
+        return (await new AccountRepository(context).ListWithBalancesAsync(query)).ToList();
+    }
+
+    private static AccountListQuery Query(DateOnly? monthStart = null) =>
+        new() { MonthStart = monthStart ?? September, Tomorrow = Tomorrow };
+
+    private async Task<List<string>> ListNamesAsync(AccountListQuery query) =>
+        (await ListAsync(query)).Select(a => a.Account.Name).ToList();
+
+    [Fact]
+    public async Task ListWithBalancesAsync_SumsTheBalanceAtTheEndOfTheMonthTheMonthAndToday()
+    {
+        var account = await AddAccountAsync("Carteira");
+        await AddTransactionsAsync(account,
+            (Utc(2026, 8, 31, 23, 59, 59, 999), 100m),
+            (Utc(2026, 9, 1), -30m),
+            (Utc(2026, 9, 10), -5m),
+            (Utc(2026, 9, 11), -20m),
+            (Utc(2026, 9, 30, 23, 59, 59, 999), 7m),
+            (Utc(2026, 10, 1), 500m));
+
+        var item = Assert.Single(await ListAsync(Query()));
+
+        Assert.Equal(account.Id, item.Account.Id);
+        Assert.Equal(52m, item.Balance);
+        Assert.Equal(-48m, item.MonthBalance);
+        Assert.Equal(65m, item.CurrentBalance);
+        Assert.True(item.HasTransactions);
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_WithAPastMonth_GivesTheBalanceTheAccountClosedThatMonthWith()
+    {
+        var account = await AddAccountAsync("Carteira");
+        await AddTransactionsAsync(account, (Utc(2026, 7, 15), 40m), (Utc(2026, 8, 10), 100m), (Utc(2026, 9, 1), -30m));
+
+        var item = Assert.Single(await ListAsync(Query(new DateOnly(2026, 8, 1))));
+
+        Assert.Equal(140m, item.Balance);
+        Assert.Equal(100m, item.MonthBalance);
+        Assert.Equal(110m, item.CurrentBalance);
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_AccountWithoutTransactions_HasZeroBalances()
+    {
+        await AddAccountAsync("Nova");
+
+        var item = Assert.Single(await ListAsync(Query()));
+
+        Assert.Equal(0m, item.Balance);
+        Assert.Equal(0m, item.MonthBalance);
+        Assert.Equal(0m, item.CurrentBalance);
+        Assert.False(item.HasTransactions);
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_HasTransactions_ConsidersTransactionsOfAnyDate()
+    {
+        var future = await AddAccountAsync("Futura");
+        await AddTransactionsAsync(future, (Utc(2027, 1, 1), 10m));
+
+        var item = Assert.Single(await ListAsync(Query()));
+
+        Assert.True(item.HasTransactions);
+        Assert.Equal(0m, item.Balance);
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_SumsEachAccountOnlyWithItsOwnTransactions()
+    {
+        var wallet = await AddAccountAsync("Carteira");
+        var bank = await AddAccountAsync("Banco");
+        await AddTransactionsAsync(wallet, (Utc(2026, 9, 1), 10m));
+        await AddTransactionsAsync(bank, (Utc(2026, 9, 2), 200m));
+
+        var items = await ListAsync(Query());
+
+        Assert.Equal(200m, items.Single(i => i.Account.Id == bank.Id).Balance);
+        Assert.Equal(10m, items.Single(i => i.Account.Id == wallet.Id).Balance);
+    }
+
+    [Theory]
+    [InlineData("cart", "Carteira")]
+    [InlineData("CARTEIRA", "Carteira")]
+    [InlineData("poupanca", "Poupança")]
+    [InlineData("POUPANÇA", "Poupança")]
+    [InlineData("pança", "Poupança")]
+    public async Task ListWithBalancesAsync_WithName_IgnoresCaseAndAccents(string name, string expected)
+    {
+        await AddAccountAsync("Carteira");
+        await AddAccountAsync("Poupança");
+
+        Assert.Equal([expected], await ListNamesAsync(Query() with { Name = name }));
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_WithNameMatchingNothing_ReturnsEmpty()
+    {
+        await AddAccountAsync("Carteira");
+
+        Assert.Empty(await ListAsync(Query() with { Name = "Banco" }));
+    }
+
+    [Theory]
+    [InlineData(true, new[] { "Usada" })]
+    [InlineData(false, new[] { "Sem uso" })]
+    public async Task ListWithBalancesAsync_WithTransaction_KeepsAccountsWithOrWithoutTransactionsOfAnyDate(bool withTransaction, string[] expected)
+    {
+        var used = await AddAccountAsync("Usada");
+        await AddAccountAsync("Sem uso");
+        await AddTransactionsAsync(used, (Utc(2020, 1, 1), 10m));
+
+        Assert.Equal(expected, await ListNamesAsync(Query() with { WithTransaction = withTransaction }));
+    }
+
+    [Theory]
+    [InlineData(BalanceSign.All, new[] { "Negativa", "Nova", "Positiva", "Zerada" })]
+    [InlineData(BalanceSign.Positive, new[] { "Positiva" })]
+    [InlineData(BalanceSign.Negative, new[] { "Negativa" })]
+    [InlineData(BalanceSign.Zero, new[] { "Nova", "Zerada" })]
+    public async Task ListWithBalancesAsync_WithBalanceSign_KeepsAccountsByTheSignOfTheBalanceAtTheEndOfTheMonth(BalanceSign sign, string[] expected)
+    {
+        var positive = await AddAccountAsync("Positiva");
+        var negative = await AddAccountAsync("Negativa");
+        var zeroed = await AddAccountAsync("Zerada");
+        await AddAccountAsync("Nova");
+        // Today the positive account is negative, and next month the negative one is positive: only the end of the month counts.
+        await AddTransactionsAsync(positive, (Utc(2026, 9, 1), -10m), (Utc(2026, 9, 20), 30m));
+        await AddTransactionsAsync(negative, (Utc(2026, 9, 1), -10m), (Utc(2026, 10, 1), 100m));
+        await AddTransactionsAsync(zeroed, (Utc(2026, 9, 1), 10m), (Utc(2026, 9, 2), -10m));
+
+        Assert.Equal(expected, await ListNamesAsync(Query() with { BalanceSign = sign }));
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_WithCombinedFilters_KeepsOnlyAccountsMatchingAllOfThem()
+    {
+        var bank = await AddAccountAsync("Banco do Brasil");
+        var otherBank = await AddAccountAsync("Banco Inter");
+        await AddAccountAsync("Banco Novo");
+        var wallet = await AddAccountAsync("Carteira");
+        await AddTransactionsAsync(bank, (Utc(2026, 9, 1), 100m));
+        await AddTransactionsAsync(otherBank, (Utc(2026, 9, 1), -100m));
+        await AddTransactionsAsync(wallet, (Utc(2026, 9, 1), 100m));
+
+        var names = await ListNamesAsync(Query() with { Name = "banco", WithTransaction = true, BalanceSign = BalanceSign.Positive });
+
+        Assert.Equal(["Banco do Brasil"], names);
+    }
+
+    [Theory]
+    [InlineData(true, new[] { "Ágata", "água", "Banco", "carteira" })]
+    [InlineData(false, new[] { "carteira", "Banco", "água", "Ágata" })]
+    public async Task ListWithBalancesAsync_OrderByName_FollowsThePortugueseAlphabeticalOrder(bool ascending, string[] expected)
+    {
+        foreach (var name in new[] { "Banco", "carteira", "água", "Ágata" })
+            await AddAccountAsync(name);
+
+        Assert.Equal(expected, await ListNamesAsync(Query() with { SortBy = AccountSortField.Name, Ascending = ascending }));
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_WithoutSort_OrdersByNameAscending()
+    {
+        foreach (var name in new[] { "Carteira", "Banco", "Poupança" })
+            await AddAccountAsync(name);
+
+        Assert.Equal(["Banco", "Carteira", "Poupança"], await ListNamesAsync(Query()));
+    }
+
+    [Theory]
+    [InlineData(AccountSortField.Balance, true, new[] { "B", "C", "A" })]
+    [InlineData(AccountSortField.Balance, false, new[] { "A", "C", "B" })]
+    [InlineData(AccountSortField.MonthBalance, true, new[] { "C", "A", "B" })]
+    [InlineData(AccountSortField.MonthBalance, false, new[] { "B", "A", "C" })]
+    [InlineData(AccountSortField.CurrentBalance, true, new[] { "B", "A", "C" })]
+    [InlineData(AccountSortField.CurrentBalance, false, new[] { "C", "A", "B" })]
+    public async Task ListWithBalancesAsync_OrderByABalance_OrdersByThatBalance(AccountSortField sortBy, bool ascending, string[] expected)
+    {
+        var a = await AddAccountAsync("A");
+        var b = await AddAccountAsync("B");
+        var c = await AddAccountAsync("C");
+        // Balance: A 100, B -50, C 20. Month: A 0, B 10, C -80. Today: A 100, B -60, C 200.
+        await AddTransactionsAsync(a, (Utc(2026, 8, 1), 100m));
+        await AddTransactionsAsync(b, (Utc(2026, 8, 1), -60m), (Utc(2026, 9, 25), 10m));
+        await AddTransactionsAsync(c, (Utc(2026, 8, 1), 100m), (Utc(2026, 9, 5), 100m), (Utc(2026, 9, 20), -180m));
+
+        Assert.Equal(expected, await ListNamesAsync(Query() with { SortBy = sortBy, Ascending = ascending }));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ListWithBalancesAsync_OrderByABalanceWithTies_OrdersTheTiesByNameThenCreationAscending(bool ascending)
+    {
+        var second = await AddAccountAsync("Conta");
+        var first = await AddAccountAsync("Banco");
+        var third = await AddAccountAsync("Conta");
+
+        var items = await ListAsync(Query() with { SortBy = AccountSortField.Balance, Ascending = ascending });
+
+        Assert.Equal([first.Id, second.Id, third.Id], items.Select(i => i.Account.Id));
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_RunsTheBalancesFiltersAndOrderingInOneDatabaseCommand()
+    {
+        var account = await AddAccountAsync("Carteira");
+        await AddAccountAsync("Banco");
+        await AddTransactionsAsync(account, (Utc(2026, 9, 1), 10m), (Utc(2026, 9, 2), 20m));
+        var commands = new List<string>();
+        await using var context = fixture.CreateContext(commands.Add);
+
+        var items = await new AccountRepository(context).ListWithBalancesAsync(Query() with
+        {
+            Name = "carteira",
+            WithTransaction = true,
+            BalanceSign = BalanceSign.Positive,
+            SortBy = AccountSortField.CurrentBalance
+        });
+
+        Assert.Single(items);
+        var command = Assert.Single(commands);
+        Assert.Contains("WHERE", command);
+        Assert.Contains("ORDER BY", command);
+        Assert.Contains("sum(", command, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("carteira", command, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_ReturnsTheAccountsWithoutTrackingThem()
+    {
+        await AddAccountAsync("Carteira");
+        await using var context = fixture.CreateContext();
+
+        _ = (await new AccountRepository(context).ListWithBalancesAsync(Query())).ToList();
+
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+}

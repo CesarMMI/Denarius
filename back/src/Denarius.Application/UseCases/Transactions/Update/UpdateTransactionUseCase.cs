@@ -4,7 +4,7 @@ using Denarius.Domain.Repositories;
 
 namespace Denarius.Application.UseCases.Transactions.Update;
 
-internal class UpdateTransactionUseCase(ITransactionRepository transactionRepository, ICategoryRepository categoryRepository, IUnitOfWork unitOfWork) : IUpdateTransactionUseCase
+internal class UpdateTransactionUseCase(ITransactionRepository transactionRepository, ICategoryRepository categoryRepository, IAccountRepository accountRepository, IUnitOfWork unitOfWork) : IUpdateTransactionUseCase
 {
     public async Task<TransactionOutput> Execute((Guid Id, UpdateTransactionInput Input) input)
     {
@@ -14,11 +14,20 @@ internal class UpdateTransactionUseCase(ITransactionRepository transactionReposi
         _ = await categoryRepository.GetByIdAsync(input.Input.CategoryId)
             ?? throw new NotFoundException("Categoria não encontrada.");
 
-        transaction.Update(input.Input.Description, input.Input.Date, input.Input.Value, input.Input.CategoryId);
+        await EnsureAccountExistsAsync(input.Input.AccountId);
+
+        transaction.Update(input.Input.Description, input.Input.Date, input.Input.Value, input.Input.CategoryId, input.Input.AccountId);
 
         await transactionRepository.UpdateAsync(transaction);
         await unitOfWork.SaveChangesAsync();
 
         return new TransactionOutput(transaction);
+    }
+
+    private async Task EnsureAccountExistsAsync(Guid accountId)
+    {
+        // An empty id is left to the entity, which rejects it as missing (400) rather than not found (404).
+        if (accountId != Guid.Empty)
+            _ = await accountRepository.GetByIdAsync(accountId) ?? throw new NotFoundException("Conta não encontrada.");
     }
 }

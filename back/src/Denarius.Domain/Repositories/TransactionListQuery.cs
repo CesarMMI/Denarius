@@ -16,6 +16,8 @@ public record TransactionListQuery
 
     public Guid? CategoryId { get; init; }
 
+    public Guid? AccountId { get; init; }
+
     public TransactionSortField SortBy { get; init; } = TransactionSortField.Date;
 
     public bool Ascending { get; init; }

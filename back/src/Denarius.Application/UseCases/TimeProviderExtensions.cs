@@ -1,4 +1,4 @@
-namespace Denarius.Application.UseCases.Reports;
+namespace Denarius.Application.UseCases;
 
 internal static class TimeProviderExtensions
 {

@@ -66,8 +66,8 @@ public class ListCategoriesUseCaseTests
 
         var transactions = new List<Transaction>
         {
-            new("Salário", new DateTime(2026, 8, 5), 1000m, lazer.Id),
-            new("Cinema", new DateTime(2026, 8, 10), -100m, lazer.Id)
+            new("Salário", new DateTime(2026, 8, 5), 1000m, lazer.Id, Guid.NewGuid()),
+            new("Cinema", new DateTime(2026, 8, 10), -100m, lazer.Id, Guid.NewGuid())
         };
 
         _categoryRepository.GetAllAsync(null).Returns([lazer, mercado]);
@@ -90,7 +90,7 @@ public class ListCategoriesUseCaseTests
         var lazer = new Category("Lazer", new Color("#FF0000"));
         var mercado = new Category("Mercado", new Color("#00FF00"));
 
-        var transactions = new List<Transaction> { new("Cinema", new DateTime(2026, 8, 10), -100m, lazer.Id) };
+        var transactions = new List<Transaction> { new("Cinema", new DateTime(2026, 8, 10), -100m, lazer.Id, Guid.NewGuid()) };
 
         _categoryRepository.GetAllAsync(null).Returns([lazer, mercado]);
         _transactionRepository.GetAllAsync().Returns(transactions);
@@ -107,7 +107,7 @@ public class ListCategoriesUseCaseTests
         var lazer = new Category("Lazer", new Color("#FF0000"));
         var mercado = new Category("Mercado", new Color("#00FF00"));
 
-        var transactions = new List<Transaction> { new("Cinema", new DateTime(2026, 8, 10), -100m, lazer.Id) };
+        var transactions = new List<Transaction> { new("Cinema", new DateTime(2026, 8, 10), -100m, lazer.Id, Guid.NewGuid()) };
 
         _categoryRepository.GetAllAsync(null).Returns([lazer, mercado]);
         _transactionRepository.GetAllAsync().Returns(transactions);
@@ -125,10 +125,10 @@ public class ListCategoriesUseCaseTests
 
         var transactions = new List<Transaction>
         {
-            new("Dentro do mês", new DateTime(2026, 8, 1), 100m, lazer.Id),
-            new("Fim do mês", new DateTime(2026, 8, 31), 50m, lazer.Id),
-            new("Fora do mês", new DateTime(2026, 9, 1), 500m, lazer.Id),
-            new("Antes do mês", new DateTime(2026, 7, 31), 300m, lazer.Id)
+            new("Dentro do mês", new DateTime(2026, 8, 1), 100m, lazer.Id, Guid.NewGuid()),
+            new("Fim do mês", new DateTime(2026, 8, 31), 50m, lazer.Id, Guid.NewGuid()),
+            new("Fora do mês", new DateTime(2026, 9, 1), 500m, lazer.Id, Guid.NewGuid()),
+            new("Antes do mês", new DateTime(2026, 7, 31), 300m, lazer.Id, Guid.NewGuid())
         };
 
         _categoryRepository.GetAllAsync(null).Returns([lazer]);
@@ -147,7 +147,7 @@ public class ListCategoriesUseCaseTests
         var lazer = new Category("Lazer", new Color("#FF0000"));
         var mercado = new Category("Mercado", new Color("#00FF00"));
 
-        var transactions = new List<Transaction> { new("Fora do mês", new DateTime(2026, 9, 1), 500m, lazer.Id) };
+        var transactions = new List<Transaction> { new("Fora do mês", new DateTime(2026, 9, 1), 500m, lazer.Id, Guid.NewGuid()) };
 
         _categoryRepository.GetAllAsync(null).Returns([lazer, mercado]);
         _transactionRepository.GetAllAsync().Returns(transactions);
@@ -168,9 +168,9 @@ public class ListCategoriesUseCaseTests
 
         var transactions = new List<Transaction>
         {
-            new("A", new DateTime(2026, 8, 1), 10m, lazer.Id),
-            new("B", new DateTime(2026, 8, 2), 10m, mercado.Id),
-            new("C", new DateTime(2026, 8, 3), 10m, mercado.Id)
+            new("A", new DateTime(2026, 8, 1), 10m, lazer.Id, Guid.NewGuid()),
+            new("B", new DateTime(2026, 8, 2), 10m, mercado.Id, Guid.NewGuid()),
+            new("C", new DateTime(2026, 8, 3), 10m, mercado.Id, Guid.NewGuid())
         };
 
         _categoryRepository.GetAllAsync(null).Returns([lazer, mercado]);
@@ -189,8 +189,8 @@ public class ListCategoriesUseCaseTests
 
         var transactions = new List<Transaction>
         {
-            new("A", new DateTime(2026, 8, 1), 500m, lazer.Id),
-            new("B", new DateTime(2026, 8, 2), 100m, mercado.Id)
+            new("A", new DateTime(2026, 8, 1), 500m, lazer.Id, Guid.NewGuid()),
+            new("B", new DateTime(2026, 8, 2), 100m, mercado.Id, Guid.NewGuid())
         };
 
         _categoryRepository.GetAllAsync(null).Returns([lazer, mercado]);

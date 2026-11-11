@@ -1,7 +1,7 @@
-using Denarius.Application.UseCases.Reports;
+using Denarius.Application.UseCases;
 using NSubstitute;
 
-namespace Denarius.Application.Tests.UseCases.Reports;
+namespace Denarius.Application.Tests.UseCases;
 
 public class TimeProviderExtensionsTests
 {

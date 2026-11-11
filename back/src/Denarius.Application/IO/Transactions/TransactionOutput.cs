@@ -11,6 +11,7 @@ public record TransactionOutput
     public DateTime Date { get; private set; }
     public decimal Value { get; private set; }
     public Guid CategoryId { get; private set; }
+    public Guid AccountId { get; private set; }
 
     public TransactionOutput(Transaction transaction)
     {
@@ -21,5 +22,6 @@ public record TransactionOutput
         Date = transaction.Date;
         Value = transaction.Value;
         CategoryId = transaction.CategoryId;
+        AccountId = transaction.AccountId;
     }
 }

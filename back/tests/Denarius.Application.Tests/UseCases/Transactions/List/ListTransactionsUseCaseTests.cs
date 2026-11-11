@@ -23,8 +23,8 @@ public class ListTransactionsUseCaseTests
     {
         var transactions = new List<Transaction>
         {
-            new("Compras", DateTime.UtcNow, 150.75m, Guid.NewGuid()),
-            new("Farmácia", DateTime.UtcNow, 42.5m, Guid.NewGuid())
+            new("Compras", DateTime.UtcNow, 150.75m, Guid.NewGuid(), Guid.NewGuid()),
+            new("Farmácia", DateTime.UtcNow, 42.5m, Guid.NewGuid(), Guid.NewGuid())
         };
 
         _transactionRepository.ListAsync(Arg.Any<TransactionListQuery>()).Returns(transactions);
@@ -140,5 +140,23 @@ public class ListTransactionsUseCaseTests
 
         Assert.Equal(expected, _query?.SortBy);
         Assert.Equal(ascending, _query?.Ascending);
+    }
+
+    [Fact]
+    public async Task Execute_WithAccountId_AsksForThatAccount()
+    {
+        var accountId = Guid.NewGuid();
+
+        await _useCase.Execute(new ListTransactionsInput(accountId: accountId));
+
+        Assert.Equal(accountId, _query?.AccountId);
+    }
+
+    [Fact]
+    public async Task Execute_WithoutAccountId_DoesNotFilterByAccount()
+    {
+        await _useCase.Execute(new ListTransactionsInput());
+
+        Assert.Null(_query?.AccountId);
     }
 }

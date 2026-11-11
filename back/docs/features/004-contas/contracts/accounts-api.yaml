@@ -1,0 +1,246 @@
+openapi: 3.0.3
+info:
+  title: API de contas do Denarius
+  description: >
+    Contrato dos endpoints de contas (feature back/docs/features/004-contas), implementados por
+    Denarius.WebAPI.Controllers.AccountsController. Uma conta tem nome e cor; o saldo não é armazenado
+    nem pode ser informado: é sempre a soma dos valores das transações da conta, e uma conta nova tem
+    saldo zero. A ligação das transações às contas está no contrato de transações 2.0.0
+    (back/docs/features/002-transacoes/contracts/transactions-api.yaml).
+  version: "1.0.0"
+paths:
+  /api/accounts:
+    get:
+      summary: Listar contas com os saldos
+      operationId: listAccounts
+      description: >
+        Devolve as contas que atendem a todos os filtros informados, na ordem pedida, cada uma com três
+        saldos referentes a um mês: o saldo ao fim do mês, o movimento do mês e o saldo de hoje. Os
+        cálculos, filtros e a ordenação são feitos no banco. Sem paginação.
+      parameters:
+        - name: name
+          in: query
+          required: false
+          schema:
+            type: string
+          description: >
+            Busca parcial no nome, sem diferenciar maiúsculas nem acentos (com trim; em branco é
+            ignorada).
+        - name: dateRef
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: >
+            Qualquer data dentro do mês a que os saldos se referem; só o ano e o mês valem. Sem ela, vale
+            o mês atual no fuso America/Sao_Paulo.
+        - name: withTransaction
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: >
+            true mantém só as contas com pelo menos uma transação, de qualquer data; false, só as sem
+            nenhuma. Sem ele, as duas.
+        - name: balanceSign
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AccountBalanceSign'
+        - name: orderBy
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AccountOrderField'
+          description: >
+            Empates são desfeitos pelo nome e depois pela data de criação, ambos crescentes, em qualquer
+            direção. O nome segue a ordem alfabética do português do Brasil, a mesma das transações.
+        - name: asc
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Contas que atendem aos filtros informados, na ordem pedida.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountOutput'
+        '400':
+          description: >
+            Valor desconhecido de balanceSign ou orderBy, ou dateRef ou withTransaction malformados
+            (validação do model binding produzida pelo [ApiController]).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    post:
+      summary: Criar uma conta
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountInput'
+      responses:
+        '201':
+          description: Conta criada, com os saldos zerados e canDelete verdadeiro.
+          headers:
+            Location:
+              schema:
+                type: string
+              description: "/api/accounts/{id}"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountOutput'
+        '400':
+          description: Nome ou cor inválidos.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/accounts/{id}:
+    put:
+      summary: Atualizar o nome e a cor de uma conta
+      operationId: updateAccount
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountInput'
+      responses:
+        '200':
+          description: >
+            Conta atualizada. Como na categoria, só a listagem calcula os saldos: aqui eles vêm zerados
+            e canDelete verdadeiro, sem refletir as transações.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountOutput'
+        '400':
+          description: Nome ou cor inválidos.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Não existe conta com o id informado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    delete:
+      summary: Excluir uma conta
+      operationId: deleteAccount
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '204':
+          description: Conta excluída.
+        '400':
+          description: >
+            A conta tem pelo menos uma transação, de qualquer data ("Não é possível excluir uma conta que
+            possui transações associadas.").
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Não existe conta com o id informado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+components:
+  parameters:
+    AccountId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    AccountBalanceSign:
+      type: string
+      enum: [all, positive, negative, zero]
+      default: all
+      description: >
+        Filtra pelo sinal do saldo ao fim do mês (balance). O binding não diferencia maiúsculas de
+        minúsculas.
+    AccountOrderField:
+      type: string
+      enum: [name, balance, monthBalance, currentBalance]
+      default: name
+      description: O binding não diferencia maiúsculas de minúsculas.
+    AccountOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+        color:
+          type: string
+          pattern: '^#[0-9A-F]{6}$'
+          description: Sempre "#RRGGBB" em maiúsculas.
+        balance:
+          type: number
+          format: decimal
+          description: >
+            Soma das transações com data até o último dia do mês pedido, inclusive as futuras: o saldo
+            esperado ao fim do mês, ou, num mês passado, o saldo com que a conta fechou.
+        monthBalance:
+          type: number
+          format: decimal
+          description: Soma só das transações com data dentro do mês pedido.
+        currentBalance:
+          type: number
+          format: decimal
+          description: >
+            Soma das transações com data até hoje (America/Sao_Paulo), sem as futuras; não depende do mês
+            pedido.
+        canDelete:
+          type: boolean
+          description: Falso quando a conta tem alguma transação, de qualquer data; não depende do mês pedido.
+      required: [id, createdAt, updatedAt, name, color, balance, monthBalance, currentBalance, canDelete]
+    AccountInput:
+      type: object
+      description: >
+        Corpo do POST e do PUT. Não há campo de saldo; um campo a mais, como balance, é ignorado.
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: Obrigatório; sem espaços nas pontas (são removidos).
+        color:
+          type: string
+          description: "#RGB ou #RRGGBB, com ou sem #, em maiúsculas ou minúsculas."
+      required: [name, color]
+    ProblemDetails:
+      type: object
+      description: Problem details da RFC 7807, como gerados pelo GlobalExceptionHandler.
+      properties:
+        status:
+          type: integer
+        title:
+          type: string
+        detail:
+          type: string

@@ -16,11 +16,12 @@ public class TransactionsController(ICreateTransactionUseCase createTransactionU
         [FromQuery] string? description,
         [FromQuery] DateTime? dateRef,
         [FromQuery] Guid? categoryId,
+        [FromQuery] Guid? accountId,
         [FromQuery] TransactionType type = TransactionType.All,
         [FromQuery] TransactionOrderField orderBy = TransactionOrderField.Date,
         [FromQuery] bool asc = false)
     {
-        var output = await listTransactionsUseCase.Execute(new ListTransactionsInput(description, dateRef, type, categoryId, orderBy, asc));
+        var output = await listTransactionsUseCase.Execute(new ListTransactionsInput(description, dateRef, type, categoryId, orderBy, asc, accountId));
         return Ok(output);
     }
 

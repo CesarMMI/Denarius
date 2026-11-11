@@ -11,29 +11,33 @@ public class Transaction : Entity
     public DateTime Date { get; private set; }
     public decimal Value { get; private set; }
     public Guid CategoryId { get; private set; }
+    public Guid AccountId { get; private set; }
 
-    public Transaction(string? description, DateTime date, decimal value, Guid categoryId) : base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)
+    public Transaction(string? description, DateTime date, decimal value, Guid categoryId, Guid accountId) : base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)
     {
         Description = ValidateDescription(description);
         Date = ValidateDate(date);
         Value = ValidateValue(value);
         CategoryId = ValidateCategoryId(categoryId);
+        AccountId = ValidateAccountId(accountId);
     }
 
-    private Transaction(Guid id, DateTime createdAt, DateTime updatedAt, string? description, DateTime date, decimal value, Guid categoryId) : base(id, createdAt, updatedAt)
+    private Transaction(Guid id, DateTime createdAt, DateTime updatedAt, string? description, DateTime date, decimal value, Guid categoryId, Guid accountId) : base(id, createdAt, updatedAt)
     {
         Description = description;
         Date = date;
         Value = value;
         CategoryId = categoryId;
+        AccountId = accountId;
     }
 
-    public void Update(string? description, DateTime date, decimal value, Guid categoryId)
+    public void Update(string? description, DateTime date, decimal value, Guid categoryId, Guid accountId)
     {
         Description = ValidateDescription(description);
         Date = ValidateDate(date);
         Value = ValidateValue(value);
         CategoryId = ValidateCategoryId(categoryId);
+        AccountId = ValidateAccountId(accountId);
         MarkAsUpdated();
     }
 
@@ -79,5 +83,13 @@ public class Transaction : Entity
             throw new DomainException("A categoria da transação é obrigatória.");
 
         return categoryId;
+    }
+
+    private static Guid ValidateAccountId(Guid accountId)
+    {
+        if (accountId == Guid.Empty)
+            throw new DomainException("A conta da transação é obrigatória.");
+
+        return accountId;
     }
 }

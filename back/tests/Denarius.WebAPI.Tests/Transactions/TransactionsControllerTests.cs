@@ -28,8 +28,8 @@ public class TransactionsControllerTests
 
     private static readonly DateTime ValidDate = new(2026, 9, 15, 0, 0, 0, DateTimeKind.Utc);
 
-    private static TransactionOutput MakeOutput(string? description = "Mercado", decimal value = 150.75m, Guid? categoryId = null) =>
-        new(new Transaction(description, ValidDate, value, categoryId ?? Guid.NewGuid()));
+    private static TransactionOutput MakeOutput(string? description = "Mercado", decimal value = 150.75m, Guid? categoryId = null, Guid? accountId = null) =>
+        new(new Transaction(description, ValidDate, value, categoryId ?? Guid.NewGuid(), accountId ?? Guid.NewGuid()));
 
     private static async Task<IHost> CreateHostAsync(
         Func<CreateTransactionInput, TransactionOutput>? create = null,
@@ -89,7 +89,8 @@ public class TransactionsControllerTests
     public async Task Create_ValidInput_Returns201WithLocationHeaderAndBody()
     {
         var categoryId = Guid.NewGuid();
-        var output = MakeOutput(categoryId: categoryId);
+        var accountId = Guid.NewGuid();
+        var output = MakeOutput(categoryId: categoryId, accountId: accountId);
         CreateTransactionInput? received = null;
         using var host = await CreateHostAsync(create: input =>
         {
@@ -98,15 +99,49 @@ public class TransactionsControllerTests
         });
         var client = host.GetTestClient();
 
-        var response = await client.PostAsJsonAsync("/api/transactions", new { description = "Mercado", date = ValidDate, value = 150.75m, categoryId });
+        var response = await client.PostAsJsonAsync("/api/transactions", new { description = "Mercado", date = ValidDate, value = 150.75m, categoryId, accountId });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal($"/api/transactions/{output.Id}", response.Headers.Location?.ToString());
         Assert.Equal("Mercado", received!.Description);
         Assert.Equal(150.75m, received.Value);
         Assert.Equal(categoryId, received.CategoryId);
+        Assert.Equal(accountId, received.AccountId);
         var body = await ReadTransactionAsync(response);
         Assert.Equal(output.Id, body.Id);
+        Assert.Equal(accountId, body.AccountId);
+    }
+
+    [Fact]
+    public async Task Create_WithoutAccountId_PassesAnEmptyAccountToTheUseCaseAndReturnsItsError()
+    {
+        CreateTransactionInput? received = null;
+        using var host = await CreateHostAsync(create: input =>
+        {
+            received = input;
+            throw new DomainException("A conta da transação é obrigatória.");
+        });
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions", new { description = "Mercado", date = ValidDate, value = 150.75m, categoryId = Guid.NewGuid() });
+
+        Assert.Equal(Guid.Empty, received!.AccountId);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await ReadProblemDetailsAsync(response);
+        Assert.Equal("A conta da transação é obrigatória.", problem.Detail);
+    }
+
+    [Fact]
+    public async Task Create_UnknownAccount_Returns404()
+    {
+        using var host = await CreateHostAsync(create: _ => throw new NotFoundException("Conta não encontrada."));
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions", new { description = "Mercado", date = ValidDate, value = 150.75m, categoryId = Guid.NewGuid(), accountId = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await ReadProblemDetailsAsync(response);
+        Assert.Equal("Conta não encontrada.", problem.Detail);
     }
 
     [Fact]
@@ -140,7 +175,8 @@ public class TransactionsControllerTests
     {
         var id = Guid.NewGuid();
         var newCategoryId = Guid.NewGuid();
-        var updated = MakeOutput(description: "Farmácia", value: 42.5m, categoryId: newCategoryId);
+        var newAccountId = Guid.NewGuid();
+        var updated = MakeOutput(description: "Farmácia", value: 42.5m, categoryId: newCategoryId, accountId: newAccountId);
         (Guid Id, UpdateTransactionInput Input)? received = null;
         using var host = await CreateHostAsync(update: request =>
         {
@@ -149,16 +185,18 @@ public class TransactionsControllerTests
         });
         var client = host.GetTestClient();
 
-        var response = await client.PutAsJsonAsync($"/api/transactions/{id}", new { description = "Farmacia", date = ValidDate.AddDays(1), value = 42.5m, categoryId = newCategoryId });
+        var response = await client.PutAsJsonAsync($"/api/transactions/{id}", new { description = "Farmacia", date = ValidDate.AddDays(1), value = 42.5m, categoryId = newCategoryId, accountId = newAccountId });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(id, received!.Value.Id);
         Assert.Equal("Farmacia", received.Value.Input.Description);
         Assert.Equal(42.5m, received.Value.Input.Value);
         Assert.Equal(newCategoryId, received.Value.Input.CategoryId);
+        Assert.Equal(newAccountId, received.Value.Input.AccountId);
         var body = await ReadTransactionAsync(response);
         Assert.Equal("Farmácia", body.Description);
         Assert.Equal(42.5m, body.Value);
+        Assert.Equal(newAccountId, body.AccountId);
     }
 
     [Fact]
@@ -228,6 +266,7 @@ public class TransactionsControllerTests
     public async Task List_WithQueryParameters_BindsThemAndPassesToUseCase()
     {
         var categoryId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
         ListTransactionsInput? captured = null;
         using var host = await CreateHostAsync(list: input =>
         {
@@ -237,7 +276,7 @@ public class TransactionsControllerTests
         var client = host.GetTestClient();
 
         var response = await client.GetAsync(
-            $"/api/transactions?description=Merc&dateRef=2026-09-01&type=out&categoryId={categoryId}&orderBy=categoryName&asc=true");
+            $"/api/transactions?description=Merc&dateRef=2026-09-01&type=out&categoryId={categoryId}&accountId={accountId}&orderBy=categoryName&asc=true");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(captured);
@@ -245,6 +284,7 @@ public class TransactionsControllerTests
         Assert.Equal(new DateTime(2026, 9, 1), captured.DateRef!.Value.Date);
         Assert.Equal(TransactionType.Out, captured.Type);
         Assert.Equal(categoryId, captured.CategoryId);
+        Assert.Equal(accountId, captured.AccountId);
         Assert.Equal(TransactionOrderField.CategoryName, captured.OrderBy);
         Assert.True(captured.Ascending);
     }
@@ -266,6 +306,7 @@ public class TransactionsControllerTests
         Assert.Null(captured.DateRef);
         Assert.Equal(TransactionType.All, captured.Type);
         Assert.Null(captured.CategoryId);
+        Assert.Null(captured.AccountId);
         Assert.Equal(TransactionOrderField.Date, captured.OrderBy);
         Assert.False(captured.Ascending);
     }
@@ -274,6 +315,7 @@ public class TransactionsControllerTests
     [InlineData("type=invalid")]
     [InlineData("orderBy=invalid")]
     [InlineData("categoryId=not-a-guid")]
+    [InlineData("accountId=not-a-guid")]
     public async Task List_InvalidQueryParameter_Returns400WithoutCallingUseCase(string query)
     {
         var called = false;
@@ -290,7 +332,7 @@ public class TransactionsControllerTests
         Assert.False(called);
     }
 
-    private sealed record TransactionResponseBody(Guid Id, string? Description, DateTime Date, decimal Value, Guid CategoryId);
+    private sealed record TransactionResponseBody(Guid Id, string? Description, DateTime Date, decimal Value, Guid CategoryId, Guid AccountId);
 
     private sealed class FakeCreateTransactionUseCase(Func<CreateTransactionInput, TransactionOutput> handler) : ICreateTransactionUseCase
     {

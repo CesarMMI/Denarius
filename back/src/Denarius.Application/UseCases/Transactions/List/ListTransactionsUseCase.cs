@@ -21,6 +21,7 @@ internal class ListTransactionsUseCase(ITransactionRepository transactionReposit
                 _ => TransactionKind.All
             },
             CategoryId = input.CategoryId,
+            AccountId = input.AccountId,
             SortBy = input.OrderBy switch
             {
                 TransactionOrderField.Description => TransactionSortField.Description,

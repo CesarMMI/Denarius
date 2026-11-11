@@ -53,6 +53,8 @@ public class RoutingExtensionsTests
 
         Assert.Equal(
             [
+                "api/accounts",
+                "api/accounts/{id}",
                 "api/categories",
                 "api/categories/{id}",
                 "api/reports/cumulativeExpenses",

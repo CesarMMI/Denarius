@@ -8,13 +8,14 @@ public class TransactionTests
 {
     private static DateTime ValidDate => new(2026, 8, 14, 0, 0, 0, DateTimeKind.Utc);
     private static Guid ValidCategoryId => Guid.NewGuid();
+    private static Guid ValidAccountId => Guid.NewGuid();
 
     [Fact]
     public void Constructor_ValidFields_CreatesTransaction()
     {
         var categoryId = ValidCategoryId;
 
-        var transaction = new Transaction("Mercado", ValidDate, 150.75m, categoryId);
+        var transaction = new Transaction("Mercado", ValidDate, 150.75m, categoryId, ValidAccountId);
 
         Assert.NotEqual(Guid.Empty, transaction.Id);
         Assert.Equal("Mercado", transaction.Description);
@@ -27,7 +28,7 @@ public class TransactionTests
     [Fact]
     public void Constructor_DescriptionWithSurroundingWhitespace_TrimsDescription()
     {
-        var transaction = new Transaction("  Mercado  ", ValidDate, 150.75m, ValidCategoryId);
+        var transaction = new Transaction("  Mercado  ", ValidDate, 150.75m, ValidCategoryId, ValidAccountId);
 
         Assert.Equal("Mercado", transaction.Description);
     }
@@ -38,7 +39,7 @@ public class TransactionTests
     [InlineData(null)]
     public void Constructor_EmptyOrWhitespaceDescription_NormalizesToNull(string? description)
     {
-        var transaction = new Transaction(description, ValidDate, 150.75m, ValidCategoryId);
+        var transaction = new Transaction(description, ValidDate, 150.75m, ValidCategoryId, ValidAccountId);
 
         Assert.Null(transaction.Description);
     }
@@ -48,25 +49,25 @@ public class TransactionTests
     {
         var description = new string('a', Transaction.DescriptionMaxLength + 1);
 
-        Assert.Throws<DomainException>(() => new Transaction(description, ValidDate, 150.75m, ValidCategoryId));
+        Assert.Throws<DomainException>(() => new Transaction(description, ValidDate, 150.75m, ValidCategoryId, ValidAccountId));
     }
 
     [Fact]
     public void Constructor_DefaultDate_ThrowsDomainException()
     {
-        Assert.Throws<DomainException>(() => new Transaction("Mercado", default, 150.75m, ValidCategoryId));
+        Assert.Throws<DomainException>(() => new Transaction("Mercado", default, 150.75m, ValidCategoryId, ValidAccountId));
     }
 
     [Fact]
     public void Constructor_ZeroValue_ThrowsDomainException()
     {
-        Assert.Throws<DomainException>(() => new Transaction("Mercado", ValidDate, 0m, ValidCategoryId));
+        Assert.Throws<DomainException>(() => new Transaction("Mercado", ValidDate, 0m, ValidCategoryId, ValidAccountId));
     }
 
     [Fact]
     public void Constructor_NegativeValue_CreatesTransaction()
     {
-        var transaction = new Transaction("Mercado", ValidDate, -50m, ValidCategoryId);
+        var transaction = new Transaction("Mercado", ValidDate, -50m, ValidCategoryId, ValidAccountId);
 
         Assert.Equal(-50m, transaction.Value);
     }
@@ -77,7 +78,7 @@ public class TransactionTests
     [InlineData("0.009")]
     public void Constructor_ValueWithMoreThanTwoDecimalPlaces_ThrowsDomainException(string value)
     {
-        Assert.Throws<DomainException>(() => new Transaction("Mercado", ValidDate, decimal.Parse(value, CultureInfo.InvariantCulture), ValidCategoryId));
+        Assert.Throws<DomainException>(() => new Transaction("Mercado", ValidDate, decimal.Parse(value, CultureInfo.InvariantCulture), ValidCategoryId, ValidAccountId));
     }
 
     [Theory]
@@ -86,7 +87,7 @@ public class TransactionTests
     [InlineData("12345678901234567.89")]
     public void Constructor_ValueAboveTheMaximum_ThrowsDomainException(string value)
     {
-        Assert.Throws<DomainException>(() => new Transaction("Mercado", ValidDate, decimal.Parse(value, CultureInfo.InvariantCulture), ValidCategoryId));
+        Assert.Throws<DomainException>(() => new Transaction("Mercado", ValidDate, decimal.Parse(value, CultureInfo.InvariantCulture), ValidCategoryId, ValidAccountId));
     }
 
     [Theory]
@@ -99,7 +100,7 @@ public class TransactionTests
     {
         var expected = decimal.Parse(value, CultureInfo.InvariantCulture);
 
-        var transaction = new Transaction("Mercado", ValidDate, expected, ValidCategoryId);
+        var transaction = new Transaction("Mercado", ValidDate, expected, ValidCategoryId, ValidAccountId);
 
         Assert.Equal(expected, transaction.Value);
     }
@@ -113,17 +114,17 @@ public class TransactionTests
     [Fact]
     public void Constructor_EmptyCategoryId_ThrowsDomainException()
     {
-        Assert.Throws<DomainException>(() => new Transaction("Mercado", ValidDate, 150.75m, Guid.Empty));
+        Assert.Throws<DomainException>(() => new Transaction("Mercado", ValidDate, 150.75m, Guid.Empty, ValidAccountId));
     }
 
     [Fact]
     public void Update_ValidFields_UpdatesFieldsAndTimestamp()
     {
-        var transaction = new Transaction("Mercado", ValidDate, 150.75m, ValidCategoryId);
+        var transaction = new Transaction("Mercado", ValidDate, 150.75m, ValidCategoryId, ValidAccountId);
         var newDate = ValidDate.AddDays(1);
         var newCategoryId = Guid.NewGuid();
 
-        transaction.Update("Farmácia", newDate, 42.5m, newCategoryId);
+        transaction.Update("Farmácia", newDate, 42.5m, newCategoryId, ValidAccountId);
 
         Assert.Equal("Farmácia", transaction.Description);
         Assert.Equal(newDate, transaction.Date);
@@ -135,9 +136,9 @@ public class TransactionTests
     [Fact]
     public void Update_ZeroValue_ThrowsDomainExceptionAndKeepsOriginalState()
     {
-        var transaction = new Transaction("Mercado", ValidDate, 150.75m, ValidCategoryId);
+        var transaction = new Transaction("Mercado", ValidDate, 150.75m, ValidCategoryId, ValidAccountId);
 
-        Assert.Throws<DomainException>(() => transaction.Update("Mercado", ValidDate, 0m, ValidCategoryId));
+        Assert.Throws<DomainException>(() => transaction.Update("Mercado", ValidDate, 0m, ValidCategoryId, ValidAccountId));
         Assert.Equal(150.75m, transaction.Value);
     }
 
@@ -148,9 +149,9 @@ public class TransactionTests
     [InlineData("-10000000000000.00")]
     public void Update_ValueWithMoreThanTwoDecimalPlacesOrAboveTheMaximum_ThrowsDomainExceptionAndKeepsOriginalState(string value)
     {
-        var transaction = new Transaction("Mercado", ValidDate, 150.75m, ValidCategoryId);
+        var transaction = new Transaction("Mercado", ValidDate, 150.75m, ValidCategoryId, ValidAccountId);
 
-        Assert.Throws<DomainException>(() => transaction.Update("Mercado", ValidDate, decimal.Parse(value, CultureInfo.InvariantCulture), ValidCategoryId));
+        Assert.Throws<DomainException>(() => transaction.Update("Mercado", ValidDate, decimal.Parse(value, CultureInfo.InvariantCulture), ValidCategoryId, ValidAccountId));
         Assert.Equal(150.75m, transaction.Value);
     }
 
@@ -158,9 +159,48 @@ public class TransactionTests
     public void Update_EmptyCategoryId_ThrowsDomainExceptionAndKeepsOriginalState()
     {
         var categoryId = ValidCategoryId;
-        var transaction = new Transaction("Mercado", ValidDate, 150.75m, categoryId);
+        var transaction = new Transaction("Mercado", ValidDate, 150.75m, categoryId, ValidAccountId);
 
-        Assert.Throws<DomainException>(() => transaction.Update("Mercado", ValidDate, 150.75m, Guid.Empty));
+        Assert.Throws<DomainException>(() => transaction.Update("Mercado", ValidDate, 150.75m, Guid.Empty, ValidAccountId));
         Assert.Equal(categoryId, transaction.CategoryId);
+    }
+
+    [Fact]
+    public void Constructor_ValidAccountId_KeepsAccountId()
+    {
+        var accountId = ValidAccountId;
+
+        var transaction = new Transaction("Mercado", ValidDate, 150.75m, ValidCategoryId, accountId);
+
+        Assert.Equal(accountId, transaction.AccountId);
+    }
+
+    [Fact]
+    public void Constructor_EmptyAccountId_ThrowsDomainException()
+    {
+        var exception = Assert.Throws<DomainException>(() => new Transaction("Mercado", ValidDate, 150.75m, ValidCategoryId, Guid.Empty));
+
+        Assert.Equal("A conta da transação é obrigatória.", exception.Message);
+    }
+
+    [Fact]
+    public void Update_OtherAccountId_MovesTransactionToThatAccount()
+    {
+        var transaction = new Transaction("Mercado", ValidDate, 150.75m, ValidCategoryId, ValidAccountId);
+        var newAccountId = Guid.NewGuid();
+
+        transaction.Update("Mercado", ValidDate, 150.75m, transaction.CategoryId, newAccountId);
+
+        Assert.Equal(newAccountId, transaction.AccountId);
+    }
+
+    [Fact]
+    public void Update_EmptyAccountId_ThrowsDomainExceptionAndKeepsOriginalState()
+    {
+        var accountId = ValidAccountId;
+        var transaction = new Transaction("Mercado", ValidDate, 150.75m, ValidCategoryId, accountId);
+
+        Assert.Throws<DomainException>(() => transaction.Update("Mercado", ValidDate, 150.75m, transaction.CategoryId, Guid.Empty));
+        Assert.Equal(accountId, transaction.AccountId);
     }
 }

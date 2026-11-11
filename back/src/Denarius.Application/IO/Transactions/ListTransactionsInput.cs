@@ -8,8 +8,9 @@ public record ListTransactionsInput
     public Guid? CategoryId { get; init; }
     public TransactionOrderField OrderBy { get; init; }
     public bool Ascending { get; init; }
+    public Guid? AccountId { get; init; }
 
-    public ListTransactionsInput(string? description = null, DateTime? dateRef = null, TransactionType type = TransactionType.All, Guid? categoryId = null, TransactionOrderField orderBy = TransactionOrderField.Date, bool ascending = false)
+    public ListTransactionsInput(string? description = null, DateTime? dateRef = null, TransactionType type = TransactionType.All, Guid? categoryId = null, TransactionOrderField orderBy = TransactionOrderField.Date, bool ascending = false, Guid? accountId = null)
     {
         Description = description;
         DateRef = dateRef;
@@ -17,5 +18,6 @@ public record ListTransactionsInput
         CategoryId = categoryId;
         OrderBy = orderBy;
         Ascending = ascending;
+        AccountId = accountId;
     }
 }

@@ -31,8 +31,8 @@ public class ListMonthlyTransactionsUseCaseTests
     [Fact]
     public async Task Execute_MapsEachTransactionWithItsCategoryNameTypeAndAmount()
     {
-        var salario = new Transaction("Salário", new DateTime(2026, 9, 5, 0, 0, 0, DateTimeKind.Utc), 8000m, Guid.NewGuid());
-        var feira = new Transaction(null, new DateTime(2026, 9, 3, 0, 0, 0, DateTimeKind.Utc), -50m, Guid.NewGuid());
+        var salario = new Transaction("Salário", new DateTime(2026, 9, 5, 0, 0, 0, DateTimeKind.Utc), 8000m, Guid.NewGuid(), Guid.NewGuid());
+        var feira = new Transaction(null, new DateTime(2026, 9, 3, 0, 0, 0, DateTimeKind.Utc), -50m, Guid.NewGuid(), Guid.NewGuid());
         Transactions((feira, Mercado), (salario, Salario));
 
         var output = await _useCase.Execute(new ListMonthlyTransactionsInput(September));
@@ -60,10 +60,10 @@ public class ListMonthlyTransactionsUseCaseTests
     public async Task Execute_OrdersByDateDescendingThenByTheMostRecentlyRecorded()
     {
         var categoryId = Guid.NewGuid();
-        var first = new Transaction("Lançada primeiro", new DateTime(2026, 9, 10), -10m, categoryId) { CreatedAt = new DateTime(2026, 9, 10, 9, 0, 0) };
-        var last = new Transaction("Lançada por último", new DateTime(2026, 9, 10), -10m, categoryId) { CreatedAt = new DateTime(2026, 9, 10, 18, 0, 0) };
-        var older = new Transaction("Antiga", new DateTime(2026, 9, 1), -10m, categoryId) { CreatedAt = new DateTime(2026, 9, 20) };
-        var newer = new Transaction("Recente", new DateTime(2026, 9, 28), -10m, categoryId) { CreatedAt = new DateTime(2026, 9, 1) };
+        var first = new Transaction("Lançada primeiro", new DateTime(2026, 9, 10), -10m, categoryId, Guid.NewGuid()) { CreatedAt = new DateTime(2026, 9, 10, 9, 0, 0) };
+        var last = new Transaction("Lançada por último", new DateTime(2026, 9, 10), -10m, categoryId, Guid.NewGuid()) { CreatedAt = new DateTime(2026, 9, 10, 18, 0, 0) };
+        var older = new Transaction("Antiga", new DateTime(2026, 9, 1), -10m, categoryId, Guid.NewGuid()) { CreatedAt = new DateTime(2026, 9, 20) };
+        var newer = new Transaction("Recente", new DateTime(2026, 9, 28), -10m, categoryId, Guid.NewGuid()) { CreatedAt = new DateTime(2026, 9, 1) };
         Transactions((older, Mercado), (first, Mercado), (newer, Mercado), (last, Mercado));
 
         var output = await _useCase.Execute(new ListMonthlyTransactionsInput(September));
@@ -76,9 +76,9 @@ public class ListMonthlyTransactionsUseCaseTests
     {
         var categoryId = Guid.NewGuid();
         Transactions(
-            (new Transaction("Feira", new DateTime(2026, 9, 3), -50m, categoryId), Mercado),
-            (new Transaction("Padaria", new DateTime(2026, 9, 4), -10m, categoryId), Mercado),
-            (new Transaction("Salário", new DateTime(2026, 9, 5), 8000m, categoryId), Salario));
+            (new Transaction("Feira", new DateTime(2026, 9, 3), -50m, categoryId, Guid.NewGuid()), Mercado),
+            (new Transaction("Padaria", new DateTime(2026, 9, 4), -10m, categoryId, Guid.NewGuid()), Mercado),
+            (new Transaction("Salário", new DateTime(2026, 9, 5), 8000m, categoryId, Guid.NewGuid()), Salario));
 
         var output = await _useCase.Execute(new ListMonthlyTransactionsInput(September));
 
@@ -90,7 +90,7 @@ public class ListMonthlyTransactionsUseCaseTests
     {
         var categoryId = Guid.NewGuid();
         Transactions(Enumerable.Range(1, 30)
-            .Select(day => (new Transaction($"Dia {day}", new DateTime(2026, 9, day), -day, categoryId), Mercado))
+            .Select(day => (new Transaction($"Dia {day}", new DateTime(2026, 9, day), -day, categoryId, Guid.NewGuid()), Mercado))
             .ToArray());
 
         var output = await _useCase.Execute(new ListMonthlyTransactionsInput(September));

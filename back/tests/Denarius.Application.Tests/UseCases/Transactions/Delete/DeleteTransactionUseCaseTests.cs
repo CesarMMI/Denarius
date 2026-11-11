@@ -20,7 +20,7 @@ public class DeleteTransactionUseCaseTests
     [Fact]
     public async Task Execute_ExistingTransaction_DeletesAndPersists()
     {
-        var transaction = new Transaction("Compras", DateTime.UtcNow, 150.75m, Guid.NewGuid());
+        var transaction = new Transaction("Compras", DateTime.UtcNow, 150.75m, Guid.NewGuid(), Guid.NewGuid());
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
 
         await _useCase.Execute(transaction.Id);

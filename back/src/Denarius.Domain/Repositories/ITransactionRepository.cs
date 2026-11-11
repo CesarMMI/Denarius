@@ -11,6 +11,8 @@ public interface ITransactionRepository : IRepository<Transaction>
 
     Task<bool> ExistsByCategoryIdAsync(Guid categoryId);
 
+    Task<bool> ExistsByAccountIdAsync(Guid accountId);
+
     // The report queries add up the transactions dated from `from` up to, but excluding, `to`, and give money out
     // (negative values) as a positive amount.
 
