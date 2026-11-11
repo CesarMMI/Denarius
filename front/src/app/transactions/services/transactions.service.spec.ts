@@ -8,12 +8,14 @@ import { TransactionsService } from './transactions.service';
 
 const MERCADO_ID = '3f2a1c4e-0000-4000-8000-0000000000a1';
 const TRANSPORTE_ID = '3f2a1c4e-0000-4000-8000-0000000000a4';
+const CORRENTE_ID = '7c1d2e3f-0000-4000-8000-0000000000c1';
 
 describe('TransactionsService', () => {
 	const baseUrl = `${environment.apiUrl}/transactions`;
 	const input: TransactionInput = {
 		description: 'Feira da semana',
 		categoryId: MERCADO_ID,
+		accountId: CORRENTE_ID,
 		value: -186.42,
 		date: '2026-09-24T00:00:00.000Z',
 	};
@@ -37,7 +39,7 @@ describe('TransactionsService', () => {
 		});
 
 		it('should skip empty filters', () => {
-			const { params } = service.list({ description: '', type: '', categoryId: '', month: null });
+			const { params } = service.list({ description: '', type: '', categoryId: '', accountId: '', month: null });
 			expect(params.keys()).toEqual([]);
 		});
 
@@ -52,13 +54,23 @@ describe('TransactionsService', () => {
 
 		it('should send every filter together, with the first day of the month as dateRef', () => {
 			const { params } = service.list(
-				{ description: 'uber', type: 'out', categoryId: TRANSPORTE_ID, month: new Date(2027, 0, 1) },
+				{
+					description: 'uber',
+					type: 'out',
+					categoryId: TRANSPORTE_ID,
+					accountId: CORRENTE_ID,
+					month: new Date(2027, 0, 1),
+				},
 				{ active: 'date', direction: 'desc' },
 			);
 			expect(params.toString()).toBe(
-				`description=uber&type=out&categoryId=${TRANSPORTE_ID}&dateRef=2027-01-01&orderBy=date&asc=false`,
+				`description=uber&type=out&categoryId=${TRANSPORTE_ID}&accountId=${CORRENTE_ID}&dateRef=2027-01-01&orderBy=date&asc=false`,
 			);
 		});
+	});
+
+	it('should send the account filter as accountId', () => {
+		expect(service.list({ accountId: CORRENTE_ID }).params.toString()).toBe(`accountId=${CORRENTE_ID}`);
 	});
 
 	it('create should POST the transaction', () => {

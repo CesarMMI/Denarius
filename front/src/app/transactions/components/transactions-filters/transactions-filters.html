@@ -36,5 +36,19 @@
 			</button>
 		}
 	</mat-form-field>
+	<mat-form-field subscriptSizing="dynamic">
+		<mat-label>Conta</mat-label>
+		<mat-select [formField]="form.accountId!">
+			<mat-option value="">Todas</mat-option>
+			@for (account of accounts(); track account.id) {
+				<mat-option [value]="account.id">{{ account.name }}</mat-option>
+			}
+		</mat-select>
+		@if (form.accountId?.()?.value()) {
+			<button matSuffix matIconButton type="button" aria-label="Limpar conta" (click)="clear($event, 'accountId')">
+				<mat-icon>close</mat-icon>
+			</button>
+		}
+	</mat-form-field>
 	<app-month-field [formField]="form.month!" clearable />
 </form>

@@ -1,0 +1,5 @@
+form {
+	gap: 1rem;
+	display: grid;
+	grid-template-columns: minmax(200px, 3fr) repeat(3, minmax(160px, 2fr));
+}

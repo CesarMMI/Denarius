@@ -24,5 +24,6 @@ export class App {
 		{ route: '/reports', label: 'Relatórios', icon: 'insights' },
 		{ route: '/transactions', label: 'Transações', icon: 'receipt_long' },
 		{ route: '/categories', label: 'Categorias', icon: 'sell' },
+		{ route: '/accounts', label: 'Contas', icon: 'account_balance_wallet' },
 	];
 }

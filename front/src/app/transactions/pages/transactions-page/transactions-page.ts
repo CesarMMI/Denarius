@@ -8,8 +8,10 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, Observable } from 'rxjs';
+import { AccountsService } from '../../../accounts/services/accounts.service';
+import { Account } from '../../../accounts/types/account';
 import { CategoriesService } from '../../../categories/services/categories.service';
 import { Category } from '../../../categories/types/category';
 import { DateUtils } from '../../../shared/date-utils/date-utils';
@@ -43,23 +45,26 @@ import { TransactionFilters } from '../../types/transaction-filters';
 export class TransactionsPage {
 	private readonly transactionsService = inject(TransactionsService);
 	private readonly categoriesService = inject(CategoriesService);
+	private readonly accountsService = inject(AccountsService);
+	private readonly router = inject(Router);
 	private readonly dialog = inject(MatDialog);
 	private readonly snackBar = inject(MatSnackBar);
 
 	/**
-	 * The categories page links here with a category and the reports page with a month (`YYYY-MM`); the filters start
-	 * open to show them.
+	 * The categories page links here with a category, the accounts page with an account and a month, and the reports
+	 * page with a month (`YYYY-MM`); the filters start open to show them.
 	 */
 	private readonly queryParams = inject(ActivatedRoute).snapshot.queryParamMap;
 	private readonly categoryId = this.queryParams.get('categoryId') ?? '';
+	private readonly accountId = this.queryParams.get('accountId') ?? '';
 	private readonly month = DateUtils.fromMonthKey(this.queryParams.get('month'));
 
 	/** The filters and the sort only notify, and reload the list, when their content changes. */
 	protected readonly filters = signal<TransactionFilters>(
-		{ description: '', type: '', categoryId: this.categoryId, month: this.month },
+		{ description: '', type: '', categoryId: this.categoryId, accountId: this.accountId, month: this.month },
 		{ equal: shallowEqual },
 	);
-	protected readonly filtersVisible = signal<boolean>(!!this.categoryId || !!this.month);
+	protected readonly filtersVisible = signal<boolean>(!!this.categoryId || !!this.accountId || !!this.month);
 
 	protected readonly sort = signal<Sort>({ active: 'date', direction: 'desc' }, { equal: shallowEqual });
 	protected readonly sortOptions: SortOption[] = [
@@ -86,10 +91,16 @@ export class TransactionsPage {
 	/** Name and color the rows, and feed the filters and the form. */
 	protected readonly categories = httpResource<Category[]>(() => this.categoriesService.list());
 	protected readonly categoryList = computed(() => (this.categories.hasValue() ? this.categories.value() : []));
+	/** Name and color the rows, and feed the filters and the form; a transaction can't be saved without one. */
+	protected readonly accounts = httpResource<Account[]>(() => this.accountsService.list());
+	protected readonly accountList = computed(() => (this.accounts.hasValue() ? this.accounts.value() : []));
+	/** Until the accounts first load, an empty list can't tell "no account" from "not loaded yet". */
+	protected readonly accountsPending = computed(() => !this.accounts.hasValue() && !this.accounts.error());
 
 	protected reload() {
 		this.transactions.reload();
 		this.categories.reload();
+		this.accounts.reload();
 	}
 
 	protected openForm(transaction?: Transaction) {
@@ -97,7 +108,24 @@ export class TransactionsPage {
 			this.snackBar.open('Não foi possível carregar as categorias. Tente novamente.', 'Fechar', { duration: 5000 });
 			return;
 		}
-		const data: TransactionFormData = { transaction, categories: this.categoryList() };
+		if (this.accountsPending()) return;
+		if (this.accounts.error()) {
+			this.snackBar.open('Não foi possível carregar as contas. Tente novamente.', 'Fechar', { duration: 5000 });
+			return;
+		}
+		if (!this.accountList().length) {
+			this.snackBar
+				.open('Cadastre uma conta antes de registrar uma transação.', 'Ver contas', { duration: 5000 })
+				.onAction()
+				.subscribe(() => this.router.navigateByUrl('/accounts'));
+			return;
+		}
+		const data: TransactionFormData = {
+			transaction,
+			categories: this.categoryList(),
+			accounts: this.accountList(),
+			accountId: this.filters().accountId ?? '',
+		};
 		this.dialog
 			.open(TransactionForm, { data })
 			.afterClosed()
@@ -108,7 +136,7 @@ export class TransactionsPage {
 			});
 	}
 
-	protected delete({ id, description, categoryId, value, date }: Transaction) {
+	protected delete({ id, description, categoryId, accountId, value, date }: Transaction) {
 		// Another request for the same row would be refused, and its error would replace the offer to undo.
 		if (this.deleting().has(id)) return;
 		this.deleting.update((ids) => new Set(ids).add(id));
@@ -120,7 +148,9 @@ export class TransactionsPage {
 				this.snackBar
 					.open('Transação excluída.', 'Desfazer', { duration: 5000 })
 					.onAction()
-					.subscribe(() => this.restore(this.transactionsService.create({ description, categoryId, value, date })));
+					.subscribe(() =>
+						this.restore(this.transactionsService.create({ description, categoryId, accountId, value, date })),
+					);
 			},
 			error: (error: HttpErrorResponse) => {
 				this.deleting.update((ids) => new Set([...ids].filter((other) => other !== id)));

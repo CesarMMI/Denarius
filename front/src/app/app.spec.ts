@@ -16,6 +16,7 @@ describe('AppComponent', () => {
 					{ path: 'transactions', component: Blank },
 					{ path: 'categories', component: Blank },
 					{ path: 'reports', component: Blank },
+					{ path: 'accounts', component: Blank },
 				]),
 			],
 		});
@@ -28,12 +29,21 @@ describe('AppComponent', () => {
 	}
 
 	it('should link every page from the side menu', () => {
-		expect(links().map((a) => a.getAttribute('href'))).toEqual(['/reports', '/transactions', '/categories']);
+		expect(links().map((a) => a.getAttribute('href'))).toEqual(['/reports', '/transactions', '/categories', '/accounts']);
 		expect(links().map((a) => a.textContent)).toEqual([
 			expect.stringContaining('Relatórios'),
 			expect.stringContaining('Transações'),
 			expect.stringContaining('Categorias'),
+			expect.stringContaining('Contas'),
 		]);
+	});
+
+	it('should mark only the accounts link on the accounts page', async () => {
+		await TestBed.inject(Router).navigateByUrl('/accounts');
+		await fixture.whenStable();
+
+		const current = links().filter((a) => a.getAttribute('aria-current') === 'page');
+		expect(current.map((a) => a.getAttribute('href'))).toEqual(['/accounts']);
 	});
 
 	it('should mark the reports link on the reports page', async () => {

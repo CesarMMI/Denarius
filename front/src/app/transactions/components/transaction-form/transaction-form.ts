@@ -8,6 +8,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { Account } from '../../../accounts/types/account';
 import { Category } from '../../../categories/types/category';
 import { DateUtils } from '../../../shared/date-utils/date-utils';
 import { PtBrDatepickerIntl } from '../../../shared/datepicker-intl/pt-br-datepicker-intl';
@@ -17,6 +18,9 @@ import { PtBrDateAdapter } from './pt-br-date-adapter';
 export interface TransactionFormData {
 	transaction?: Transaction;
 	categories: Category[];
+	accounts: Account[];
+	/** The account of the filter in use, where a new transaction starts; empty for none. */
+	accountId: string;
 }
 
 /** A dialog that closes with the transaction to save, or with nothing when cancelled. */
@@ -62,16 +66,27 @@ export class TransactionForm {
 			nonNullable: true,
 			validators: [Validators.required],
 		}),
+		accountId: new FormControl(this.transaction?.accountId ?? this.initialAccountId(), {
+			nonNullable: true,
+			validators: [Validators.required],
+		}),
 		description: new FormControl(this.transaction?.description ?? '', { nonNullable: true }),
 	});
 
+	/** The account of the filter, if it is among the accounts, or else the first one. */
+	private initialAccountId() {
+		const { accounts, accountId } = this.data;
+		return accounts.some((account) => account.id === accountId) ? accountId : (accounts[0]?.id ?? '');
+	}
+
 	protected submit() {
 		if (this.form.invalid) return;
-		const { type, value, date, categoryId, description } = this.form.getRawValue();
+		const { type, value, date, categoryId, accountId, description } = this.form.getRawValue();
 		const amount = parseFloat(value.replace(',', '.'));
 		this.dialogRef.close({
 			description: description.trim() || null,
 			categoryId,
+			accountId,
 			value: type === 'out' ? -amount : amount,
 			date: DateUtils.toApiDate(date),
 		});

@@ -1,0 +1,26 @@
+:host {
+	display: flex;
+	flex-direction: column;
+	max-height: 100%;
+}
+
+mat-card {
+	padding: 1rem;
+
+	&.filters {
+		margin-bottom: 1rem;
+	}
+
+	&.table {
+		flex: 1;
+		overflow: auto;
+	}
+}
+
+// Stays at the top of the scrolling card, over the rows, without pushing the table down.
+mat-progress-bar {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	margin-bottom: calc(-1 * var(--mat-progress-bar-track-height, 4px));
+}

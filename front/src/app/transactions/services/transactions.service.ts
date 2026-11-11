@@ -19,6 +19,7 @@ export class TransactionsService {
 		if (filters.description) params = params.set('description', filters.description);
 		if (filters.type) params = params.set('type', filters.type);
 		if (filters.categoryId) params = params.set('categoryId', filters.categoryId);
+		if (filters.accountId) params = params.set('accountId', filters.accountId);
 		if (filters.month) params = params.set('dateRef', DateUtils.toDateKey(filters.month));
 		if (sort?.direction) params = params.set('orderBy', sort.active).set('asc', sort.direction === 'asc');
 		return { url: this.baseUrl, params };

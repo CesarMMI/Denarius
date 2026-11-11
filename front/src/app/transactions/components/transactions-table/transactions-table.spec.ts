@@ -3,6 +3,8 @@ import localePt from '@angular/common/locales/pt';
 import { LOCALE_ID, resourceFromSnapshots, ResourceSnapshot, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { buildAccount } from '../../../accounts/testing/account-fixture';
+import { Account } from '../../../accounts/types/account';
 import { buildCategory } from '../../../categories/testing/category-fixture';
 import { Category } from '../../../categories/types/category';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
@@ -17,14 +19,19 @@ const SALARIO_ID = '3f2a1c4e-0000-4000-8000-0000000000a2';
 const FEIRA_ID = '7b1d2e3f-0000-4000-8000-0000000000b1';
 const PAGAMENTO_ID = '7b1d2e3f-0000-4000-8000-0000000000b2';
 const PADARIA_ID = '7b1d2e3f-0000-4000-8000-0000000000b3';
+const CORRENTE_ID = '7c1d2e3f-0000-4000-8000-0000000000c1';
+const POUPANCA_ID = '7c1d2e3f-0000-4000-8000-0000000000c2';
 
 describe('TransactionsTable', () => {
 	const mercado = buildCategory({ id: MERCADO_ID, name: 'Mercado', color: '#43A047' });
 	const salario = buildCategory({ id: SALARIO_ID, name: 'Salário', color: '#1E88E5' });
+	const corrente = buildAccount({ id: CORRENTE_ID, name: 'Conta corrente', color: '#8E24AA' });
+	const poupanca = buildAccount({ id: POUPANCA_ID, name: 'Poupança', color: '#00897B' });
 	const feira = buildTransaction({
 		id: FEIRA_ID,
 		description: 'Feira',
 		categoryId: MERCADO_ID,
+		accountId: CORRENTE_ID,
 		value: -186.42,
 		date: '2026-09-24T00:00:00Z',
 	});
@@ -32,6 +39,7 @@ describe('TransactionsTable', () => {
 		id: PAGAMENTO_ID,
 		description: 'Salário',
 		categoryId: SALARIO_ID,
+		accountId: POUPANCA_ID,
 		value: 8600,
 		date: '2026-09-05T00:00:00Z',
 	});
@@ -43,16 +51,19 @@ describe('TransactionsTable', () => {
 	let element: HTMLElement;
 	let transactions: WritableSignal<ResourceSnapshot<Transaction[] | undefined>>;
 	let categories: WritableSignal<ResourceSnapshot<Category[] | undefined>>;
+	let accounts: WritableSignal<ResourceSnapshot<Account[] | undefined>>;
 
 	beforeEach(async () => {
 		TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }] });
 		transactions = signal({ status: 'resolved', value: [feira, pagamento] });
 		categories = signal({ status: 'resolved', value: [mercado, salario] });
+		accounts = signal({ status: 'resolved', value: [corrente, poupanca] });
 
 		fixture = TestBed.createComponent(TransactionsTable);
 		element = fixture.nativeElement;
 		fixture.componentRef.setInput('transactions', resourceFromSnapshots(transactions));
 		fixture.componentRef.setInput('categories', resourceFromSnapshots(categories));
+		fixture.componentRef.setInput('accounts', resourceFromSnapshots(accounts));
 		await fixture.whenStable();
 	});
 
@@ -60,6 +71,12 @@ describe('TransactionsTable', () => {
 		return Array.from(element.querySelectorAll(`tr[mat-row] .mat-column-${name}`)).map((cell) =>
 			cell.textContent?.trim(),
 		);
+	}
+
+	function chipColors(name: string) {
+		return fixture.debugElement
+			.queryAll(By.css(`tr[mat-row] .mat-column-${name} mat-chip`))
+			.map((chip) => chip.injector.get(MatChipColor).color());
 	}
 
 	function noDataRow() {
@@ -74,9 +91,36 @@ describe('TransactionsTable', () => {
 		expect(column('date')).toEqual(['24/09/2026', '05/09/2026']);
 		expect(column('description')).toEqual(['Feira', 'Salário']);
 		expect(column('category')).toEqual(['Mercado', 'Salário']);
-		expect(
-			fixture.debugElement.queryAll(By.directive(MatChipColor)).map((chip) => chip.injector.get(MatChipColor).color()),
-		).toEqual(['#43A047', '#1E88E5']);
+		expect(chipColors('category')).toEqual(['#43A047', '#1E88E5']);
+	});
+
+	it('should show the account of each transaction as a chip in its color, between the category and the value', () => {
+		expect(Array.from(element.querySelectorAll('th')).map((cell) => cell.textContent?.trim())).toEqual([
+			'Data',
+			'Descrição',
+			'Categoria',
+			'Conta',
+			'Valor',
+			'',
+		]);
+		expect(column('account')).toEqual(['Conta corrente', 'Poupança']);
+		expect(chipColors('account')).toEqual(['#8E24AA', '#00897B']);
+	});
+
+	it('should leave the account empty when it is not among the accounts loaded', async () => {
+		accounts.set({ status: 'resolved', value: [corrente] });
+		await fixture.whenStable();
+
+		expect(column('account')).toEqual(['Conta corrente', '']);
+	});
+
+	it('should show the account name as plain text', async () => {
+		accounts.set({ status: 'resolved', value: [{ ...corrente, name: '<b>teste</b>' }] });
+		await fixture.whenStable();
+
+		const chip = element.querySelector('tr[mat-row] .mat-column-account mat-chip')!;
+		expect(chip.textContent).toContain('<b>teste</b>');
+		expect(chip.querySelector('b')).toBeNull();
 	});
 
 	it('should mark the negative values', () => {
@@ -111,6 +155,7 @@ describe('TransactionsTable', () => {
 	describe.each([
 		['the transactions', () => transactions],
 		['the categories', () => categories],
+		['the accounts', () => accounts],
 	] as const)('when %s', (_, list) => {
 		it('load, should show a spinner instead of the rows', async () => {
 			list().set(loading);

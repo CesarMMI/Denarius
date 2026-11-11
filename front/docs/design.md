@@ -11,7 +11,7 @@ Identidade visual e padrões de interface do front. Vale para toda feature; a sp
 
 ## Layout
 
-- Menu lateral fixo, com o ícone e o nome "Denarius" no topo. Itens: **Relatórios** (`insights`), **Transações** (`receipt_long`), **Categorias** (`sell`). O item da página aberta fica marcado.
+- Menu lateral fixo, com o ícone e o nome "Denarius" no topo. Itens: **Relatórios** (`insights`), **Transações** (`receipt_long`), **Categorias** (`sell`), **Contas** (`account_balance_wallet`). O item da página aberta fica marcado.
 - Cada página abre com um cabeçalho (`shared/page-header`): título em destaque e as ações da página à direita.
 - Conteúdo em cards de cantos arredondados, com espaçamento consistente; títulos de bloco dentro do card.
 - Tabelas Material; só a lista rola, e o cabeçalho e os filtros ficam à vista.
@@ -19,7 +19,7 @@ Identidade visual e padrões de interface do front. Vale para toda feature; a sp
 ## Cor
 
 - **Valor negativo** (saída) em vermelho (`--mat-sys-error`, classe global `.negative`). Entradas sem destaque.
-- **Categoria** aparece como chip com o nome (`shared/mat-chip-color`): tons 90 e 30 da cor da categoria, o claro no fundo e o escuro no texto, trocados no tema escuro, com cerca de 7,2:1 de contraste (acima do AAA), qualquer que seja a cor. A cor vem da API.
+- **Categoria e conta** aparecem como chip com o nome (`shared/mat-chip-color`): tons 90 e 30 da cor delas, o claro no fundo e o escuro no texto, trocados no tema escuro, com cerca de 7,2:1 de contraste (acima do AAA), qualquer que seja a cor. A cor vem da API, e a paleta padrão do diálogo (`shared/colors`) é a mesma para as duas.
 - **Gráficos**: categorias nas cores delas e "Outras" em cor neutra; despesas no mesmo vermelho em todos; na comparação acumulada, mês atual em `primary` e mês anterior em `secondary`. Valores e eixos em pt-BR.
 - **Variações** (cards de resumo): seta, percentual e nome do mês anterior; a cor é semântica, e subir é bom para receita e saldo e ruim para despesa.
 

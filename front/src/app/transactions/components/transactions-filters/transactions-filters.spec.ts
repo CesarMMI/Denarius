@@ -7,6 +7,7 @@ import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { By } from '@angular/platform-browser';
+import { buildAccount } from '../../../accounts/testing/account-fixture';
 import { buildCategory } from '../../../categories/testing/category-fixture';
 import { MonthField } from '../../../shared/month-field/month-field';
 import { TransactionFilters } from '../../types/transaction-filters';
@@ -14,16 +15,28 @@ import { TransactionsFilters } from './transactions-filters';
 
 const MERCADO_ID = '3f2a1c4e-0000-4000-8000-0000000000a1';
 const SALARIO_ID = '3f2a1c4e-0000-4000-8000-0000000000a2';
+const CORRENTE_ID = '7c1d2e3f-0000-4000-8000-0000000000c1';
+const POUPANCA_ID = '7c1d2e3f-0000-4000-8000-0000000000c2';
 
 @Component({
 	imports: [TransactionsFilters],
-	template: `<app-transactions-filters [(filters)]="filters" [categories]="categories()" />`,
+	template: `<app-transactions-filters [(filters)]="filters" [categories]="categories()" [accounts]="accounts()" />`,
 })
 class Host {
-	readonly filters = signal<TransactionFilters>({ description: '', type: '', categoryId: '', month: null });
+	readonly filters = signal<TransactionFilters>({
+		description: '',
+		type: '',
+		categoryId: '',
+		accountId: '',
+		month: null,
+	});
 	readonly categories = signal([
 		buildCategory({ id: MERCADO_ID, name: 'Mercado' }),
 		buildCategory({ id: SALARIO_ID, name: 'Salário' }),
+	]);
+	readonly accounts = signal([
+		buildAccount({ id: CORRENTE_ID, name: 'Conta corrente' }),
+		buildAccount({ id: POUPANCA_ID, name: 'Poupança' }),
 	]);
 }
 
@@ -63,9 +76,18 @@ describe('TransactionsFilters', () => {
 		expect(await Promise.all(options.map((option) => option.getText()))).toEqual(['Todas', 'Mercado', 'Salário']);
 	});
 
-	it('should filter by the type and the category chosen and the month picked', async () => {
+	it('should offer every account', async () => {
+		const account = await select('Conta');
+		await account.open();
+
+		const options = await account.getOptions();
+		expect(await Promise.all(options.map((option) => option.getText()))).toEqual(['Todas', 'Conta corrente', 'Poupança']);
+	});
+
+	it('should filter by the type, the category and the account chosen and the month picked', async () => {
 		await (await select('Tipo')).clickOptions({ text: 'Saídas' });
 		await (await select('Categoria')).clickOptions({ text: 'Mercado' });
+		await (await select('Conta')).clickOptions({ text: 'Poupança' });
 		fixture.debugElement.query(By.directive(MonthField)).componentInstance.value.set(new Date(2026, 8, 1));
 		await fixture.whenStable();
 
@@ -73,6 +95,7 @@ describe('TransactionsFilters', () => {
 			description: '',
 			type: 'out',
 			categoryId: MERCADO_ID,
+			accountId: POUPANCA_ID,
 			month: new Date(2026, 8, 1),
 		});
 	});
@@ -97,10 +120,17 @@ describe('TransactionsFilters', () => {
 		['Limpar descrição', 'description'],
 		['Limpar tipo', 'type'],
 		['Limpar categoria', 'categoryId'],
+		['Limpar conta', 'accountId'],
 	] as const)('should only offer "%s" while the filter is set, and empty it', async (label, filter) => {
 		expect(await clearButton(label)).toBeNull();
 
-		const filters: TransactionFilters = { description: 'feira', type: 'out', categoryId: MERCADO_ID, month: null };
+		const filters: TransactionFilters = {
+			description: 'feira',
+			type: 'out',
+			categoryId: MERCADO_ID,
+			accountId: CORRENTE_ID,
+			month: null,
+		};
 		host.filters.set(filters);
 		await fixture.whenStable();
 		await (await clearButton(label))!.click();
@@ -111,7 +141,7 @@ describe('TransactionsFilters', () => {
 
 	it('should show the category names as plain text', async () => {
 		host.categories.set([buildCategory({ id: MERCADO_ID, name: '<b>teste</b>' })]);
-		host.filters.set({ description: '', type: '', categoryId: MERCADO_ID, month: null });
+		host.filters.set({ description: '', type: '', categoryId: MERCADO_ID, accountId: '', month: null });
 		await fixture.whenStable();
 
 		const trigger = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('mat-form-field'))

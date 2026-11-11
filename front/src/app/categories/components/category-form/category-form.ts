@@ -5,7 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { ColorsService } from '../../services/colors.service';
+import { ColorsService } from '../../../shared/colors/colors.service';
 import { Category, CategoryInput } from '../../types/category';
 
 /** A dialog that closes with the category to save, or with nothing when cancelled. */

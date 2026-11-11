@@ -15,7 +15,7 @@
 		}
 	</button>
 	<app-sort-menu [options]="sortOptions" [(sort)]="sort" />
-	<button matButton="filled" (click)="openForm()">
+	<button matButton="filled" [disabled]="accountsPending()" (click)="openForm()">
 		<mat-icon>add</mat-icon>
 		<span>Nova transação</span>
 	</button>
@@ -23,7 +23,7 @@
 
 @if (filtersVisible()) {
 	<mat-card class="filters">
-		<app-transactions-filters [(filters)]="filters" [categories]="categoryList()" />
+		<app-transactions-filters [(filters)]="filters" [categories]="categoryList()" [accounts]="accountList()" />
 	</mat-card>
 }
 
@@ -34,6 +34,7 @@
 	<app-transactions-table
 		[transactions]="transactions"
 		[categories]="categories"
+		[accounts]="accounts"
 		[deleting]="deleting()"
 		(edit)="openForm($event)"
 		(delete)="delete($event)"

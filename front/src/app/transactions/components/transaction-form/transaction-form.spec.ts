@@ -6,6 +6,8 @@ import { MatDatepicker } from '@angular/material/datepicker';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { By } from '@angular/platform-browser';
+import { buildAccount } from '../../../accounts/testing/account-fixture';
+import { Account } from '../../../accounts/types/account';
 import { buildCategory } from '../../../categories/testing/category-fixture';
 import { Category } from '../../../categories/types/category';
 import { DateUtils } from '../../../shared/date-utils/date-utils';
@@ -16,16 +18,23 @@ import { TransactionForm } from './transaction-form';
 const MERCADO_ID = '3f2a1c4e-0000-4000-8000-0000000000a1';
 const SALARIO_ID = '3f2a1c4e-0000-4000-8000-0000000000a2';
 const PAGAMENTO_ID = '7b1d2e3f-0000-4000-8000-0000000000b2';
+const CORRENTE_ID = '7c1d2e3f-0000-4000-8000-0000000000c1';
+const POUPANCA_ID = '7c1d2e3f-0000-4000-8000-0000000000c2';
 
 describe('TransactionForm', () => {
 	const categories = [
 		buildCategory({ id: MERCADO_ID, name: 'Mercado' }),
 		buildCategory({ id: SALARIO_ID, name: 'Salário' }),
 	];
+	const accounts = [
+		buildAccount({ id: CORRENTE_ID, name: 'Conta corrente' }),
+		buildAccount({ id: POUPANCA_ID, name: 'Poupança' }),
+	];
 	const feira = buildTransaction({
 		id: PAGAMENTO_ID,
 		description: 'Feira da semana',
 		categoryId: SALARIO_ID,
+		accountId: POUPANCA_ID,
 		value: -186.42,
 		date: '2026-09-24T00:00:00Z',
 	});
@@ -34,12 +43,17 @@ describe('TransactionForm', () => {
 	let element: HTMLElement;
 	let close: ReturnType<typeof vi.fn>;
 
-	async function render(transaction: Transaction | undefined, options: Category[] = categories) {
+	async function render(
+		transaction: Transaction | undefined,
+		options: Category[] = categories,
+		accountOptions: Account[] = accounts,
+		accountId = '',
+	) {
 		close = vi.fn();
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: MatDialogRef, useValue: { close } },
-				{ provide: MAT_DIALOG_DATA, useValue: { transaction, categories: options } },
+				{ provide: MAT_DIALOG_DATA, useValue: { transaction, categories: options, accounts: accountOptions, accountId } },
 			],
 		});
 		fixture = TestBed.createComponent(TransactionForm);
@@ -69,6 +83,12 @@ describe('TransactionForm', () => {
 		await fixture.whenStable();
 	}
 
+	function select(label: string) {
+		return Array.from(element.querySelectorAll('mat-form-field'))
+			.find((field) => field.querySelector('mat-label')?.textContent === label)!
+			.querySelector('mat-select')!;
+	}
+
 	function errors() {
 		return Array.from(element.querySelectorAll('mat-error')).map((error) => error.textContent?.trim());
 	}
@@ -86,6 +106,17 @@ describe('TransactionForm', () => {
 			expect(input('value').value).toBe('');
 			expect(sign().value).toBe('out');
 			expect(element.querySelector('mat-select')?.textContent).toContain('Mercado');
+			expect(select('Conta').textContent).toContain('Conta corrente');
+		});
+
+		it('should ask for the account right after the category', () => {
+			expect(Array.from(element.querySelectorAll('mat-label')).map((label) => label.textContent?.trim())).toEqual([
+				'Valor',
+				'Data',
+				'Categoria',
+				'Conta',
+				'Descrição',
+			]);
 		});
 
 		it('should submit from the save button of the dialog actions', () => {
@@ -110,6 +141,7 @@ describe('TransactionForm', () => {
 			expect(close).toHaveBeenCalledWith({
 				description: 'Pão',
 				categoryId: MERCADO_ID,
+				accountId: CORRENTE_ID,
 				value: -12.5,
 				date: DateUtils.toApiDate(new Date()),
 			});
@@ -200,6 +232,39 @@ describe('TransactionForm', () => {
 		expect(errors()).toEqual(['Escolha uma categoria']);
 	});
 
+	it('should not save without an account', async () => {
+		await render(undefined, categories, []);
+
+		await type('value', '12,50');
+		await save();
+
+		expect(close).not.toHaveBeenCalled();
+		expect(errors()).toEqual(['Escolha uma conta']);
+	});
+
+	it('should start a new transaction in the account of the filter in use', async () => {
+		await render(undefined, categories, accounts, POUPANCA_ID);
+
+		expect(select('Conta').textContent).toContain('Poupança');
+		await type('value', '12,50');
+		await save();
+		expect(close).toHaveBeenCalledWith(expect.objectContaining({ accountId: POUPANCA_ID }));
+	});
+
+	it('should start in the first account when the account of the filter is not among them', async () => {
+		await render(undefined, categories, accounts, '7c1d2e3f-0000-4000-8000-0000000000ff');
+
+		expect(select('Conta').textContent).toContain('Conta corrente');
+	});
+
+	it('should show the account names as plain text', async () => {
+		await render(undefined, categories, [buildAccount({ id: CORRENTE_ID, name: '<b>teste</b>' })]);
+
+		const trigger = select('Conta').querySelector('.mat-mdc-select-value')!;
+		expect(trigger.textContent).toContain('<b>teste</b>');
+		expect(trigger.querySelector('b')).toBeNull();
+	});
+
 	it('should show the category names as plain text', async () => {
 		await render(undefined, [buildCategory({ id: MERCADO_ID, name: '<b>teste</b>' })]);
 
@@ -257,6 +322,13 @@ describe('TransactionForm', () => {
 			expect(input('description').value).toBe('Feira da semana');
 			expect(sign().value).toBe('out');
 			expect(element.querySelector('mat-select')?.textContent).toContain('Salário');
+			expect(select('Conta').textContent).toContain('Poupança');
+		});
+
+		it('should keep the account of the transaction, even with another account in the filter', async () => {
+			await render(feira, categories, accounts, CORRENTE_ID);
+
+			expect(select('Conta').textContent).toContain('Poupança');
 		});
 
 		it('should save the changes keeping the calendar day', async () => {
@@ -269,6 +341,7 @@ describe('TransactionForm', () => {
 			expect(close).toHaveBeenCalledWith({
 				description: 'Feira da semana',
 				categoryId: SALARIO_ID,
+				accountId: POUPANCA_ID,
 				value: 200,
 				date: '2026-09-24T00:00:00.000Z',
 			});
