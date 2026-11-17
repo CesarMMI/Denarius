@@ -1,0 +1,21 @@
+/** A page of a list, as the API answers a paginated list (`back/docs/api.md`, "Paginação"). */
+export interface PagedList<T> {
+	/** The items of the page, in the order asked. */
+	items: T[];
+	/** How many items match the filters, across every page. */
+	total: number;
+}
+
+/** The page of a list to ask for. */
+export interface PageRequest {
+	/** From 1. */
+	page: number;
+	pageSize: number;
+}
+
+export const PAGE_SIZES = [10, 25, 50, 100] as const;
+export const DEFAULT_PAGE_SIZE = 10;
+/** The largest page the API accepts, used to read whole lists. */
+export const MAX_PAGE_SIZE = 100;
+/** The largest page number the API accepts. */
+export const MAX_PAGE = 2147483647;

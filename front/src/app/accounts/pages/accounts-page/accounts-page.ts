@@ -11,6 +11,9 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { finalize, Observable } from 'rxjs';
 import { DateUtils } from '../../../shared/date-utils/date-utils';
 import { PageHeader } from '../../../shared/page-header/page-header';
+import { ListPaginator } from '../../../shared/paging/list-paginator/list-paginator';
+import { PagedList } from '../../../shared/paging/paged-list';
+import { urlPaging } from '../../../shared/paging/url-paging';
 import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
 import { SortMenu, SortOption } from '../../../shared/sort-menu/sort-menu';
@@ -35,6 +38,7 @@ import { AccountFilters } from '../../types/account-filters';
 		SortMenu,
 		AccountsFilters,
 		AccountsTable,
+		ListPaginator,
 	],
 })
 export class AccountsPage {
@@ -64,7 +68,11 @@ export class AccountsPage {
 		{ active: 'monthBalance', direction: 'asc', label: 'Menor movimento do mês primeiro' },
 	];
 
-	protected readonly accounts = httpResource<Account[]>(() => this.accountsService.list(this.filters(), this.sort()));
+	/** The page in use, in the address; a change of the filters, of the month or of the sort goes back to the first one. */
+	protected readonly paging = urlPaging(() => [this.filters(), this.sort()]);
+	protected readonly accounts = httpResource<PagedList<Account>>(() =>
+		this.accountsService.list(this.filters(), this.sort(), this.paging.request()),
+	);
 	/** Reloads after a change the API accepted, even while the list is already loading. */
 	private readonly reloadAccounts = reloadWhenIdle(this.accounts);
 
@@ -72,6 +80,10 @@ export class AccountsPage {
 	protected readonly deleting = signal<ReadonlySet<string>>(new Set());
 	/** How many undone deletions are being restored; they may overlap. */
 	protected readonly restoring = signal(0);
+
+	constructor() {
+		this.paging.watch(this.accounts);
+	}
 
 	protected openForm(account?: Account) {
 		this.dialog

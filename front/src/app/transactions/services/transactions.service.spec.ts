@@ -73,6 +73,12 @@ describe('TransactionsService', () => {
 		expect(service.list({ accountId: CORRENTE_ID }).params.toString()).toBe(`accountId=${CORRENTE_ID}`);
 	});
 
+	it('should ask for the page and its size', () => {
+		expect(service.list({}, { active: 'date', direction: 'desc' }, { page: 3, pageSize: 25 }).params.toString()).toBe(
+			'orderBy=date&asc=false&page=3&pageSize=25',
+		);
+	});
+
 	it('create should POST the transaction', () => {
 		const transaction = buildTransaction();
 		let response: unknown;

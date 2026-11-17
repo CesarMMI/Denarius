@@ -8,7 +8,7 @@ import { MatDatepicker } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, Params, provideRouter, Router } from '@angular/router';
+import { Params, provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { buildAccount } from '../../../accounts/testing/account-fixture';
@@ -16,6 +16,7 @@ import { buildCategory } from '../../../categories/testing/category-fixture';
 import { TransactionForm } from '../../components/transaction-form/transaction-form';
 import { TransactionsFilters } from '../../components/transactions-filters/transactions-filters';
 import { buildTransaction } from '../../testing/transaction-fixture';
+import { PagedList } from '../../../shared/paging/paged-list';
 import { Transaction } from '../../types/transaction';
 import { TransactionsPage } from './transactions-page';
 
@@ -72,7 +73,8 @@ describe('TransactionsPage', () => {
 	let snackBar: { open: ReturnType<typeof vi.fn> };
 	let snackBarAction: Subject<void>;
 
-	function create(queryParams: Params = {}) {
+	/** Opens the page at `/` with the query params, as a link does. */
+	async function create(queryParams: Params = {}) {
 		dialog = { open: vi.fn() };
 		snackBarAction = new Subject<void>();
 		snackBar = { open: vi.fn().mockReturnValue({ onAction: () => snackBarAction }) };
@@ -81,7 +83,6 @@ describe('TransactionsPage', () => {
 			providers: [
 				{ provide: LOCALE_ID, useValue: 'pt-BR' },
 				provideRouter([]),
-				{ provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } } },
 				provideHttpClient(),
 				provideHttpClientTesting(),
 				{ provide: MatDialog, useValue: dialog },
@@ -90,6 +91,7 @@ describe('TransactionsPage', () => {
 		});
 
 		httpTesting = TestBed.inject(HttpTestingController);
+		await TestBed.inject(Router).navigate(['/'], { queryParams });
 		fixture = TestBed.createComponent(TransactionsPage);
 		element = fixture.nativeElement;
 	}
@@ -116,15 +118,20 @@ describe('TransactionsPage', () => {
 		return httpTesting.expectOne((req) => req.method === 'GET' && req.url === accountsUrl);
 	}
 
+	/** A page of a list; the total counts every page. */
+	function page<T>(items: T[], total = items.length): PagedList<T> {
+		return { items, total };
+	}
+
 	async function flushList(transactions: Transaction[]) {
-		expectList().flush(transactions);
+		expectList().flush(page(transactions));
 		await fixture.whenStable();
 	}
 
 	/** Answers the first load: the transactions, and the categories and accounts used for names, colors, filters and the form. */
 	async function load(transactions: Transaction[]) {
-		expectCategories().flush([mercado, salario]);
-		expectAccounts().flush([corrente, poupanca]);
+		expectCategories().flush(page([mercado, salario]));
+		expectAccounts().flush(page([corrente, poupanca]));
 		await flushList(transactions);
 	}
 
@@ -174,20 +181,20 @@ describe('TransactionsPage', () => {
 	describe('loading', () => {
 		beforeEach(() => create());
 
-		it('should request the most recent transactions and all the categories when opened', () => {
-			expect(expectList().request.params.toString()).toBe('orderBy=date&asc=false');
-			expect(expectCategories().request.params.keys()).toEqual([]);
-			expect(expectAccounts().request.params.keys()).toEqual([]);
+		it('should request the most recent transactions and all the categories when opened', async () => {
+			expect(expectList().request.params.toString()).toBe('orderBy=date&asc=false&page=1&pageSize=10');
+			expect(expectCategories().request.params.toString()).toBe('orderBy=name&asc=true&page=1&pageSize=100');
+			expect(expectAccounts().request.params.toString()).toBe('orderBy=name&asc=true&page=1&pageSize=100');
 		});
 
-		it('should show a spinner while loading', () => {
+		it('should show a spinner while loading', async () => {
 			const req = expectList();
-			expectCategories().flush([]);
-			expectAccounts().flush([]);
+			expectCategories().flush(page([]));
+			expectAccounts().flush(page([]));
 			fixture.detectChanges();
 
 			expect(spinner()).not.toBeNull();
-			req.flush([]);
+			req.flush(page([]));
 		});
 
 		it('should list the transactions in the API order with their category', async () => {
@@ -200,7 +207,7 @@ describe('TransactionsPage', () => {
 		});
 
 		it('should say the transactions failed to load when the accounts fail', async () => {
-			expectCategories().flush([mercado, salario]);
+			expectCategories().flush(page([mercado, salario]));
 			expectAccounts().flush(null, { status: 500, statusText: 'Server Error' });
 			await flushList([feira]);
 
@@ -209,21 +216,21 @@ describe('TransactionsPage', () => {
 		});
 
 		it('should disable "Nova transação" until the accounts first load', async () => {
-			expectCategories().flush([mercado, salario]);
-			expectList().flush([feira]);
+			expectCategories().flush(page([mercado, salario]));
+			expectList().flush(page([feira]));
 			const accounts = expectAccounts();
 			// `whenStable()` would wait on the accounts still loading.
 			fixture.detectChanges();
 
 			expect(button('Nova transação').disabled).toBe(true);
 
-			accounts.flush([corrente]);
+			accounts.flush(page([corrente]));
 			await fixture.whenStable();
 			expect(button('Nova transação').disabled).toBe(false);
 		});
 
 		it('should not open the form while the accounts failed to load', async () => {
-			expectCategories().flush([mercado, salario]);
+			expectCategories().flush(page([mercado, salario]));
 			expectAccounts().flush(null, { status: 500, statusText: 'Server Error' });
 			await flushList([feira]);
 
@@ -237,8 +244,8 @@ describe('TransactionsPage', () => {
 
 		it('should not open the form without any account, and offer to see the accounts', async () => {
 			const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-			expectCategories().flush([mercado, salario]);
-			expectAccounts().flush([]);
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([]));
 			await flushList([]);
 
 			button('Nova transação').click();
@@ -259,15 +266,15 @@ describe('TransactionsPage', () => {
 
 		it('should show an error and reload the lists from the header', async () => {
 			expectCategories().flush(null, { status: 500, statusText: 'Server Error' });
-			expectAccounts().flush([corrente, poupanca]);
+			expectAccounts().flush(page([corrente, poupanca]));
 			await flushList([feira]);
 
 			expect(noDataRow()).toBe('Não foi possível carregar as transações.');
 			expect(column('description')).toEqual([]);
 
 			headerButton('Recarregar')!.click();
-			expectCategories().flush([mercado, salario]);
-			expectAccounts().flush([corrente, poupanca]);
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([corrente, poupanca]));
 			await flushList([feira]);
 
 			expect(column('description')).toEqual(['Feira']);
@@ -283,15 +290,15 @@ describe('TransactionsPage', () => {
 			expect(column('description')).toEqual(['Feira', 'Salário']);
 			expect(spinner()).toBeNull();
 
-			expectCategories().flush([mercado, salario]);
-			expectAccounts().flush([corrente, poupanca]);
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([corrente, poupanca]));
 			await flushList([pagamento]);
 			expect(column('description')).toEqual(['Salário']);
 		});
 
 		it('should not open the form while the categories failed to load', async () => {
 			expectCategories().flush(null, { status: 500, statusText: 'Server Error' });
-			expectAccounts().flush([corrente, poupanca]);
+			expectAccounts().flush(page([corrente, poupanca]));
 			await flushList([feira]);
 
 			button('Nova transação').click();
@@ -305,7 +312,7 @@ describe('TransactionsPage', () => {
 
 	describe('filters', () => {
 		beforeEach(async () => {
-			create();
+			await create();
 			await load([feira, pao, pagamento]);
 		});
 
@@ -335,7 +342,7 @@ describe('TransactionsPage', () => {
 			});
 
 			expect(expectList().request.params.toString()).toBe(
-				`description=fei&type=out&categoryId=${MERCADO_ID}&accountId=${CORRENTE_ID}&dateRef=2026-09-01&orderBy=date&asc=false`,
+				`description=fei&type=out&categoryId=${MERCADO_ID}&accountId=${CORRENTE_ID}&dateRef=2026-09-01&orderBy=date&asc=false&page=1&pageSize=10`,
 			);
 		});
 
@@ -344,7 +351,7 @@ describe('TransactionsPage', () => {
 			await fixture.whenStable();
 
 			filters()!.filters.update((chosen) => ({ ...chosen, accountId: POUPANCA_ID }));
-			expectList().flush([pagamento]);
+			expectList().flush(page([pagamento]));
 			await fixture.whenStable();
 
 			httpTesting.expectNone((req) => req.url === categoriesUrl || req.url === accountsUrl);
@@ -353,7 +360,7 @@ describe('TransactionsPage', () => {
 
 	describe('filters, when nothing changes', () => {
 		beforeEach(async () => {
-			create();
+			await create();
 			await load([feira, pao, pagamento]);
 			headerButton('Exibir filtros')!.click();
 			await fixture.whenStable();
@@ -383,7 +390,7 @@ describe('TransactionsPage', () => {
 			await pause();
 			const req = expectList();
 			expect(req.request.params.get('description')).toBe(text);
-			req.flush([feira]);
+			req.flush(page([feira]));
 			await fixture.whenStable();
 		}
 
@@ -404,7 +411,7 @@ describe('TransactionsPage', () => {
 			await pause();
 			// Answers what the typing may have sent; the test above covers it.
 			TestBed.tick();
-			httpTesting.match((req) => req.method === 'GET' && req.url === baseUrl).forEach((req) => req.flush([feira]));
+			httpTesting.match((req) => req.method === 'GET' && req.url === baseUrl).forEach((req) => req.flush(page([feira])));
 
 			descriptionInput().dispatchEvent(new Event('blur'));
 
@@ -415,7 +422,7 @@ describe('TransactionsPage', () => {
 			pickMonth(new Date(2026, 8, 1));
 			const req = expectList();
 			expect(req.request.params.get('dateRef')).toBe('2026-09-01');
-			req.flush([feira]);
+			req.flush(page([feira]));
 			await fixture.whenStable();
 
 			pickMonth(new Date(2026, 8, 1));
@@ -425,13 +432,13 @@ describe('TransactionsPage', () => {
 	});
 
 	it('should filter by the category given in the query string, showing the filters', async () => {
-		create({ categoryId: SALARIO_ID });
+		await create({ categoryId: SALARIO_ID });
 
 		const req = expectList();
 		expect(req.request.params.get('categoryId')).toBe(SALARIO_ID);
-		req.flush([pagamento]);
-		expectCategories().flush([mercado, salario]);
-		expectAccounts().flush([corrente, poupanca]);
+		req.flush(page([pagamento]));
+		expectCategories().flush(page([mercado, salario]));
+		expectAccounts().flush(page([corrente, poupanca]));
 		await fixture.whenStable();
 
 		const category = Array.from(element.querySelectorAll('mat-form-field')).find(
@@ -441,14 +448,14 @@ describe('TransactionsPage', () => {
 	});
 
 	it('should filter by the account given in the query string, showing the filters', async () => {
-		create({ accountId: POUPANCA_ID, month: '2026-09' });
+		await create({ accountId: POUPANCA_ID, month: '2026-09' });
 
 		const req = expectList();
 		expect(req.request.params.get('accountId')).toBe(POUPANCA_ID);
 		expect(req.request.params.get('dateRef')).toBe('2026-09-01');
-		req.flush([pagamento]);
-		expectCategories().flush([mercado, salario]);
-		expectAccounts().flush([corrente, poupanca]);
+		req.flush(page([pagamento]));
+		expectCategories().flush(page([mercado, salario]));
+		expectAccounts().flush(page([corrente, poupanca]));
 		await fixture.whenStable();
 
 		const account = Array.from(element.querySelectorAll('mat-form-field')).find(
@@ -458,7 +465,7 @@ describe('TransactionsPage', () => {
 	});
 
 	it('should start a new transaction in the account of the filter in use', async () => {
-		create({ accountId: POUPANCA_ID });
+		await create({ accountId: POUPANCA_ID });
 		await load([pagamento]);
 		dialogReturns(undefined);
 
@@ -475,26 +482,26 @@ describe('TransactionsPage', () => {
 	});
 
 	it('should filter by the month given in the query string, showing the filters', async () => {
-		create({ month: '2026-09' });
+		await create({ month: '2026-09' });
 
 		const req = expectList();
 		expect(req.request.params.get('dateRef')).toBe('2026-09-01');
-		req.flush([feira, pao, pagamento]);
-		expectCategories().flush([mercado, salario]);
-		expectAccounts().flush([corrente, poupanca]);
+		req.flush(page([feira, pao, pagamento]));
+		expectCategories().flush(page([mercado, salario]));
+		expectAccounts().flush(page([corrente, poupanca]));
 		await fixture.whenStable();
 
 		expect(element.querySelector<HTMLInputElement>('app-month-field input')!.value).toBe('09/2026');
 	});
 
 	it('should ignore a month in the query string that is not YYYY-MM', async () => {
-		create({ month: 'setembro' });
+		await create({ month: 'setembro' });
 
 		const req = expectList();
 		expect(req.request.params.has('dateRef')).toBe(false);
-		req.flush([]);
-		expectCategories().flush([mercado, salario]);
-		expectAccounts().flush([corrente, poupanca]);
+		req.flush(page([]));
+		expectCategories().flush(page([mercado, salario]));
+		expectAccounts().flush(page([corrente, poupanca]));
 		await fixture.whenStable();
 		expect(filters()).toBeUndefined();
 	});
@@ -507,7 +514,7 @@ describe('TransactionsPage', () => {
 		}
 
 		it('should say the transactions failed to load when the API refuses a category that is not a UUID', async () => {
-			create({ categoryId: 'nao-e-uuid' });
+			await create({ categoryId: 'nao-e-uuid' });
 
 			const req = expectList();
 			expect(req.request.params.get('categoryId')).toBe('nao-e-uuid');
@@ -520,8 +527,8 @@ describe('TransactionsPage', () => {
 				},
 				{ status: 400, statusText: 'Bad Request' },
 			);
-			expectCategories().flush([mercado, salario]);
-			expectAccounts().flush([corrente, poupanca]);
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([corrente, poupanca]));
 			await fixture.whenStable();
 
 			expect(noDataRow()).toBe('Não foi possível carregar as transações.');
@@ -531,27 +538,27 @@ describe('TransactionsPage', () => {
 
 		it('should say there are no transactions for a category that does not exist', async () => {
 			const unknownId = '3f2a1c4e-0000-4000-8000-0000000000ff';
-			create({ categoryId: unknownId });
+			await create({ categoryId: unknownId });
 
 			const req = expectList();
 			expect(req.request.params.get('categoryId')).toBe(unknownId);
-			req.flush([]);
-			expectCategories().flush([mercado, salario]);
-			expectAccounts().flush([corrente, poupanca]);
+			req.flush(page([]));
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([corrente, poupanca]));
 			await fixture.whenStable();
 
 			expect(noDataRow()).toBe('Nenhuma transação encontrada.');
 		});
 
 		it('should filter by the category and the month together, showing both', async () => {
-			create({ categoryId: SALARIO_ID, month: '2026-09' });
+			await create({ categoryId: SALARIO_ID, month: '2026-09' });
 
 			const req = expectList();
 			expect(req.request.params.get('categoryId')).toBe(SALARIO_ID);
 			expect(req.request.params.get('dateRef')).toBe('2026-09-01');
-			req.flush([pagamento]);
-			expectCategories().flush([mercado, salario]);
-			expectAccounts().flush([corrente, poupanca]);
+			req.flush(page([pagamento]));
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([corrente, poupanca]));
 			await fixture.whenStable();
 
 			expect(filters()).toBeDefined();
@@ -562,32 +569,36 @@ describe('TransactionsPage', () => {
 
 	describe('layout', () => {
 		beforeEach(async () => {
-			create({ month: '2026-09' });
+			await create({ month: '2026-09' });
 			await load([feira, pagamento]);
 		});
 
-		it('should keep the header and the filters outside the scrolling table card', () => {
+		it('should keep the header, the filters and the paginator outside the scrolling rows', async () => {
 			const table = element.querySelector<HTMLElement>('mat-card.table')!;
+			const rows = table.querySelector<HTMLElement>('.rows')!;
 
 			expect(element.querySelector('app-page-header')).not.toBeNull();
 			expect(element.querySelector('mat-card.filters app-transactions-filters')).not.toBeNull();
 			expect(table.querySelector('app-page-header')).toBeNull();
 			expect(table.querySelector('mat-card.filters')).toBeNull();
+			expect(rows.querySelector('app-transactions-table')).not.toBeNull();
+			expect(table.querySelector(':scope > app-list-paginator')).not.toBeNull();
 
-			const tableStyle = getComputedStyle(table);
-			expect(tableStyle.overflow).toBe('auto');
-			expect(tableStyle.flexGrow).toBe('1');
+			expect(getComputedStyle(table).flexGrow).toBe('1');
+			const rowsStyle = getComputedStyle(rows);
+			expect(rowsStyle.overflow).toBe('auto');
+			expect(rowsStyle.flexGrow).toBe('1');
 			expect(getComputedStyle(element).maxHeight).toBe('100%');
 		});
 	});
 
 	describe('sorting', () => {
 		beforeEach(async () => {
-			create();
+			await create();
 			await load([feira, pao, pagamento]);
 		});
 
-		it('should show the most recent first', () => {
+		it('should show the most recent first', async () => {
 			expect(headerButton('Ordenar: Mais recentes primeiro')).not.toBeNull();
 		});
 
@@ -595,8 +606,8 @@ describe('TransactionsPage', () => {
 			await sortBy('Menor valor primeiro');
 
 			const req = expectList();
-			expect(req.request.params.toString()).toBe('orderBy=value&asc=true');
-			req.flush([pao, feira, pagamento]);
+			expect(req.request.params.toString()).toBe('orderBy=value&asc=true&page=1&pageSize=10');
+			req.flush(page([pao, feira, pagamento]));
 			await fixture.whenStable();
 			expect(column('description')).toEqual(['', 'Feira', 'Salário']);
 		});
@@ -618,7 +629,7 @@ describe('TransactionsPage', () => {
 		};
 
 		beforeEach(async () => {
-			create();
+			await create();
 			await load([feira, pagamento]);
 		});
 
@@ -655,7 +666,7 @@ describe('TransactionsPage', () => {
 			await flushList([{ ...feira, ...input }, pagamento]);
 		});
 
-		it('should do nothing when the form is cancelled', () => {
+		it('should do nothing when the form is cancelled', async () => {
 			dialogReturns(undefined);
 			button('Nova transação').click();
 
@@ -664,7 +675,7 @@ describe('TransactionsPage', () => {
 			expect(snackBar.open).not.toHaveBeenCalled();
 		});
 
-		it('should show the API error detail and not reload when saving fails', () => {
+		it('should show the API error detail and not reload when saving fails', async () => {
 			dialogReturns({ ...input, categoryId: REMOVIDA_ID });
 			button('Nova transação').click();
 
@@ -679,7 +690,7 @@ describe('TransactionsPage', () => {
 			expectNoListRequest();
 		});
 
-		it('should show a fallback message when the error has no detail', () => {
+		it('should show a fallback message when the error has no detail', async () => {
 			dialogReturns(input);
 			rowButton(0, 'Editar').click();
 
@@ -691,7 +702,7 @@ describe('TransactionsPage', () => {
 
 	describe('deleting', () => {
 		beforeEach(async () => {
-			create();
+			await create();
 			await load([feira, pagamento]);
 		});
 
@@ -732,7 +743,7 @@ describe('TransactionsPage', () => {
 			expect(column('description')).toEqual(['Feira', 'Salário']);
 		});
 
-		it('should show a fallback message and keep the list when the deletion fails without a detail', () => {
+		it('should show a fallback message and keep the list when the deletion fails without a detail', async () => {
 			deleteFeira().error(new ProgressEvent('error'));
 
 			expect(snackBar.open).toHaveBeenCalledWith('Não foi possível excluir a transação.', 'Fechar', { duration: 5000 });
@@ -769,7 +780,7 @@ describe('TransactionsPage', () => {
 			httpTesting.expectNone((req) => req.method === 'GET' && req.url === baseUrl);
 		});
 
-		it('should show the API error and keep the list when the deletion fails', () => {
+		it('should show the API error and keep the list when the deletion fails', async () => {
 			deleteFeira().flush({ status: 404, detail: 'Transação não encontrada.' }, { status: 404, statusText: 'Not Found' });
 
 			expect(snackBar.open).toHaveBeenCalledWith('Transação não encontrada.', 'Fechar', { duration: 5000 });
@@ -781,7 +792,7 @@ describe('TransactionsPage', () => {
 		const noContent = { status: 204, statusText: 'No Content' };
 
 		beforeEach(async () => {
-			create();
+			await create();
 			await load([feira, pagamento]);
 		});
 
@@ -829,7 +840,7 @@ describe('TransactionsPage', () => {
 
 			expect(deleteRequests(feira.id)).toHaveLength(0);
 			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Transação excluída.', 'Desfazer', { duration: 5000 });
-			reload.flush([pagamento]);
+			reload.flush(page([pagamento]));
 			await fixture.whenStable();
 			expect(column('description')).toEqual(['Salário']);
 		});
@@ -900,7 +911,7 @@ describe('TransactionsPage', () => {
 			expect(dialog.open).not.toHaveBeenCalled();
 			expect(isDisabled(rowButton(1, 'Editar'))).toBe(false);
 
-			reload.flush([pagamento]);
+			reload.flush(page([pagamento]));
 			await fixture.whenStable();
 		});
 
@@ -936,7 +947,7 @@ describe('TransactionsPage', () => {
 				fixture.detectChanges();
 				expect(progressBar()).toBeNull();
 
-				reload.flush([restored, pagamento]);
+				reload.flush(page([restored, pagamento]));
 				await fixture.whenStable();
 				expect(column('description')).toEqual(['Feira', 'Salário']);
 			});
@@ -962,7 +973,7 @@ describe('TransactionsPage', () => {
 				deleteRequests(pagamento.id)[0].flush(null, noContent);
 
 				// Answered before the API saw the payment go.
-				firstReload.flush([pagamento]);
+				firstReload.flush(page([pagamento]));
 				await settle();
 				const secondReload = expectList();
 				fixture.detectChanges();
@@ -972,7 +983,7 @@ describe('TransactionsPage', () => {
 				rowButton(0, 'Excluir').click();
 				expect(deleteRequests(pagamento.id)).toHaveLength(0);
 
-				secondReload.flush([]);
+				secondReload.flush(page([]));
 				await fixture.whenStable();
 				expect(noDataRow()).toBe('Nenhuma transação encontrada.');
 				expectNoListRequest();
@@ -988,16 +999,143 @@ describe('TransactionsPage', () => {
 				const filtered = expectList();
 
 				request.flush(null, noContent);
-				filtered.flush([feira]);
+				filtered.flush(page([feira]));
 				await settle();
 				const reload = expectList();
 				expect(reload.request.params.get('type')).toBe('out');
 
-				reload.flush([]);
+				reload.flush(page([]));
 				await fixture.whenStable();
 				expect(noDataRow()).toBe('Nenhuma transação encontrada.');
 				expectNoListRequest();
 			});
+		});
+	});
+
+	describe('paging', () => {
+		function paginator() {
+			return element.querySelector('app-list-paginator');
+		}
+
+		function asked(req: TestRequest) {
+			return { page: req.request.params.get('page'), pageSize: req.request.params.get('pageSize') };
+		}
+
+		async function address() {
+			TestBed.tick();
+			await new Promise((resolve) => setTimeout(resolve));
+			return TestBed.inject(Router).url;
+		}
+
+		function expectNoListsOfNames() {
+			TestBed.tick();
+			httpTesting.expectNone((req) => req.url === categoriesUrl || req.url === accountsUrl);
+		}
+
+		it('should ask for the first page of 10', async () => {
+			await create();
+
+			const req = expectList();
+			expect(asked(req)).toEqual({ page: '1', pageSize: '10' });
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([corrente, poupanca]));
+			req.flush(page([feira]));
+		});
+
+		it('should ask for the next page once, keep the other params in the address, and not ask for the names again', async () => {
+			await create({ categoryId: MERCADO_ID });
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([corrente, poupanca]));
+			expectList().flush(page([feira, pao], 60));
+			await fixture.whenStable();
+
+			paginator()!.querySelector<HTMLButtonElement>('button[aria-label="Próxima página"]')!.click();
+
+			const req = expectList();
+			expect(req.request.params.toString()).toBe(`categoryId=${MERCADO_ID}&orderBy=date&asc=false&page=2&pageSize=10`);
+			expectNoListsOfNames();
+			expect(await address()).toBe(`/?categoryId=${MERCADO_ID}&page=2`);
+			req.flush(page([pagamento], 60));
+		});
+
+		it('should open at the page of the address, with the filters of the address', async () => {
+			await create({ categoryId: SALARIO_ID, page: '2' });
+
+			const req = expectList();
+			expect(req.request.params.toString()).toBe(`categoryId=${SALARIO_ID}&orderBy=date&asc=false&page=2&pageSize=10`);
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([corrente, poupanca]));
+			req.flush(page([pagamento], 11));
+		});
+
+		it('should go back to the first page in a single request when a filter changes, without asking for the names again', async () => {
+			await create({ page: '3' });
+			await load([feira]);
+			headerButton('Exibir filtros')!.click();
+			await fixture.whenStable();
+
+			filters()!.filters.update((value) => ({ ...value, type: 'in' }));
+
+			expect(asked(expectList())).toEqual({ page: '1', pageSize: '10' });
+			expectNoListsOfNames();
+		});
+
+		it('should go through every page of the categories and of the accounts', async () => {
+			await create();
+			const many = Array.from({ length: 100 }, (_, i) => buildCategory({ id: `c${i}`, name: `Categoria ${i}` }));
+
+			expectCategories().flush(page(many, 101));
+			TestBed.tick();
+			httpTesting
+				.expectOne((req) => req.url === categoriesUrl && req.params.get('page') === '2')
+				.flush(page([mercado], 101));
+			expectAccounts().flush(page([corrente, poupanca]));
+			await flushList([feira]);
+
+			expect(column('category')).toEqual(['Mercado']);
+		});
+
+		it('should fail to load when a later page of the categories fails', async () => {
+			await create();
+			expectCategories().flush(page([mercado], 101));
+			TestBed.tick();
+			httpTesting
+				.expectOne((req) => req.url === categoriesUrl && req.params.get('page') === '2')
+				.flush(null, { status: 500, statusText: 'Server Error' });
+			expectAccounts().flush(page([corrente, poupanca]));
+			await flushList([feira]);
+
+			expect(noDataRow()).toBe('Não foi possível carregar as transações.');
+		});
+
+		it('should keep "Nova transação" disabled until every page of the accounts arrives', async () => {
+			await create();
+			expectCategories().flush(page([mercado, salario]));
+			expectList().flush(page([feira]));
+			expectAccounts().flush(page([corrente], 101));
+			fixture.detectChanges();
+
+			expect(button('Nova transação').disabled).toBe(true);
+
+			TestBed.tick();
+			httpTesting
+				.expectOne((req) => req.url === accountsUrl && req.params.get('page') === '2')
+				.flush(page([poupanca], 101));
+			await fixture.whenStable();
+			expect(button('Nova transação').disabled).toBe(false);
+		});
+
+		it('should fail when a later page of the accounts fails', async () => {
+			await create();
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([corrente], 101));
+			TestBed.tick();
+			httpTesting
+				.expectOne((req) => req.url === accountsUrl && req.params.get('page') === '2')
+				.flush(null, { status: 500, statusText: 'Server Error' });
+			await flushList([feira]);
+
+			expect(noDataRow()).toBe('Não foi possível carregar as transações.');
 		});
 	});
 });

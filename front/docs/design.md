@@ -14,7 +14,8 @@ Identidade visual e padrões de interface do front. Vale para toda feature; a sp
 - Menu lateral fixo, com o ícone e o nome "Denarius" no topo. Itens: **Relatórios** (`insights`), **Transações** (`receipt_long`), **Categorias** (`sell`), **Contas** (`account_balance_wallet`). O item da página aberta fica marcado.
 - Cada página abre com um cabeçalho (`shared/page-header`): título em destaque e as ações da página à direita.
 - Conteúdo em cards de cantos arredondados, com espaçamento consistente; títulos de bloco dentro do card.
-- Tabelas Material; só a lista rola, e o cabeçalho e os filtros ficam à vista.
+- Tabelas Material; só as linhas rolam, e o cabeçalho, os filtros e o paginador ficam à vista.
+- **Listas paginadas** ([005](features/005-paginacao/spec.md)): o paginador do Material (`shared/paging/list-paginator`) fica fixo abaixo das linhas, em português ("Itens por página", "1 – 10 de 60", "Primeira página", "Página anterior", "Próxima página", "Última página"), com 10, 25, 50 ou 100 itens e 10 por padrão. A página e o tamanho ficam no endereço (`page`, `pageSize`), só quando diferentes do padrão, sem criar entradas no histórico. Sem itens ou no erro, o paginador some e vale o estado da lista.
 
 ## Cor
 

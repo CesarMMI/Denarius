@@ -51,3 +51,27 @@ De dentro de `front/`: `npx ng test --watch=false` (suíte completa), `npm run l
 3. "Excluir" numa categoria sem transações: "Categoria excluída." e, ao desfazer, "Categoria restaurada."; com transações, o botão está desabilitado, com a dica.
 4. Filtros: "Nome" (recarrega após a pausa), "Com transações", um mês (quantidades e saldos do mês); ocultar e exibir mantém os valores; ordenar por "Menor saldo primeiro" atualiza o botão e a marca.
 5. Quantidade de uma categoria abre `/transactions?categoryId=<id>`. Com a API parada, "Recarregar" mostra "Não foi possível carregar as categorias."; um nome de 100 caracteres cabe no rótulo numa linha, com o cartão rolando na horizontal.
+
+## Alteração de 2026-11-16: paginação
+
+Entrega o FR-024 e o SC-010 da spec com as peças genéricas da [005](../005-paginacao/plan.md). Depende do contrato `categories-api.yaml` 2.0.0 do back (`5bdaafa`). As demais regras ficam como estão. Isto supera a D14 do [research](./research.md), que aceitava a lista sem paginação até uma medição.
+
+### Mudanças
+
+- **`CategoriesService`**:
+  - `list(filters, sort, page)` acrescenta `page` e `pageSize`;
+  - o novo `listAll()` devolve todas as categorias por nome (`orderBy=name&asc=true`), pela `fetchAllPages`. Ele serve à página de transações, sob a exceção à F1 já aprovada (plano da 002).
+- **`categories-page`**:
+  - um `httpResource<PagedList<Category>>`;
+  - `urlPaging(() => [filters(), sort()])` e `watch` sobre a lista;
+  - o `app-list-paginator` abaixo da tabela;
+  - no `.scss`, o cartão vira uma coluna em que só as linhas rolam, e o paginador fica fixo.
+- **`categories-table`**: recebe `Resource<PagedList<Category> | undefined>` e mostra os `items`.
+- **`contracts/categories-ui.md`**: a resposta `PagedList<Category>`, o `listAll()`, o paginador e os parâmetros `page` e `pageSize` do endereço.
+
+### Tarefas
+
+- [X] T001 Testes: `categories.service.spec.ts` (`page` e `pageSize` enviados; `listAll` com uma e com várias páginas, em ordem de nome). Implementar: o service.
+- [X] T002 [P] Testes: `categories-table.spec.ts` (linhas a partir de `items`; estados vazio e de erro). Implementar: a tabela.
+- [X] T003 Testes: `categories-page.spec.ts`. Cobrir: primeira página com 10; troca de página e de tamanho com uma consulta e o endereço; `?page=` inicial; filtro, mês e ordenação voltando à página 1, com uma só consulta estando na página 3; recarga e exclusão mantendo a página; ida à última página; paginador oculto quando vazio ou no erro. Implementar: a página. Depende de T001 a T004 da 005.
+- [X] T004 Atualizar `contracts/categories-ui.md`.

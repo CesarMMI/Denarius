@@ -67,3 +67,10 @@ Não há meta de tempo: o uso é pessoal, com poucas contas, e a API respondeu e
 
 O back. Total somado de todas as contas. Ordenar transações por conta, que a API não oferece. Contas nos relatórios. Transferência entre contas. Os desvios conhecidos das categorias e transações ([001](../001-categorias/spec.md) FR-010; [002](../002-transacoes/spec.md) FR-016, FR-017 e FR-019), que valem igualmente aqui e são corrigidos por bugs próprios.
 
+## Alteração de 2026-11-16: paginação
+
+A API passou a devolver a lista de contas em páginas ([back 004](../../../../back/docs/features/004-contas/spec.md), contrato 2.0.0). As páginas de contas e de transações adotam a paginação do front ([005](../005-paginacao/spec.md)). Esta alteração substitui a última frase do SC-006.
+
+- **FR-016**: A lista da página de contas DEVE ser paginada conforme a [005](../005-paginacao/spec.md). O mês, os filtros e a ordenação continuam como estão, e mudá-los volta à página 1.
+- **FR-017**: As contas da página de transações (o filtro "Conta", o campo "Conta" do formulário e a etiqueta de cada linha) DEVEM ser a lista completa da [005](../005-paginacao/spec.md) (FR-011), em ordem de nome. Uma falha dela DEVE ser tratada como hoje (FR-011 e FR-014), e "Nova transação" continua desabilitado até ela chegar.
+- **SC-008**: Abrir a página de transações faz ⌈A/100⌉ consultas de contas (uma só com até 100 contas), que não se repetem ao mudar de página, de tamanho, de filtro ou de ordenação.

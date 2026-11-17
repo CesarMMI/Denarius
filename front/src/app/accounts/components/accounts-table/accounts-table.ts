@@ -9,6 +9,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { DateUtils } from '../../../shared/date-utils/date-utils';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
+import { PagedList } from '../../../shared/paging/paged-list';
 import { Account } from '../../types/account';
 
 @Component({
@@ -28,7 +29,8 @@ import { Account } from '../../types/account';
 	],
 })
 export class AccountsTable {
-	readonly accounts = input.required<Resource<Account[] | undefined>>();
+	/** A page of the list. */
+	readonly accounts = input.required<Resource<PagedList<Account> | undefined>>();
 	/** The month of the balances, carried to the transactions the month movement links to. */
 	readonly month = input.required<Date>();
 	/** The ids of the accounts being deleted: their actions are disabled, and "Excluir" shows a spinner. */
@@ -42,6 +44,6 @@ export class AccountsTable {
 	/** `value()` throws while the resource is in error, `hasValue()` does not. */
 	protected readonly rows = computed(() => {
 		const accounts = this.accounts();
-		return accounts.hasValue() ? accounts.value() : [];
+		return accounts.hasValue() ? accounts.value().items : [];
 	});
 }

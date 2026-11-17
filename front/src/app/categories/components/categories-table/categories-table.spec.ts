@@ -8,9 +8,15 @@ import { provideRouter } from '@angular/router';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
 import { buildCategory } from '../../testing/category-fixture';
 import { Category } from '../../types/category';
+import { PagedList } from '../../../shared/paging/paged-list';
 import { CategoriesTable } from './categories-table';
 
 registerLocaleData(localePt);
+
+/** A page holding the categories, out of a larger list. */
+function page(items: Category[]): PagedList<Category> {
+	return { items, total: items.length + 20 };
+}
 
 describe('CategoriesTable', () => {
 	const mercado = buildCategory({
@@ -39,11 +45,11 @@ describe('CategoriesTable', () => {
 
 	let fixture: ComponentFixture<CategoriesTable>;
 	let element: HTMLElement;
-	let categories: WritableSignal<ResourceSnapshot<Category[] | undefined>>;
+	let categories: WritableSignal<ResourceSnapshot<PagedList<Category> | undefined>>;
 
 	beforeEach(async () => {
 		TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }, provideRouter([])] });
-		categories = signal({ status: 'resolved', value: [mercado, educacao, salario] });
+		categories = signal({ status: 'resolved', value: page([mercado, educacao, salario]) });
 
 		fixture = TestBed.createComponent(CategoriesTable);
 		element = fixture.nativeElement;
@@ -87,7 +93,7 @@ describe('CategoriesTable', () => {
 	});
 
 	it('should show a name with markup as plain text in the chip', async () => {
-		categories.set({ status: 'resolved', value: [buildCategory({ id: 'markup', name: '<b>teste</b>' })] });
+		categories.set({ status: 'resolved', value: page([buildCategory({ id: 'markup', name: '<b>teste</b>' })]) });
 		await fixture.whenStable();
 
 		const chip = element.querySelector('tr[mat-row] mat-chip')!;
@@ -115,7 +121,7 @@ describe('CategoriesTable', () => {
 	});
 
 	it('should say when there are no categories', async () => {
-		categories.set({ status: 'resolved', value: [] });
+		categories.set({ status: 'resolved', value: page([]) });
 		await fixture.whenStable();
 
 		expect(noDataRow()).toBe('Nenhuma categoria encontrada.');
@@ -158,7 +164,7 @@ describe('CategoriesTable', () => {
 		const pets = buildCategory({ id: 'pets', name: 'Pets', canDelete: true });
 
 		beforeEach(async () => {
-			categories.set({ status: 'resolved', value: [mercado, educacao, pets] });
+			categories.set({ status: 'resolved', value: page([mercado, educacao, pets]) });
 			fixture.componentRef.setInput('deleting', new Set([educacao.id]));
 			await fixture.whenStable();
 		});

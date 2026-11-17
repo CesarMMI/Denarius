@@ -76,3 +76,16 @@ Desvios conhecidos do back, com destino fora desta feature (ver a tabela de desv
 As mensagens são exibidas como texto: `MatSnackBar.open` recebe uma string, que o `SimpleSnackBar` do Material mostra
 por interpolação (garantia do Material, sem teste próprio). Um `detail` vazio (`""`) apareceria como mensagem vazia,
 porque o texto da página só entra quando o `detail` não existe; o back de hoje não produz esse caso.
+
+## Alteração de 2026-11-16: paginação
+
+Vale sobre as tabelas acima, segundo o contrato `categories-api.yaml` 2.0.0 e a [005](../../005-paginacao/spec.md).
+
+| Método do service           | Requisição                                                                                      | Resposta usada                 | Quem chama                                          |
+| --------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------- |
+| `list(filters, sort, page)` | a de antes, mais `&page=N&pageSize=10\|25\|50\|100`                                            | `200` `PagedList<Category>`    | `httpResource` da página                            |
+| `listAll()`                 | `GET {apiUrl}/categories?orderBy=name&asc=true&page=N&pageSize=100`, de N=1 até cobrir o total | todas as `Category`, por nome  | Página de transações (exceção à F1 do plan da 002) |
+
+- **Endereço**: `/categories` aceita `?page=N&pageSize=…` (`shared/paging/url-paging.ts`).
+- **Página**: `app-list-paginator` abaixo de `app-categories-table`, dentro do cartão, com só as linhas (`.rows`) rolando.
+- **`app-categories-table`**: `categories: Resource<PagedList<Category> | undefined>`, e mostra os `items`.

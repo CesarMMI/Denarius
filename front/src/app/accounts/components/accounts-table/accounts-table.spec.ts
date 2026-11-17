@@ -7,10 +7,16 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
 import { buildAccount } from '../../testing/account-fixture';
+import { PagedList } from '../../../shared/paging/paged-list';
 import { Account } from '../../types/account';
 import { AccountsTable } from './accounts-table';
 
 registerLocaleData(localePt);
+
+/** A page holding the accounts, out of a larger list. */
+function page(items: Account[]): PagedList<Account> {
+	return { items, total: items.length + 20 };
+}
 
 describe('AccountsTable', () => {
 	const corrente = buildAccount({
@@ -35,11 +41,11 @@ describe('AccountsTable', () => {
 
 	let fixture: ComponentFixture<AccountsTable>;
 	let element: HTMLElement;
-	let accounts: WritableSignal<ResourceSnapshot<Account[] | undefined>>;
+	let accounts: WritableSignal<ResourceSnapshot<PagedList<Account> | undefined>>;
 
 	beforeEach(async () => {
 		TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }, provideRouter([])] });
-		accounts = signal({ status: 'resolved', value: [corrente, carteira, poupanca] });
+		accounts = signal({ status: 'resolved', value: page([corrente, carteira, poupanca]) });
 
 		fixture = TestBed.createComponent(AccountsTable);
 		element = fixture.nativeElement;
@@ -107,7 +113,7 @@ describe('AccountsTable', () => {
 	});
 
 	it('should show a name with markup as plain text in the chip', async () => {
-		accounts.set({ status: 'resolved', value: [buildAccount({ id: 'markup', name: '<b>teste</b>' })] });
+		accounts.set({ status: 'resolved', value: page([buildAccount({ id: 'markup', name: '<b>teste</b>' })]) });
 		await fixture.whenStable();
 
 		const chip = element.querySelector('tr[mat-row] mat-chip')!;
@@ -131,7 +137,7 @@ describe('AccountsTable', () => {
 	});
 
 	it('should say when there are no accounts', async () => {
-		accounts.set({ status: 'resolved', value: [] });
+		accounts.set({ status: 'resolved', value: page([]) });
 		await fixture.whenStable();
 
 		expect(noDataRow()).toBe('Nenhuma conta encontrada.');

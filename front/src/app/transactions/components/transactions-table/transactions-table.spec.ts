@@ -9,6 +9,7 @@ import { buildCategory } from '../../../categories/testing/category-fixture';
 import { Category } from '../../../categories/types/category';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
 import { buildTransaction } from '../../testing/transaction-fixture';
+import { PagedList } from '../../../shared/paging/paged-list';
 import { Transaction } from '../../types/transaction';
 import { TransactionsTable } from './transactions-table';
 
@@ -21,6 +22,11 @@ const PAGAMENTO_ID = '7b1d2e3f-0000-4000-8000-0000000000b2';
 const PADARIA_ID = '7b1d2e3f-0000-4000-8000-0000000000b3';
 const CORRENTE_ID = '7c1d2e3f-0000-4000-8000-0000000000c1';
 const POUPANCA_ID = '7c1d2e3f-0000-4000-8000-0000000000c2';
+
+/** A page holding the transactions, out of a larger list. */
+function page(items: Transaction[]): PagedList<Transaction> {
+	return { items, total: items.length + 20 };
+}
 
 describe('TransactionsTable', () => {
 	const mercado = buildCategory({ id: MERCADO_ID, name: 'Mercado', color: '#43A047' });
@@ -49,13 +55,13 @@ describe('TransactionsTable', () => {
 
 	let fixture: ComponentFixture<TransactionsTable>;
 	let element: HTMLElement;
-	let transactions: WritableSignal<ResourceSnapshot<Transaction[] | undefined>>;
+	let transactions: WritableSignal<ResourceSnapshot<PagedList<Transaction> | undefined>>;
 	let categories: WritableSignal<ResourceSnapshot<Category[] | undefined>>;
 	let accounts: WritableSignal<ResourceSnapshot<Account[] | undefined>>;
 
 	beforeEach(async () => {
 		TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }] });
-		transactions = signal({ status: 'resolved', value: [feira, pagamento] });
+		transactions = signal({ status: 'resolved', value: page([feira, pagamento]) });
 		categories = signal({ status: 'resolved', value: [mercado, salario] });
 		accounts = signal({ status: 'resolved', value: [corrente, poupanca] });
 
@@ -138,7 +144,7 @@ describe('TransactionsTable', () => {
 			value: -13.58,
 			date: '2026-09-24T00:00:00Z',
 		});
-		transactions.set({ status: 'resolved', value: [padaria, feira, pagamento] });
+		transactions.set({ status: 'resolved', value: page([padaria, feira, pagamento]) });
 		await fixture.whenStable();
 
 		const rows = Array.from(element.querySelectorAll('tr[mat-row]'));
@@ -146,7 +152,7 @@ describe('TransactionsTable', () => {
 	});
 
 	it('should say when there are no transactions', async () => {
-		transactions.set({ status: 'resolved', value: [] });
+		transactions.set({ status: 'resolved', value: page([]) });
 		await fixture.whenStable();
 
 		expect(noDataRow()).toBe('Nenhuma transação encontrada.');
@@ -180,7 +186,7 @@ describe('TransactionsTable', () => {
 		}
 
 		it('should keep the rows in sight, without a spinner', async () => {
-			transactions.set({ status: 'reloading', value: [feira, pagamento] });
+			transactions.set({ status: 'reloading', value: page([feira, pagamento]) });
 			await fixture.whenStable();
 
 			expect(column('description')).toEqual(['Feira', 'Salário']);
@@ -188,9 +194,9 @@ describe('TransactionsTable', () => {
 		});
 
 		it('an empty list, should show a spinner instead of the empty message', async () => {
-			transactions.set({ status: 'resolved', value: [] });
+			transactions.set({ status: 'resolved', value: page([]) });
 			await fixture.whenStable();
-			transactions.set({ status: 'reloading', value: [] });
+			transactions.set({ status: 'reloading', value: page([]) });
 			await fixture.whenStable();
 
 			expect(spinner()).not.toBeNull();
@@ -210,7 +216,7 @@ describe('TransactionsTable', () => {
 
 	it('should show the description and the category name as plain text', async () => {
 		const markup = buildCategory({ id: MERCADO_ID, name: '<b>teste</b>' });
-		transactions.set({ status: 'resolved', value: [{ ...feira, description: '<b>teste</b>' }] });
+		transactions.set({ status: 'resolved', value: page([{ ...feira, description: '<b>teste</b>' }]) });
 		categories.set({ status: 'resolved', value: [markup] });
 		await fixture.whenStable();
 

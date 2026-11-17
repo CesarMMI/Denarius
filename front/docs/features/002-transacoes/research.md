@@ -413,3 +413,7 @@ As asserções de comportamento continuam iguais; só os dados passam a ser os q
 | A1  | `transactions.service.spec.ts`, `transactions-page.spec.ts`, `transactions-table.spec.ts`, `transactions-filters.spec.ts`, `transaction-form.spec.ts` | Ids de categoria e de transação em formato UUID, no lugar de `'mercado'`, `'salario'`, `'removida'`, `'transporte'` e `'t1'`…`'t10'`. O `buildCategory` de `categories/testing/` não muda; os specs passam UUIDs como overrides |
 | A2  | `transactions-page.spec.ts` (`:232-245`)                                                                                                              | O teste do `categoryId` no endereço usa o UUID da categoria, de modo que a resposta `200` seja a que a API real daria                                                                                                           |
 | A3  | `transactions-page.spec.ts` (`:357-361`)                                                                                                              | O teste da mensagem padrão do salvamento usa um erro de rede (status 0) no lugar do `500` sem corpo                                                                                                                             |
+
+## Alteração de 2026-11-16
+
+A lista sem paginação, aceita aqui até uma medição, foi superada: o back passou a paginar as listas, e a página adota a paginação do front ([005](../005-paginacao/spec.md)). Ver a seção "Alteração de 2026-11-16: paginação" na spec e no plan.

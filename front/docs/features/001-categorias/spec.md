@@ -86,3 +86,10 @@ O back; um indicador de filtro em uso com os filtros ocultos; um nome para cada 
 ## Dúvidas
 
 - [NEEDS CLARIFICATION: FR-010 — o que "Cancelar", Esc ou um clique fora fazem enquanto a API responde a um "Salvar", o que acontece com uma resposta que chega depois de o diálogo fechar e o que indica a espera.]
+
+## Alteração de 2026-11-16: paginação
+
+A API passou a devolver a lista de categorias em páginas ([back 001](../../../../back/docs/features/001-categorias/spec.md), contrato 2.0.0). A página de categorias adota a paginação do front ([005](../005-paginacao/spec.md)). Esta alteração substitui "a lista não é paginada", nos Casos-limite, e a frase "a falta de paginação só é revista se uma medição mostrar lentidão", abaixo do SC-009.
+
+- **FR-024**: A lista da página de categorias DEVE ser paginada conforme a [005](../005-paginacao/spec.md). O mês, os filtros e a ordenação continuam como estão, e mudá-los volta à página 1.
+- **SC-010**: Abrir a página de categorias traz da API no máximo uma página da lista, qualquer que seja a quantidade de categorias.

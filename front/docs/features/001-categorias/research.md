@@ -294,3 +294,7 @@ da revisão independente; D11 a D16 em 2026-10-06, depois da revisão dos checkl
   - Decisão: o `front/docs/bugs/<slug>/test.md` de cada bug com o resultado `verified`, o teste de reprodução e a suíte
     completa passando, e o `/speckit-converge` reavaliando contra o código os FR/SC afetados (FR-023 e SC-006; FR-020;
     FR-012 e FR-013). Registrado em "Dependências e riscos" do plan.
+
+## Alteração de 2026-11-16
+
+A lista sem paginação, aceita aqui até uma medição, foi superada: o back passou a paginar as listas, e a página adota a paginação do front ([005](../005-paginacao/spec.md)). Ver a seção "Alteração de 2026-11-16: paginação" na spec e no plan.

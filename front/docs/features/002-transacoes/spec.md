@@ -108,3 +108,11 @@ Identidade visual em [`front/docs/design.md`](../../design.md). A lista, o diál
 ## Fora de escopo
 
 O back; um indicador de filtro em uso com os filtros ocultos (FR-023); melhorias de acessibilidade (teclado, anúncio dos estados da lista, prazo do "Desfazer", contraste do vermelho das saídas), numa feature própria junto com a 002; paginação; totais e comparações; quem pode ver ou mudar as transações (aplicação de um único usuário).
+
+## Alteração de 2026-11-16: paginação
+
+A API passou a devolver as listas de transações e de categorias em páginas ([back 002](../../../../back/docs/features/002-transacoes/spec.md), contrato 3.0.0; [back 001](../../../../back/docs/features/001-categorias/spec.md), contrato 2.0.0). A página de transações adota a paginação do front ([005](../005-paginacao/spec.md)). Esta alteração substitui "todas de uma vez, sem paginação" no FR-003, "paginação" em "Fora de escopo" e a última frase do SC-007.
+
+- **FR-033**: A lista de transações DEVE ser paginada conforme a [005](../005-paginacao/spec.md). Os filtros do endereço (`categoryId`, `accountId`, `month`) continuam valendo e convivem com `page` e `pageSize`.
+- **FR-034**: As categorias da página de transações (o filtro "Categoria", o campo "Categoria" do formulário e a etiqueta de cada linha) DEVEM ser a lista completa da [005](../005-paginacao/spec.md) (FR-011), em ordem de nome. Uma falha dela DEVE ser tratada como a das categorias hoje (FR-009 e FR-019).
+- **SC-009**: Abrir a página faz uma consulta de transações e ⌈C/100⌉ consultas de categorias (uma só com até 100 categorias). Mudar de página, de tamanho, de filtro ou de ordenação faz uma única consulta de transações, sem buscar as categorias de novo.

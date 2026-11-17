@@ -117,3 +117,20 @@ Na aba Rede, abrir as contas faz uma consulta, e cada mudança faz uma (SC-006).
   - `prettier --check` só acusa `categories/components/categories-table/categories-table.scss`, que já estava assim e não foi alterado.
   - Depois da mudança do mês para o card de filtros: 464 testes, lint e build passando.
   - Verificação à mão: o usuário conferiu as telas com o compose da raiz, que aplicou a `AddAccounts` ao banco local, e as transações dele foram para a "Conta principal". Com autorização dele, a API foi exercitada com duas contas e três transações temporárias, apagadas no fim: saldos por mês, os três filtros, a ordenação, o filtro `accountId` das transações, a troca de conta de uma transação, a recusa de excluir conta com transações e a edição. Tudo conferiu.
+
+## Alteração de 2026-11-16: paginação
+
+Entrega o FR-016, o FR-017 e o SC-008 da spec com as peças genéricas da [005](../005-paginacao/plan.md). Depende do contrato `accounts-api.yaml` 2.0.0 do back (`5bdaafa`). A exceção à F1 de 2026-11-11 continua a mesma.
+
+### Mudanças
+
+- **`AccountsService`**: `list(filters, sort, page)` acrescenta `page` e `pageSize`, e o novo `listAll()` usa a `fetchAllPages`, em ordem de nome (`orderBy=name&asc=true`).
+- **`accounts-page`** e **`accounts-table`**: o mesmo que nas categorias (plano da 001): `PagedList<Account>`, `urlPaging`, `watch`, `app-list-paginator` e o cartão em que só as linhas rolam.
+- **`transactions-page`**: as contas passam a vir de um `rxResource` sobre `AccountsService.listAll()`. `accountsPending` e as regras de "Nova transação" continuam iguais.
+
+### Tarefas
+
+- [X] T013 Testes: `accounts.service.spec.ts` (`page`, `pageSize` e `listAll` em ordem de nome). Implementar: o service.
+- [X] T014 [P] Testes: `accounts-table.spec.ts` (linhas a partir de `items`). Implementar: a tabela.
+- [X] T015 Testes: `accounts-page.spec.ts`, com o paginador como no T003 da 001 e o mês voltando à página 1, com uma só consulta estando na página 3. Implementar: a página. Depende de T001 a T004 da 005.
+- [X] T016 Testes: `transactions-page.spec.ts`. Cobrir: as contas por `listAll`, buscadas uma vez; a falha de uma página das contas; "Nova transação" desabilitado até as contas chegarem. Implementar: a página de transações, junto com o T003 da 002. Depende do T013.

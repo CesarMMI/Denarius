@@ -42,3 +42,31 @@ Um `*.spec.ts` ao lado de cada arquivo (service, página, tabela, filtros e form
 ## Verificação
 
 `npx ng test --watch=false`, `npm run lint` e `npm run build` sem erro nem estouro de budget. À mão, com a API no ar e duas categorias, numa janela de 1366×768: lista com etiquetas e valores; só a lista rolando com os filtros à vista; criar, editar, excluir e desfazer; filtros, ordenação e endereços (`?month=2026-09`, `?categoryId=<id>`, `?month=setembro`); com a API parada, "Recarregar" mostra o erro. Na aba Rede, abrir a página faz uma consulta de transações e uma de categorias, cada mudança de filtro ou de ordenação, uma de transações, e repetir a mesma escolha, nenhuma (SC-007).
+
+## Alteração de 2026-11-16: paginação
+
+Entrega o FR-033, o FR-034 e o SC-009 da spec com as peças genéricas da [005](../005-paginacao/plan.md). Depende do contrato `transactions-api.yaml` 3.0.0 e do `categories-api.yaml` 2.0.0 do back (`5bdaafa`). A exceção à F1 que permite a `transactions/` importar o `CategoriesService` continua a mesma. Isto supera, na Conferência acima, "A lista sem paginação fica aceita até uma medição mostrar lentidão" e as mesmas premissas no [research](./research.md).
+
+### Mudanças
+
+- **`TransactionsService`**: `list(filters, sort, page)` acrescenta `page` e `pageSize`.
+- **`transactions-page`**:
+  - um `httpResource<PagedList<Transaction>>`, com `urlPaging(() => [filters(), sort()])`, `watch` e o `app-list-paginator`;
+  - as categorias passam a vir de um `rxResource` sobre `CategoriesService.listAll()`, buscadas só ao abrir e em "Recarregar";
+  - `categoryId`, `accountId` e `month` continuam lidos do endereço, ao lado de `page` e `pageSize`;
+  - no `.scss`, só as linhas rolam.
+- **`transactions-table`**: recebe `Resource<PagedList<Transaction> | undefined>` para as transações. As categorias e as contas continuam `Resource<…[] | undefined>`.
+- **`contracts/transactions-ui.md`**: as requisições, as respostas, o paginador e o endereço.
+
+### Tarefas
+
+- [X] T001 Testes: `transactions.service.spec.ts` (`page` e `pageSize`). Implementar: o service.
+- [X] T002 [P] Testes: `transactions-table.spec.ts` (linhas a partir de `items`). Implementar: a tabela.
+- [X] T003 Testes: `transactions-page.spec.ts`. Cobrir:
+  - o paginador, como no T003 da 001, incluindo uma só consulta ao mudar um filtro estando na página 3;
+  - `?categoryId=…&page=2` juntos;
+  - as categorias por `listAll`, sem nova busca a cada troca de página ou de filtro;
+  - a falha de uma página das categorias virando "Não foi possível carregar as transações." e bloqueando "Nova transação".
+
+  Implementar: a página. Depende de T001 a T004 da 005, do T001 da 001 e do T013 da 004.
+- [X] T004 Atualizar `contracts/transactions-ui.md`.

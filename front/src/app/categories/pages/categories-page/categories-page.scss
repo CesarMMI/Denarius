@@ -13,11 +13,18 @@ mat-card {
 
 	&.table {
 		flex: 1;
-		overflow: auto;
+		min-height: 0;
 	}
 }
 
-// Stays at the top of the scrolling card, over the rows, without pushing the table down.
+// Only the rows scroll; the paginator stays under them.
+.rows {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+
+// Stays at the top of the scrolling rows, without pushing the table down.
 mat-progress-bar {
 	position: sticky;
 	top: 0;

@@ -10,6 +10,9 @@ import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { finalize, Observable } from 'rxjs';
 import { PageHeader } from '../../../shared/page-header/page-header';
+import { ListPaginator } from '../../../shared/paging/list-paginator/list-paginator';
+import { PagedList } from '../../../shared/paging/paged-list';
+import { urlPaging } from '../../../shared/paging/url-paging';
 import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
 import { SortMenu, SortOption } from '../../../shared/sort-menu/sort-menu';
@@ -34,6 +37,7 @@ import { CategoryFilters } from '../../types/category-filters';
 		SortMenu,
 		CategoriesFilters,
 		CategoriesTable,
+		ListPaginator,
 	],
 })
 export class CategoriesPage {
@@ -58,8 +62,10 @@ export class CategoriesPage {
 		{ active: 'balance', direction: 'asc', label: 'Menor saldo primeiro' },
 	];
 
-	protected readonly categories = httpResource<Category[]>(() =>
-		this.categoriesService.list(this.filters(), this.sort()),
+	/** The page in use, in the address; a change of the filters or of the sort goes back to the first one. */
+	protected readonly paging = urlPaging(() => [this.filters(), this.sort()]);
+	protected readonly categories = httpResource<PagedList<Category>>(() =>
+		this.categoriesService.list(this.filters(), this.sort(), this.paging.request()),
 	);
 	/** Reloads after a change the API accepted, even while the list is already loading. */
 	private readonly reloadCategories = reloadWhenIdle(this.categories);
@@ -68,6 +74,10 @@ export class CategoriesPage {
 	protected readonly deleting = signal<ReadonlySet<string>>(new Set());
 	/** How many undone deletions are being restored; they may overlap. */
 	protected readonly restoring = signal(0);
+
+	constructor() {
+		this.paging.watch(this.categories);
+	}
 
 	protected openForm(category?: Category) {
 		this.dialog

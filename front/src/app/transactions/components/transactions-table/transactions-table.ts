@@ -9,6 +9,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Account } from '../../../accounts/types/account';
 import { Category } from '../../../categories/types/category';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
+import { PagedList } from '../../../shared/paging/paged-list';
 import { Transaction } from '../../types/transaction';
 
 @Component({
@@ -28,8 +29,9 @@ import { Transaction } from '../../types/transaction';
 	],
 })
 export class TransactionsTable {
-	readonly transactions = input.required<Resource<Transaction[] | undefined>>();
-	/** Give the rows their names and colors. */
+	/** A page of the list. */
+	readonly transactions = input.required<Resource<PagedList<Transaction> | undefined>>();
+	/** Every category and every account: they give the rows their names and colors. */
 	readonly categories = input.required<Resource<Category[] | undefined>>();
 	readonly accounts = input.required<Resource<Account[] | undefined>>();
 	/** The ids of the transactions being deleted: their actions are disabled, and "Excluir" shows a spinner. */
@@ -43,7 +45,7 @@ export class TransactionsTable {
 	protected readonly rows = computed(() => {
 		const transactions = this.transactions();
 		return transactions.hasValue() && this.categories().hasValue() && this.accounts().hasValue()
-			? transactions.value()
+			? transactions.value().items
 			: [];
 	});
 	/** The transactions followed by another of the same date, compared by the day shown in the date column. */

@@ -9,12 +9,13 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { CategoriesFilters } from '../../components/categories-filters/categories-filters';
 import { CategoryForm } from '../../components/category-form/category-form';
 import { buildCategory } from '../../testing/category-fixture';
+import { PagedList } from '../../../shared/paging/paged-list';
 import { Category } from '../../types/category';
 import { CategoriesPage } from './categories-page';
 
@@ -68,8 +69,13 @@ describe('CategoriesPage', () => {
 		return httpTesting.expectOne((req) => req.method === 'GET' && req.url === baseUrl);
 	}
 
+	/** A page of the list; the total counts every page. */
+	function page(categories: Category[], total = categories.length): PagedList<Category> {
+		return { items: categories, total };
+	}
+
 	async function flushList(categories: Category[]) {
-		expectList().flush(categories);
+		expectList().flush(page(categories));
 		await fixture.whenStable();
 	}
 
@@ -134,7 +140,7 @@ describe('CategoriesPage', () => {
 
 	describe('loading', () => {
 		it('should request the categories sorted by name when opened', () => {
-			expect(expectList().request.params.toString()).toBe('orderBy=name&asc=true');
+			expect(expectList().request.params.toString()).toBe('orderBy=name&asc=true&page=1&pageSize=10');
 		});
 
 		it('should show a spinner while loading', () => {
@@ -142,7 +148,7 @@ describe('CategoriesPage', () => {
 			fixture.detectChanges();
 
 			expect(spinner()).not.toBeNull();
-			req.flush([]);
+			req.flush(page([]));
 		});
 
 		it('should list the categories in the API order', async () => {
@@ -174,7 +180,7 @@ describe('CategoriesPage', () => {
 			expect(column('name')).toEqual(['Mercado', 'Educação']);
 			expect(spinner()).toBeNull();
 
-			req.flush([mercado, educacao, salario]);
+			req.flush(page([mercado, educacao, salario]));
 			await fixture.whenStable();
 			expect(column('name')).toEqual(['Mercado', 'Educação', 'Salário']);
 		});
@@ -193,7 +199,7 @@ describe('CategoriesPage', () => {
 			expect(column('name')).toEqual(['Mercado', 'Educação']);
 			expect(spinner()).toBeNull();
 
-			req.flush([mercado, educacao, buildCategory({ id: 'pets', name: 'Pets' })]);
+			req.flush(page([mercado, educacao, buildCategory({ id: 'pets', name: 'Pets' })]));
 			await fixture.whenStable();
 			expect(column('name')).toEqual(['Mercado', 'Educação', 'Pets']);
 		});
@@ -228,7 +234,7 @@ describe('CategoriesPage', () => {
 			filters()!.filters.set({ name: 'mer', withTransaction: true, month: new Date(2026, 8, 1) });
 
 			expect(expectList().request.params.toString()).toBe(
-				'name=mer&withTransaction=true&dateRef=2026-09-01&orderBy=name&asc=true',
+				'name=mer&withTransaction=true&dateRef=2026-09-01&orderBy=name&asc=true&page=1&pageSize=10',
 			);
 		});
 
@@ -283,7 +289,7 @@ describe('CategoriesPage', () => {
 				await pause();
 				const req = expectList();
 				expect(req.request.params.get('name')).toBe(text);
-				req.flush([mercado]);
+				req.flush(page([mercado]));
 				await fixture.whenStable();
 			}
 
@@ -304,7 +310,9 @@ describe('CategoriesPage', () => {
 				await pause();
 				// Answers what the typing may have sent; the test above covers it.
 				TestBed.tick();
-				httpTesting.match((req) => req.method === 'GET' && req.url === baseUrl).forEach((req) => req.flush([mercado]));
+				httpTesting
+					.match((req) => req.method === 'GET' && req.url === baseUrl)
+					.forEach((req) => req.flush(page([mercado])));
 
 				nameInput().dispatchEvent(new Event('blur'));
 
@@ -315,7 +323,7 @@ describe('CategoriesPage', () => {
 				pickMonth(new Date(2026, 8, 1));
 				const req = expectList();
 				expect(req.request.params.get('dateRef')).toBe('2026-09-01');
-				req.flush([mercado]);
+				req.flush(page([mercado]));
 				await fixture.whenStable();
 
 				pickMonth(new Date(2026, 8, 1));
@@ -340,7 +348,7 @@ describe('CategoriesPage', () => {
 
 		await sortBy('Menor saldo primeiro');
 
-		expect(expectList().request.params.toString()).toBe('orderBy=balance&asc=true');
+		expect(expectList().request.params.toString()).toBe('orderBy=balance&asc=true&page=1&pageSize=10');
 	});
 
 	it('should not reload when the sort in use is chosen again', async () => {
@@ -564,7 +572,7 @@ describe('CategoriesPage', () => {
 
 			expect(deleteRequests(educacao.id)).toHaveLength(0);
 			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Categoria excluída.', 'Desfazer', { duration: 5000 });
-			reload.flush([mercado, pets]);
+			reload.flush(page([mercado, pets]));
 			await fixture.whenStable();
 			expect(column('name')).toEqual(['Mercado', 'Pets']);
 		});
@@ -635,7 +643,7 @@ describe('CategoriesPage', () => {
 			expect(dialog.open).not.toHaveBeenCalled();
 			expect(isDisabled(rowButton(2, 'Editar'))).toBe(false);
 
-			reload.flush([mercado, pets]);
+			reload.flush(page([mercado, pets]));
 			await fixture.whenStable();
 		});
 
@@ -669,7 +677,7 @@ describe('CategoriesPage', () => {
 				fixture.detectChanges();
 				expect(progressBar()).toBeNull();
 
-				reload.flush([mercado, { ...educacao, id: 'educacao-2' }, pets]);
+				reload.flush(page([mercado, { ...educacao, id: 'educacao-2' }, pets]));
 				await fixture.whenStable();
 				expect(column('name')).toEqual(['Mercado', 'Educação', 'Pets']);
 			});
@@ -695,7 +703,7 @@ describe('CategoriesPage', () => {
 				deleteRequests(pets.id)[0].flush(null, noContent);
 
 				// Answered before the API saw Pets go.
-				firstReload.flush([mercado, pets]);
+				firstReload.flush(page([mercado, pets]));
 				await settle();
 				const secondReload = expectList();
 				fixture.detectChanges();
@@ -705,7 +713,7 @@ describe('CategoriesPage', () => {
 				rowButton(1, 'Excluir').click();
 				expect(deleteRequests(pets.id)).toHaveLength(0);
 
-				secondReload.flush([mercado]);
+				secondReload.flush(page([mercado]));
 				await fixture.whenStable();
 				expect(column('name')).toEqual(['Mercado']);
 				expectNoListRequest();
@@ -721,16 +729,158 @@ describe('CategoriesPage', () => {
 				const filtered = expectList();
 
 				request.flush(null, noContent);
-				filtered.flush([educacao, pets]);
+				filtered.flush(page([educacao, pets]));
 				await settle();
 				const reload = expectList();
 				expect(reload.request.params.get('name')).toBe('e');
 
-				reload.flush([pets]);
+				reload.flush(page([pets]));
 				await fixture.whenStable();
 				expect(column('name')).toEqual(['Pets']);
 				expectNoListRequest();
 			});
+		});
+	});
+
+	describe('paging', () => {
+		function paginator() {
+			return element.querySelector('app-list-paginator');
+		}
+
+		function rangeLabel() {
+			return paginator()?.querySelector('.mat-mdc-paginator-range-label')?.textContent?.trim();
+		}
+
+		function pageButton(label: string) {
+			return paginator()!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+		}
+
+		function asked(req: TestRequest) {
+			return { page: req.request.params.get('page'), pageSize: req.request.params.get('pageSize') };
+		}
+
+		/** Opens the page again at an address, as a saved link does. */
+		async function openAt(address: string) {
+			fixture.destroy();
+			await TestBed.inject(Router).navigateByUrl(address);
+			fixture = TestBed.createComponent(CategoriesPage);
+			element = fixture.nativeElement;
+		}
+
+		/** Lets the effect write the address. */
+		async function address() {
+			TestBed.tick();
+			await new Promise((resolve) => setTimeout(resolve));
+			return TestBed.inject(Router).url;
+		}
+
+		it('should ask for the first page of 10, and leave the address alone', async () => {
+			const req = expectList();
+			expect(asked(req)).toEqual({ page: '1', pageSize: '10' });
+			req.flush(page([mercado], 1));
+			await fixture.whenStable();
+			expect(await address()).toBe('/');
+		});
+
+		it('should say the range out of the total of the list', async () => {
+			expectList().flush(page([mercado, educacao], 60));
+			await fixture.whenStable();
+
+			expect(rangeLabel()).toBe('1 – 10 de 60');
+		});
+
+		it('should ask for the next page once, and put it in the address', async () => {
+			expectList().flush(page([mercado, educacao], 60));
+			await fixture.whenStable();
+
+			pageButton('Próxima página').click();
+
+			const req = expectList();
+			expect(asked(req)).toEqual({ page: '2', pageSize: '10' });
+			expect(await address()).toBe('/?page=2');
+			req.flush(page([salario], 60));
+			await fixture.whenStable();
+			expect(column('name')).toEqual(['Salário']);
+			expect(rangeLabel()).toBe('11 – 20 de 60');
+		});
+
+		it('should open at the page and size of the address', async () => {
+			await openAt('/?page=3&pageSize=25');
+
+			expect(asked(expectList())).toEqual({ page: '3', pageSize: '25' });
+		});
+
+		it('should go back to the first page, keeping the size, in a single request when the sort changes', async () => {
+			await openAt('/?page=3&pageSize=25');
+			expectList().flush(page([mercado], 60));
+			await fixture.whenStable();
+
+			await sortBy('Maior saldo primeiro');
+
+			const req = expectList();
+			expect(req.request.params.toString()).toBe('orderBy=balance&asc=false&page=1&pageSize=25');
+			req.flush(page([mercado], 60));
+			await fixture.whenStable();
+			expect(await address()).toBe('/?pageSize=25');
+		});
+
+		it('should go back to the first page in a single request when a filter changes', async () => {
+			await openAt('/?page=3');
+			expectList().flush(page([mercado], 60));
+			headerButton('Exibir filtros')!.click();
+			await fixture.whenStable();
+
+			filters()!.filters.set({ name: 'mer', withTransaction: '', month: null });
+
+			expect(expectList().request.params.toString()).toBe('name=mer&orderBy=name&asc=true&page=1&pageSize=10');
+		});
+
+		it('should reload the page in use', async () => {
+			await openAt('/?page=2');
+			expectList().flush(page([mercado], 60));
+			await fixture.whenStable();
+
+			headerButton('Recarregar')!.click();
+
+			const req = expectList();
+			expect(asked(req)).toEqual({ page: '2', pageSize: '10' });
+			req.flush(page([mercado], 60));
+		});
+
+		it('should go to the last page left after deleting the only category of the last page', async () => {
+			await openAt('/?page=3');
+			expectList().flush(page([educacao], 21));
+			await fixture.whenStable();
+
+			rowButton(0, 'Excluir').click();
+			httpTesting.expectOne(`${baseUrl}/${educacao.id}`).flush(null, { status: 204, statusText: 'No Content' });
+			const reload = expectList();
+			expect(asked(reload)).toEqual({ page: '3', pageSize: '10' });
+			reload.flush(page([], 20));
+			await new Promise((resolve) => setTimeout(resolve));
+
+			const last = expectList();
+			expect(asked(last)).toEqual({ page: '2', pageSize: '10' });
+			last.flush(page([mercado], 20));
+			await fixture.whenStable();
+			expect(await address()).toBe('/?page=2');
+		});
+
+		it('should hide the paginator when there is no category', async () => {
+			await flushList([]);
+
+			expect(paginator()).toBeNull();
+		});
+
+		it('should hide the paginator when the list fails', async () => {
+			expectList().flush(page([mercado], 60));
+			await fixture.whenStable();
+
+			headerButton('Recarregar')!.click();
+			expectList().flush(null, { status: 500, statusText: 'Server Error' });
+			await fixture.whenStable();
+
+			expect(paginator()).toBeNull();
 		});
 	});
 });

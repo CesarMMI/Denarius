@@ -8,6 +8,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
+import { PagedList } from '../../../shared/paging/paged-list';
 import { Category } from '../../types/category';
 
 @Component({
@@ -27,7 +28,8 @@ import { Category } from '../../types/category';
 	],
 })
 export class CategoriesTable {
-	readonly categories = input.required<Resource<Category[] | undefined>>();
+	/** A page of the list. */
+	readonly categories = input.required<Resource<PagedList<Category> | undefined>>();
 	/** The ids of the categories being deleted: their actions are disabled, and "Excluir" shows a spinner. */
 	readonly deleting = input<ReadonlySet<string>>(new Set());
 	readonly edit = output<Category>();
@@ -38,6 +40,6 @@ export class CategoriesTable {
 	/** `value()` throws while the resource is in error, `hasValue()` does not. */
 	protected readonly rows = computed(() => {
 		const categories = this.categories();
-		return categories.hasValue() ? categories.value() : [];
+		return categories.hasValue() ? categories.value().items : [];
 	});
 }

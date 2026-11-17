@@ -9,7 +9,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { DateUtils } from '../../../shared/date-utils/date-utils';
@@ -17,6 +17,7 @@ import { MonthField } from '../../../shared/month-field/month-field';
 import { AccountForm } from '../../components/account-form/account-form';
 import { AccountsFilters } from '../../components/accounts-filters/accounts-filters';
 import { buildAccount } from '../../testing/account-fixture';
+import { PagedList } from '../../../shared/paging/paged-list';
 import { Account } from '../../types/account';
 import { AccountsPage } from './accounts-page';
 
@@ -64,8 +65,13 @@ describe('AccountsPage', () => {
 		return httpTesting.expectOne((req) => req.method === 'GET' && req.url === baseUrl);
 	}
 
+	/** A page of the list; the total counts every page. */
+	function page(accounts: Account[], total = accounts.length): PagedList<Account> {
+		return { items: accounts, total };
+	}
+
 	async function flushList(accounts: Account[]) {
-		expectList().flush(accounts);
+		expectList().flush(page(accounts));
 		await fixture.whenStable();
 	}
 
@@ -137,7 +143,9 @@ describe('AccountsPage', () => {
 
 	describe('loading', () => {
 		it('should request the accounts of the current month, sorted by name, when opened', () => {
-			expect(expectList().request.params.toString()).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true`);
+			expect(expectList().request.params.toString()).toBe(
+				`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=10`,
+			);
 		});
 
 		it('should be titled "Contas"', async () => {
@@ -184,7 +192,7 @@ describe('AccountsPage', () => {
 
 			const req = expectList();
 			expect(req.request.params.get('dateRef')).toBe('2026-09-01');
-			req.flush([corrente, carteira]);
+			req.flush(page([corrente, carteira]));
 			await fixture.whenStable();
 
 			expect(element.querySelector('tr[mat-row] .mat-column-monthBalance a')!.getAttribute('href')).toBe(
@@ -227,7 +235,7 @@ describe('AccountsPage', () => {
 			}));
 
 			expect(expectList().request.params.toString()).toBe(
-				`name=corr&withTransaction=true&balanceSign=negative&dateRef=${currentMonth}&orderBy=name&asc=true`,
+				`name=corr&withTransaction=true&balanceSign=negative&dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=10`,
 			);
 		});
 	});
@@ -406,6 +414,87 @@ describe('AccountsPage', () => {
 
 			requests[0].flush(null, { status: 204, statusText: 'No Content' });
 			await flushList([corrente]);
+		});
+	});
+
+	describe('paging', () => {
+		function paginator() {
+			return element.querySelector('app-list-paginator');
+		}
+
+		function rangeLabel() {
+			return paginator()?.querySelector('.mat-mdc-paginator-range-label')?.textContent?.trim();
+		}
+
+		function asked(req: TestRequest) {
+			return { page: req.request.params.get('page'), pageSize: req.request.params.get('pageSize') };
+		}
+
+		async function openAt(address: string) {
+			fixture.destroy();
+			await TestBed.inject(Router).navigateByUrl(address);
+			fixture = TestBed.createComponent(AccountsPage);
+			element = fixture.nativeElement;
+		}
+
+		async function address() {
+			TestBed.tick();
+			await new Promise((resolve) => setTimeout(resolve));
+			return TestBed.inject(Router).url;
+		}
+
+		it('should ask for the first page of 10', () => {
+			const req = expectList();
+			expect(asked(req)).toEqual({ page: '1', pageSize: '10' });
+			req.flush(page([corrente]));
+		});
+
+		it('should ask for the next page once, and put it in the address', async () => {
+			expectList().flush(page([corrente, carteira], 60));
+			await fixture.whenStable();
+			expect(rangeLabel()).toBe('1 – 10 de 60');
+
+			paginator()!.querySelector<HTMLButtonElement>('button[aria-label="Próxima página"]')!.click();
+
+			const req = expectList();
+			expect(asked(req)).toEqual({ page: '2', pageSize: '10' });
+			expect(await address()).toBe('/?page=2');
+			req.flush(page([poupanca], 60));
+		});
+
+		it('should open at the page and size of the address', async () => {
+			await openAt('/?page=3&pageSize=25');
+
+			expect(asked(expectList())).toEqual({ page: '3', pageSize: '25' });
+		});
+
+		it('should go back to the first page in a single request when the month changes', async () => {
+			await openAt('/?page=3&pageSize=25');
+			expectList().flush(page([corrente], 60));
+			headerButton('Exibir filtros')!.click();
+			await fixture.whenStable();
+
+			filters()!.filters.update((value) => ({ ...value, month: new Date(2026, 8, 1) }));
+
+			const req = expectList();
+			expect(req.request.params.toString()).toBe('dateRef=2026-09-01&orderBy=name&asc=true&page=1&pageSize=25');
+			req.flush(page([corrente], 60));
+		});
+
+		it('should go back to the first page in a single request when the sort changes', async () => {
+			await openAt('/?page=3');
+			expectList().flush(page([corrente], 60));
+			await fixture.whenStable();
+
+			await sortBy('Maior saldo atual primeiro');
+
+			expect(asked(expectList())).toEqual({ page: '1', pageSize: '10' });
+		});
+
+		it('should hide the paginator when there is no account', async () => {
+			await flushList([]);
+
+			expect(paginator()).toBeNull();
 		});
 	});
 });

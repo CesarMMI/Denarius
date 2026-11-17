@@ -28,14 +28,19 @@
 }
 
 <mat-card class="table">
-	@if (restoring()) {
-		<mat-progress-bar mode="indeterminate" aria-label="Restaurando a conta" />
+	<div class="rows">
+		@if (restoring()) {
+			<mat-progress-bar mode="indeterminate" aria-label="Restaurando a conta" />
+		}
+		<app-accounts-table
+			[accounts]="accounts"
+			[month]="filters().month!"
+			[deleting]="deleting()"
+			(edit)="openForm($event)"
+			(delete)="delete($event)"
+		/>
+	</div>
+	@if (paging.total()) {
+		<app-list-paginator [request]="paging.request()" [total]="paging.total()" (page)="paging.change($event)" />
 	}
-	<app-accounts-table
-		[accounts]="accounts"
-		[month]="filters().month!"
-		[deleting]="deleting()"
-		(edit)="openForm($event)"
-		(delete)="delete($event)"
-	/>
 </mat-card>

@@ -1,5 +1,6 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -11,11 +12,12 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, Observable } from 'rxjs';
 import { AccountsService } from '../../../accounts/services/accounts.service';
-import { Account } from '../../../accounts/types/account';
 import { CategoriesService } from '../../../categories/services/categories.service';
-import { Category } from '../../../categories/types/category';
 import { DateUtils } from '../../../shared/date-utils/date-utils';
 import { PageHeader } from '../../../shared/page-header/page-header';
+import { ListPaginator } from '../../../shared/paging/list-paginator/list-paginator';
+import { PagedList } from '../../../shared/paging/paged-list';
+import { urlPaging } from '../../../shared/paging/url-paging';
 import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
 import { SortMenu, SortOption } from '../../../shared/sort-menu/sort-menu';
@@ -40,6 +42,7 @@ import { TransactionFilters } from '../../types/transaction-filters';
 		SortMenu,
 		TransactionsFilters,
 		TransactionsTable,
+		ListPaginator,
 	],
 })
 export class TransactionsPage {
@@ -78,8 +81,10 @@ export class TransactionsPage {
 		{ active: 'value', direction: 'asc', label: 'Menor valor primeiro' },
 	];
 
-	protected readonly transactions = httpResource<Transaction[]>(() =>
-		this.transactionsService.list(this.filters(), this.sort()),
+	/** The page in use, in the address; a change of the filters or of the sort goes back to the first one. */
+	protected readonly paging = urlPaging(() => [this.filters(), this.sort()]);
+	protected readonly transactions = httpResource<PagedList<Transaction>>(() =>
+		this.transactionsService.list(this.filters(), this.sort(), this.paging.request()),
 	);
 	/** Reloads after a change the API accepted, even while the list is already loading. */
 	private readonly reloadTransactions = reloadWhenIdle(this.transactions);
@@ -88,14 +93,18 @@ export class TransactionsPage {
 	protected readonly deleting = signal<ReadonlySet<string>>(new Set());
 	/** How many undone deletions are being restored; they may overlap. */
 	protected readonly restoring = signal(0);
-	/** Name and color the rows, and feed the filters and the form. */
-	protected readonly categories = httpResource<Category[]>(() => this.categoriesService.list());
+	/** Every category, through every page: they name and color the rows, and feed the filters and the form. */
+	protected readonly categories = rxResource({ stream: () => this.categoriesService.listAll() });
 	protected readonly categoryList = computed(() => (this.categories.hasValue() ? this.categories.value() : []));
-	/** Name and color the rows, and feed the filters and the form; a transaction can't be saved without one. */
-	protected readonly accounts = httpResource<Account[]>(() => this.accountsService.list());
+	/** Every account, through every page, for the same uses; a transaction can't be saved without one. */
+	protected readonly accounts = rxResource({ stream: () => this.accountsService.listAll() });
 	protected readonly accountList = computed(() => (this.accounts.hasValue() ? this.accounts.value() : []));
 	/** Until the accounts first load, an empty list can't tell "no account" from "not loaded yet". */
 	protected readonly accountsPending = computed(() => !this.accounts.hasValue() && !this.accounts.error());
+
+	constructor() {
+		this.paging.watch(this.transactions);
+	}
 
 	protected reload() {
 		this.transactions.reload();

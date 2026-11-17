@@ -91,3 +91,17 @@ só com ícone são "Recarregar", "Exibir filtros"/"Ocultar filtros", "Ordenar: 
 descrição", "Limpar tipo", "Limpar categoria" e "Limpar mês"; os do cabeçalho e das linhas também aparecem como dica, e
 os "Limpar …" ficam sem dica. Os nomes dos controles do calendário estão em português (`PtBrDatepickerIntl`, ver
 `front/docs/bugs/calendarios-em-ingles/`).
+
+## Alteração de 2026-11-16: paginação
+
+Vale sobre as tabelas acima, segundo os contratos `transactions-api.yaml` 3.0.0, `categories-api.yaml` 2.0.0 e `accounts-api.yaml` 2.0.0, e a [005](../../005-paginacao/spec.md).
+
+| Método do service                               | Requisição                                         | Resposta usada                 | Quem chama                                     |
+| ----------------------------------------------- | -------------------------------------------------- | ------------------------------ | ---------------------------------------------- |
+| `TransactionsService.list(filters, sort, page)` | a de antes, mais `&page=N&pageSize=…`              | `200` `PagedList<Transaction>` | `httpResource` da página                       |
+| `CategoriesService.listAll()`                   | as páginas de 100 da lista, por nome, até o total  | todas as `Category`            | `rxResource` da página (abrir e "Recarregar") |
+| `AccountsService.listAll()`                     | as páginas de 100 da lista, por nome, até o total  | todas as `Account`             | `rxResource` da página (abrir e "Recarregar") |
+
+- **Endereço**: `page` e `pageSize` convivem com `categoryId`, `accountId` e `month`. A página lê `ActivatedRoute.queryParamMap` (o snapshot e as mudanças).
+- **Página**: `app-list-paginator` abaixo de `app-transactions-table`, dentro do cartão, com só as linhas (`.rows`) rolando.
+- **`app-transactions-table`**: `transactions: Resource<PagedList<Transaction> | undefined>`. `categories` e `accounts` continuam listas completas.
