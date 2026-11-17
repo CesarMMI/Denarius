@@ -1,3 +1,4 @@
+using Denarius.Application.IO;
 using Denarius.Application.IO.Categories;
 using Denarius.Application.UseCases.Categories.List;
 using Denarius.Domain.Entities;
@@ -7,138 +8,44 @@ using NSubstitute;
 
 namespace Denarius.Application.Tests.UseCases.Categories.List;
 
+/// <summary>
+/// The use case only turns the input into a query and the repository result into the output. Since 2026-11-16 the usage,
+/// the filters and the order are computed in the database, and their tests are in CategoryRepositoryTests.
+/// </summary>
 public class ListCategoriesUseCaseTests
 {
     private readonly ICategoryRepository _categoryRepository = Substitute.For<ICategoryRepository>();
-    private readonly ITransactionRepository _transactionRepository = Substitute.For<ITransactionRepository>();
     private readonly IListCategoriesUseCase _useCase;
+    private CategoryListQuery? _query;
+    private Page? _page;
 
     public ListCategoriesUseCaseTests()
     {
-        _useCase = new ListCategoriesUseCase(_categoryRepository, _transactionRepository);
+        _categoryRepository.ListWithUsageAsync(Arg.Do<CategoryListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
+            .Returns(new PagedResult<CategoryUsage>([], 0));
+        _useCase = new ListCategoriesUseCase(_categoryRepository);
     }
 
     [Fact]
-    public async Task Execute_NoFilters_ReturnsAllCategoriesOrderedByNameAscending()
+    public async Task Execute_ReturnsTheCategoriesInTheRepositoryOrderWithTheirUsage()
     {
         var lazer = new Category("Lazer", new Color("#FF0000"));
         var mercado = new Category("Mercado", new Color("#00FF00"));
+        _categoryRepository.ListWithUsageAsync(Arg.Any<CategoryListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<CategoryUsage>(
+        [
+            new CategoryUsage(mercado, 2, -30m, true),
+            new CategoryUsage(lazer, 0, 0m, false)
+        ], 2));
 
-        _categoryRepository.GetAllAsync(null).Returns([mercado, lazer]);
-        _transactionRepository.GetAllAsync().Returns([]);
+        var output = await _useCase.Execute(new ListCategoriesInput(null, null, null));
 
-        var output = (await _useCase.Execute(new ListCategoriesInput(null, null, null))).ToList();
-
-        Assert.Equal(["Lazer", "Mercado"], output.Select(o => o.Name));
-        await _categoryRepository.Received(1).GetAllAsync(null);
-    }
-
-    [Fact]
-    public async Task Execute_WithNameFilter_PassesFilterToRepository()
-    {
-        var lazer = new Category("Lazer", new Color("#FF0000"));
-
-        _categoryRepository.GetAllAsync("Laz").Returns([lazer]);
-        _transactionRepository.GetAllAsync().Returns([]);
-
-        var output = await _useCase.Execute(new ListCategoriesInput("Laz", null, null));
-
-        Assert.Single(output);
-        await _categoryRepository.Received(1).GetAllAsync("Laz");
-    }
-
-    [Fact]
-    public async Task Execute_WithNameFilterSurroundedBySpaces_PassesTrimmedFilterToRepository()
-    {
-        _categoryRepository.GetAllAsync(Arg.Any<string?>()).Returns([]);
-        _transactionRepository.GetAllAsync().Returns([]);
-
-        await _useCase.Execute(new ListCategoriesInput("  Laz  ", null, null));
-
-        await _categoryRepository.Received(1).GetAllAsync("Laz");
-    }
-
-    [Fact]
-    public async Task Execute_CalculatesTransactionCountAndBalancePerCategory()
-    {
-        var lazer = new Category("Lazer", new Color("#FF0000"));
-        var mercado = new Category("Mercado", new Color("#00FF00"));
-
-        var transactions = new List<Transaction>
-        {
-            new("Salário", new DateTime(2026, 8, 5), 1000m, lazer.Id, Guid.NewGuid()),
-            new("Cinema", new DateTime(2026, 8, 10), -100m, lazer.Id, Guid.NewGuid())
-        };
-
-        _categoryRepository.GetAllAsync(null).Returns([lazer, mercado]);
-        _transactionRepository.GetAllAsync().Returns(transactions);
-
-        var output = (await _useCase.Execute(new ListCategoriesInput(null, null, null))).ToList();
-
-        var lazerOutput = output.Single(o => o.Name == "Lazer");
-        var mercadoOutput = output.Single(o => o.Name == "Mercado");
-
-        Assert.Equal(2, lazerOutput.TransactionCount);
-        Assert.Equal(900m, lazerOutput.Balance);
-        Assert.Equal(0, mercadoOutput.TransactionCount);
-        Assert.Equal(0m, mercadoOutput.Balance);
-    }
-
-    [Fact]
-    public async Task Execute_WithTransactionTrue_ReturnsOnlyCategoriesWithTransactions()
-    {
-        var lazer = new Category("Lazer", new Color("#FF0000"));
-        var mercado = new Category("Mercado", new Color("#00FF00"));
-
-        var transactions = new List<Transaction> { new("Cinema", new DateTime(2026, 8, 10), -100m, lazer.Id, Guid.NewGuid()) };
-
-        _categoryRepository.GetAllAsync(null).Returns([lazer, mercado]);
-        _transactionRepository.GetAllAsync().Returns(transactions);
-
-        var output = await _useCase.Execute(new ListCategoriesInput(null, true, null));
-
-        Assert.Single(output);
-        Assert.Equal("Lazer", output.Single().Name);
-    }
-
-    [Fact]
-    public async Task Execute_WithTransactionFalse_ReturnsOnlyCategoriesWithoutTransactions()
-    {
-        var lazer = new Category("Lazer", new Color("#FF0000"));
-        var mercado = new Category("Mercado", new Color("#00FF00"));
-
-        var transactions = new List<Transaction> { new("Cinema", new DateTime(2026, 8, 10), -100m, lazer.Id, Guid.NewGuid()) };
-
-        _categoryRepository.GetAllAsync(null).Returns([lazer, mercado]);
-        _transactionRepository.GetAllAsync().Returns(transactions);
-
-        var output = await _useCase.Execute(new ListCategoriesInput(null, false, null));
-
-        Assert.Single(output);
-        Assert.Equal("Mercado", output.Single().Name);
-    }
-
-    [Fact]
-    public async Task Execute_WithDateRef_OnlyConsidersTransactionsWithinTheMonth()
-    {
-        var lazer = new Category("Lazer", new Color("#FF0000"));
-
-        var transactions = new List<Transaction>
-        {
-            new("Dentro do mês", new DateTime(2026, 8, 1), 100m, lazer.Id, Guid.NewGuid()),
-            new("Fim do mês", new DateTime(2026, 8, 31), 50m, lazer.Id, Guid.NewGuid()),
-            new("Fora do mês", new DateTime(2026, 9, 1), 500m, lazer.Id, Guid.NewGuid()),
-            new("Antes do mês", new DateTime(2026, 7, 31), 300m, lazer.Id, Guid.NewGuid())
-        };
-
-        _categoryRepository.GetAllAsync(null).Returns([lazer]);
-        _transactionRepository.GetAllAsync().Returns(transactions);
-
-        var output = await _useCase.Execute(new ListCategoriesInput(null, null, new DateTime(2026, 8, 28)));
-
-        var lazerOutput = output.Single();
-        Assert.Equal(2, lazerOutput.TransactionCount);
-        Assert.Equal(150m, lazerOutput.Balance);
+        Assert.Equal([mercado.Id, lazer.Id], output.Items.Select(o => o.Id));
+        var first = output.Items[0];
+        Assert.Equal("Mercado", first.Name);
+        Assert.Equal("#00FF00", first.Color);
+        Assert.Equal(2, first.TransactionCount);
+        Assert.Equal(-30m, first.Balance);
+        Assert.Equal(2, output.Total);
     }
 
     [Fact]
@@ -146,69 +53,123 @@ public class ListCategoriesUseCaseTests
     {
         var lazer = new Category("Lazer", new Color("#FF0000"));
         var mercado = new Category("Mercado", new Color("#00FF00"));
+        _categoryRepository.ListWithUsageAsync(Arg.Any<CategoryListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<CategoryUsage>(
+        [
+            new CategoryUsage(lazer, 0, 0m, true),
+            new CategoryUsage(mercado, 0, 0m, false)
+        ], 2));
 
-        var transactions = new List<Transaction> { new("Fora do mês", new DateTime(2026, 9, 1), 500m, lazer.Id, Guid.NewGuid()) };
+        var output = await _useCase.Execute(new ListCategoriesInput(null, null, new DateTime(2026, 8, 28)));
 
-        _categoryRepository.GetAllAsync(null).Returns([lazer, mercado]);
-        _transactionRepository.GetAllAsync().Returns(transactions);
-
-        var output = (await _useCase.Execute(new ListCategoriesInput(null, null, new DateTime(2026, 8, 28)))).ToList();
-
-        var lazerOutput = output.Single(o => o.Name == "Lazer");
-        Assert.Equal(0, lazerOutput.TransactionCount);
-        Assert.False(lazerOutput.CanDelete);
-        Assert.True(output.Single(o => o.Name == "Mercado").CanDelete);
-    }
-
-    [Fact]
-    public async Task Execute_OrderByTransactionCountDescending_OrdersCorrectly()
-    {
-        var lazer = new Category("Lazer", new Color("#FF0000"));
-        var mercado = new Category("Mercado", new Color("#00FF00"));
-
-        var transactions = new List<Transaction>
-        {
-            new("A", new DateTime(2026, 8, 1), 10m, lazer.Id, Guid.NewGuid()),
-            new("B", new DateTime(2026, 8, 2), 10m, mercado.Id, Guid.NewGuid()),
-            new("C", new DateTime(2026, 8, 3), 10m, mercado.Id, Guid.NewGuid())
-        };
-
-        _categoryRepository.GetAllAsync(null).Returns([lazer, mercado]);
-        _transactionRepository.GetAllAsync().Returns(transactions);
-
-        var output = (await _useCase.Execute(new ListCategoriesInput(null, null, null, CategoryOrderField.TransactionCount, false))).ToList();
-
-        Assert.Equal(["Mercado", "Lazer"], output.Select(o => o.Name));
-    }
-
-    [Fact]
-    public async Task Execute_OrderByBalanceAscending_OrdersCorrectly()
-    {
-        var lazer = new Category("Lazer", new Color("#FF0000"));
-        var mercado = new Category("Mercado", new Color("#00FF00"));
-
-        var transactions = new List<Transaction>
-        {
-            new("A", new DateTime(2026, 8, 1), 500m, lazer.Id, Guid.NewGuid()),
-            new("B", new DateTime(2026, 8, 2), 100m, mercado.Id, Guid.NewGuid())
-        };
-
-        _categoryRepository.GetAllAsync(null).Returns([lazer, mercado]);
-        _transactionRepository.GetAllAsync().Returns(transactions);
-
-        var output = (await _useCase.Execute(new ListCategoriesInput(null, null, null, CategoryOrderField.Balance, true))).ToList();
-
-        Assert.Equal(["Mercado", "Lazer"], output.Select(o => o.Name));
+        Assert.False(output.Items.Single(o => o.Name == "Lazer").CanDelete);
+        Assert.True(output.Items.Single(o => o.Name == "Mercado").CanDelete);
     }
 
     [Fact]
     public async Task Execute_RepositoryReturnsNoMatches_ReturnsEmpty()
     {
-        _categoryRepository.GetAllAsync("Inexistente").Returns([]);
-        _transactionRepository.GetAllAsync().Returns([]);
-
         var output = await _useCase.Execute(new ListCategoriesInput("Inexistente", null, null));
 
-        Assert.Empty(output);
+        Assert.Empty(output.Items);
+        Assert.Equal(0, output.Total);
+    }
+
+    [Fact]
+    public async Task Execute_NoFilters_AsksForEveryCategoryByNameAscendingInAnyMonth()
+    {
+        await _useCase.Execute(new ListCategoriesInput(null, null, null));
+
+        Assert.Equal(new CategoryListQuery
+        {
+            Name = null,
+            From = null,
+            To = null,
+            WithTransaction = null,
+            SortBy = CategorySortField.Name,
+            Ascending = true
+        }, _query);
+    }
+
+    [Fact]
+    public async Task Execute_WithNameFilter_PassesFilterToRepository()
+    {
+        await _useCase.Execute(new ListCategoriesInput("Laz", null, null));
+
+        Assert.Equal("Laz", _query?.Name);
+    }
+
+    [Fact]
+    public async Task Execute_WithNameFilterSurroundedBySpaces_PassesTrimmedFilterToRepository()
+    {
+        await _useCase.Execute(new ListCategoriesInput("  Laz  ", null, null));
+
+        Assert.Equal("Laz", _query?.Name);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Execute_WithBlankName_DoesNotSearch(string name)
+    {
+        await _useCase.Execute(new ListCategoriesInput(name, null, null));
+
+        Assert.Null(_query?.Name);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Execute_WithTransaction_AsksForIt(bool withTransaction)
+    {
+        await _useCase.Execute(new ListCategoriesInput(null, withTransaction, null));
+
+        Assert.Equal(withTransaction, _query?.WithTransaction);
+    }
+
+    [Theory]
+    [InlineData(DateTimeKind.Unspecified)]
+    [InlineData(DateTimeKind.Utc)]
+    [InlineData(DateTimeKind.Local)]
+    public async Task Execute_WithDateRef_AsksForItsWholeMonthInUtc(DateTimeKind kind)
+    {
+        await _useCase.Execute(new ListCategoriesInput(null, null, DateTime.SpecifyKind(new DateTime(2026, 8, 28, 15, 0, 0), kind)));
+
+        Assert.Equal(new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), _query?.From);
+        Assert.Equal(new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), _query?.To);
+        Assert.Equal(DateTimeKind.Utc, _query?.From?.Kind);
+    }
+
+    [Theory]
+    [InlineData(CategoryOrderField.Name, CategorySortField.Name, true)]
+    [InlineData(CategoryOrderField.TransactionCount, CategorySortField.TransactionCount, false)]
+    [InlineData(CategoryOrderField.Balance, CategorySortField.Balance, true)]
+    public async Task Execute_WithOrder_AsksForIt(CategoryOrderField orderBy, CategorySortField expected, bool ascending)
+    {
+        await _useCase.Execute(new ListCategoriesInput(null, null, null, orderBy, ascending));
+
+        Assert.Equal(expected, _query?.SortBy);
+        Assert.Equal(ascending, _query?.Ascending);
+    }
+
+    [Fact]
+    public async Task Execute_WithoutPage_AsksForTheFirstPageWithTheDefaultSize()
+    {
+        await _useCase.Execute(new ListCategoriesInput(null, null, null));
+
+        Assert.Equal(new Page(1, 10), _page);
+    }
+
+    [Fact]
+    public async Task Execute_WithPage_AsksForThatPageAndReturnsTheTotal()
+    {
+        var lazer = new Category("Lazer", new Color("#FF0000"));
+        _categoryRepository.ListWithUsageAsync(Arg.Do<CategoryListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
+            .Returns(new PagedResult<CategoryUsage>([new CategoryUsage(lazer, 1, 1m, true)], 33));
+
+        var output = await _useCase.Execute(new ListCategoriesInput(null, null, null, page: new PageInput(4, 10)));
+
+        Assert.Equal(new Page(4, 10), _page);
+        Assert.Equal(lazer.Id, Assert.Single(output.Items).Id);
+        Assert.Equal(33, output.Total);
     }
 }

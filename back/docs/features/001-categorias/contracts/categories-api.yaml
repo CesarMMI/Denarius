@@ -6,12 +6,23 @@ info:
     Denarius.WebAPI.Controllers.CategoriesController. Documenta o comportamento entregue; não é uma proposta.
     A 1.1.0 (2026-10-09) define a regra da busca por nome, que antes dependia do banco e diferenciava maiúsculas,
     minúsculas e acentos (back/docs/bugs/busca-de-nome-diferencia-maiusculas).
-  version: "1.1.0"
+    A 2.0.0 (2026-11-16, alteração da feature 001) pagina e ordena a listagem conforme o contrato comum
+    (back/docs/features/005-paginacao-e-ordenacao/contracts/listing.yaml), com a contagem, o saldo, os filtros e a
+    ordem calculados no banco. É INCOMPATÍVEL: o corpo do GET passa de um array de categorias a { items, total }, e
+    sem page e pageSize vêm só as 10 primeiras. A ordem por nome passa a ser a alfabética do português do Brasil,
+    igual em qualquer ambiente, com desempates. Sai sem versionar a rota, por exceção à B2 aprovada pelo usuário em
+    2026-11-13. O caminho de migração é o consumidor ler items e, se precisar da lista completa, percorrer as
+    páginas. As adições são os parâmetros page e pageSize.
+  version: "2.0.0"
 paths:
   /api/categories:
     get:
       summary: Listar categorias
       operationId: listCategories
+      description: >
+        Devolve uma página das categorias que atendem a todos os filtros informados, na ordem pedida, cada uma com a
+        quantidade e o saldo das suas transações, e o total. Contagem, saldo, filtros, ordenação e paginação são feitos
+        no banco, conforme o contrato comum de listas; os valores de uma categoria não dependem da página.
       parameters:
         - name: name
           in: query
@@ -26,7 +37,9 @@ paths:
           required: false
           schema:
             type: boolean
-          description: true = só categorias com pelo menos uma transação; false = só categorias sem nenhuma.
+          description: >
+            true = só categorias com pelo menos uma transação no recorte (o mês de dateRef, ou qualquer data sem ele);
+            false = só categorias sem nenhuma.
         - name: dateRef
           in: query
           required: false
@@ -40,21 +53,35 @@ paths:
           schema:
             $ref: '#/components/schemas/CategoryOrderField'
             default: name
-        - name: asc
-          in: query
-          required: false
-          schema:
-            type: boolean
-            default: true
+          description: >
+            Empates são desfeitos pelo nome e depois pela data de criação, ambos crescentes, em qualquer direção, e por
+            fim pelo id (contrato comum). O nome segue a ordem alfabética do contrato comum ("agua", "Agua", "água",
+            "Água", "Banana"). O padrão de `asc` nesta lista é true.
+        - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/parameters/Asc'
+        - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/parameters/Page'
+        - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/parameters/PageSize'
       responses:
         '200':
-          description: Categorias que atendem aos filtros informados, na ordem pedida.
+          description: Uma página das categorias que atendem aos filtros informados, na ordem pedida, e o total.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CategoryOutput'
+                allOf:
+                  - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/schemas/PagedList'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/CategoryOutput'
+        '400':
+          description: >
+            Valor desconhecido de orderBy (inclusive um número fora do enum), dateRef ou withTransaction malformados, ou
+            page e pageSize fora da faixa (validação do model binding produzida pelo [ApiController]).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
     post:
       summary: Criar uma categoria
       operationId: createCategory

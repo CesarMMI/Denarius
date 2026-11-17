@@ -23,6 +23,9 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
     private static DateTime Utc(int year, int month, int day, int hour = 0, int minute = 0, int second = 0, int millisecond = 0) =>
         new(year, month, day, hour, minute, second, millisecond, DateTimeKind.Utc);
 
+    /// <summary>A page that fits every account of these tests.</summary>
+    private static readonly Page AllItems = new(1, Page.MaxSize);
+
     private int _created;
     private Category? _category;
 
@@ -57,7 +60,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
     {
         await using var context = fixture.CreateContext();
 
-        return (await new AccountRepository(context).ListWithBalancesAsync(query)).ToList();
+        return (await new AccountRepository(context).ListWithBalancesAsync(query, AllItems)).Items.ToList();
     }
 
     private static AccountListQuery Query(DateOnly? monthStart = null) =>
@@ -277,10 +280,13 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
             WithTransaction = true,
             BalanceSign = BalanceSign.Positive,
             SortBy = AccountSortField.CurrentBalance
-        });
+        }, AllItems);
 
-        Assert.Single(items);
-        var command = Assert.Single(commands);
+        Assert.Single(items.Items);
+        // The count, then the page: each one a single command with the balances, the filters and, in the page, the order.
+        Assert.Equal(2, commands.Count);
+        Assert.DoesNotContain("carteira", commands[0], StringComparison.OrdinalIgnoreCase);
+        var command = commands[1];
         Assert.Contains("WHERE", command);
         Assert.Contains("ORDER BY", command);
         Assert.Contains("sum(", command, StringComparison.OrdinalIgnoreCase);
@@ -293,8 +299,100 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
         await AddAccountAsync("Carteira");
         await using var context = fixture.CreateContext();
 
-        _ = (await new AccountRepository(context).ListWithBalancesAsync(Query())).ToList();
+        _ = (await new AccountRepository(context).ListWithBalancesAsync(Query(), AllItems)).Items.ToList();
 
         Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+    public static TheoryData<AccountSortField, bool> EveryOrdering()
+    {
+        var data = new TheoryData<AccountSortField, bool>();
+        foreach (var field in Enum.GetValues<AccountSortField>())
+        {
+            data.Add(field, true);
+            data.Add(field, false);
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryOrdering))]
+    public async Task ListWithBalancesAsync_FullTie_OrdersByTheIdAscending(AccountSortField sortBy, bool ascending)
+    {
+        // Equal in the balances, the name and the creation time, saved one by one from the largest id to the smallest
+        // (PostgreSQL orders uuids as their text), so the order of the rows on disk is not the order of the ids.
+        var accounts = Enumerable.Range(0, 6).Select(_ => new Account("Igual", new Color("#0000FF")) { CreatedAt = Utc(2026, 1, 1) });
+        foreach (var account in accounts.OrderByDescending(a => a.Id.ToString(), StringComparer.Ordinal))
+        {
+            await using var seed = fixture.CreateContext();
+            seed.Accounts.Add(account);
+            await seed.SaveChangesAsync();
+        }
+
+        var items = await ListAsync(Query() with { SortBy = sortBy, Ascending = ascending });
+        await using var context = fixture.CreateContext();
+        var byId = await context.Accounts.OrderBy(a => a.Id).Select(a => a.Id).ToListAsync();
+
+        Assert.Equal(byId, items.Select(i => i.Account.Id));
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryOrdering))]
+    public async Task ListWithBalancesAsync_EveryPage_TogetherAreTheWholeListWithTheSameBalances(AccountSortField sortBy, bool ascending)
+    {
+        foreach (var (name, value) in new[] { ("Carteira", 10m), ("Banco", -5m), ("Poupança", 10m), ("Água", 0m), ("Banco", 30m), ("Conta", -5m), ("Cofre", 0m) })
+        {
+            var account = await AddAccountAsync(name);
+            if (value != 0)
+                await AddTransactionsAsync(account, (Utc(2026, 8, 15), value), (Utc(2026, 9, 5), value), (Utc(2026, 9, 20), -1m));
+        }
+        var query = Query() with { SortBy = sortBy, Ascending = ascending };
+        await using var context = fixture.CreateContext();
+        var repository = new AccountRepository(context);
+
+        var whole = (await repository.ListWithBalancesAsync(query, AllItems)).Items
+            .Select(a => (a.Account.Id, a.Balance, a.MonthBalance, a.CurrentBalance, a.HasTransactions)).ToList();
+        var paged = new List<(Guid, decimal, decimal, decimal, bool)>();
+        var totals = new HashSet<int>();
+        for (var number = 1; number <= 3; number++)
+        {
+            var page = await repository.ListWithBalancesAsync(query, new Page(number, 3));
+            paged.AddRange(page.Items.Select(a => (a.Account.Id, a.Balance, a.MonthBalance, a.CurrentBalance, a.HasTransactions)));
+            totals.Add(page.Total);
+        }
+
+        Assert.Equal(7, whole.Count);
+        Assert.Equal(whole, paged);
+        Assert.Equal([7], totals);
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_WithFilters_TotalCountsOnlyTheMatchingAccounts()
+    {
+        foreach (var name in new[] { "A", "B", "C", "D" })
+            await AddTransactionsAsync(await AddAccountAsync(name), (Utc(2026, 9, 1), 10m));
+        await AddTransactionsAsync(await AddAccountAsync("Negativa"), (Utc(2026, 9, 1), -10m));
+        await AddAccountAsync("Vazia");
+        await using var context = fixture.CreateContext();
+
+        var page = await new AccountRepository(context).ListWithBalancesAsync(
+            Query() with { WithTransaction = true, BalanceSign = BalanceSign.Positive }, new Page(2, 3));
+
+        Assert.Equal(["D"], page.Items.Select(a => a.Account.Name));
+        Assert.Equal(4, page.Total);
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_PageAfterTheLast_IsEmptyWithTheTotal()
+    {
+        await AddAccountAsync("Carteira");
+        await AddAccountAsync("Banco");
+        await using var context = fixture.CreateContext();
+
+        var page = await new AccountRepository(context).ListWithBalancesAsync(Query(), new Page(int.MaxValue, Page.MaxSize));
+
+        Assert.Empty(page.Items);
+        Assert.Equal(2, page.Total);
     }
 }

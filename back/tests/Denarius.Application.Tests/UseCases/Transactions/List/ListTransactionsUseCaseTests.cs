@@ -1,3 +1,4 @@
+using Denarius.Application.IO;
 using Denarius.Application.IO.Transactions;
 using Denarius.Application.UseCases.Transactions.List;
 using Denarius.Domain.Entities;
@@ -11,10 +12,12 @@ public class ListTransactionsUseCaseTests
     private readonly ITransactionRepository _transactionRepository = Substitute.For<ITransactionRepository>();
     private readonly IListTransactionsUseCase _useCase;
     private TransactionListQuery? _query;
+    private Page? _page;
 
     public ListTransactionsUseCaseTests()
     {
-        _transactionRepository.ListAsync(Arg.Do<TransactionListQuery>(query => _query = query)).Returns([]);
+        _transactionRepository.ListAsync(Arg.Do<TransactionListQuery>(query => _query = query), Arg.Do<Page>(page => _page = page))
+            .Returns(new PagedResult<Transaction>([], 0));
         _useCase = new ListTransactionsUseCase(_transactionRepository);
     }
 
@@ -27,13 +30,13 @@ public class ListTransactionsUseCaseTests
             new("Farmácia", DateTime.UtcNow, 42.5m, Guid.NewGuid(), Guid.NewGuid())
         };
 
-        _transactionRepository.ListAsync(Arg.Any<TransactionListQuery>()).Returns(transactions);
+        _transactionRepository.ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<Transaction>(transactions, 2));
 
         var output = await _useCase.Execute(new ListTransactionsInput());
 
-        Assert.Equal(["Compras", "Farmácia"], output.Select(o => o.Description));
-        Assert.Equal([150.75m, 42.5m], output.Select(o => o.Value));
-        await _transactionRepository.Received(1).ListAsync(Arg.Any<TransactionListQuery>());
+        Assert.Equal(["Compras", "Farmácia"], output.Items.Select(o => o.Description));
+        Assert.Equal([150.75m, 42.5m], output.Items.Select(o => o.Value));
+        await _transactionRepository.Received(1).ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>());
     }
 
     [Fact]
@@ -41,7 +44,36 @@ public class ListTransactionsUseCaseTests
     {
         var output = await _useCase.Execute(new ListTransactionsInput());
 
-        Assert.Empty(output);
+        Assert.Empty(output.Items);
+        Assert.Equal(0, output.Total);
+    }
+
+    [Fact]
+    public async Task Execute_WithoutPage_AsksForTheFirstPageWithTheDefaultSize()
+    {
+        await _useCase.Execute(new ListTransactionsInput());
+
+        Assert.Equal(new Page(1, 10), _page);
+    }
+
+    [Fact]
+    public async Task Execute_WithPage_AsksForThatPage()
+    {
+        await _useCase.Execute(new ListTransactionsInput(page: new PageInput(3, 25)));
+
+        Assert.Equal(new Page(3, 25), _page);
+    }
+
+    [Fact]
+    public async Task Execute_ReturnsTheTotalTheRepositoryGives()
+    {
+        var transaction = new Transaction("Compras", DateTime.UtcNow, -1m, Guid.NewGuid(), Guid.NewGuid());
+        _transactionRepository.ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<Transaction>([transaction], 41));
+
+        var output = await _useCase.Execute(new ListTransactionsInput(page: new PageInput(5, 10)));
+
+        Assert.Equal(transaction.Id, Assert.Single(output.Items).Id);
+        Assert.Equal(41, output.Total);
     }
 
     [Fact]

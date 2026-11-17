@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Denarius.Application.Exceptions;
+using Denarius.Application.IO;
 using Denarius.Application.IO.Transactions;
 using Denarius.Application.UseCases.Transactions.Create;
 using Denarius.Application.UseCases.Transactions.Delete;
@@ -35,7 +36,7 @@ public class TransactionsControllerTests
         Func<CreateTransactionInput, TransactionOutput>? create = null,
         Func<(Guid Id, UpdateTransactionInput Input), TransactionOutput>? update = null,
         Action<Guid>? delete = null,
-        Func<ListTransactionsInput, IEnumerable<TransactionOutput>>? list = null)
+        Func<ListTransactionsInput, PagedOutput<TransactionOutput>>? list = null)
     {
         var host = await new HostBuilder()
             .ConfigureWebHost(webHost =>
@@ -73,11 +74,16 @@ public class TransactionsControllerTests
         return JsonSerializer.Deserialize<TransactionResponseBody>(body, JsonOptions)!;
     }
 
-    private static async Task<List<TransactionResponseBody>> ReadTransactionsAsync(HttpResponseMessage response)
+    private static PagedOutput<TransactionOutput> Paged(params TransactionOutput[] items) => new(items, items.Length);
+
+    private static async Task<PageBody> ReadPageAsync(HttpResponseMessage response)
     {
         var body = await response.Content.ReadAsStringAsync();
-        return JsonSerializer.Deserialize<List<TransactionResponseBody>>(body, JsonOptions)!;
+        return JsonSerializer.Deserialize<PageBody>(body, JsonOptions)!;
     }
+
+    private static async Task<List<TransactionResponseBody>> ReadTransactionsAsync(HttpResponseMessage response) =>
+        (await ReadPageAsync(response)).Items;
 
     private static async Task<ProblemDetails> ReadProblemDetailsAsync(HttpResponseMessage response)
     {
@@ -239,7 +245,7 @@ public class TransactionsControllerTests
     public async Task List_TransactionsExist_Returns200WithArrayAndNoQueryParametersRequired()
     {
         var outputs = new[] { MakeOutput(description: "A"), MakeOutput(description: "B") };
-        using var host = await CreateHostAsync(list: _ => outputs);
+        using var host = await CreateHostAsync(list: _ => Paged(outputs));
         var client = host.GetTestClient();
 
         var response = await client.GetAsync("/api/transactions");
@@ -252,7 +258,7 @@ public class TransactionsControllerTests
     [Fact]
     public async Task List_NoTransactions_Returns200WithEmptyArray()
     {
-        using var host = await CreateHostAsync(list: _ => []);
+        using var host = await CreateHostAsync(list: _ => Paged());
         var client = host.GetTestClient();
 
         var response = await client.GetAsync("/api/transactions");
@@ -271,7 +277,7 @@ public class TransactionsControllerTests
         using var host = await CreateHostAsync(list: input =>
         {
             captured = input;
-            return [];
+            return Paged();
         });
         var client = host.GetTestClient();
 
@@ -296,7 +302,7 @@ public class TransactionsControllerTests
         using var host = await CreateHostAsync(list: input =>
         {
             captured = input;
-            return [];
+            return Paged();
         });
         var client = host.GetTestClient();
 
@@ -316,13 +322,17 @@ public class TransactionsControllerTests
     [InlineData("orderBy=invalid")]
     [InlineData("categoryId=not-a-guid")]
     [InlineData("accountId=not-a-guid")]
+    [InlineData("orderBy=99")]
+    [InlineData("page=0")]
+    [InlineData("pageSize=101")]
+    [InlineData("page=abc")]
     public async Task List_InvalidQueryParameter_Returns400WithoutCallingUseCase(string query)
     {
         var called = false;
         using var host = await CreateHostAsync(list: _ =>
         {
             called = true;
-            return [];
+            return Paged();
         });
         var client = host.GetTestClient();
 
@@ -331,6 +341,54 @@ public class TransactionsControllerTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.False(called);
     }
+
+    [Fact]
+    public async Task List_ReturnsTheItemsAndTheTotalTheUseCaseGives()
+    {
+        using var host = await CreateHostAsync(list: _ => new PagedOutput<TransactionOutput>([MakeOutput(description: "A")], 31));
+        var client = host.GetTestClient();
+
+        var response = await client.GetAsync("/api/transactions?page=4&pageSize=10");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = await ReadPageAsync(response);
+        Assert.Equal(["A"], page.Items.Select(t => t.Description));
+        Assert.Equal(31, page.Total);
+    }
+
+    [Fact]
+    public async Task List_WithPageParameters_PassesThePageToUseCase()
+    {
+        ListTransactionsInput? captured = null;
+        using var host = await CreateHostAsync(list: input =>
+        {
+            captured = input;
+            return Paged();
+        });
+        var client = host.GetTestClient();
+
+        await client.GetAsync("/api/transactions?page=3&pageSize=25");
+
+        Assert.Equal(new PageInput(3, 25), captured!.Page);
+    }
+
+    [Fact]
+    public async Task List_WithoutPageParameters_PassesTheFirstPageWithTheDefaultSize()
+    {
+        ListTransactionsInput? captured = null;
+        using var host = await CreateHostAsync(list: input =>
+        {
+            captured = input;
+            return Paged();
+        });
+        var client = host.GetTestClient();
+
+        await client.GetAsync("/api/transactions");
+
+        Assert.Equal(new PageInput(1, 10), captured!.Page);
+    }
+
+    private sealed record PageBody(List<TransactionResponseBody> Items, int Total);
 
     private sealed record TransactionResponseBody(Guid Id, string? Description, DateTime Date, decimal Value, Guid CategoryId, Guid AccountId);
 
@@ -353,8 +411,8 @@ public class TransactionsControllerTests
         }
     }
 
-    private sealed class FakeListTransactionsUseCase(Func<ListTransactionsInput, IEnumerable<TransactionOutput>> handler) : IListTransactionsUseCase
+    private sealed class FakeListTransactionsUseCase(Func<ListTransactionsInput, PagedOutput<TransactionOutput>> handler) : IListTransactionsUseCase
     {
-        public Task<IEnumerable<TransactionOutput>> Execute(ListTransactionsInput input) => Task.FromResult(handler(input));
+        public Task<PagedOutput<TransactionOutput>> Execute(ListTransactionsInput input) => Task.FromResult(handler(input));
     }
 }

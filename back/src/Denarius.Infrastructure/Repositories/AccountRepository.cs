@@ -7,7 +7,7 @@ namespace Denarius.Infrastructure.Repositories;
 
 public class AccountRepository(DenariusDbContext context) : Repository<Account>(context), IAccountRepository
 {
-    public async Task<IEnumerable<AccountBalances>> ListWithBalancesAsync(AccountListQuery query)
+    public async Task<PagedResult<AccountBalances>> ListWithBalancesAsync(AccountListQuery query, Page page)
     {
         var monthStart = query.MonthStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var monthEnd = monthStart.AddMonths(1);
@@ -44,20 +44,19 @@ public class AccountRepository(DenariusDbContext context) : Repository<Account>(
 
         var ordered = query.SortBy switch
         {
-            AccountSortField.Balance => query.Ascending ? withBalances.OrderBy(x => x.Balance) : withBalances.OrderByDescending(x => x.Balance),
-            AccountSortField.MonthBalance => query.Ascending ? withBalances.OrderBy(x => x.MonthBalance) : withBalances.OrderByDescending(x => x.MonthBalance),
-            AccountSortField.CurrentBalance => query.Ascending ? withBalances.OrderBy(x => x.CurrentBalance) : withBalances.OrderByDescending(x => x.CurrentBalance),
-            _ => query.Ascending
-                ? withBalances.OrderBy(x => EF.Functions.Collate(x.Account.Name, DenariusDbContext.PortugueseCollation))
-                : withBalances.OrderByDescending(x => EF.Functions.Collate(x.Account.Name, DenariusDbContext.PortugueseCollation))
+            AccountSortField.Balance => withBalances.OrderBy(x => x.Balance, query.Ascending),
+            AccountSortField.MonthBalance => withBalances.OrderBy(x => x.MonthBalance, query.Ascending),
+            AccountSortField.CurrentBalance => withBalances.OrderBy(x => x.CurrentBalance, query.Ascending),
+            _ => withBalances.OrderBy(x => EF.Functions.Collate(x.Account.Name, DenariusDbContext.PortugueseCollation), query.Ascending)
         };
 
-        // Ties fall back to the name, then to the oldest account, whatever the direction.
+        // Ties fall back to the name, then to the oldest account, whatever the direction, and last to the id.
         var rows = await ordered
             .ThenBy(x => EF.Functions.Collate(x.Account.Name, DenariusDbContext.PortugueseCollation))
             .ThenBy(x => x.Account.CreatedAt)
-            .ToListAsync();
+            .ThenById(x => x.Account.Id)
+            .ToPagedResultAsync(page);
 
-        return rows.Select(x => new AccountBalances(x.Account, x.Balance, x.MonthBalance, x.CurrentBalance, x.HasTransactions)).ToList();
+        return rows.Map(x => new AccountBalances(x.Account, x.Balance, x.MonthBalance, x.CurrentBalance, x.HasTransactions));
     }
 }

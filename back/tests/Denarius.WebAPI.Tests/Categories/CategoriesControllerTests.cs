@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Denarius.Application.Exceptions;
+using Denarius.Application.IO;
 using Denarius.Application.IO.Categories;
 using Denarius.Application.UseCases.Categories.Create;
 using Denarius.Application.UseCases.Categories.Delete;
@@ -34,7 +35,7 @@ public class CategoriesControllerTests
         Func<CreateCategoryInput, CategoryOutput>? create = null,
         Func<(Guid Id, UpdateCategoryInput Input), CategoryOutput>? update = null,
         Action<Guid>? delete = null,
-        Func<ListCategoriesInput, IEnumerable<CategoryOutput>>? list = null)
+        Func<ListCategoriesInput, PagedOutput<CategoryOutput>>? list = null)
     {
         var host = await new HostBuilder()
             .ConfigureWebHost(webHost =>
@@ -72,11 +73,16 @@ public class CategoriesControllerTests
         return JsonSerializer.Deserialize<CategoryResponseBody>(body, JsonOptions)!;
     }
 
-    private static async Task<List<CategoryResponseBody>> ReadCategoriesAsync(HttpResponseMessage response)
+    private static PagedOutput<CategoryOutput> Paged(params CategoryOutput[] items) => new(items, items.Length);
+
+    private static async Task<PageBody> ReadPageAsync(HttpResponseMessage response)
     {
         var body = await response.Content.ReadAsStringAsync();
-        return JsonSerializer.Deserialize<List<CategoryResponseBody>>(body, JsonOptions)!;
+        return JsonSerializer.Deserialize<PageBody>(body, JsonOptions)!;
     }
+
+    private static async Task<List<CategoryResponseBody>> ReadCategoriesAsync(HttpResponseMessage response) =>
+        (await ReadPageAsync(response)).Items;
 
     private static async Task<ProblemDetails> ReadProblemDetailsAsync(HttpResponseMessage response)
     {
@@ -186,7 +192,7 @@ public class CategoriesControllerTests
     public async Task List_NoFilters_Returns200WithArray()
     {
         var outputs = new[] { MakeOutput(name: "A"), MakeOutput(name: "B") };
-        using var host = await CreateHostAsync(list: _ => outputs);
+        using var host = await CreateHostAsync(list: _ => Paged(outputs));
         var client = host.GetTestClient();
 
         var response = await client.GetAsync("/api/categories");
@@ -203,7 +209,7 @@ public class CategoriesControllerTests
         using var host = await CreateHostAsync(list: input =>
         {
             captured = input;
-            return [];
+            return Paged();
         });
         var client = host.GetTestClient();
 
@@ -226,7 +232,7 @@ public class CategoriesControllerTests
         using var host = await CreateHostAsync(list: input =>
         {
             captured = input;
-            return [];
+            return Paged();
         });
         var client = host.GetTestClient();
 
@@ -238,6 +244,64 @@ public class CategoriesControllerTests
         Assert.Equal(CategoryOrderField.Name, captured.OrderBy);
         Assert.True(captured.Ascending);
     }
+
+    [Theory]
+    [InlineData("orderBy=invalid")]
+    [InlineData("orderBy=99")]
+    [InlineData("withTransaction=maybe")]
+    [InlineData("dateRef=not-a-date")]
+    [InlineData("page=0")]
+    [InlineData("pageSize=101")]
+    [InlineData("page=abc")]
+    public async Task List_InvalidQueryParameter_Returns400WithoutCallingUseCase(string query)
+    {
+        var called = false;
+        using var host = await CreateHostAsync(list: _ =>
+        {
+            called = true;
+            return Paged();
+        });
+        var client = host.GetTestClient();
+
+        var response = await client.GetAsync($"/api/categories?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(called);
+    }
+
+    [Fact]
+    public async Task List_ReturnsTheItemsAndTheTotalTheUseCaseGives()
+    {
+        using var host = await CreateHostAsync(list: _ => new PagedOutput<CategoryOutput>([MakeOutput(name: "Lazer")], 27));
+        var client = host.GetTestClient();
+
+        var response = await client.GetAsync("/api/categories?page=3&pageSize=10");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = await ReadPageAsync(response);
+        Assert.Equal(["Lazer"], page.Items.Select(c => c.Name));
+        Assert.Equal(27, page.Total);
+    }
+
+    [Theory]
+    [InlineData("", 1, 10)]
+    [InlineData("?page=3&pageSize=25", 3, 25)]
+    public async Task List_PassesThePageToUseCase(string query, int number, int size)
+    {
+        ListCategoriesInput? captured = null;
+        using var host = await CreateHostAsync(list: input =>
+        {
+            captured = input;
+            return Paged();
+        });
+        var client = host.GetTestClient();
+
+        await client.GetAsync($"/api/categories{query}");
+
+        Assert.Equal(new PageInput(number, size), captured!.Page);
+    }
+
+    private sealed record PageBody(List<CategoryResponseBody> Items, int Total);
 
     private sealed record CategoryResponseBody(Guid Id, string Name, string Color, int TransactionCount, decimal Balance);
 
@@ -260,8 +324,8 @@ public class CategoriesControllerTests
         }
     }
 
-    private sealed class FakeListCategoriesUseCase(Func<ListCategoriesInput, IEnumerable<CategoryOutput>> handler) : IListCategoriesUseCase
+    private sealed class FakeListCategoriesUseCase(Func<ListCategoriesInput, PagedOutput<CategoryOutput>> handler) : IListCategoriesUseCase
     {
-        public Task<IEnumerable<CategoryOutput>> Execute(ListCategoriesInput input) => Task.FromResult(handler(input));
+        public Task<PagedOutput<CategoryOutput>> Execute(ListCategoriesInput input) => Task.FromResult(handler(input));
     }
 }

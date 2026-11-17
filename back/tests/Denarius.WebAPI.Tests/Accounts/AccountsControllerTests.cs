@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Denarius.Application.Exceptions;
+using Denarius.Application.IO;
 using Denarius.Application.IO.Accounts;
 using Denarius.Application.UseCases.Accounts.Create;
 using Denarius.Application.UseCases.Accounts.Delete;
@@ -33,7 +34,7 @@ public class AccountsControllerTests
         Func<CreateAccountInput, AccountOutput>? create = null,
         Func<(Guid Id, UpdateAccountInput Input), AccountOutput>? update = null,
         Action<Guid>? delete = null,
-        Func<ListAccountsInput, IEnumerable<AccountOutput>>? list = null)
+        Func<ListAccountsInput, PagedOutput<AccountOutput>>? list = null)
     {
         var host = await new HostBuilder()
             .ConfigureWebHost(webHost =>
@@ -64,6 +65,8 @@ public class AccountsControllerTests
 
         return host;
     }
+
+    private static PagedOutput<AccountOutput> Paged(params AccountOutput[] items) => new(items, items.Length);
 
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response)
     {
@@ -204,13 +207,13 @@ public class AccountsControllerTests
     public async Task List_Returns200WithTheBalancesOfEachAccount()
     {
         var output = MakeOutput(name: "Banco", balance: 100m, monthBalance: -20m, currentBalance: 120m, canDelete: false);
-        using var host = await CreateHostAsync(list: _ => [output, MakeOutput(name: "Carteira")]);
+        using var host = await CreateHostAsync(list: _ => Paged(output, MakeOutput(name: "Carteira")));
         var client = host.GetTestClient();
 
         var response = await client.GetAsync("/api/accounts");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await ReadAsync<List<AccountResponseBody>>(response);
+        var body = (await ReadAsync<PageBody>(response)).Items;
         Assert.Equal(["Banco", "Carteira"], body.Select(a => a.Name));
         Assert.Equal(new AccountResponseBody(output.Id, "Banco", "#FF0000", 100m, -20m, 120m, false), body[0]);
     }
@@ -222,7 +225,7 @@ public class AccountsControllerTests
         using var host = await CreateHostAsync(list: input =>
         {
             captured = input;
-            return [];
+            return Paged();
         });
         var client = host.GetTestClient();
 
@@ -248,7 +251,7 @@ public class AccountsControllerTests
         using var host = await CreateHostAsync(list: input =>
         {
             captured = input;
-            return [];
+            return Paged();
         });
         var client = host.GetTestClient();
 
@@ -267,7 +270,7 @@ public class AccountsControllerTests
         using var host = await CreateHostAsync(list: input =>
         {
             captured = input;
-            return [];
+            return Paged();
         });
         var client = host.GetTestClient();
 
@@ -283,7 +286,7 @@ public class AccountsControllerTests
         using var host = await CreateHostAsync(list: input =>
         {
             captured = input;
-            return [];
+            return Paged();
         });
         var client = host.GetTestClient();
 
@@ -302,13 +305,17 @@ public class AccountsControllerTests
     [InlineData("orderBy=invalid")]
     [InlineData("withTransaction=maybe")]
     [InlineData("dateRef=not-a-date")]
+    [InlineData("orderBy=99")]
+    [InlineData("page=0")]
+    [InlineData("pageSize=101")]
+    [InlineData("pageSize=abc")]
     public async Task List_InvalidQueryParameter_Returns400WithoutCallingUseCase(string query)
     {
         var called = false;
         using var host = await CreateHostAsync(list: _ =>
         {
             called = true;
-            return [];
+            return Paged();
         });
         var client = host.GetTestClient();
 
@@ -317,6 +324,40 @@ public class AccountsControllerTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.False(called);
     }
+
+    [Fact]
+    public async Task List_ReturnsTheItemsAndTheTotalTheUseCaseGives()
+    {
+        using var host = await CreateHostAsync(list: _ => new PagedOutput<AccountOutput>([MakeOutput(name: "Banco")], 13));
+        var client = host.GetTestClient();
+
+        var response = await client.GetAsync("/api/accounts?page=2&pageSize=10");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = await ReadAsync<PageBody>(response);
+        Assert.Equal(["Banco"], page.Items.Select(a => a.Name));
+        Assert.Equal(13, page.Total);
+    }
+
+    [Theory]
+    [InlineData("", 1, 10)]
+    [InlineData("?page=3&pageSize=25", 3, 25)]
+    public async Task List_PassesThePageToUseCase(string query, int number, int size)
+    {
+        ListAccountsInput? captured = null;
+        using var host = await CreateHostAsync(list: input =>
+        {
+            captured = input;
+            return Paged();
+        });
+        var client = host.GetTestClient();
+
+        await client.GetAsync($"/api/accounts{query}");
+
+        Assert.Equal(new PageInput(number, size), captured!.Page);
+    }
+
+    private sealed record PageBody(List<AccountResponseBody> Items, int Total);
 
     private sealed record AccountResponseBody(Guid Id, string Name, string Color, decimal Balance, decimal MonthBalance, decimal CurrentBalance, bool CanDelete);
 
@@ -339,8 +380,8 @@ public class AccountsControllerTests
         }
     }
 
-    private sealed class FakeListAccountsUseCase(Func<ListAccountsInput, IEnumerable<AccountOutput>> handler) : IListAccountsUseCase
+    private sealed class FakeListAccountsUseCase(Func<ListAccountsInput, PagedOutput<AccountOutput>> handler) : IListAccountsUseCase
     {
-        public Task<IEnumerable<AccountOutput>> Execute(ListAccountsInput input) => Task.FromResult(handler(input));
+        public Task<PagedOutput<AccountOutput>> Execute(ListAccountsInput input) => Task.FromResult(handler(input));
     }
 }

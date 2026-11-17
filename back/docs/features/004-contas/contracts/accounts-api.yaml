@@ -7,7 +7,13 @@ info:
     nem pode ser informado: é sempre a soma dos valores das transações da conta, e uma conta nova tem
     saldo zero. A ligação das transações às contas está no contrato de transações 2.0.0
     (back/docs/features/002-transacoes/contracts/transactions-api.yaml).
-  version: "1.0.0"
+    A 2.0.0 (2026-11-16, alteração da feature 004) pagina e ordena a listagem conforme o contrato comum
+    (back/docs/features/005-paginacao-e-ordenacao/contracts/listing.yaml). É INCOMPATÍVEL: o corpo do GET passa de
+    um array de contas a { items, total }, e sem page e pageSize vêm só as 10 primeiras. Sai sem versionar a rota,
+    por exceção à B2 aprovada pelo usuário em 2026-11-13. O caminho de migração é o consumidor ler items e, se
+    precisar da lista completa, percorrer as páginas. As adições são os parâmetros page e pageSize e o id como
+    último desempate da ordem.
+  version: "2.0.0"
 paths:
   /api/accounts:
     get:
@@ -16,7 +22,8 @@ paths:
       description: >
         Devolve as contas que atendem a todos os filtros informados, na ordem pedida, cada uma com três
         saldos referentes a um mês: o saldo ao fim do mês, o movimento do mês e o saldo de hoje. Os
-        cálculos, filtros e a ordenação são feitos no banco. Sem paginação.
+        cálculos, filtros, a ordenação e a paginação são feitos no banco. Devolve uma página e o total,
+        conforme o contrato comum de listas; os saldos de uma conta não dependem da página.
       parameters:
         - name: name
           in: query
@@ -55,26 +62,30 @@ paths:
             $ref: '#/components/schemas/AccountOrderField'
           description: >
             Empates são desfeitos pelo nome e depois pela data de criação, ambos crescentes, em qualquer
-            direção. O nome segue a ordem alfabética do português do Brasil, a mesma das transações.
-        - name: asc
-          in: query
-          required: false
-          schema:
-            type: boolean
-            default: true
+            direção, e por fim pelo id (contrato comum). O nome segue a ordem alfabética do contrato comum.
+            O padrão de `asc` nesta lista é true.
+        - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/parameters/Asc'
+        - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/parameters/Page'
+        - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/parameters/PageSize'
       responses:
         '200':
-          description: Contas que atendem aos filtros informados, na ordem pedida.
+          description: Uma página das contas que atendem aos filtros informados, na ordem pedida, e o total.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/AccountOutput'
+                allOf:
+                  - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/schemas/PagedList'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AccountOutput'
         '400':
           description: >
-            Valor desconhecido de balanceSign ou orderBy, ou dateRef ou withTransaction malformados
-            (validação do model binding produzida pelo [ApiController]).
+            Valor desconhecido de balanceSign ou orderBy (inclusive um número fora do enum), dateRef ou
+            withTransaction malformados, ou page e pageSize fora da faixa (validação do model binding
+            produzida pelo [ApiController]).
           content:
             application/problem+json:
               schema:

@@ -28,7 +28,7 @@ Registrar, listar, editar e excluir transações financeiras, cada uma ligada a 
 - **FR-005**: O sistema DEVE rejeitar uma transação que referencie uma categoria inexistente, explicando o que está errado.
 - **FR-006**: O sistema DEVE remover os espaços nas pontas da descrição e tratar uma descrição em branco ou só com espaços como ausência de descrição, em vez de rejeitá-la.
 - **FR-007**: O sistema DEVE rejeitar uma descrição com mais de 255 caracteres, explicando o que está errado.
-- **FR-009**: O sistema DEVE permitir ver a lista completa das transações registradas.
+- **FR-009**: O sistema DEVE permitir ver a lista completa das transações registradas, página a página (FR-022).
 - **FR-010**: O sistema DEVE permitir editar descrição, data, valor e/ou categoria a qualquer momento, com a mesma validação da criação.
 - **FR-011**: O sistema DEVE permitir excluir uma transação de forma definitiva, sem restrição baseada em outros dados.
 - **FR-012**: O sistema DEVE rejeitar editar ou excluir uma transação inexistente (ou já excluída), com um resultado claro de "não encontrada".
@@ -37,10 +37,11 @@ Registrar, listar, editar e excluir transações financeiras, cada uma ligada a 
 - **FR-015**: O sistema DEVE permitir restringir a lista a todas as transações, só ao dinheiro recebido (valor positivo) ou só ao gasto (valor negativo).
 - **FR-016**: O sistema DEVE permitir restringir a lista a uma única categoria.
 - **FR-017**: O sistema DEVE aplicar juntos todos os filtros pedidos, mostrando só as transações que atendem a todos.
-- **FR-018**: O sistema DEVE permitir ordenar a lista por data, descrição, valor ou nome da categoria, crescente ou decrescente, com padrão data decrescente. Os desempates (data e depois horário de criação, ambos decrescentes, exceto na ordenação por data crescente, em que também são crescentes) e a posição das transações sem descrição (início da ordem crescente, fim da decrescente) são fixos. A ordem alfabética de descrições e nomes de categoria DEVE ser a do português do Brasil e a mesma em qualquer ambiente, em vez de depender da configuração da máquina: compara-se primeiro sem acentos e sem diferenciar maiúsculas; depois a letra sem acento vem antes da acentuada; por fim, a minúscula antes da maiúscula. Só textos idênticos caem nos desempates.
+- **FR-018**: O sistema DEVE permitir ordenar a lista por data, descrição, valor ou nome da categoria, crescente ou decrescente, com padrão data decrescente. Os desempates (data e depois horário de criação, ambos decrescentes, exceto na ordenação por data crescente, em que também são crescentes) e a posição das transações sem descrição (início da ordem crescente, fim da decrescente) são fixos. A ordem alfabética de descrições e nomes de categoria é a de [005-paginacao-e-ordenacao](../005-paginacao-e-ordenacao/spec.md). Só textos idênticos caem nos desempates.
 - **FR-019**: A lista filtrada por mês, por categoria ou por ambos NÃO DEVE ter o tempo de resposta dependente da quantidade de transações de outros meses ou categorias. A busca por descrição e o filtro por tipo avaliam só as transações que passaram pelos outros filtros presentes; quando são os únicos filtros, avaliam todas, e o tempo cresce com o total. A ordenação por nome da categoria exige juntar as duas tabelas e não tem meta de tempo própria.
-- **FR-020**: Os parâmetros aceitos e as respostas de erro da lista NÃO DEVEM mudar, nem o formato da resposta nem o conjunto de transações devolvido, salvo o FR-013 e o limite do mês das regras abaixo. A ordem alfabética do FR-018 é deliberadamente independente do ambiente: a diferença para a de antes, onde houver, é consequência dele, e não quebra de compatibilidade. O contrato da lista é republicado em `contracts/` (1.3.0, aditivo), dizendo que a busca ignora acentos e qual é a regra de ordem alfabética.
-- **FR-021**: Nenhum parâmetro novo é aceito, a validação de entrada atual se mantém, e o texto buscado e as descrições NÃO DEVEM ser registrados em log.
+- **FR-021**: A validação de entrada da lista se mantém, e o texto buscado e as descrições NÃO DEVEM ser registrados em log.
+- **FR-022**: A lista DEVE ser paginada e ordenada conforme [005-paginacao-e-ordenacao](../005-paginacao-e-ordenacao/spec.md), com os campos, a ordem padrão e os desempates do FR-018.
+- **FR-023**: O formato da resposta da lista muda de uma lista de transações para o envelope da paginação. A mudança é incompatível e sai sem versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-11-13; o caminho de migração é o consumidor passar a ler os itens do envelope. O contrato é republicado em `contracts/` (3.0.0).
 
 ## Regras de negócio e erros
 
@@ -49,21 +50,30 @@ Registrar, listar, editar e excluir transações financeiras, cada uma ligada a 
 - "Mês" é sempre o mês do calendário inteiro, escolhido por qualquer data dentro dele, do início do mês (inclusive) ao início do seguinte (exclusive), com o mesmo significado do recorte das categorias. Uma transação às 23:59:59,999 do último dia é do mês dele; só uma com fração de segundo além disso muda de mês em relação ao comportamento anterior.
 - "Entradas" e "saídas" derivam do sinal do valor; não há tipo armazenado. A ordenação por valor usa o valor com sinal: a crescente põe a maior despesa primeiro.
 - A ordenação por categoria usa o nome atual dela, então renomear uma categoria muda a posição das suas transações.
-- Ignorar acentos vale só para a busca; na ordenação eles só desempatam. A lista não é paginada (volume de finanças pessoais, de centenas a poucos milhares por ano).
+- Ignorar acentos vale só para a busca; na ordenação eles só desempatam.
 
 ## Critérios de sucesso
 
 - **SC-001**: O usuário registra uma transação utilizável (data, valor, categoria) em um único passo, e ela aparece imediatamente na lista.
 - **SC-002**: 100% das transações trazem, diretamente, a informação de serem dinheiro recebido ou gasto.
 - **SC-003**: O usuário remove de forma definitiva qualquer transação com uma única ação, sem recusa inesperada.
-- **SC-004**: O usuário revisa todo o histórico numa única solicitação, sem paginação nem consulta manual.
+- **SC-004**: O usuário revisa todo o histórico percorrendo as páginas, sem consulta manual. (Até 2026-11-13: numa única solicitação.)
 - **SC-005**: 100% das tentativas de registrar uma transação numa categoria inexistente, ou movê-la para uma, são rejeitadas com explicação.
-- **SC-006**: O usuário vê tudo o que gastou numa categoria durante um mês numa única solicitação.
+- **SC-006**: O usuário vê tudo o que gastou numa categoria durante um mês, filtrando a lista por ela.
 - **SC-007**: Todas as buscas dos cenários 8 e 9 encontram exatamente as transações esperadas.
 - **SC-008**: Com 10.000 transações, das quais 200 no mês pedido e 200 na categoria pedida, a lista desse mês e a dessa categoria respondem, cada uma, pelo menos 5 vezes mais rápido que antes da alteração de 2026-10-11, medindo antes e depois no mesmo ambiente, com os mesmos dados e a mediana de 20 requisições. Não há teto absoluto de tempo.
-- **SC-009**: Para o mesmo conjunto de transações, cada combinação de filtro e ordenação coberta pelos testes de antes da alteração devolve o mesmo conteúdo, na mesma ordem, antes e depois, exceto o que o FR-013, o limite do mês e a ordem alfabética do FR-018 alteram de propósito.
-- **SC-010**: Nenhum consumidor da API precisa mudar: requisições e respostas da lista mantêm o formato.
+- **SC-009**: Para o mesmo conjunto de transações, cada combinação de filtro e ordenação coberta pelos testes de antes da alteração devolve o mesmo conteúdo, na mesma ordem, antes e depois, exceto o que o FR-013, o limite do mês e a ordem alfabética do FR-018 alteram de propósito. Depois de 2026-11-13, a comparação é feita sobre os itens de todas as páginas (SC-001 de [005-paginacao-e-ordenacao](../005-paginacao-e-ordenacao/spec.md)).
+- **SC-011**: Com 10.000 transações, uma página de 10 sem filtros e na ordem padrão (data decrescente) responde em até 200 ms (mediana de 20 requisições, ambiente local de desenvolvimento). As outras ordens seguem o FR-019: a ordem por nome da categoria não tem meta própria.
 
 ## Fora de escopo
 
+- Paginação do relatório "transações do mês" ([003-relatorios](../003-relatorios/spec.md)), que continua devolvendo o mês inteiro.
 - Moeda (todos os valores estão numa única moeda implícita) e quem pode gerenciar as transações (uso single-tenant, como no resto da aplicação).
+
+## Alterações anteriores
+
+Requisitos que valeram e foram superados, mantidos como registro.
+
+- **FR-020** (2026-10-11, superado pelo FR-022 e pelo FR-023 em 2026-11-13): levar a consulta ao banco não mudou os parâmetros aceitos, as respostas de erro, o formato da resposta nem o conjunto de transações devolvido, salvo o FR-013 e o limite do mês. A ordem alfabética do FR-018 passou a ser independente do ambiente, sem quebra de compatibilidade. O contrato foi republicado como 1.3.0, aditivo.
+- **FR-021**, até 2026-11-13: nenhum parâmetro novo era aceito na lista; o FR-022 acrescentou a página e o tamanho.
+- **SC-010** (2026-10-11, superado pelo FR-023 em 2026-11-13): nenhum consumidor da API precisava mudar, porque requisições e respostas da lista mantinham o formato.

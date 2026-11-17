@@ -1,8 +1,10 @@
+using Denarius.Application.IO;
 using Denarius.Application.IO.Categories;
 using Denarius.Application.UseCases.Categories.Create;
 using Denarius.Application.UseCases.Categories.Delete;
 using Denarius.Application.UseCases.Categories.List;
 using Denarius.Application.UseCases.Categories.Update;
+using Denarius.WebAPI.Listing;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Denarius.WebAPI.Controllers;
@@ -12,14 +14,16 @@ namespace Denarius.WebAPI.Controllers;
 public class CategoriesController(ICreateCategoryUseCase createCategoryUseCase, IUpdateCategoryUseCase updateCategoryUseCase, IDeleteCategoryUseCase deleteCategoryUseCase, IListCategoriesUseCase listCategoriesUseCase) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<CategoryOutput>>> List(
+    public async Task<ActionResult<PagedOutput<CategoryOutput>>> List(
         [FromQuery] string? name,
         [FromQuery] bool? withTransaction,
         [FromQuery] DateTime? dateRef,
         [FromQuery] CategoryOrderField orderBy = CategoryOrderField.Name,
-        [FromQuery] bool asc = true)
+        [FromQuery] bool asc = true,
+        [FromQuery] PageQuery? paging = null)
     {
-        var output = await listCategoriesUseCase.Execute(new ListCategoriesInput(name, withTransaction, dateRef, orderBy, asc));
+        var page = (paging ?? new PageQuery()).ToInput();
+        var output = await listCategoriesUseCase.Execute(new ListCategoriesInput(name, withTransaction, dateRef, orderBy, asc, page));
         return Ok(output);
     }
 

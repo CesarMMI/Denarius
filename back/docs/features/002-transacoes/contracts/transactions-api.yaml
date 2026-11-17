@@ -13,18 +13,24 @@ info:
     A 2.0.0 (2026-11-10, feature back/docs/features/004-contas) liga cada transação a uma conta. É
     INCOMPATÍVEL: accountId passa a ser obrigatório no POST e no PUT, e quem não o envia recebe 400. Sai
     sem versionar a rota, por exceção à B2 aprovada pelo usuário e registrada no plan.md da 004. O caminho
-    de migração é o consumidor passar a enviar accountId (para o front, a feature de contas do front).
+    de migração é o consumidor passar a enviar accountId.
     As adições compatíveis são accountId em TransactionOutput e o filtro accountId na listagem.
-  version: "2.0.0"
+    A 3.0.0 (2026-11-16, alteração da feature 002) pagina e ordena a listagem conforme o contrato comum
+    (back/docs/features/005-paginacao-e-ordenacao/contracts/listing.yaml). É INCOMPATÍVEL: o corpo do GET passa de
+    um array de transações a { items, total }, e sem page e pageSize vêm só as 10 primeiras. Sai sem versionar a
+    rota, por exceção à B2 aprovada pelo usuário em 2026-11-13. O caminho de migração é o consumidor ler items e,
+    se precisar da lista completa, percorrer as páginas. As adições são os parâmetros page e pageSize e o id como
+    último desempate da ordem.
+  version: "3.0.0"
 paths:
   /api/transactions:
     get:
       summary: Listar transações
       operationId: listTransactions
       description: >
-        Devolve todas as transações que atendem a todos os filtros informados, na ordem pedida.
-        Sem parâmetros, devolve todas as transações registradas, das mais recentes para as mais
-        antigas. Sem paginação.
+        Devolve uma página das transações que atendem a todos os filtros informados, na ordem pedida,
+        e o total delas. Sem parâmetros, devolve as 10 transações mais recentes. Paginada e ordenada
+        conforme o contrato comum de listas.
       parameters:
         - name: description
           in: query
@@ -71,31 +77,33 @@ paths:
           schema:
             $ref: '#/components/schemas/TransactionOrderField'
           description: >-
-            Ordena a lista inteira. Empates são desfeitos pela data mais recente e depois pelo
-            horário de criação; ordenando por `date`, eles seguem a direção dela. Descrições e nomes
-            de categoria seguem a ordem alfabética do português do Brasil: comparam-se primeiro sem
-            acentos e sem diferenciar maiúsculas, depois a letra sem acento vem antes da acentuada e,
-            por fim, a minúscula antes da maiúscula ("agua", "Agua", "água", "Água", "Banana"). As
-            transações sem descrição ficam no início na ordem crescente e no fim na decrescente.
-        - name: asc
-          in: query
-          required: false
-          schema:
-            type: boolean
-            default: false
+            Ordena a lista inteira, antes da página. Empates são desfeitos pela data mais recente e
+            depois pelo horário de criação; ordenando por `date`, eles seguem a direção dela. Por fim, o
+            id desempata (contrato comum). Descrições e nomes de categoria seguem a ordem alfabética do
+            contrato comum ("agua", "Agua", "água", "Água", "Banana"). As transações sem descrição ficam
+            no início na ordem crescente e no fim na decrescente. O padrão de `asc` nesta lista é false.
+        - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/parameters/Asc'
+        - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/parameters/Page'
+        - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/parameters/PageSize'
       responses:
         '200':
-          description: Transações que atendem aos filtros informados, na ordem pedida.
+          description: Uma página das transações que atendem aos filtros informados, na ordem pedida, e o total.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/TransactionOutput'
+                allOf:
+                  - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/schemas/PagedList'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/TransactionOutput'
         '400':
           description: >
-            Valor desconhecido de type ou orderBy, ou um categoryId ou accountId malformado (problema de
-            validação do model binding produzido pelo [ApiController]).
+            Valor desconhecido de type ou orderBy (inclusive um número fora do enum), um categoryId ou
+            accountId malformado, ou page e pageSize fora da faixa (problema de validação do model binding
+            produzido pelo [ApiController]).
           content:
             application/problem+json:
               schema:

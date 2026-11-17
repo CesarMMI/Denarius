@@ -1,8 +1,10 @@
+using Denarius.Application.IO;
 using Denarius.Application.IO.Transactions;
 using Denarius.Application.UseCases.Transactions.Create;
 using Denarius.Application.UseCases.Transactions.Delete;
 using Denarius.Application.UseCases.Transactions.List;
 using Denarius.Application.UseCases.Transactions.Update;
+using Denarius.WebAPI.Listing;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Denarius.WebAPI.Controllers;
@@ -12,16 +14,18 @@ namespace Denarius.WebAPI.Controllers;
 public class TransactionsController(ICreateTransactionUseCase createTransactionUseCase, IUpdateTransactionUseCase updateTransactionUseCase, IDeleteTransactionUseCase deleteTransactionUseCase, IListTransactionsUseCase listTransactionsUseCase) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<TransactionOutput>>> List(
+    public async Task<ActionResult<PagedOutput<TransactionOutput>>> List(
         [FromQuery] string? description,
         [FromQuery] DateTime? dateRef,
         [FromQuery] Guid? categoryId,
         [FromQuery] Guid? accountId,
         [FromQuery] TransactionType type = TransactionType.All,
         [FromQuery] TransactionOrderField orderBy = TransactionOrderField.Date,
-        [FromQuery] bool asc = false)
+        [FromQuery] bool asc = false,
+        [FromQuery] PageQuery? paging = null)
     {
-        var output = await listTransactionsUseCase.Execute(new ListTransactionsInput(description, dateRef, type, categoryId, orderBy, asc, accountId));
+        var page = (paging ?? new PageQuery()).ToInput();
+        var output = await listTransactionsUseCase.Execute(new ListTransactionsInput(description, dateRef, type, categoryId, orderBy, asc, accountId, page));
         return Ok(output);
     }
 

@@ -11,8 +11,9 @@ public record ListAccountsInput
     public AccountBalanceSign BalanceSign { get; init; }
     public AccountOrderField OrderBy { get; init; }
     public bool Ascending { get; init; }
+    public PageInput Page { get; init; }
 
-    public ListAccountsInput(string? name = null, DateTime? dateRef = null, bool? withTransaction = null, AccountBalanceSign balanceSign = AccountBalanceSign.All, AccountOrderField orderBy = AccountOrderField.Name, bool ascending = true)
+    public ListAccountsInput(string? name = null, DateTime? dateRef = null, bool? withTransaction = null, AccountBalanceSign balanceSign = AccountBalanceSign.All, AccountOrderField orderBy = AccountOrderField.Name, bool ascending = true, PageInput? page = null)
     {
         Name = name;
         DateRef = dateRef;
@@ -20,5 +21,6 @@ public record ListAccountsInput
         BalanceSign = balanceSign;
         OrderBy = orderBy;
         Ascending = ascending;
+        Page = page ?? new PageInput();
     }
 }

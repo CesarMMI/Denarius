@@ -22,7 +22,7 @@ Uma movimentação de dinheiro: entrada (valor positivo) ou saída (valor negati
 - O valor da transação compõe o saldo da conta dela (ver [conta](conta.md#saldo)); não há outra forma de mudar esse saldo.
 - A exclusão é definitiva.
 - **Datas nos relatórios:** a transação pertence ao mês e ao dia da própria data. "Hoje" e o mês padrão vêm do fuso `America/Sao_Paulo`.
-- **Listagem:** filtra opcionalmente por conta (uma conta inexistente devolve lista vazia). A busca por descrição ignora maiúsculas e acentos, trata `%`, `_` e `\` como texto comum e é feita no banco. A ordem alfabética (descrição e nome da categoria) segue o português do Brasil, fixa em qualquer ambiente, pela collation `pt_br_icu`: sem acento e sem diferenciar maiúsculas primeiro, depois a letra sem acento antes da acentuada, depois a minúscula antes da maiúscula. Desempates: data e depois horário de criação, ambos decrescentes, exceto na ordenação por data crescente, em que também são crescentes. Transações sem descrição ficam no início da ordem crescente e no fim da decrescente.
+- **Listagem:** filtra opcionalmente por conta (uma conta inexistente devolve lista vazia). A busca por descrição ignora maiúsculas e acentos, trata `%`, `_` e `\` como texto comum e é feita no banco. A ordem alfabética (descrição e nome da categoria) é a da seção [Ordenação](../api.md#ordenação) do `api.md`. Desempates: data e depois horário de criação, ambos decrescentes, exceto na ordenação por data crescente, em que também são crescentes; por fim, o id. Transações sem descrição ficam no início da ordem crescente e no fim da decrescente. A listagem é paginada conforme a seção [Paginação](../api.md#paginação) (10 por página sem parâmetros).
 
 ## Origem
 

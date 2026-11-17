@@ -1,3 +1,4 @@
+using Denarius.Application.IO;
 using Denarius.Application.IO.Transactions;
 using Denarius.Domain.Repositories;
 
@@ -5,7 +6,7 @@ namespace Denarius.Application.UseCases.Transactions.List;
 
 internal class ListTransactionsUseCase(ITransactionRepository transactionRepository) : IListTransactionsUseCase
 {
-    public async Task<IEnumerable<TransactionOutput>> Execute(ListTransactionsInput input)
+    public async Task<PagedOutput<TransactionOutput>> Execute(ListTransactionsInput input)
     {
         var monthStart = input.DateRef is { } dateRef ? new DateTime(dateRef.Year, dateRef.Month, 1, 0, 0, 0, DateTimeKind.Utc) : (DateTime?)null;
 
@@ -32,8 +33,8 @@ internal class ListTransactionsUseCase(ITransactionRepository transactionReposit
             Ascending = input.Ascending
         };
 
-        var transactions = await transactionRepository.ListAsync(query);
+        var transactions = await transactionRepository.ListAsync(query, input.Page.ToPage());
 
-        return transactions.Select(transaction => new TransactionOutput(transaction)).ToList();
+        return PagedOutput<TransactionOutput>.From(transactions, transaction => new TransactionOutput(transaction));
     }
 }

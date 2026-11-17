@@ -1,8 +1,10 @@
+using Denarius.Application.IO;
 using Denarius.Application.IO.Accounts;
 using Denarius.Application.UseCases.Accounts.Create;
 using Denarius.Application.UseCases.Accounts.Delete;
 using Denarius.Application.UseCases.Accounts.List;
 using Denarius.Application.UseCases.Accounts.Update;
+using Denarius.WebAPI.Listing;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Denarius.WebAPI.Controllers;
@@ -12,15 +14,17 @@ namespace Denarius.WebAPI.Controllers;
 public class AccountsController(ICreateAccountUseCase createAccountUseCase, IUpdateAccountUseCase updateAccountUseCase, IDeleteAccountUseCase deleteAccountUseCase, IListAccountsUseCase listAccountsUseCase) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<AccountOutput>>> List(
+    public async Task<ActionResult<PagedOutput<AccountOutput>>> List(
         [FromQuery] string? name,
         [FromQuery] DateTime? dateRef,
         [FromQuery] bool? withTransaction,
         [FromQuery] AccountBalanceSign balanceSign = AccountBalanceSign.All,
         [FromQuery] AccountOrderField orderBy = AccountOrderField.Name,
-        [FromQuery] bool asc = true)
+        [FromQuery] bool asc = true,
+        [FromQuery] PageQuery? paging = null)
     {
-        var output = await listAccountsUseCase.Execute(new ListAccountsInput(name, dateRef, withTransaction, balanceSign, orderBy, asc));
+        var page = (paging ?? new PageQuery()).ToInput();
+        var output = await listAccountsUseCase.Execute(new ListAccountsInput(name, dateRef, withTransaction, balanceSign, orderBy, asc, page));
         return Ok(output);
     }
 

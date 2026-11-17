@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: Paginação e ordenação de listas do Denarius
+  description: >
+    Contrato comum das listas paginadas e ordenadas (feature back/docs/features/005-paginacao-e-ordenacao).
+    Não descreve nenhum endpoint: os contratos das listas referenciam estes parâmetros e este schema por $ref
+    relativo, e cada um define o seu enum de orderBy, a sua ordem padrão e os seus desempates. As regras valem
+    para toda lista que adota o padrão:
+    - ordem total: depois do campo pedido (ou da ordem padrão) e dos desempates da lista, o id desempata, crescente;
+    - ordem alfabética de textos: a do português do Brasil, igual em qualquer ambiente (sem acentos e sem
+      diferenciar maiúsculas; depois a letra sem acento antes da acentuada; por fim a minúscula antes da maiúscula);
+    - filtros, ordenação, contagem e paginação acontecem no banco.
+    Parâmetros inválidos (page ou pageSize fora da faixa ou não inteiros, orderBy não oferecido pela lista,
+    inclusive um número fora do enum, asc que não seja booleano) respondem 400 com ProblemDetails, pela validação
+    do model binding do [ApiController].
+  version: "1.0.0"
+paths: {}
+components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: >
+        Número da página, a partir de 1. Uma página além da última, inclusive a maior aceita, vem com items
+        vazio e o total correto (200).
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 2147483647
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      description: Quantidade de itens por página.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 10
+    Asc:
+      name: asc
+      in: query
+      required: false
+      description: Direção da ordenação (true crescente, false decrescente). O padrão é definido pela lista.
+      schema:
+        type: boolean
+  schemas:
+    PagedList:
+      type: object
+      description: >
+        Uma página de uma lista. Cada lista especializa items por allOf com o schema do seu item.
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          description: Os itens da página pedida, na ordem pedida.
+          items: {}
+        total:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Quantidade de itens que atendem a todos os filtros, somando todas as páginas; não depende da página.

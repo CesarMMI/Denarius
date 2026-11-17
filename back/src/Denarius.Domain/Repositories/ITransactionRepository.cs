@@ -6,8 +6,8 @@ public interface ITransactionRepository : IRepository<Transaction>
 {
     Task<IEnumerable<Transaction>> GetAllAsync();
 
-    /// <summary>The transactions that meet every filter of the query, in the order it asks for.</summary>
-    Task<IEnumerable<Transaction>> ListAsync(TransactionListQuery query);
+    /// <summary>One page of the transactions that meet every filter of the query, in the order it asks for, and their total.</summary>
+    Task<PagedResult<Transaction>> ListAsync(TransactionListQuery query, Page page);
 
     Task<bool> ExistsByCategoryIdAsync(Guid categoryId);
 

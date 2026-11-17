@@ -17,6 +17,7 @@ Registrar onde o dinheiro está (conta corrente, carteira, poupança) e saber o 
 9. **Dado** uma transação sem conta, ou com uma conta inexistente, **quando** o usuário a cria ou edita, **então** a solicitação é rejeitada com explicação clara.
 10. **Dado** transações em várias contas, **quando** o usuário filtra a lista de transações por uma conta, **então** só as transações dela aparecem, combinadas com os outros filtros; filtrando por uma conta inexistente, a lista vem vazia, como no filtro por categoria.
 11. **Dado** transações registradas antes desta feature, **quando** a atualização é aplicada, **então** todas passam a pertencer a uma conta criada para elas ("Conta principal"), cujo saldo é a soma delas; num banco sem transações, nenhuma conta é criada.
+12. **Dado** 30 contas que atendem aos filtros, **quando** o usuário pede a página 2 com 25 por página, **então** recebe as contas 26 a 30 da ordem pedida, com os mesmos saldos da lista completa, e o total 30.
 
 ## Requisitos
 
@@ -29,7 +30,7 @@ Registrar onde o dinheiro está (conta corrente, carteira, poupança) e saber o 
 - **FR-016**: A lista de contas DEVE permitir buscar por parte do nome, sem diferenciar maiúsculas nem acentos e depois de remover os espaços das pontas do texto, como na lista de categorias. Sem resultado, a lista vem vazia.
 - **FR-017**: A lista de contas DEVE permitir filtrar só as contas com pelo menos uma transação (de qualquer data), ou só as sem nenhuma.
 - **FR-018**: A lista de contas DEVE permitir filtrar só as contas com saldo ao fim do mês positivo, só as com saldo negativo ou só as com saldo zero.
-- **FR-019**: A lista de contas DEVE permitir ordenar por nome, saldo ao fim do mês, movimento do mês ou saldo de hoje, crescente ou decrescente, com padrão nome crescente. A ordem por nome é a alfabética do português do Brasil (a mesma regra das transações); empates caem no nome e depois na data de criação, ambos crescentes.
+- **FR-019**: A lista de contas DEVE permitir ordenar por nome, saldo ao fim do mês, movimento do mês ou saldo de hoje, crescente ou decrescente, com padrão nome crescente. A ordem por nome é a alfabética de [005-paginacao-e-ordenacao](../005-paginacao-e-ordenacao/spec.md); nos empates do critério pedido, desempata-se pelo nome e depois pela data de criação, ambos crescentes.
 - **FR-020**: Todos os filtros da lista de contas DEVEM se combinar (só as contas que atendem a todos), e a filtragem e a ordenação DEVEM acontecer na fonte dos dados.
 - **FR-007**: Cada conta da lista DEVE informar se pode ser excluída, pela regra do FR-008, independente do mês pedido.
 - **FR-008**: O sistema DEVE permitir excluir uma conta sem transações e DEVE recusar, explicando o motivo, a exclusão de uma conta com uma ou mais transações, de qualquer data.
@@ -40,6 +41,8 @@ Registrar onde o dinheiro está (conta corrente, carteira, poupança) e saber o 
 - **FR-013**: A lista de transações DEVE aceitar um filtro opcional por conta, combinado com os demais filtros. Uma conta inexistente no filtro devolve lista vazia, e não erro.
 - **FR-014**: As transações existentes antes desta feature DEVEM ser atribuídas a uma conta "Conta principal", criada pela atualização só quando houver transações; nenhuma transação fica sem conta nem é perdida.
 - **FR-015**: Os saldos e o filtro por conta DEVEM ser calculados na fonte dos dados, sem carregar as transações para somá-las.
+- **FR-021**: A lista de contas DEVE ser paginada e ordenada conforme [005-paginacao-e-ordenacao](../005-paginacao-e-ordenacao/spec.md), com os campos, a ordem padrão e os desempates do FR-019. Os saldos de cada conta não dependem da página.
+- **FR-022**: O formato da resposta da lista muda de uma lista de contas para o envelope da paginação. A mudança é incompatível e sai sem versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-11-13; o caminho de migração é o consumidor passar a ler os itens do envelope. O contrato é republicado em `contracts/` (2.0.0).
 
 ## Regras de negócio e erros
 
@@ -47,7 +50,7 @@ Registrar onde o dinheiro está (conta corrente, carteira, poupança) e saber o 
 - Nomes de conta não precisam ser únicos, como nas categorias.
 - "Mês" é o mês do calendário inteiro (`yyyy-MM`, ou uma data dentro dele, como o `dateRef` das listagens).
 - Não há "reatribuir e excluir": para excluir uma conta, as transações dela precisam ser movidas ou excluídas antes.
-- **Mudança incompatível aprovada pelo usuário (exceção à B2):** a conta é obrigatória já na criação e na edição de transações. Consumidores atuais que não enviam a conta (o front de hoje) passam a receber 400 até serem atualizados. A exceção, sem versionamento da API, é registrada no `plan.md`, com o contrato antes e depois em `contracts/`. O caminho de migração é a feature de contas do front, que passa a enviar a conta; entre as duas entregas o front não consegue criar nem editar transações.
+- **Mudança incompatível aprovada pelo usuário (exceção à B2):** a conta é obrigatória já na criação e na edição de transações. Consumidores atuais que não enviam a conta passam a receber 400 até serem atualizados. A exceção, sem versionamento da API, é registrada no `plan.md`, com o contrato antes e depois em `contracts/`. O caminho de migração é o consumidor passar a enviar a conta; até lá, ele não consegue criar nem editar transações.
 
 ## Critérios de sucesso
 
@@ -57,9 +60,9 @@ Registrar onde o dinheiro está (conta corrente, carteira, poupança) e saber o 
 - **SC-004**: 100% das tentativas de excluir uma conta com transações são bloqueadas, sem transação perdida ou órfã.
 - **SC-005**: Com 20 contas e 10.000 transações, a lista de contas responde em até 200 ms (mediana de 20 requisições, ambiente local de desenvolvimento), e a lista de transações filtrada por uma conta com 200 transações não tem o tempo dependente das transações das outras contas.
 - **SC-006**: A atualização dos dados tem um caminho de volta verificado: revertida, as transações continuam todas lá, com os mesmos dados de antes, e as contas (inclusive as criadas depois da atualização) e a ligação das transações a elas deixam de existir.
+- **SC-007**: Com 20 contas e 10.000 transações, uma página de 10 continua respondendo em até 200 ms, como no SC-005.
 
 ## Fora de escopo
 
 - Transferências entre contas, saldo inicial informado diretamente e tipos de conta (corrente, cartão, poupança).
 - Filtro por conta nos relatórios e mudanças na listagem de categorias.
-- O front: a adaptação dele (seleção de conta nas transações e tela de contas) será uma feature própria em `front/`.

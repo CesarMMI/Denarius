@@ -1,47 +1,33 @@
+using Denarius.Application.IO;
 using Denarius.Application.IO.Categories;
 using Denarius.Domain.Repositories;
 
 namespace Denarius.Application.UseCases.Categories.List;
 
-internal class ListCategoriesUseCase(ICategoryRepository categoryRepository, ITransactionRepository transactionRepository) : IListCategoriesUseCase
+internal class ListCategoriesUseCase(ICategoryRepository categoryRepository) : IListCategoriesUseCase
 {
-    public async Task<IEnumerable<CategoryOutput>> Execute(ListCategoriesInput input)
+    public async Task<PagedOutput<CategoryOutput>> Execute(ListCategoriesInput input)
     {
-        var categories = await categoryRepository.GetAllAsync(input.Name?.Trim());
-        var transactions = await transactionRepository.GetAllAsync();
+        // Only the year and the month of the date count, whatever its kind.
+        var monthStart = input.DateRef is { } dateRef ? new DateTime(dateRef.Year, dateRef.Month, 1, 0, 0, 0, DateTimeKind.Utc) : (DateTime?)null;
+        var name = input.Name?.Trim();
 
-        // Taken before the month filter: a category with transactions in any month cannot be deleted.
-        var categoriesInUse = transactions.Select(t => t.CategoryId).ToHashSet();
-
-        if (input.DateRef.HasValue)
+        var categories = await categoryRepository.ListWithUsageAsync(new CategoryListQuery
         {
-            var rangeStart = new DateTime(input.DateRef.Value.Year, input.DateRef.Value.Month, 1);
-            var rangeEnd = rangeStart.AddMonths(1).AddTicks(-1);
-            transactions = transactions.Where(t => t.Date >= rangeStart && t.Date <= rangeEnd);
-        }
+            Name = string.IsNullOrEmpty(name) ? null : name,
+            From = monthStart,
+            To = monthStart?.AddMonths(1),
+            WithTransaction = input.WithTransaction,
+            SortBy = input.OrderBy switch
+            {
+                CategoryOrderField.TransactionCount => CategorySortField.TransactionCount,
+                CategoryOrderField.Balance => CategorySortField.Balance,
+                _ => CategorySortField.Name
+            },
+            Ascending = input.Ascending
+        }, input.Page.ToPage());
 
-        var transactionsByCategory = transactions
-            .GroupBy(t => t.CategoryId)
-            .ToDictionary(g => g.Key, g => (Count: g.Count(), Balance: g.Sum(t => t.Value)));
-
-        var output = categories.Select(category =>
-        {
-            transactionsByCategory.TryGetValue(category.Id, out var aggregate);
-            return new CategoryOutput(category, aggregate.Count, aggregate.Balance, !categoriesInUse.Contains(category.Id));
-        });
-
-        if (input.WithTransaction.HasValue)
-            output = input.WithTransaction.Value
-                ? output.Where(o => o.TransactionCount > 0)
-                : output.Where(o => o.TransactionCount == 0);
-
-        output = input.OrderBy switch
-        {
-            CategoryOrderField.TransactionCount => input.Ascending ? output.OrderBy(o => o.TransactionCount) : output.OrderByDescending(o => o.TransactionCount),
-            CategoryOrderField.Balance => input.Ascending ? output.OrderBy(o => o.Balance) : output.OrderByDescending(o => o.Balance),
-            _ => input.Ascending ? output.OrderBy(o => o.Name) : output.OrderByDescending(o => o.Name)
-        };
-
-        return output.ToList();
+        // A category with transactions in any month cannot be deleted, whatever the month asked for.
+        return PagedOutput<CategoryOutput>.From(categories, c => new CategoryOutput(c.Category, c.TransactionCount, c.Balance, canDelete: !c.HasTransactions));
     }
 }

@@ -43,6 +43,9 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         return account;
     }
 
+    /// <summary>A page that fits every transaction of these tests.</summary>
+    private static readonly Page AllItems = new(1, Page.MaxSize);
+
     private int _created;
     private Account? _defaultAccount;
 
@@ -64,7 +67,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
     private async Task<List<string?>> ListDescriptionsAsync(TransactionListQuery query)
     {
         await using var context = fixture.CreateContext();
-        var transactions = await new TransactionRepository(context).ListAsync(query);
+        var transactions = (await new TransactionRepository(context).ListAsync(query, AllItems)).Items;
 
         return transactions.Select(t => t.Description).ToList();
     }
@@ -174,11 +177,11 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         await using var context = fixture.CreateContext();
         var repository = new TransactionRepository(context);
 
-        var transactions = (await repository.ListAsync(new TransactionListQuery { CategoryId = leisure.Id })).ToList();
+        var transactions = (await repository.ListAsync(new TransactionListQuery { CategoryId = leisure.Id }, AllItems)).Items.ToList();
 
         Assert.Equal(["Show", "Cinema"], transactions.Select(t => t.Description));
         Assert.All(transactions, t => Assert.Equal(leisure.Id, t.CategoryId));
-        Assert.Empty(await repository.ListAsync(new TransactionListQuery { CategoryId = Guid.NewGuid() }));
+        Assert.Empty((await repository.ListAsync(new TransactionListQuery { CategoryId = Guid.NewGuid() }, AllItems)).Items);
     }
 
     [Fact]
@@ -193,11 +196,11 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         await using var context = fixture.CreateContext();
         var repository = new TransactionRepository(context);
 
-        var transactions = (await repository.ListAsync(new TransactionListQuery { AccountId = wallet.Id })).ToList();
+        var transactions = (await repository.ListAsync(new TransactionListQuery { AccountId = wallet.Id }, AllItems)).Items.ToList();
 
         Assert.Equal(["Show", "Cinema"], transactions.Select(t => t.Description));
         Assert.All(transactions, t => Assert.Equal(wallet.Id, t.AccountId));
-        Assert.Empty(await repository.ListAsync(new TransactionListQuery { AccountId = Guid.NewGuid() }));
+        Assert.Empty((await repository.ListAsync(new TransactionListQuery { AccountId = Guid.NewGuid() }, AllItems)).Items);
     }
 
     [Fact]
@@ -374,14 +377,14 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         await AddAsync(leisure, ("Show", Utc(2026, 8, 13), -200m));
         await using var context = fixture.CreateContext();
 
-        var transactions = await new TransactionRepository(context).ListAsync(new TransactionListQuery
+        var transactions = (await new TransactionRepository(context).ListAsync(new TransactionListQuery
         {
             Description = "cinema",
             From = Utc(2026, 8, 1),
             To = Utc(2026, 9, 1),
             Type = TransactionKind.Out,
             CategoryId = leisure.Id
-        });
+        }, AllItems)).Items;
 
         var single = Assert.Single(transactions);
         Assert.Equal(Utc(2026, 8, 10), single.Date);
@@ -446,7 +449,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
             ("Mercado", Utc(2026, 8, 1), -20m));
         await using var context = fixture.CreateContext();
 
-        var transactions = await new TransactionRepository(context).ListAsync(new TransactionListQuery { SortBy = TransactionSortField.Description, Ascending = true });
+        var transactions = (await new TransactionRepository(context).ListAsync(new TransactionListQuery { SortBy = TransactionSortField.Description, Ascending = true }, AllItems)).Items;
 
         Assert.Equal([-30m, -20m, -10m], transactions.Select(t => t.Value));
     }
@@ -472,7 +475,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         var commands = new List<string>();
         await using var context = fixture.CreateContext(commands.Add);
 
-        var transactions = await new TransactionRepository(context).ListAsync(new TransactionListQuery
+        var transactions = (await new TransactionRepository(context).ListAsync(new TransactionListQuery
         {
             Description = "farmacia",
             From = Utc(2026, 3, 1),
@@ -480,10 +483,12 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
             Type = TransactionKind.Out,
             CategoryId = category.Id,
             SortBy = TransactionSortField.Value
-        });
+        }, AllItems)).Items;
 
         Assert.Single(transactions);
-        var command = Assert.Single(commands);
+        Assert.Equal(2, commands.Count);
+        Assert.DoesNotContain("farmacia", commands[0], StringComparison.OrdinalIgnoreCase);
+        var command = commands[1];
         Assert.Contains("WHERE", command);
         Assert.Contains("ORDER BY", command);
         Assert.Contains("unaccent", command, StringComparison.OrdinalIgnoreCase);
@@ -552,7 +557,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
             ("Mercado", Utc(2026, 3, 2), 3m));
         await using var context = fixture.CreateContext();
 
-        var transactions = await new TransactionRepository(context).ListAsync(new TransactionListQuery { SortBy = TransactionSortField.Description, Ascending = ascending });
+        var transactions = (await new TransactionRepository(context).ListAsync(new TransactionListQuery { SortBy = TransactionSortField.Description, Ascending = ascending }, AllItems)).Items;
 
         Assert.Equal([3m, 2m, 1m], transactions.Select(t => t.Value));
     }
@@ -600,9 +605,11 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         {
             var commands = new List<string>();
             await using var context = fixture.CreateContext(commands.Add);
-            await new TransactionRepository(context).ListAsync(new TransactionListQuery { SortBy = sortBy });
+            await new TransactionRepository(context).ListAsync(new TransactionListQuery { SortBy = sortBy }, AllItems);
 
-            return Assert.Single(commands);
+            // The count, then the page.
+            Assert.Equal(2, commands.Count);
+            return commands[1];
         }
 
         var byCategoryName = await CommandAsync(TransactionSortField.CategoryName);
@@ -615,6 +622,108 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         Assert.Contains("COLLATE pt_br_icu", byDescription);
         Assert.DoesNotContain("Categories", byDate);
         Assert.DoesNotContain("COLLATE", byDate);
+    }
+
+    public static TheoryData<TransactionSortField, bool> EveryOrdering()
+    {
+        var data = new TheoryData<TransactionSortField, bool>();
+        foreach (var field in Enum.GetValues<TransactionSortField>())
+        {
+            data.Add(field, true);
+            data.Add(field, false);
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryOrdering))]
+    public async Task ListAsync_FullTie_OrdersByTheIdAscending(TransactionSortField sortBy, bool ascending)
+    {
+        var category = await AddCategoryAsync();
+        var account = await AddAccountAsync();
+        // Equal in every field the lists sort or break ties by, the creation time included, saved one by one from the
+        // largest id to the smallest (PostgreSQL orders uuids as their text), so the order on disk is not the order of the ids.
+        var transactions = Enumerable.Range(0, 6).Select(_ => new Transaction("Igual", Utc(2026, 3, 1), -10m, category.Id, account.Id) { CreatedAt = Utc(2026, 1, 1) });
+        foreach (var transaction in transactions.OrderByDescending(t => t.Id.ToString(), StringComparer.Ordinal))
+        {
+            await using var seed = fixture.CreateContext();
+            seed.Transactions.Add(transaction);
+            await seed.SaveChangesAsync();
+        }
+
+        await using var context = fixture.CreateContext();
+        var page = await new TransactionRepository(context).ListAsync(new TransactionListQuery { SortBy = sortBy, Ascending = ascending }, AllItems);
+        var byId = await context.Transactions.OrderBy(t => t.Id).Select(t => t.Id).ToListAsync();
+
+        Assert.Equal(byId, page.Items.Select(t => t.Id));
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryOrdering))]
+    public async Task ListAsync_EveryPage_TogetherAreTheWholeListInTheSameOrder(TransactionSortField sortBy, bool ascending)
+    {
+        var market = await AddCategoryAsync("Mercado");
+        var leisure = await AddCategoryAsync("Lazer");
+        await AddAsync(market,
+            ("Feira", Utc(2026, 3, 1), -50m), ("Feira", Utc(2026, 3, 1), -50m), (null, Utc(2026, 3, 2), -5m),
+            ("Salário", Utc(2026, 3, 5), 3000m), ("Padaria", Utc(2026, 3, 2), -5m), ("feira", Utc(2026, 3, 1), -50m));
+        await AddAsync(leisure,
+            ("Cinema", Utc(2026, 3, 1), -40m), (null, Utc(2026, 3, 9), -40m), ("Água", Utc(2026, 3, 1), -5m),
+            ("Show", Utc(2026, 4, 1), -100m), ("Cinema", Utc(2026, 3, 1), -40m));
+        var query = new TransactionListQuery { SortBy = sortBy, Ascending = ascending };
+        await using var context = fixture.CreateContext();
+        var repository = new TransactionRepository(context);
+
+        var whole = (await repository.ListAsync(query, AllItems)).Items.Select(t => t.Id).ToList();
+        var paged = new List<Guid>();
+        var totals = new HashSet<int>();
+        for (var number = 1; number <= 4; number++)
+        {
+            var page = await repository.ListAsync(query, new Page(number, 3));
+            paged.AddRange(page.Items.Select(t => t.Id));
+            totals.Add(page.Total);
+        }
+
+        Assert.Equal(11, whole.Count);
+        Assert.Equal(whole, paged);
+        Assert.Equal([11], totals);
+    }
+
+    [Fact]
+    public async Task ListAsync_WithFilters_TotalCountsOnlyTheMatchingTransactions()
+    {
+        var market = await AddCategoryAsync("Mercado");
+        var leisure = await AddCategoryAsync("Lazer");
+        await AddAsync(market, ("Feira 1", Utc(2026, 3, 1), -50m), ("Feira 2", Utc(2026, 3, 2), -50m), ("Feira 3", Utc(2026, 3, 3), -50m),
+            ("Feira 4", Utc(2026, 4, 1), -50m), ("Venda", Utc(2026, 3, 4), 50m));
+        await AddAsync(leisure, ("Feira 5", Utc(2026, 3, 5), -50m));
+        await using var context = fixture.CreateContext();
+
+        var page = await new TransactionRepository(context).ListAsync(new TransactionListQuery
+        {
+            Description = "feira",
+            From = Utc(2026, 3, 1),
+            To = Utc(2026, 4, 1),
+            Type = TransactionKind.Out,
+            CategoryId = market.Id
+        }, new Page(2, 2));
+
+        Assert.Equal(["Feira 1"], page.Items.Select(t => t.Description));
+        Assert.Equal(3, page.Total);
+    }
+
+    [Fact]
+    public async Task ListAsync_PageAfterTheLast_IsEmptyWithTheTotal()
+    {
+        var category = await AddCategoryAsync();
+        await AddAsync(category, ("A", Utc(2026, 3, 1), -1m), ("B", Utc(2026, 3, 2), -1m));
+        await using var context = fixture.CreateContext();
+
+        var page = await new TransactionRepository(context).ListAsync(new TransactionListQuery(), new Page(int.MaxValue, Page.MaxSize));
+
+        Assert.Empty(page.Items);
+        Assert.Equal(2, page.Total);
     }
 
     [Theory]
@@ -639,7 +748,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
 
         var output = await useCase.Execute(new ListTransactionsInput(dateRef: dateRef));
 
-        Assert.Equal(["fim de março", "início de março"], output.Select(t => t.Description));
+        Assert.Equal(["fim de março", "início de março"], output.Items.Select(t => t.Description));
     }
 
     [Fact]

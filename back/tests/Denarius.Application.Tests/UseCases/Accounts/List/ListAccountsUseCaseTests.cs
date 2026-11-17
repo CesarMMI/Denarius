@@ -1,3 +1,4 @@
+using Denarius.Application.IO;
 using Denarius.Application.IO.Accounts;
 using Denarius.Application.UseCases.Accounts.List;
 using Denarius.Domain.Entities;
@@ -13,12 +14,14 @@ public class ListAccountsUseCaseTests
     private readonly TimeProvider _timeProvider = Substitute.For<TimeProvider>();
     private readonly IListAccountsUseCase _useCase;
     private AccountListQuery? _query;
+    private Page? _page;
 
     public ListAccountsUseCaseTests()
     {
         // 2026-09-10 in São Paulo (UTC-3), already 2026-09-11 in UTC.
         _timeProvider.GetUtcNow().Returns(new DateTimeOffset(2026, 9, 11, 1, 0, 0, TimeSpan.Zero));
-        _accountRepository.ListWithBalancesAsync(Arg.Do<AccountListQuery>(q => _query = q)).Returns([]);
+        _accountRepository.ListWithBalancesAsync(Arg.Do<AccountListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
+            .Returns(new PagedResult<AccountBalances>([], 0));
         _useCase = new ListAccountsUseCase(_accountRepository, _timeProvider);
     }
 
@@ -27,13 +30,13 @@ public class ListAccountsUseCaseTests
     {
         var bank = new Account("Banco", new Color("#0000FF"));
         var wallet = new Account("Carteira", new Color("#00FF00"));
-        _accountRepository.ListWithBalancesAsync(Arg.Any<AccountListQuery>()).Returns(
+        _accountRepository.ListWithBalancesAsync(Arg.Any<AccountListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<AccountBalances>(
         [
             new AccountBalances(bank, 100m, -20m, 120m, true),
             new AccountBalances(wallet, 0m, 0m, 0m, false)
-        ]);
+        ], 2));
 
-        var output = (await _useCase.Execute(new ListAccountsInput())).ToList();
+        var output = (await _useCase.Execute(new ListAccountsInput())).Items.ToList();
 
         Assert.Equal([bank.Id, wallet.Id], output.Select(o => o.Id));
         var first = output[0];
@@ -44,6 +47,28 @@ public class ListAccountsUseCaseTests
         Assert.Equal(120m, first.CurrentBalance);
         Assert.False(first.CanDelete);
         Assert.True(output[1].CanDelete);
+    }
+
+    [Fact]
+    public async Task Execute_WithoutPage_AsksForTheFirstPageWithTheDefaultSize()
+    {
+        await _useCase.Execute(new ListAccountsInput());
+
+        Assert.Equal(new Page(1, 10), _page);
+    }
+
+    [Fact]
+    public async Task Execute_WithPage_AsksForThatPageAndReturnsTheTotal()
+    {
+        var bank = new Account("Banco", new Color("#0000FF"));
+        _accountRepository.ListWithBalancesAsync(Arg.Do<AccountListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
+            .Returns(new PagedResult<AccountBalances>([new AccountBalances(bank, 1m, 1m, 1m, true)], 23));
+
+        var output = await _useCase.Execute(new ListAccountsInput(page: new PageInput(3, 10)));
+
+        Assert.Equal(new Page(3, 10), _page);
+        Assert.Equal(bank.Id, Assert.Single(output.Items).Id);
+        Assert.Equal(23, output.Total);
     }
 
     [Fact]

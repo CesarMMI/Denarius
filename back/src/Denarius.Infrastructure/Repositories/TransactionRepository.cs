@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using Denarius.Domain.Entities;
 using Denarius.Domain.Repositories;
 using Denarius.Infrastructure.Persistence;
@@ -13,7 +12,7 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
         return await Context.Set<Transaction>().AsNoTracking().ToListAsync();
     }
 
-    public async Task<IEnumerable<Transaction>> ListAsync(TransactionListQuery query)
+    public async Task<PagedResult<Transaction>> ListAsync(TransactionListQuery query, Page page)
     {
         var transactions = Context.Set<Transaction>().AsNoTracking();
 
@@ -41,25 +40,22 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
             transactions = transactions.Where(t => t.AccountId == accountId);
 
         if (query.SortBy == TransactionSortField.CategoryName)
-            return await ListOrderedByCategoryNameAsync(transactions, query.Ascending);
+            return await ListOrderedByCategoryNameAsync(transactions, query.Ascending, page);
 
         var ordered = query.SortBy switch
         {
-            TransactionSortField.Date => OrderBy(transactions, t => t.Date, query.Ascending),
-            TransactionSortField.Value => OrderBy(transactions, t => t.Value, query.Ascending),
+            TransactionSortField.Date => transactions.OrderBy(t => t.Date, query.Ascending),
+            TransactionSortField.Value => transactions.OrderBy(t => t.Value, query.Ascending),
             _ => OrderByDescription(transactions, query.Ascending)
         };
 
-        // Ties fall back to the most recent; ordering by date, they follow its direction.
+        // Ties fall back to the most recent; ordering by date, they follow its direction. The id makes the order total.
         ordered = query.SortBy == TransactionSortField.Date
-            ? (query.Ascending ? ordered.ThenBy(t => t.CreatedAt) : ordered.ThenByDescending(t => t.CreatedAt))
+            ? ordered.ThenBy(t => t.CreatedAt, query.Ascending)
             : ordered.ThenByDescending(t => t.Date).ThenByDescending(t => t.CreatedAt);
 
-        return await ordered.ToListAsync();
+        return await ordered.ThenById(t => t.Id).ToPagedResultAsync(page);
     }
-
-    private static IOrderedQueryable<Transaction> OrderBy<TKey>(IQueryable<Transaction> transactions, Expression<Func<Transaction, TKey>> key, bool ascending) =>
-        ascending ? transactions.OrderBy(key) : transactions.OrderByDescending(key);
 
     /// <summary>Transactions without a description come first when ascending and last when descending.</summary>
     private static IOrderedQueryable<Transaction> OrderByDescription(IQueryable<Transaction> transactions, bool ascending) =>
@@ -67,20 +63,18 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
             ? transactions.OrderBy(t => t.Description != null).ThenBy(t => EF.Functions.Collate(t.Description!, DenariusDbContext.PortugueseCollation))
             : transactions.OrderByDescending(t => t.Description != null).ThenByDescending(t => EF.Functions.Collate(t.Description!, DenariusDbContext.PortugueseCollation));
 
-    private async Task<IEnumerable<Transaction>> ListOrderedByCategoryNameAsync(IQueryable<Transaction> transactions, bool ascending)
+    private async Task<PagedResult<Transaction>> ListOrderedByCategoryNameAsync(IQueryable<Transaction> transactions, bool ascending, Page page)
     {
         var withCategoryName = transactions.Join(Context.Set<Category>(), t => t.CategoryId, c => c.Id, (t, c) => new { Transaction = t, CategoryName = c.Name });
 
-        var ordered = ascending
-            ? withCategoryName.OrderBy(x => EF.Functions.Collate(x.CategoryName, DenariusDbContext.PortugueseCollation))
-            : withCategoryName.OrderByDescending(x => EF.Functions.Collate(x.CategoryName, DenariusDbContext.PortugueseCollation));
-
-        // Ties fall back to the most recent.
-        return await ordered
+        // Ties fall back to the most recent, then to the id.
+        return await withCategoryName
+            .OrderBy(x => EF.Functions.Collate(x.CategoryName, DenariusDbContext.PortugueseCollation), ascending)
             .ThenByDescending(x => x.Transaction.Date)
             .ThenByDescending(x => x.Transaction.CreatedAt)
+            .ThenById(x => x.Transaction.Id)
             .Select(x => x.Transaction)
-            .ToListAsync();
+            .ToPagedResultAsync(page);
     }
 
     public async Task<bool> ExistsByCategoryIdAsync(Guid categoryId)

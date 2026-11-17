@@ -5,7 +5,7 @@
 ## Conferência com as regras
 
 - Camadas (B1): `Account` e a regra de `AccountId` obrigatório ficam no Domain; a existência da conta e o bloqueio da exclusão ficam nos casos de uso (Application); a consulta dos saldos fica no `AccountRepository` (Infrastructure); o `AccountsController` só chama os casos de uso.
-- Compatibilidade da API (B2): `api/accounts` é novo (aditivo), e também são aditivos o `accountId` na resposta das transações e o filtro `accountId` na listagem. **Incompatível:** `accountId` obrigatório no `POST` e no `PUT` de `api/transactions`. **Exceção à B2 aprovada pelo usuário em 2026-11-10**: sai sem versionar a rota. O contrato de transações é republicado como 2.0.0, com a quebra descrita, e o caminho de migração é a feature de contas do front, que passa a enviar `accountId`. Até ela ser entregue, o front atual recebe 400 ao criar ou editar transações.
+- Compatibilidade da API (B2): `api/accounts` é novo (aditivo), e também são aditivos o `accountId` na resposta das transações e o filtro `accountId` na listagem. **Incompatível:** `accountId` obrigatório no `POST` e no `PUT` de `api/transactions`. **Exceção à B2 aprovada pelo usuário em 2026-11-10**: sai sem versionar a rota. O contrato de transações é republicado como 2.0.0, com a quebra descrita, e o caminho de migração é o consumidor passar a enviar `accountId`. Até lá, ele recebe 400 ao criar ou editar transações.
 - Migrations (B3): migration `AddAccounts`. O `Down()` remove a FK, o índice, a coluna `Transactions.AccountId` e a tabela `Accounts`; as transações ficam intactas e as contas se perdem (SC-006). É verificado por teste (T007) e por aplicação e reversão locais (T017).
 - Segurança (II): nome e cor validados no Domain; o saldo não existe nos inputs, então não há como informá-lo (FR-004); só LINQ (a migration usa SQL fixo, sem entrada externa); erros pelo `GlobalExceptionHandler`. Nenhum log novo de valores.
 - Performance (III): SC-005 (20 contas e 10.000 transações em até 200 ms). Os três saldos e o `CanDelete` saem de uma só consulta, com somas por subconsulta correlacionada no banco, sem carregar as transações. O índice da FK `Transactions.AccountId` atende essas somas e o filtro por conta. A medição fica em T018. Não reaproveito o padrão da listagem de categorias, que agrega em memória (`ListCategoriesUseCase.cs:11`).
@@ -75,7 +75,7 @@
 
 ## Riscos
 
-- **Front quebrado entre as entregas** (exceção à B2): mitigado ao entregar a feature do front logo em seguida.
+- **Consumidores atuais quebrados até se adaptarem** (exceção à B2): quem não envia `accountId` recebe 400 até passar a enviá-lo.
 - **Rollback perde as contas:** o `Down()` mantém as transações, mas descarta as contas e a ligação a elas. Está documentado no contrato e no próprio `Down()`.
 - **Escala:** são três subconsultas por conta, e a ordem por saldo não usa índice (é sobre valores calculados, numa lista de poucas contas). Se o T018 mostrar que a meta não é cumprida, o primeiro passo é um índice composto `(AccountId, Date)`; depois, um único `GROUP BY` por conta com somas condicionais.
 - **Corrida na exclusão:** uma transação criada entre o `ExistsByAccountIdAsync` e o `Delete` cai na FK `Restrict` e responde 500 genérico, sem perder dados. É o mesmo limite aceito para as categorias. Com o índice, o custo cresce com as transações de cada conta, e não com o total. 
@@ -121,3 +121,60 @@
   | `GET api/transactions?accountId=` | 7,3 ms | 27,6 ms |
 
   A meta de 200 ms está cumprida, e o índice composto não foi necessário. O filtro por conta usa `IX_Transactions_AccountId` (Bitmap Index Scan, 200 linhas), então não depende das transações das outras contas.
+
+## Alteração de 2026-11-16: paginação e ordenação
+
+**Spec**: FR-019, FR-021, FR-022, cenário 12, SC-007 · **Contrato**: [contracts/accounts-api.yaml](./contracts/accounts-api.yaml) (2.0.0) · **Peças comuns**: [005-paginacao-e-ordenacao](../005-paginacao-e-ordenacao/plan.md)
+
+### Conferência com as regras
+
+- Camadas (B1): `IAccountRepository.ListWithBalancesAsync` recebe a `Page` e devolve um `PagedResult<AccountBalances>`; o caso de uso repassa a página; o controller liga o `PageQuery`.
+- Compatibilidade da API (B2): **incompatível**. O corpo do `GET api/accounts` passa de array a `{ items, total }`. Exceção à B2 aprovada pelo usuário em 2026-11-13 e confirmada em 2026-11-16: sai sem versionar a rota. O contrato vai para 2.0.0, e o caminho de migração é o consumidor ler `items`.
+- Migrations (B3): nenhuma.
+- Segurança (II): `page`/`pageSize` validados pelo `PageQuery`; nenhum valor em log.
+- Performance (III): SC-007. A contagem e a página rodam sobre a mesma projeção com as subconsultas de saldo. Na ordem por nome sem filtros de saldo ou de uso, só as linhas da página têm os saldos calculados; ordenando por um saldo ou filtrando por `BalanceSign` ou `WithTransaction`, o banco calcula as subconsultas de todas as contas, na contagem e na página. Medição em T029, nos dois casos.
+
+### Mudanças
+
+- **Domínio**: `IAccountRepository.ListWithBalancesAsync(AccountListQuery, Page)` → `Task<PagedResult<AccountBalances>>`.
+- **Infraestrutura**: `AccountRepository.ListWithBalancesAsync` (`AccountRepository.cs:12`) acrescenta `ThenById(x => x.Account.Id)` depois do nome e da data de criação (`:57`), troca as direções pela extensão comum e pagina a projeção com `ToPagedResultAsync`, convertendo as linhas em `AccountBalances` com `PagedResult.Map`.
+- **Aplicação**: `ListAccountsInput` ganha `Page` (`PageInput`); `IListAccountsUseCase` devolve `PagedOutput<AccountOutput>`.
+- **API**: `AccountsController.List` ganha `[FromQuery] PageQuery` e devolve `PagedOutput<AccountOutput>`.
+
+### Decisões
+
+- **Testes existentes da listagem** (`AccountRepositoryTests`, `ListAccountsUseCaseTests`, `AccountsControllerTests`) passam a pedir uma página que cabe todos os itens e a ler `Items`, sem perder asserção.
+
+### Testes previstos
+
+| Camada | Testes |
+| --- | --- |
+| Infrastructure | `AccountRepositoryTests`: empate total desfeito pelo id (FR-019 e FR-007 da 005); os saldos de uma conta são os mesmos em qualquer página e na lista completa (FR-021, cenário 12); percorrer as páginas em cada ordenação dá a lista completa (SC-001 da 005); `Total` com os filtros de uso e de sinal do saldo |
+| Application | `ListAccountsUseCaseTests`: a página chega ao repositório; sem ela, 1 e 10; saída paginada com `CanDelete` |
+| WebAPI | `AccountsControllerTests`: resposta `{ items, total }`; `page` e `pageSize` repassados; `page=0` → 400; `orderBy=99` → 400 (FR-006 da 005) |
+
+### Riscos
+
+- **Consumidores atuais quebram** ao ler a resposta como array, até se adaptarem (exceção à B2).
+
+### Tarefas
+
+As tarefas abaixo dependem das peças comuns da 005 (T002, T004, T006 e T009 de lá).
+
+- [X] T020 Teste: `AccountRepositoryTests` (desempate pelo id, saldos por página, páginas e total) e adaptação dos existentes
+- [X] T021 Implementar: assinatura de `IAccountRepository.ListWithBalancesAsync` e `AccountRepository` com as peças comuns
+- [X] T022 Teste: `ListAccountsUseCaseTests` (página e saída paginada)
+- [X] T023 Implementar: `ListAccountsInput.Page` e `ListAccountsUseCase`
+- [X] T024 Contrato: `contracts/accounts-api.yaml` 2.0.0, com o envelope e os parâmetros por `$ref` ao contrato comum, a quebra e o caminho de migração; a descrição de `orderBy` remete à ordem alfabética do contrato comum em vez de "a mesma das transações"
+- [X] T025 Teste: `AccountsControllerTests` (envelope, página, 400, `orderBy=99`) e adaptação dos existentes
+- [X] T026 Implementar: `AccountsController.List`
+- [X] T027 `dotnet test` com as quatro suítes verdes e o build sem avisos novos
+- [X] T028 Reescrever a conferência da B2 e o risco da quebra entre entregas, na seção original deste plano, para falar só em consumidor
+- [X] T029 Medir o SC-007 (20 contas e 10.000 transações, página de 10, mediana de 20 requisições), na ordem por nome e na ordem por saldo com um filtro de sinal, e registrar aqui
+- [X] T030 Atualizar os documentos vivos (obrigatória): em `docs/dominio/conta.md`, a listagem paginada e o desempate final pelo id, com a ordem alfabética remetendo à seção "Ordenação" do `docs/api.md`; no `docs/api.md`, conferir a exceção registrada em "Compatibilidade"
+
+### Execução da alteração de 2026-11-16
+
+- **Desempate pelo id:** o teste de empate total grava uma conta por vez, do maior id para o menor, porque com um lote o EF já as insere na ordem da chave e o teste passava sem `ThenById`. Com a mudança, a mutação sem `ThenById` faz os casos de empate falharem.
+- **Teste de SQL:** `ListWithBalancesAsync_RunsTheBalancesFiltersAndOrderingInOneDatabaseCommand` passou a ver dois comandos, a contagem e a página. As asserções de antes valem para o comando da página, e a contagem também não leva o nome buscado.
+- **T029 (SC-007):** num PostgreSQL descartável (Docker, porta 5499, sem tocar em `back/.data`), com as migrations aplicadas pelo serviço `migrate` e 50 categorias (5 sem transações), 20 contas e 10.000 transações espalhadas pelos 12 meses de 2026. API em `Release` no host. Mediana de 20 requisições, depois de 5 de aquecimento. A página de 10 respondeu em 8,0 ms de mediana (máximo de 8,9 ms) na ordem por nome e em 8,5 ms (máximo de 16,1 ms) na ordem por saldo com o filtro de saldo positivo, contra 10,5 e 9,8 ms da lista inteira da versão anterior. A meta de 200 ms está cumprida.

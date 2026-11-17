@@ -1,6 +1,6 @@
 # API
 
-O que o OpenAPI gerado não diz. Rotas, parâmetros, schemas e status de cada endpoint estão no OpenAPI da própria API, servido em desenvolvimento por `app.MapOpenApi()` (`/openapi/v1.json`, em `Denarius.WebAPI/Program.cs`). Os contratos históricos de cada feature ficam em `docs/features/*/contracts/`. Este arquivo guarda as convenções e as regras que valem para vários endpoints, e é o ponto de partida do que o front pode supor (princípio IV do `AGENTS.md` da raiz).
+O que o OpenAPI gerado não diz. Rotas, parâmetros, schemas e status de cada endpoint estão no OpenAPI da própria API, servido em desenvolvimento por `app.MapOpenApi()` (`/openapi/v1.json`, em `Denarius.WebAPI/Program.cs`). Os contratos históricos de cada feature ficam em `docs/features/*/contracts/`. Este arquivo guarda as convenções e as regras que valem para vários endpoints, e é o ponto de partida do que um consumidor pode supor (princípio IV do `AGENTS.md` da raiz).
 
 ## Convenções
 
@@ -10,8 +10,30 @@ O que o OpenAPI gerado não diz. Rotas, parâmetros, schemas e status de cada en
 - **Mês nas listagens** (`dateRef`, em `accounts`, `categories` e `transactions`): é uma data; só o ano e o mês dela valem. Em `accounts`, sem ele vale o mês atual (`America/Sao_Paulo`); nas outras, sem ele não há filtro de mês.
 - **Dinheiro** é decimal exato. Valores projetados e percentuais saem arredondados para duas casas.
 - **Datas de transação** são dias do calendário, sem fuso. O mês padrão dos relatórios e o "hoje" usam `America/Sao_Paulo`.
-- **Listas** não têm paginação: a resposta traz todos os itens do filtro.
+- **Listas** paginadas e ordenadas seguem as seções [Paginação](#paginação) e [Ordenação](#ordenação); o OpenAPI diz quais listas são paginadas e por quais campos cada uma ordena.
 - **Cor** da categoria e da conta é `#RRGGBB` em maiúsculas, em qualquer endpoint que a devolva.
+
+## Paginação
+
+Vale para toda lista paginada (feature [005-paginacao-e-ordenacao](features/005-paginacao-e-ordenacao/spec.md)).
+
+- **Parâmetros** opcionais na consulta: `page`, de 1 a 2147483647, e `pageSize`, de 1 a 100. Sem eles, valem `page=1` e `pageSize=10`.
+- **Resposta**: um envelope `{ "items": [...], "total": n }`. `items` são os itens da página, na ordem pedida, e `total` é a quantidade de itens que atendem a todos os filtros, somando todas as páginas. O total não depende da página pedida.
+- **Página além da última**, inclusive a maior aceita: `items` vazio, `total` correto e status 200.
+- **Parâmetros inválidos** (`page` ou `pageSize` fora da faixa ou valor que não seja um número inteiro): 400, com a validação padrão do MVC.
+- **Ordem**: a página respeita a [ordenação](#ordenação), que é total; assim, para os mesmos dados, filtros e ordem, cada item aparece em exatamente uma página.
+- **Na fonte**: filtros, ordenação, contagem e paginação acontecem no banco; a API não carrega a lista inteira para devolver uma página.
+- **Lista completa**: um consumidor que precise de todos os itens percorre as páginas com `pageSize=100` até chegar ao `total`.
+
+## Ordenação
+
+Vale para toda lista ordenável (feature [005-paginacao-e-ordenacao](features/005-paginacao-e-ordenacao/spec.md)).
+
+- **Parâmetros** opcionais na consulta: `orderBy`, o campo, em camelCase (o binding não diferencia maiúsculas), entre os que a lista oferece, e `asc`, a direção (`true` ou `false`). O padrão de cada um é definido pela lista.
+- **Campo desconhecido** (inclusive um número fora do enum da lista) ou direção inválida: 400, com a validação padrão do MVC.
+- **Ordem total**, em toda lista paginada ou ordenável: depois do campo pedido (ou da ordem padrão) e dos desempates da própria lista, o identificador desempata, em ordem crescente.
+- **Ordem alfabética** de textos: a do português do Brasil, igual em qualquer ambiente (collation `pt_br_icu`). Compara-se primeiro sem acentos e sem diferenciar maiúsculas; depois, a letra sem acento vem antes da acentuada; por fim, a minúscula vem antes da maiúscula.
+- **Na fonte**: a ordenação acontece no banco, inclusive por somas e contagens.
 
 ## Erros
 
@@ -23,7 +45,7 @@ O formato é `ProblemDetails` (`GlobalExceptionHandler`):
 | `DomainException` (regra de domínio violada) | 400 | a mensagem da exceção, em português |
 | `AppException` | 400 | a mensagem da exceção |
 | Qualquer outra exceção | 500 | "Ocorreu um erro inesperado.", sem detalhes internos |
-| Parâmetro inválido na ligação do MVC (mês malformado, `months` fora de 1 a 24) | 400 | validação padrão do MVC |
+| Parâmetro inválido na ligação do MVC (mês malformado, `months` fora de 1 a 24, `page` ou `pageSize` fora da faixa) | 400 | validação padrão do MVC |
 
 ## Regras que cruzam endpoints
 
@@ -39,5 +61,6 @@ O formato é `ProblemDetails` (`GlobalExceptionHandler`):
 
 - Mudanças são aditivas por padrão: endpoint novo ou campo novo e opcional não pedem versão.
 - Remover ou renomear endpoint, mudar um formato ou a semântica de um status é incompatível, e só sai com versionamento e caminho de migração (B2 do `AGENTS.md` do back).
-- **Exceção registrada:** a obrigatoriedade de `accountId` nas transações (contrato de transações 2.0.0, feature [004-contas](features/004-contas/plan.md)) saiu sem versionar a rota, por decisão do usuário em 2026-11-10. O caminho de migração é o consumidor passar a enviar `accountId`; até o front fazer isso, ele não consegue criar nem editar transações.
+- **Exceção registrada:** o envelope da [paginação](#paginação) nas listas de contas (2.0.0), categorias (2.0.0) e transações (3.0.0) saiu sem versionar as rotas, por decisão do usuário em 2026-11-13 (features 001-categorias, 002-transacoes e 004-contas). O caminho de migração é o consumidor ler `items` e, se precisar da lista completa, percorrer as páginas.
+- **Exceção registrada:** a obrigatoriedade de `accountId` nas transações (contrato de transações 2.0.0, feature [004-contas](features/004-contas/plan.md)) saiu sem versionar a rota, por decisão do usuário em 2026-11-10. O caminho de migração é o consumidor passar a enviar `accountId`; até lá, ele não consegue criar nem editar transações.
 - O CORS aceita só as origens da seção `Cors` do `appsettings`.
