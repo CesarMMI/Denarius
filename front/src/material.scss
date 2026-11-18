@@ -29,6 +29,11 @@ html {
 			active-indicator-shape: var(--mat-sys-corner-small),
 		)
 	);
+	@include mat.paginator-overrides(
+		(
+			container-background-color: transparent,
+		)
+	);
 	@include mat.sidenav-overrides(
 		(
 			container-width: min(300px, 20%),
@@ -71,9 +76,10 @@ a {
 	flex: 1;
 }
 
-// Numbers and row actions line up at the end of the table columns.
+// Numbers and row actions line up at the end of the table columns, on one line.
 .mat-mdc-table {
 	[align='end'] {
 		text-align: end;
+		white-space: nowrap;
 	}
 }
