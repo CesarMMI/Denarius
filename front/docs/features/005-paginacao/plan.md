@@ -84,7 +84,7 @@ Um `*.spec.ts` ao lado de cada arquivo novo, com o `HttpTestingController` e o `
 - [X] T003 Testes: `url-paging.spec.ts`. Implementar: `shared/paging/url-paging.ts`.
 - [X] T004 Testes: `list-paginator.spec.ts`. Implementar: `shared/paging/list-paginator/`.
 - [X] T005 Atualizar `docs/design.md` com o padrão do paginador.
-- [ ] T006 Verificação: suíte, lint e build pelo compose do front, depois das adoções nos planos da 001, da 002 e da 004. À mão, com a API no ar: o paginador fixo abaixo das linhas em 1366×768; a troca de página e de tamanho com o endereço; "Voltar" do navegador; `?page=99`; o item do menu estando na página 2; e, na aba Rede, uma consulta por troca.
+- [X] T006 Verificação: suíte, lint e build pelo compose do front, depois das adoções nos planos da 001, da 002 e da 004. À mão, com a API no ar: o paginador fixo abaixo das linhas em 1366×768; a troca de página e de tamanho com o endereço; "Voltar" do navegador; `?page=99`; o item do menu estando na página 2; e, na aba Rede, uma consulta por troca.
 
 ## Verificação
 
@@ -110,4 +110,4 @@ De dentro de `front/`, pelo compose: `npx ng test --watch=false`, `npm run lint`
   - `ng test`: 542 testes em 41 arquivos (541 antes da correção da revisão).
   - `npm run lint` e `prettier --check` passaram.
   - `npm run build`: Initial total de 634,49 kB, sem aviso de budget; `transactions-page` de 45,32 kB, `accounts-page` de 16,39 kB e `categories-page` de 15,15 kB.
-  - A conferência à mão com a API no ar (layout em 1366×768, "Voltar", `?page=99`, aba Rede) fica com o usuário.
+  - Conferência à mão com a API no ar, feita pelo usuário em 2026-11-19: paginador fixo em 1366×768, página e tamanho no endereço, "Voltar", `?page=99`, item do menu na página 2 e uma consulta por troca na aba Rede, tudo ok.
