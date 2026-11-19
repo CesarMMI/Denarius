@@ -5,6 +5,7 @@ Identidade visual e padrões de interface do front. Vale para toda feature; a sp
 ## Base
 
 - **Angular Material** com o tema do projeto (`src/styles.scss`). Tokens `--mat-sys-*` para cor, tipografia e forma, sem valores soltos.
+- **Densidade compacta**: o tema usa densidade `-2` e o `html` tem fonte de 14px (`src/material.scss`), para caber mais linhas por tela.
 - **Temas claro e escuro**, seguindo a preferência do sistema. Cores calculadas usam `light-dark(claro, escuro)`.
 - **Campos de formulário** com aparência `outline`. **Tooltips** com 500 ms de atraso para aparecer e 200 ms para sumir.
 - **Idioma e formatos**: `pt-BR`. Dinheiro em BRL (`R$ 8.600,00`), data como `dd/mm/aaaa` (`dd/MM` em listas compactas), meses por extenso onde são nomeados.

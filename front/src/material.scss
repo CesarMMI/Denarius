@@ -2,11 +2,13 @@
 @use 'material-theme' as theme;
 
 html {
+	font-size: 14px;
+
 	@include mat.theme(
 		(
 			color: theme.$palette,
 			typography: Roboto,
-			density: -1,
+			density: -2,
 		)
 	);
 
