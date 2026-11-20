@@ -2,19 +2,19 @@
 
 <mat-dialog-content>
 	<form id="transaction-form" [formGroup]="form" (ngSubmit)="submit()">
-		<mat-button-toggle-group formControlName="type" aria-label="Tipo">
+		<mat-button-toggle-group formControlName="type" aria-label="Tipo" class="span-2">
 			<mat-button-toggle value="in">Entrada</mat-button-toggle>
 			<mat-button-toggle value="out">Saída</mat-button-toggle>
 		</mat-button-toggle-group>
 
-		<mat-form-field floatLabel="always">
+		<mat-form-field floatLabel="always" class="span-2">
 			<mat-label>Valor</mat-label>
 			<span matTextPrefix>R$&nbsp;</span>
 			<input matInput formControlName="value" inputmode="decimal" placeholder="0,00" />
 			<mat-error>Informe um valor válido</mat-error>
 		</mat-form-field>
 
-		<mat-form-field>
+		<mat-form-field class="span-2">
 			<mat-label>Data</mat-label>
 			<input matInput formControlName="date" [matDatepicker]="picker" />
 			<mat-datepicker-toggle matIconSuffix [for]="picker" />
@@ -42,7 +42,7 @@
 			<mat-error>Escolha uma conta</mat-error>
 		</mat-form-field>
 
-		<mat-form-field>
+		<mat-form-field class="span-2">
 			<mat-label>Descrição</mat-label>
 			<input matInput formControlName="description" [maxlength]="descriptionMaxLength" />
 			<mat-hint align="end">{{ form.controls.description.value.length }}/{{ descriptionMaxLength }}</mat-hint>

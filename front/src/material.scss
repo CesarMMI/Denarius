@@ -14,21 +14,37 @@ html {
 
 	@include mat.button-overrides(
 		(
-			filled-container-shape: var(--mat-sys-corner-small),
-			outlined-container-shape: var(--mat-sys-corner-small),
-			text-container-shape: var(--mat-sys-corner-small),
-			tonal-container-shape: var(--mat-sys-corner-small),
+			filled-container-shape: var(--mat-sys-corner-extra-small),
+			outlined-container-shape: var(--mat-sys-corner-extra-small),
+			text-container-shape: var(--mat-sys-corner-extra-small),
+			tonal-container-shape: var(--mat-sys-corner-extra-small),
+		)
+	);
+	@include mat.button-toggle-overrides(
+		(
+			divider-color: var(--mat-sys-outline-variant),
+			shape: var(--mat-sys-corner-extra-small),
 		)
 	);
 	@include mat.card-overrides(
 		(
-			elevated-container-shape: var(--mat-sys-corner-small),
+			elevated-container-shape: var(--mat-sys-corner-extra-small),
 			elevated-container-elevation: 0,
+		)
+	);
+	@include mat.chips-overrides(
+		(
+			container-shape-radius: var(--mat-sys-corner-full),
+		)
+	);
+	@include mat.form-field-overrides(
+		(
+			outlined-outline-color: var(--mat-sys-outline-variant),
 		)
 	);
 	@include mat.list-overrides(
 		(
-			active-indicator-shape: var(--mat-sys-corner-small),
+			active-indicator-shape: var(--mat-sys-corner-extra-small),
 		)
 	);
 	@include mat.paginator-overrides(

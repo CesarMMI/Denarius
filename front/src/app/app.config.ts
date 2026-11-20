@@ -11,7 +11,7 @@ export const appConfig: ApplicationConfig = {
 		provideHttpClient(),
 		provideRouter(routes),
 		{ provide: LOCALE_ID, useValue: 'pt-BR' },
-		{ provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } as MatFormFieldDefaultOptions },
+		{ provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline', subscriptSizing: 'dynamic' } as MatFormFieldDefaultOptions },
 		{ provide: MAT_TOOLTIP_DEFAULT_OPTIONS, useValue: { showDelay: 500, hideDelay: 200 } as MatTooltipDefaultOptions },
 	],
 };
