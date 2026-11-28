@@ -32,7 +32,7 @@ _Por quê:_ um link salvo que quebra é a primeira regressão que o usuário vê
 ## Restrições técnicas
 
 - **Performance**: rotas carregadas sob demanda (`loadChildren`); bibliotecas pesadas, como o Chart.js, só no chunk da rota que as usa; budgets do `angular.json` respeitados: bundle inicial com aviso em 700 kB e erro em 1 MB, estilos por componente com aviso em 4 kB e erro em 8 kB.
-- **Segurança**: nada de `innerHTML` com conteúdo dinâmico nem de `bypassSecurityTrust*`.
+- **Segurança**: nada de `innerHTML` com conteúdo dinâmico nem de `bypassSecurityTrust*`. O `public/app-settings.json` é servido a qualquer visitante: só configuração pública, nunca segredos. O `apiDelay` (atraso artificial de cada resposta, em ms) serve só para ver os estados de carregamento no desenvolvimento e fica em `0` no arquivo versionado.
 - **Qualidade**: o código passa no `ng lint` (angular-eslint) e segue o Prettier do projeto.
 
 ## Ambiente local (Docker)

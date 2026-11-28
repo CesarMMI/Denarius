@@ -42,6 +42,21 @@ describe('AppSettings', () => {
 		httpTesting.expectOne('http://localhost:5276/api/accounts').flush([]);
 	});
 
+	it.each([
+		['without an apiUrl', { apiDelay: 0 }],
+		['with an empty apiUrl', { apiUrl: '' }],
+		['with an apiUrl that is not text', { apiUrl: 42 }],
+		['with an apiUrl not ending with /', { apiUrl: 'http://localhost:5276/api' }],
+	])('should fail, keeping no API URL, when app-settings.json comes %s', async (_, body) => {
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const loaded = firstValueFrom(settings.initialize());
+
+		httpTesting.expectOne('app-settings.json').flush(body);
+
+		await expect(loaded).rejects.toThrow('Failed to load app settings');
+		expect(settings.settings).toEqual({ apiUrl: '' });
+	});
+
 	it('should fail, keeping no API URL, when app-settings.json does not load', async () => {
 		vi.spyOn(console, 'error').mockImplementation(() => undefined);
 		const loaded = firstValueFrom(settings.initialize());
