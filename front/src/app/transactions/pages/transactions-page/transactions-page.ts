@@ -13,7 +13,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, Observable } from 'rxjs';
 import { AccountsService } from '../../../accounts/services/accounts.service';
 import { CategoriesService } from '../../../categories/services/categories.service';
-import { DateUtils } from '../../../shared/date-utils/date-utils';
+import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { ListPaginator } from '../../../shared/paging/list-paginator/list-paginator';
 import { PagedList } from '../../../shared/paging/paged-list';

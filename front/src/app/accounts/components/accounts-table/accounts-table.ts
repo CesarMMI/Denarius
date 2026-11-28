@@ -7,7 +7,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { DateUtils } from '../../../shared/date-utils/date-utils';
+import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { Account } from '../../types/account';

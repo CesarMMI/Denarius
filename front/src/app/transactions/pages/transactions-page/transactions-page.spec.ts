@@ -2,7 +2,7 @@ import { registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
-import { LOCALE_ID } from '@angular/core';
+import { provideLocale } from '../../../core/providers/locale.providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDatepicker } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
@@ -10,7 +10,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
 import { Params, provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
-import { environment } from '../../../../environments/environment';
 import { buildAccount } from '../../../accounts/testing/account-fixture';
 import { buildCategory } from '../../../categories/testing/category-fixture';
 import { TransactionForm } from '../../components/transaction-form/transaction-form';
@@ -34,9 +33,9 @@ const CORRENTE_ID = '7c1d2e3f-0000-4000-8000-0000000000c1';
 const POUPANCA_ID = '7c1d2e3f-0000-4000-8000-0000000000c2';
 
 describe('TransactionsPage', () => {
-	const baseUrl = `${environment.apiUrl}/transactions`;
-	const categoriesUrl = `${environment.apiUrl}/categories`;
-	const accountsUrl = `${environment.apiUrl}/accounts`;
+	const baseUrl = 'transactions';
+	const categoriesUrl = 'categories';
+	const accountsUrl = 'accounts';
 	const mercado = buildCategory({ id: MERCADO_ID, name: 'Mercado', color: '#43A047' });
 	const salario = buildCategory({ id: SALARIO_ID, name: 'Salário', color: '#1E88E5' });
 	const corrente = buildAccount({ id: CORRENTE_ID, name: 'Conta corrente', color: '#8E24AA' });
@@ -81,7 +80,7 @@ describe('TransactionsPage', () => {
 
 		TestBed.configureTestingModule({
 			providers: [
-				{ provide: LOCALE_ID, useValue: 'pt-BR' },
+				provideLocale(),
 				provideRouter([]),
 				provideHttpClient(),
 				provideHttpClientTesting(),

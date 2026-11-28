@@ -2,7 +2,7 @@ import { registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
-import { LOCALE_ID } from '@angular/core';
+import { provideLocale } from '../../../core/providers/locale.providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDatepicker } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
@@ -11,9 +11,8 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
-import { environment } from '../../../../environments/environment';
-import { DateUtils } from '../../../shared/date-utils/date-utils';
-import { MonthField } from '../../../shared/month-field/month-field';
+import { DateUtils } from '../../../shared/date/utils/date-utils';
+import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { AccountForm } from '../../components/account-form/account-form';
 import { AccountsFilters } from '../../components/accounts-filters/accounts-filters';
 import { buildAccount } from '../../testing/account-fixture';
@@ -24,7 +23,7 @@ import { AccountsPage } from './accounts-page';
 registerLocaleData(localePt);
 
 describe('AccountsPage', () => {
-	const baseUrl = `${environment.apiUrl}/accounts`;
+	const baseUrl = 'accounts';
 	const currentMonth = DateUtils.toDateKey(DateUtils.currentMonth());
 	const corrente = buildAccount({ id: 'corrente', name: 'Conta corrente', balance: -50, canDelete: false });
 	const carteira = buildAccount({ id: 'carteira', name: 'Carteira', color: '#F6BF26' });
@@ -44,7 +43,7 @@ describe('AccountsPage', () => {
 
 		TestBed.configureTestingModule({
 			providers: [
-				{ provide: LOCALE_ID, useValue: 'pt-BR' },
+				provideLocale(),
 				provideRouter([]),
 				provideHttpClient(),
 				provideHttpClientTesting(),

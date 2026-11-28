@@ -1,13 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { environment } from '../../../environments/environment';
 import { buildCategory } from '../testing/category-fixture';
 import { Category } from '../types/category';
 import { CategoriesService } from './categories.service';
 
 describe('CategoriesService', () => {
-	const baseUrl = `${environment.apiUrl}/categories`;
+	const baseUrl = 'categories';
 
 	let service: CategoriesService;
 	let httpTesting: HttpTestingController;

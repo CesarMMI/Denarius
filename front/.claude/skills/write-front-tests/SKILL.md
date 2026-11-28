@@ -13,11 +13,11 @@ Every spec sits next to its file and has a model in the codebase — find the cl
 
 | What you test | Setup | Model spec |
 |---|---|---|
-| Pure function / static class | plain `describe`, `it.each` for tables of cases | `shared/date-utils/date-utils.spec.ts` |
+| Pure function / static class | plain `describe`, `it.each` for tables of cases | `shared/date/utils/date-utils.spec.ts` |
 | Service with `HttpClient` | `HttpTestingController`, `verify()` after each | `categories/services/categories.service.spec.ts` |
 | Service with an `httpResource` | `TestBed.tick()` then `expectOne`, settle with `ApplicationRef.whenStable()` | `categories/services/colors.service.spec.ts` |
 | Table taking a `Resource` | `resourceFromSnapshots(signal(...))`, no HTTP | `categories/components/categories-table/categories-table.spec.ts` |
-| Component with `model`/inputs, directive | a `Host` component binding it | `shared/sort-menu`, `shared/month-field`, `shared/mat-chip-color` specs |
+| Component with `model`/inputs, directive | a `Host` component binding it | `shared/sort-menu`, `shared/date/components/month-field`, `shared/mat-chip-color` specs |
 | Filters (Signal Forms + Material fields) | `Host` with `[(filters)]` + component harnesses | `transactions/components/transactions-filters/transactions-filters.spec.ts` |
 | Dialog form | fake `MatDialogRef` + `MAT_DIALOG_DATA` in a `render()` helper | `transactions/components/transaction-form/transaction-form.spec.ts` |
 | Page | real `HttpTestingController`, fake `MatDialog` and `MatSnackBar` | `categories/pages/categories-page/categories-page.spec.ts`, `transactions/pages/transactions-page/transactions-page.spec.ts` |

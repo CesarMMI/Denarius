@@ -1,6 +1,7 @@
 import { registerLocaleData } from '@angular/common';
+import { provideLocale } from '../../../core/providers/locale.providers';
 import localePt from '@angular/common/locales/pt';
-import { LOCALE_ID, resourceFromSnapshots, ResourceSnapshot, signal, WritableSignal } from '@angular/core';
+import { resourceFromSnapshots, ResourceSnapshot, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { buildMonthlySummary } from '../../testing/report-fixtures';
 import { MonthlySummary } from '../../types/report';
@@ -14,7 +15,7 @@ describe('SummaryCards', () => {
 	let summary: WritableSignal<ResourceSnapshot<MonthlySummary | undefined>>;
 
 	beforeEach(async () => {
-		TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }] });
+		TestBed.configureTestingModule({ providers: [provideLocale()] });
 		summary = signal({ status: 'resolved', value: buildMonthlySummary() });
 
 		fixture = TestBed.createComponent(SummaryCards);

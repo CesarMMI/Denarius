@@ -1,7 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { PtBrPaginatorIntl } from '../../date/injectables/pt-br-paginator-intl';
 import { PAGE_SIZES, PageRequest } from '../paged-list';
-import { PtBrPaginatorIntl } from '../pt-br-paginator-intl';
 
 /** The paginator of a list, in Portuguese, with the page counted from 1 as the API counts it. */
 @Component({

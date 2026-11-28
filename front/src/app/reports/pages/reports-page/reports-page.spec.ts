@@ -1,15 +1,15 @@
 import { registerLocaleData } from '@angular/common';
+import { provideLocale } from '../../../core/providers/locale.providers';
 import localePt from '@angular/common/locales/pt';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
-import { LOCALE_ID, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDatepicker } from '@angular/material/datepicker';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { BaseChartDirective } from 'ng2-charts';
-import { environment } from '../../../../environments/environment';
-import { MonthField } from '../../../shared/month-field/month-field';
+import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { CumulativeComparisonChart } from '../../components/cumulative-comparison-chart/cumulative-comparison-chart';
 import { ExpensesByCategoryChart } from '../../components/expenses-by-category-chart/expenses-by-category-chart';
 import { IncomeVsExpenseChart } from '../../components/income-vs-expense-chart/income-vs-expense-chart';
@@ -28,7 +28,7 @@ import { ReportsPage } from './reports-page';
 registerLocaleData(localePt);
 
 describe('ReportsPage', () => {
-	const baseUrl = `${environment.apiUrl}/reports`;
+	const baseUrl = 'reports';
 	const colors: ChartColors = {
 		expense: 'red',
 		income: 'green',
@@ -58,7 +58,7 @@ describe('ReportsPage', () => {
 		vi.useFakeTimers({ now: new Date('2026-10-03T15:00:00Z'), toFake: ['Date'] });
 		TestBed.configureTestingModule({
 			providers: [
-				{ provide: LOCALE_ID, useValue: 'pt-BR' },
+				provideLocale(),
 				provideHttpClient(),
 				provideHttpClientTesting(),
 				provideRouter([]),

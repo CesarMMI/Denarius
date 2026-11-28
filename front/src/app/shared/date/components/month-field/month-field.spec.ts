@@ -1,4 +1,5 @@
-import { Component, LOCALE_ID, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
+import { provideLocale } from '../../../../core/providers/locale.providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDatepicker } from '@angular/material/datepicker';
 import { By } from '@angular/platform-browser';
@@ -19,7 +20,7 @@ describe('MonthField', () => {
 	let element: HTMLElement;
 
 	beforeEach(async () => {
-		TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }] });
+		TestBed.configureTestingModule({ providers: [provideLocale()] });
 		fixture = TestBed.createComponent(Host);
 		host = fixture.componentInstance;
 		element = fixture.nativeElement;

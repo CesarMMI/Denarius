@@ -9,7 +9,8 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { By } from '@angular/platform-browser';
 import { buildAccount } from '../../../accounts/testing/account-fixture';
 import { buildCategory } from '../../../categories/testing/category-fixture';
-import { MonthField } from '../../../shared/month-field/month-field';
+import { provideLocale } from '../../../core/providers/locale.providers';
+import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { TransactionFilters } from '../../types/transaction-filters';
 import { TransactionsFilters } from './transactions-filters';
 
@@ -46,6 +47,7 @@ describe('TransactionsFilters', () => {
 	let loader: HarnessLoader;
 
 	beforeEach(async () => {
+		TestBed.configureTestingModule({ providers: [provideLocale()] });
 		fixture = TestBed.createComponent(Host);
 		host = fixture.componentInstance;
 		loader = TestbedHarnessEnvironment.loader(fixture);

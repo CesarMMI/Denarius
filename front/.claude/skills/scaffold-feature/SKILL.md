@@ -16,7 +16,7 @@ Colors come only from `--mat-sys-*` tokens — never a hex value in a feature's 
 Read before starting (in `src/app/`):
 - `categories/pages/categories-page/*`, `categories/components/*/*`, `categories/services/categories.service.ts`, `categories/types/*`, `categories/testing/category-fixture.ts`, `categories/categories.routes.ts`
 - `transactions/` counterparts when the feature shows data from another feature (lookups by id, selects fed by another list)
-- `app.routes.ts`, `app.ts` (sidenav links), `shared/` (`page-header`, `sort-menu`, `month-field`, `mat-chip-color`, `date-utils`)
+- `app.routes.ts`, `app.ts` (sidenav links), `shared/` (`page-header`, `sort-menu`, `mat-chip-color`, `date/components/month-field`, `date/utils/date-utils`)
 
 ## Before Starting
 

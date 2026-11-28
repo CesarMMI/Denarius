@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
-import { DateUtils } from '../../../shared/date-utils/date-utils';
+import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
 import { MonthlyTransaction } from '../../types/report';
 import { ReportCard } from '../report-card/report-card';

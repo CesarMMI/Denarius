@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MonthField } from '../../../shared/month-field/month-field';
+import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { AccountFilters } from '../../types/account-filters';
 
 /** The month can't be cleared: the balances always refer to one. */

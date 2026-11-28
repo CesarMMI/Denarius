@@ -1,6 +1,7 @@
 import { registerLocaleData } from '@angular/common';
+import { provideLocale } from '../../../core/providers/locale.providers';
 import localePt from '@angular/common/locales/pt';
-import { LOCALE_ID, resourceFromSnapshots, ResourceSnapshot, signal, WritableSignal } from '@angular/core';
+import { resourceFromSnapshots, ResourceSnapshot, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TooltipItem, TooltipModel } from 'chart.js';
@@ -32,7 +33,7 @@ describe('ExpensesByCategoryChart', () => {
 	beforeEach(async () => {
 		TestBed.configureTestingModule({
 			providers: [
-				{ provide: LOCALE_ID, useValue: 'pt-BR' },
+				provideLocale(),
 				{ provide: ChartThemeService, useValue: { colors: signal(colors) } },
 			],
 		});

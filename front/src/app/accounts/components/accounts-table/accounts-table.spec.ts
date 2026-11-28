@@ -1,6 +1,7 @@
 import { registerLocaleData } from '@angular/common';
+import { provideLocale } from '../../../core/providers/locale.providers';
 import localePt from '@angular/common/locales/pt';
-import { LOCALE_ID, resourceFromSnapshots, ResourceSnapshot, signal, WritableSignal } from '@angular/core';
+import { resourceFromSnapshots, ResourceSnapshot, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
@@ -44,7 +45,7 @@ describe('AccountsTable', () => {
 	let accounts: WritableSignal<ResourceSnapshot<PagedList<Account> | undefined>>;
 
 	beforeEach(async () => {
-		TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }, provideRouter([])] });
+		TestBed.configureTestingModule({ providers: [provideLocale(), provideRouter([])] });
 		accounts = signal({ status: 'resolved', value: page([corrente, carteira, poupanca]) });
 
 		fixture = TestBed.createComponent(AccountsTable);

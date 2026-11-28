@@ -4,6 +4,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { PageEvent } from '@angular/material/paginator';
 import { MatPaginatorHarness } from '@angular/material/paginator/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
+import { provideLocale } from '../../../core/providers/locale.providers';
 import { PageRequest } from '../paged-list';
 import { ListPaginator } from './list-paginator';
 
@@ -24,6 +25,7 @@ describe('ListPaginator', () => {
 	let paginator: MatPaginatorHarness;
 
 	beforeEach(async () => {
+		TestBed.configureTestingModule({ providers: [provideLocale()] });
 		fixture = TestBed.createComponent(Host);
 		host = fixture.componentInstance;
 		element = fixture.nativeElement;

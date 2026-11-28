@@ -6,7 +6,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Account } from '../../../accounts/types/account';
 import { Category } from '../../../categories/types/category';
-import { MonthField } from '../../../shared/month-field/month-field';
+import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { TransactionFilters } from '../../types/transaction-filters';
 
 @Component({

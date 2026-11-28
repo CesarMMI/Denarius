@@ -9,7 +9,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { finalize, Observable } from 'rxjs';
-import { DateUtils } from '../../../shared/date-utils/date-utils';
+import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { ListPaginator } from '../../../shared/paging/list-paginator/list-paginator';
 import { PagedList } from '../../../shared/paging/paged-list';

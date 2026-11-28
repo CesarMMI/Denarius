@@ -2,7 +2,6 @@ import { Component, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { DateAdapter, provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerIntl, MatDatepickerModule } from '@angular/material/datepicker';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -10,10 +9,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Account } from '../../../accounts/types/account';
 import { Category } from '../../../categories/types/category';
-import { DateUtils } from '../../../shared/date-utils/date-utils';
-import { PtBrDatepickerIntl } from '../../../shared/datepicker-intl/pt-br-datepicker-intl';
+import { PtBrDatepickerIntl } from '../../../shared/date/injectables/pt-br-datepicker-intl';
+import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { Transaction, TransactionInput } from '../../types/transaction';
-import { PtBrDateAdapter } from './pt-br-date-adapter';
 
 export interface TransactionFormData {
 	transaction?: Transaction;
@@ -38,11 +36,7 @@ export interface TransactionFormData {
 		MatInputModule,
 		MatSelectModule,
 	],
-	providers: [
-		provideNativeDateAdapter(),
-		{ provide: DateAdapter, useClass: PtBrDateAdapter },
-		{ provide: MatDatepickerIntl, useClass: PtBrDatepickerIntl },
-	],
+	providers: [{ provide: MatDatepickerIntl, useClass: PtBrDatepickerIntl }],
 })
 export class TransactionForm {
 	protected readonly data = inject<TransactionFormData>(MAT_DIALOG_DATA);

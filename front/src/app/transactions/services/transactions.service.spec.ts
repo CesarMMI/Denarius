@@ -1,7 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { environment } from '../../../environments/environment';
 import { buildTransaction } from '../testing/transaction-fixture';
 import { TransactionInput } from '../types/transaction';
 import { TransactionsService } from './transactions.service';
@@ -11,7 +10,7 @@ const TRANSPORTE_ID = '3f2a1c4e-0000-4000-8000-0000000000a4';
 const CORRENTE_ID = '7c1d2e3f-0000-4000-8000-0000000000c1';
 
 describe('TransactionsService', () => {
-	const baseUrl = `${environment.apiUrl}/transactions`;
+	const baseUrl = 'transactions';
 	const input: TransactionInput = {
 		description: 'Feira da semana',
 		categoryId: MERCADO_ID,

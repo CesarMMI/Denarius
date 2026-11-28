@@ -1,13 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { environment } from '../../../environments/environment';
 import { buildAccount } from '../testing/account-fixture';
 import { Account } from '../types/account';
 import { AccountsService } from './accounts.service';
 
 describe('AccountsService', () => {
-	const baseUrl = `${environment.apiUrl}/accounts`;
+	const baseUrl = 'accounts';
 
 	let service: AccountsService;
 	let httpTesting: HttpTestingController;

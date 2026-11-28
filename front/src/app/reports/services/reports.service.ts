@@ -1,15 +1,12 @@
 import { HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { environment } from '../../../environments/environment';
-import { DateUtils } from '../../shared/date-utils/date-utils';
+import { DateUtils } from '../../shared/date/utils/date-utils';
 
 /** Requests for `httpResource`s, one per report. Without a month, the API reports the current one. */
 @Injectable({
 	providedIn: 'root',
 })
 export class ReportsService {
-	private readonly baseUrl = `${environment.apiUrl}/reports`;
-
 	summary(month: Date | null) {
 		return this.request('summary', month);
 	}
@@ -34,6 +31,6 @@ export class ReportsService {
 
 	private request(report: string, month: Date | null) {
 		const params = month ? new HttpParams().set('month', DateUtils.toMonthKey(month)) : new HttpParams();
-		return { url: `${this.baseUrl}/${report}`, params };
+		return { url: `reports/${report}`, params };
 	}
 }

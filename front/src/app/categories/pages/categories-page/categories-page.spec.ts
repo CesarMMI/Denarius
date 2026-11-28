@@ -2,7 +2,7 @@ import { registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
-import { LOCALE_ID } from '@angular/core';
+import { provideLocale } from '../../../core/providers/locale.providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDatepicker } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
@@ -11,7 +11,6 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
-import { environment } from '../../../../environments/environment';
 import { CategoriesFilters } from '../../components/categories-filters/categories-filters';
 import { CategoryForm } from '../../components/category-form/category-form';
 import { buildCategory } from '../../testing/category-fixture';
@@ -22,7 +21,7 @@ import { CategoriesPage } from './categories-page';
 registerLocaleData(localePt);
 
 describe('CategoriesPage', () => {
-	const baseUrl = `${environment.apiUrl}/categories`;
+	const baseUrl = 'categories';
 	const mercado = buildCategory({
 		id: 'mercado',
 		name: 'Mercado',
@@ -48,7 +47,7 @@ describe('CategoriesPage', () => {
 
 		TestBed.configureTestingModule({
 			providers: [
-				{ provide: LOCALE_ID, useValue: 'pt-BR' },
+				provideLocale(),
 				provideRouter([]),
 				provideHttpClient(),
 				provideHttpClientTesting(),

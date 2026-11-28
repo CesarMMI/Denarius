@@ -1,29 +1,33 @@
 import { Component } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { MatToolbarModule } from '@angular/material/toolbar';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterOutlet } from '@angular/router';
+import { Sidenav } from './core/components/sidenav/sidenav';
 
 @Component({
 	selector: 'app-root',
 	imports: [
 		RouterOutlet,
-		RouterLink,
-		RouterLinkActive,
-		MatIconModule,
-		MatListModule,
 		MatSidenavModule,
-		MatToolbarModule,
+		Sidenav
 	],
-	templateUrl: './app.html',
-	styleUrl: './app.scss',
+	template: `
+		<mat-sidenav-container fullscreen autosize>
+			<mat-sidenav mode="side" opened disableClose>
+				<app-sidenav />
+			</mat-sidenav>
+			<mat-sidenav-content>
+				<router-outlet />
+			</mat-sidenav-content>
+		</mat-sidenav-container>
+	`,
+	styles: `
+		mat-sidenav-content {
+			padding: 1rem;
+			max-height: 100%;
+			box-sizing: border-box;
+		}
+	`,
 })
 export class App {
-	protected readonly links = [
-		{ route: '/reports', label: 'Relatórios', icon: 'insights' },
-		{ route: '/transactions', label: 'Transações', icon: 'receipt_long' },
-		{ route: '/categories', label: 'Categorias', icon: 'sell' },
-		{ route: '/accounts', label: 'Contas', icon: 'account_balance_wallet' },
-	];
+
 }

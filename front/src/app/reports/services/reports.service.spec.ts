@@ -1,9 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { environment } from '../../../environments/environment';
 import { ReportsService } from './reports.service';
 
 describe('ReportsService', () => {
-	const baseUrl = `${environment.apiUrl}/reports`;
+	const baseUrl = 'reports';
 	const september = new Date(2026, 8, 1);
 
 	let service: ReportsService;

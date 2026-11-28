@@ -7,7 +7,8 @@ import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { By } from '@angular/platform-browser';
-import { MonthField } from '../../../shared/month-field/month-field';
+import { provideLocale } from '../../../core/providers/locale.providers';
+import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { CategoryFilters } from '../../types/category-filters';
 import { CategoriesFilters } from './categories-filters';
 
@@ -25,6 +26,7 @@ describe('CategoriesFilters', () => {
 	let loader: HarnessLoader;
 
 	beforeEach(async () => {
+		TestBed.configureTestingModule({ providers: [provideLocale()] });
 		fixture = TestBed.createComponent(Host);
 		host = fixture.componentInstance;
 		loader = TestbedHarnessEnvironment.loader(fixture);

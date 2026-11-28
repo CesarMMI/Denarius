@@ -1,6 +1,7 @@
 import { registerLocaleData } from '@angular/common';
+import { provideLocale } from '../../../core/providers/locale.providers';
 import localePt from '@angular/common/locales/pt';
-import { LOCALE_ID, resourceFromSnapshots, ResourceSnapshot, signal, WritableSignal } from '@angular/core';
+import { resourceFromSnapshots, ResourceSnapshot, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { buildAccount } from '../../../accounts/testing/account-fixture';
@@ -60,7 +61,7 @@ describe('TransactionsTable', () => {
 	let accounts: WritableSignal<ResourceSnapshot<Account[] | undefined>>;
 
 	beforeEach(async () => {
-		TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }] });
+		TestBed.configureTestingModule({ providers: [provideLocale()] });
 		transactions = signal({ status: 'resolved', value: page([feira, pagamento]) });
 		categories = signal({ status: 'resolved', value: [mercado, salario] });
 		accounts = signal({ status: 'resolved', value: [corrente, poupanca] });

@@ -1,5 +1,5 @@
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { LOCALE_ID } from '@angular/core';
+import { provideLocale } from '../../../core/providers/locale.providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { MatDatepicker } from '@angular/material/datepicker';
@@ -10,7 +10,7 @@ import { buildAccount } from '../../../accounts/testing/account-fixture';
 import { Account } from '../../../accounts/types/account';
 import { buildCategory } from '../../../categories/testing/category-fixture';
 import { Category } from '../../../categories/types/category';
-import { DateUtils } from '../../../shared/date-utils/date-utils';
+import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { buildTransaction } from '../../testing/transaction-fixture';
 import { Transaction } from '../../types/transaction';
 import { TransactionForm } from './transaction-form';
@@ -52,6 +52,7 @@ describe('TransactionForm', () => {
 		close = vi.fn();
 		TestBed.configureTestingModule({
 			providers: [
+				provideLocale(),
 				{ provide: MatDialogRef, useValue: { close } },
 				{ provide: MAT_DIALOG_DATA, useValue: { transaction, categories: options, accounts: accountOptions, accountId } },
 			],
@@ -279,10 +280,7 @@ describe('TransactionForm', () => {
 	});
 
 	describe('typing the date', () => {
-		beforeEach(() => {
-			TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }] });
-			return render(undefined);
-		});
+		beforeEach(() => render(undefined));
 
 		it.each([
 			['05/10/2026', '2026-10-05T00:00:00.000Z'],

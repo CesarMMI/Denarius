@@ -130,7 +130,7 @@ Chip colors: `fixture.debugElement.queryAll(By.directive(MatChipColor)).map((chi
 
 ## Component or directive through a Host
 
-Models: `shared/sort-menu/sort-menu.spec.ts`, `shared/month-field/month-field.spec.ts`, `shared/mat-chip-color/mat-chip-color.spec.ts`, `shared/page-header/page-header.spec.ts`.
+Models: `shared/sort-menu/sort-menu.spec.ts`, `shared/date/components/month-field/month-field.spec.ts`, `shared/mat-chip-color/mat-chip-color.spec.ts`, `shared/page-header/page-header.spec.ts`.
 
 A `Host` binds the component as a parent would, so two-way `model`s, attribute inputs and content projection are tested for real; assert on the host's signals.
 

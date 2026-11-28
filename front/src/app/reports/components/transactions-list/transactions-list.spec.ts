@@ -1,6 +1,7 @@
 import { registerLocaleData } from '@angular/common';
+import { provideLocale } from '../../../core/providers/locale.providers';
 import localePt from '@angular/common/locales/pt';
-import { LOCALE_ID, resourceFromSnapshots, ResourceSnapshot, signal, WritableSignal } from '@angular/core';
+import { resourceFromSnapshots, ResourceSnapshot, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -36,7 +37,7 @@ describe('TransactionsList', () => {
 	let transactions: WritableSignal<ResourceSnapshot<MonthlyTransaction[] | undefined>>;
 
 	beforeEach(async () => {
-		TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }, provideRouter([])] });
+		TestBed.configureTestingModule({ providers: [provideLocale(), provideRouter([])] });
 		transactions = signal({ status: 'resolved', value: [presente, salario] });
 
 		fixture = TestBed.createComponent(TransactionsList);
