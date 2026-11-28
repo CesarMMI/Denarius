@@ -65,7 +65,7 @@ Não há meta de tempo: o uso é pessoal, com poucas contas, e a API respondeu e
 
 ## Fora de escopo
 
-O back. Total somado de todas as contas. Ordenar transações por conta, que a API não oferece. Contas nos relatórios. Transferência entre contas. Os desvios conhecidos das categorias e transações ([001](../001-categorias/spec.md) FR-010; [002](../002-transacoes/spec.md) FR-016, FR-017 e FR-019), que valem igualmente aqui e são corrigidos por bugs próprios.
+O back. Total somado de todas as contas. Ordenar transações por conta, que a API não oferece. Contas nos relatórios. Transferência entre contas. Os desvios conhecidos das categorias e transações ([002](../002-transacoes/spec.md) FR-017 e FR-019), que valem igualmente aqui e são corrigidos por bugs próprios.
 
 ## Alteração de 2026-11-16: paginação
 

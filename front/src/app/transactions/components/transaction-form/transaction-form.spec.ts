@@ -6,6 +6,7 @@ import { MatDatepicker } from '@angular/material/datepicker';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { By } from '@angular/platform-browser';
+import { of, Subject } from 'rxjs';
 import { buildAccount } from '../../../accounts/testing/account-fixture';
 import { Account } from '../../../accounts/types/account';
 import { buildCategory } from '../../../categories/testing/category-fixture';
@@ -42,6 +43,8 @@ describe('TransactionForm', () => {
 	let fixture: ComponentFixture<TransactionForm>;
 	let element: HTMLElement;
 	let close: ReturnType<typeof vi.fn>;
+	let saveRequest: ReturnType<typeof vi.fn>;
+	let dialogRef: { close: typeof close; disableClose: boolean };
 
 	async function render(
 		transaction: Transaction | undefined,
@@ -50,11 +53,16 @@ describe('TransactionForm', () => {
 		accountId = '',
 	) {
 		close = vi.fn();
+		saveRequest = vi.fn(() => of({}));
+		dialogRef = { close, disableClose: false };
 		TestBed.configureTestingModule({
 			providers: [
 				provideLocale(),
-				{ provide: MatDialogRef, useValue: { close } },
-				{ provide: MAT_DIALOG_DATA, useValue: { transaction, categories: options, accounts: accountOptions, accountId } },
+				{ provide: MatDialogRef, useValue: dialogRef },
+				{
+					provide: MAT_DIALOG_DATA,
+					useValue: { transaction, categories: options, accounts: accountOptions, accountId, save: saveRequest },
+				},
 			],
 		});
 		fixture = TestBed.createComponent(TransactionForm);
@@ -175,6 +183,22 @@ describe('TransactionForm', () => {
 
 			expect(close).not.toHaveBeenCalled();
 			expect(errors()).toEqual(['Informe uma data válida']);
+		});
+
+		it.each(['0', '0,00', '00.0', '0,0'])('should not save a zero value: %s', async (value) => {
+			await type('value', value);
+			await save();
+
+			expect(close).not.toHaveBeenCalled();
+			expect(saveRequest).not.toHaveBeenCalled();
+			expect(errors()).toEqual(['Informe um valor válido']);
+		});
+
+		it('should save a value of one cent', async () => {
+			await type('value', '0,01');
+			await save();
+
+			expect(close).toHaveBeenCalledWith(expect.objectContaining({ value: -0.01 }));
 		});
 
 		it.each(['8.600,00', '-12'])('should not save the value %s', async (value) => {
@@ -380,5 +404,62 @@ describe('TransactionForm', () => {
 
 		picker.close();
 		await fixture.whenStable();
+	});
+
+	describe('waiting for the API', () => {
+		let response: Subject<unknown>;
+
+		beforeEach(async () => {
+			await render(undefined);
+			response = new Subject();
+			saveRequest.mockReturnValue(response);
+			await type('value', '12,50');
+			await save();
+		});
+
+		function actionButton(label: string) {
+			return Array.from(element.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')).find(
+				(button) => button.textContent?.trim() === label,
+			)!;
+		}
+
+		it('should send the transaction and close only after the API accepts it', () => {
+			expect(saveRequest).toHaveBeenCalledWith(expect.objectContaining({ value: -12.5 }));
+			expect(close).not.toHaveBeenCalled();
+
+			response.next({});
+
+			expect(close).toHaveBeenCalledWith(expect.objectContaining({ value: -12.5 }));
+		});
+
+		it('should block "Salvar", "Cancelar", Esc and a click outside, with a spinner on "Salvar"', () => {
+			expect(actionButton('Salvar').disabled).toBe(true);
+			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).not.toBeNull();
+			expect(actionButton('Cancelar').disabled).toBe(true);
+			expect(dialogRef.disableClose).toBe(true);
+		});
+
+		it('should not save again while waiting', async () => {
+			await save();
+
+			expect(saveRequest).toHaveBeenCalledOnce();
+		});
+
+		it('should stay open with what was typed when the API refuses, and save again', async () => {
+			response.error(new Error('refused'));
+			await fixture.whenStable();
+
+			expect(close).not.toHaveBeenCalled();
+			expect(input('value').value).toBe('12,50');
+			expect(actionButton('Salvar').disabled).toBe(false);
+			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).toBeNull();
+			expect(actionButton('Cancelar').disabled).toBe(false);
+			expect(dialogRef.disableClose).toBe(false);
+
+			saveRequest.mockReturnValue(of({}));
+			await save();
+
+			expect(close).toHaveBeenCalledWith(expect.objectContaining({ value: -12.5 }));
+		});
 	});
 });

@@ -8,7 +8,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { finalize, Observable } from 'rxjs';
+import { finalize, Observable, tap } from 'rxjs';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { ListPaginator } from '../../../shared/paging/list-paginator/list-paginator';
@@ -17,11 +17,11 @@ import { urlPaging } from '../../../shared/paging/url-paging';
 import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
 import { SortMenu, SortOption } from '../../../shared/sort-menu/sort-menu';
-import { AccountForm } from '../../components/account-form/account-form';
+import { AccountForm, AccountFormData } from '../../components/account-form/account-form';
 import { AccountsFilters } from '../../components/accounts-filters/accounts-filters';
 import { AccountsTable } from '../../components/accounts-table/accounts-table';
 import { AccountsService } from '../../services/accounts.service';
-import { Account, AccountInput } from '../../types/account';
+import { Account } from '../../types/account';
 import { AccountFilters } from '../../types/account-filters';
 
 @Component({
@@ -86,14 +86,14 @@ export class AccountsPage {
 	}
 
 	protected openForm(account?: Account) {
-		this.dialog
-			.open(AccountForm, { data: account })
-			.afterClosed()
-			.subscribe((input?: AccountInput) => {
-				if (!input) return;
-				if (account) this.save(this.accountsService.update(account.id, input), 'Conta salva.');
-				else this.save(this.accountsService.create(input), 'Conta criada.');
-			});
+		const data: AccountFormData = {
+			account,
+			save: (input) =>
+				account
+					? this.save(this.accountsService.update(account.id, input), 'Conta salva.')
+					: this.save(this.accountsService.create(input), 'Conta criada.'),
+		};
+		this.dialog.open(AccountForm, { data });
 	}
 
 	/** The API refuses to delete an account with transactions, and its error says so. */
@@ -120,17 +120,22 @@ export class AccountsPage {
 
 	private restore(request: Observable<unknown>) {
 		this.restoring.update((count) => count + 1);
-		this.save(request.pipe(finalize(() => this.restoring.update((count) => count - 1))), 'Conta restaurada.');
+		this.save(request.pipe(finalize(() => this.restoring.update((count) => count - 1))), 'Conta restaurada.')
+			// save() already showed the error.
+			.subscribe({ error: () => undefined });
 	}
 
+	/** The request, showing the outcome: on success the message and a reload, on refusal the error. */
 	private save(request: Observable<unknown>, message: string) {
-		request.subscribe({
-			next: () => {
-				this.snackBar.open(message, undefined, { duration: 3000 });
-				this.reloadAccounts();
-			},
-			error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível salvar a conta.'),
-		});
+		return request.pipe(
+			tap({
+				next: () => {
+					this.snackBar.open(message, undefined, { duration: 3000 });
+					this.reloadAccounts();
+				},
+				error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível salvar a conta.'),
+			}),
+		);
 	}
 
 	private showError(error: HttpErrorResponse, fallback: string) {

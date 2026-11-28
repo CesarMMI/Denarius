@@ -1,26 +1,46 @@
-import { Component, effect, inject } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Observable } from 'rxjs';
 import { ColorsService } from '../../../shared/colors/colors.service';
 import { Account, AccountInput } from '../../types/account';
 
-/** A dialog that closes with the account to save, or with nothing when cancelled. */
+export interface AccountFormData {
+	account?: Account;
+	/** Sends the account to the API; the dialog closes only once it succeeds. */
+	save: (input: AccountInput) => Observable<unknown>;
+}
+
+/** A dialog that saves the account through `save` and closes with it, or closes with nothing when cancelled. */
 @Component({
 	selector: 'app-account-form',
 	templateUrl: './account-form.html',
 	styleUrl: './account-form.scss',
-	imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule],
+	imports: [
+		ReactiveFormsModule,
+		MatButtonModule,
+		MatDialogModule,
+		MatFormFieldModule,
+		MatIconModule,
+		MatInputModule,
+		MatProgressSpinnerModule,
+	],
 })
 export class AccountForm {
-	protected readonly account = inject<Account | undefined>(MAT_DIALOG_DATA);
+	private readonly data = inject<AccountFormData>(MAT_DIALOG_DATA);
+	protected readonly account = this.data.account;
 	private readonly dialogRef = inject<MatDialogRef<AccountForm, AccountInput>>(MatDialogRef);
 	private readonly colorsService = inject(ColorsService);
 
 	protected readonly nameMaxLength = 100;
+
+	/** True from "Salvar" until the API answers: the dialog can't be saved again, cancelled or closed meanwhile. */
+	protected readonly saving = signal(false);
 
 	protected readonly colors = this.colorsService.colors;
 
@@ -38,6 +58,17 @@ export class AccountForm {
 	}
 
 	protected submit() {
-		if (this.form.valid) this.dialogRef.close(this.form.getRawValue());
+		if (this.form.invalid || this.saving()) return;
+		const input = this.form.getRawValue();
+		this.saving.set(true);
+		this.dialogRef.disableClose = true;
+		// The page shows the outcome; a refusal leaves the dialog open with what was typed.
+		this.data.save(input).subscribe({
+			next: () => this.dialogRef.close(input),
+			error: () => {
+				this.saving.set(false);
+				this.dialogRef.disableClose = false;
+			},
+		});
 	}
 }

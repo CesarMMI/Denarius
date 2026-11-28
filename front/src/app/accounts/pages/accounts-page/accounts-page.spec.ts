@@ -10,7 +10,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { of, Subject } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { AccountForm } from '../../components/account-form/account-form';
@@ -136,8 +136,15 @@ describe('AccountsPage', () => {
 		req.error(new ProgressEvent('error'), { status: 0, statusText: '' });
 	}
 
-	function dialogReturns(result: unknown) {
-		dialog.open.mockReturnValue({ afterClosed: () => of(result) });
+	/** Answers the form as the user would: saves `input` through the `save` the page gave it, or cancels. */
+	function dialogReturns(input: unknown) {
+		dialog.open.mockImplementation(
+			(_form: unknown, config: { data: { save: (input: unknown) => Observable<unknown> } }) => {
+				// A refusal leaves the form open, and the page shows the error.
+				if (input) config.data.save(input).subscribe({ error: () => undefined });
+				return { afterClosed: () => of(input) };
+			},
+		);
 	}
 
 	describe('loading', () => {
@@ -285,7 +292,7 @@ describe('AccountsPage', () => {
 			dialogReturns({ name: 'Poupança', color: '#123456' });
 			button('Nova conta').click();
 
-			expect(dialog.open).toHaveBeenCalledWith(AccountForm, { data: undefined });
+			expect(dialog.open).toHaveBeenCalledWith(AccountForm, { data: { account: undefined, save: expect.any(Function) } });
 			const req = httpTesting.expectOne(baseUrl);
 			expect(req.request.method).toBe('POST');
 			expect(req.request.body).toEqual({ name: 'Poupança', color: '#123456' });
@@ -300,7 +307,7 @@ describe('AccountsPage', () => {
 			dialogReturns({ name: 'Conta do banco', color: corrente.color });
 			rowButton(0, 'Editar').click();
 
-			expect(dialog.open).toHaveBeenCalledWith(AccountForm, { data: corrente });
+			expect(dialog.open).toHaveBeenCalledWith(AccountForm, { data: { account: corrente, save: expect.any(Function) } });
 			const req = httpTesting.expectOne(`${baseUrl}/${corrente.id}`);
 			expect(req.request.method).toBe('PUT');
 			expect(req.request.body).toEqual({ name: 'Conta do banco', color: corrente.color });

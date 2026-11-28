@@ -10,7 +10,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
-import { finalize, Observable } from 'rxjs';
+import { finalize, Observable, tap } from 'rxjs';
 import { AccountsService } from '../../../accounts/services/accounts.service';
 import { CategoriesService } from '../../../categories/services/categories.service';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
@@ -25,7 +25,7 @@ import { TransactionForm, TransactionFormData } from '../../components/transacti
 import { TransactionsFilters } from '../../components/transactions-filters/transactions-filters';
 import { TransactionsTable } from '../../components/transactions-table/transactions-table';
 import { TransactionsService } from '../../services/transactions.service';
-import { Transaction, TransactionInput } from '../../types/transaction';
+import { Transaction } from '../../types/transaction';
 import { TransactionFilters } from '../../types/transaction-filters';
 
 @Component({
@@ -134,15 +134,12 @@ export class TransactionsPage {
 			categories: this.categoryList(),
 			accounts: this.accountList(),
 			accountId: this.filters().accountId ?? '',
+			save: (input) =>
+				transaction
+					? this.save(this.transactionsService.update(transaction.id, input), 'Transação salva.')
+					: this.save(this.transactionsService.create(input), 'Transação criada.'),
 		};
-		this.dialog
-			.open(TransactionForm, { data })
-			.afterClosed()
-			.subscribe((input?: TransactionInput) => {
-				if (!input) return;
-				if (transaction) this.save(this.transactionsService.update(transaction.id, input), 'Transação salva.');
-				else this.save(this.transactionsService.create(input), 'Transação criada.');
-			});
+		this.dialog.open(TransactionForm, { data });
 	}
 
 	protected delete({ id, description, categoryId, accountId, value, date }: Transaction) {
@@ -170,17 +167,22 @@ export class TransactionsPage {
 
 	private restore(request: Observable<unknown>) {
 		this.restoring.update((count) => count + 1);
-		this.save(request.pipe(finalize(() => this.restoring.update((count) => count - 1))), 'Transação restaurada.');
+		this.save(request.pipe(finalize(() => this.restoring.update((count) => count - 1))), 'Transação restaurada.')
+			// save() already showed the error.
+			.subscribe({ error: () => undefined });
 	}
 
+	/** The request, showing the outcome: on success the message and a reload, on refusal the error. */
 	private save(request: Observable<unknown>, message: string) {
-		request.subscribe({
-			next: () => {
-				this.snackBar.open(message, undefined, { duration: 3000 });
-				this.reloadTransactions();
-			},
-			error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível salvar a transação.'),
-		});
+		return request.pipe(
+			tap({
+				next: () => {
+					this.snackBar.open(message, undefined, { duration: 3000 });
+					this.reloadTransactions();
+				},
+				error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível salvar a transação.'),
+			}),
+		);
 	}
 
 	private showError(error: HttpErrorResponse, fallback: string) {

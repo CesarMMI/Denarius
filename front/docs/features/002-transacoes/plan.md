@@ -36,7 +36,7 @@ Um `*.spec.ts` ao lado de cada arquivo (service, página, tabela, filtros e form
 
 ## Riscos
 
-- Os desvios abertos (FR-014 zero, FR-016, FR-017, FR-019, FR-024) são defeitos com destino no fluxo de bugs, não exceções. A correção da FR-024 mexe no `shared/month-field`, usado também por categorias e relatórios, e deve considerar as três páginas.
+- Os desvios abertos (FR-017, FR-019, FR-024) são defeitos com destino no fluxo de bugs, não exceções. A correção da FR-024 mexe no `shared/month-field`, usado também por categorias e relatórios, e deve considerar as três páginas.
 - O teste de estilos do cabeçalho e da rolagem roda em jsdom, que não mede layout.
 
 ## Verificação

@@ -51,6 +51,11 @@
 </mat-dialog-content>
 
 <mat-dialog-actions>
-	<button matButton mat-dialog-close>Cancelar</button>
-	<button matButton="filled" type="submit" form="transaction-form">Salvar</button>
+	<button matButton mat-dialog-close [disabled]="saving()">Cancelar</button>
+	<button matButton="filled" type="submit" form="transaction-form" [disabled]="saving()">
+		@if (saving()) {
+			<mat-progress-spinner mode="indeterminate" diameter="18" />
+		}
+		Salvar
+	</button>
 </mat-dialog-actions>

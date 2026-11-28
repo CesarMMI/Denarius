@@ -9,7 +9,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
 import { Params, provideRouter, Router } from '@angular/router';
-import { of, Subject } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { buildAccount } from '../../../accounts/testing/account-fixture';
 import { buildCategory } from '../../../categories/testing/category-fixture';
 import { TransactionForm } from '../../components/transaction-form/transaction-form';
@@ -173,8 +173,15 @@ describe('TransactionsPage', () => {
 		return fixture.debugElement.query(By.directive(TransactionsFilters))?.componentInstance;
 	}
 
-	function dialogReturns(result: unknown) {
-		dialog.open.mockReturnValue({ afterClosed: () => of(result) });
+	/** Answers the form as the user would: saves `input` through the `save` the page gave it, or cancels. */
+	function dialogReturns(input: unknown) {
+		dialog.open.mockImplementation(
+			(_form: unknown, config: { data: { save: (input: unknown) => Observable<unknown> } }) => {
+				// A refusal leaves the form open, and the page shows the error.
+				if (input) config.data.save(input).subscribe({ error: () => undefined });
+				return { afterClosed: () => of(input) };
+			},
+		);
 	}
 
 	describe('loading', () => {
@@ -476,6 +483,7 @@ describe('TransactionsPage', () => {
 				categories: [mercado, salario],
 				accounts: [corrente, poupanca],
 				accountId: POUPANCA_ID,
+				save: expect.any(Function),
 			},
 		});
 	});
@@ -637,7 +645,13 @@ describe('TransactionsPage', () => {
 			button('Nova transação').click();
 
 			expect(dialog.open).toHaveBeenCalledWith(TransactionForm, {
-				data: { transaction: undefined, categories: [mercado, salario], accounts: [corrente, poupanca], accountId: '' },
+				data: {
+					transaction: undefined,
+					categories: [mercado, salario],
+					accounts: [corrente, poupanca],
+					accountId: '',
+					save: expect.any(Function),
+				},
 			});
 			const req = httpTesting.expectOne(baseUrl);
 			expect(req.request.method).toBe('POST');
@@ -654,7 +668,13 @@ describe('TransactionsPage', () => {
 			rowButton(0, 'Editar').click();
 
 			expect(dialog.open).toHaveBeenCalledWith(TransactionForm, {
-				data: { transaction: feira, categories: [mercado, salario], accounts: [corrente, poupanca], accountId: '' },
+				data: {
+					transaction: feira,
+					categories: [mercado, salario],
+					accounts: [corrente, poupanca],
+					accountId: '',
+					save: expect.any(Function),
+				},
 			});
 			const req = httpTesting.expectOne(`${baseUrl}/${feira.id}`);
 			expect(req.request.method).toBe('PUT');

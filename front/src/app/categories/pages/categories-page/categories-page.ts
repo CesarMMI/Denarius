@@ -8,7 +8,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { finalize, Observable } from 'rxjs';
+import { finalize, Observable, tap } from 'rxjs';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { ListPaginator } from '../../../shared/paging/list-paginator/list-paginator';
 import { PagedList } from '../../../shared/paging/paged-list';
@@ -18,9 +18,9 @@ import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
 import { SortMenu, SortOption } from '../../../shared/sort-menu/sort-menu';
 import { CategoriesFilters } from '../../components/categories-filters/categories-filters';
 import { CategoriesTable } from '../../components/categories-table/categories-table';
-import { CategoryForm } from '../../components/category-form/category-form';
+import { CategoryForm, CategoryFormData } from '../../components/category-form/category-form';
 import { CategoriesService } from '../../services/categories.service';
-import { Category, CategoryInput } from '../../types/category';
+import { Category } from '../../types/category';
 import { CategoryFilters } from '../../types/category-filters';
 
 @Component({
@@ -80,14 +80,14 @@ export class CategoriesPage {
 	}
 
 	protected openForm(category?: Category) {
-		this.dialog
-			.open(CategoryForm, { data: category })
-			.afterClosed()
-			.subscribe((input?: CategoryInput) => {
-				if (!input) return;
-				if (category) this.save(this.categoriesService.update(category.id, input), 'Categoria salva.');
-				else this.save(this.categoriesService.create(input), 'Categoria criada.');
-			});
+		const data: CategoryFormData = {
+			category,
+			save: (input) =>
+				category
+					? this.save(this.categoriesService.update(category.id, input), 'Categoria salva.')
+					: this.save(this.categoriesService.create(input), 'Categoria criada.'),
+		};
+		this.dialog.open(CategoryForm, { data });
 	}
 
 	/** The API refuses to delete a category with transactions, and its error says so. */
@@ -114,17 +114,22 @@ export class CategoriesPage {
 
 	private restore(request: Observable<unknown>) {
 		this.restoring.update((count) => count + 1);
-		this.save(request.pipe(finalize(() => this.restoring.update((count) => count - 1))), 'Categoria restaurada.');
+		this.save(request.pipe(finalize(() => this.restoring.update((count) => count - 1))), 'Categoria restaurada.')
+			// save() already showed the error.
+			.subscribe({ error: () => undefined });
 	}
 
+	/** The request, showing the outcome: on success the message and a reload, on refusal the error. */
 	private save(request: Observable<unknown>, message: string) {
-		request.subscribe({
-			next: () => {
-				this.snackBar.open(message, undefined, { duration: 3000 });
-				this.reloadCategories();
-			},
-			error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível salvar a categoria.'),
-		});
+		return request.pipe(
+			tap({
+				next: () => {
+					this.snackBar.open(message, undefined, { duration: 3000 });
+					this.reloadCategories();
+				},
+				error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível salvar a categoria.'),
+			}),
+		);
 	}
 
 	private showError(error: HttpErrorResponse, fallback: string) {

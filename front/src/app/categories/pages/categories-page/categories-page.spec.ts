@@ -10,7 +10,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { of, Subject } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { CategoriesFilters } from '../../components/categories-filters/categories-filters';
 import { CategoryForm } from '../../components/category-form/category-form';
 import { buildCategory } from '../../testing/category-fixture';
@@ -133,8 +133,15 @@ describe('CategoriesPage', () => {
 		req.error(new ProgressEvent('error'), { status: 0, statusText: '' });
 	}
 
-	function dialogReturns(result: unknown) {
-		dialog.open.mockReturnValue({ afterClosed: () => of(result) });
+	/** Answers the form as the user would: saves `input` through the `save` the page gave it, or cancels. */
+	function dialogReturns(input: unknown) {
+		dialog.open.mockImplementation(
+			(_form: unknown, config: { data: { save: (input: unknown) => Observable<unknown> } }) => {
+				// A refusal leaves the form open, and the page shows the error.
+				if (input) config.data.save(input).subscribe({ error: () => undefined });
+				return { afterClosed: () => of(input) };
+			},
+		);
 	}
 
 	describe('loading', () => {
@@ -365,7 +372,9 @@ describe('CategoriesPage', () => {
 			dialogReturns({ name: 'Pets', color: '#123456' });
 			button('Nova categoria').click();
 
-			expect(dialog.open).toHaveBeenCalledWith(CategoryForm, { data: undefined });
+			expect(dialog.open).toHaveBeenCalledWith(CategoryForm, {
+				data: { category: undefined, save: expect.any(Function) },
+			});
 			const req = httpTesting.expectOne(baseUrl);
 			expect(req.request.method).toBe('POST');
 			expect(req.request.body).toEqual({ name: 'Pets', color: '#123456' });
@@ -380,7 +389,7 @@ describe('CategoriesPage', () => {
 			dialogReturns({ name: 'Feira', color: mercado.color });
 			rowButton(0, 'Editar').click();
 
-			expect(dialog.open).toHaveBeenCalledWith(CategoryForm, { data: mercado });
+			expect(dialog.open).toHaveBeenCalledWith(CategoryForm, { data: { category: mercado, save: expect.any(Function) } });
 			const req = httpTesting.expectOne(`${baseUrl}/${mercado.id}`);
 			expect(req.request.method).toBe('PUT');
 			expect(req.request.body).toEqual({ name: 'Feira', color: mercado.color });

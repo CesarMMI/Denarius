@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { of, Subject } from 'rxjs';
 import { buildAccount } from '../../testing/account-fixture';
 import { Account } from '../../types/account';
 import { AccountForm } from './account-form';
@@ -12,15 +13,19 @@ describe('AccountForm', () => {
 	let fixture: ComponentFixture<AccountForm>;
 	let element: HTMLElement;
 	let close: ReturnType<typeof vi.fn>;
+	let saveRequest: ReturnType<typeof vi.fn>;
+	let dialogRef: { close: typeof close; disableClose: boolean };
 
 	async function render(account: Account | undefined, palette: string[] | 'error' = PALETTE) {
 		close = vi.fn();
+		saveRequest = vi.fn(() => of({}));
+		dialogRef = { close, disableClose: false };
 		TestBed.configureTestingModule({
 			providers: [
 				provideHttpClient(),
 				provideHttpClientTesting(),
-				{ provide: MatDialogRef, useValue: { close } },
-				{ provide: MAT_DIALOG_DATA, useValue: account },
+				{ provide: MatDialogRef, useValue: dialogRef },
+				{ provide: MAT_DIALOG_DATA, useValue: { account, save: saveRequest } },
 			],
 		});
 		fixture = TestBed.createComponent(AccountForm);
@@ -166,6 +171,63 @@ describe('AccountForm', () => {
 			expect(swatches()).toHaveLength(PALETTE.length);
 			expect(pressed()).toEqual([]);
 			expect(colorInput().value).toBe('#123456');
+		});
+	});
+
+	describe('waiting for the API', () => {
+		let response: Subject<unknown>;
+
+		beforeEach(async () => {
+			await render(undefined);
+			response = new Subject();
+			saveRequest.mockReturnValue(response);
+			await typeName('Carteira');
+			await save();
+		});
+
+		function actionButton(label: string) {
+			return Array.from(element.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')).find(
+				(button) => button.textContent?.trim() === label,
+			)!;
+		}
+
+		it('should send the account and close only after the API accepts it', () => {
+			expect(saveRequest).toHaveBeenCalledWith({ name: 'Carteira', color: PALETTE[0] });
+			expect(close).not.toHaveBeenCalled();
+
+			response.next({});
+
+			expect(close).toHaveBeenCalledWith({ name: 'Carteira', color: PALETTE[0] });
+		});
+
+		it('should block "Salvar", "Cancelar", Esc and a click outside, with a spinner on "Salvar"', () => {
+			expect(actionButton('Salvar').disabled).toBe(true);
+			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).not.toBeNull();
+			expect(actionButton('Cancelar').disabled).toBe(true);
+			expect(dialogRef.disableClose).toBe(true);
+		});
+
+		it('should not save again while waiting', async () => {
+			await save();
+
+			expect(saveRequest).toHaveBeenCalledOnce();
+		});
+
+		it('should stay open with what was typed when the API refuses, and save again', async () => {
+			response.error(new Error('refused'));
+			await fixture.whenStable();
+
+			expect(close).not.toHaveBeenCalled();
+			expect(nameInput().value).toBe('Carteira');
+			expect(actionButton('Salvar').disabled).toBe(false);
+			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).toBeNull();
+			expect(actionButton('Cancelar').disabled).toBe(false);
+			expect(dialogRef.disableClose).toBe(false);
+
+			saveRequest.mockReturnValue(of({}));
+			await save();
+
+			expect(close).toHaveBeenCalledWith({ name: 'Carteira', color: PALETTE[0] });
 		});
 	});
 });

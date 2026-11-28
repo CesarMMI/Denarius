@@ -29,4 +29,4 @@ Identidade visual e padrões de interface do front. Vale para toda feature; a sp
 
 - **Carregando**: indicador no lugar das linhas, e numa recarga as linhas atuais continuam até a nova versão chegar. **Vazio** e **erro**: texto curto no lugar das linhas ("Nenhuma categoria encontrada.", "Não foi possível carregar as categorias."), e o erro de um bloco independente tem um botão que tenta de novo só ele.
 - **Mensagens** (snackbar): sucesso por 3 segundos ("Categoria salva."); erro por 5 segundos com a ação "Fechar"; ação que se pode desfazer por 5 segundos com "Desfazer".
-- **Diálogos** de criar e editar têm "Cancelar" e "Salvar". O erro de campo é uma frase curta no próprio campo ("Informe um nome"), e o campo com limite mostra um contador "N/100".
+- **Diálogos** de criar e editar têm "Cancelar" e "Salvar". Enquanto a API responde a um "Salvar", os dois botões ficam desabilitados, com um spinner no "Salvar", e o diálogo não fecha; numa recusa, ele continua aberto com o que foi digitado. O erro de campo é uma frase curta no próprio campo ("Informe um nome"), e o campo com limite mostra um contador "N/100".
