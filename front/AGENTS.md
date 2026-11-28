@@ -1,6 +1,6 @@
 # Denarius — front
 
-SPA em Angular 21 (componentes standalone, signals, signal forms e `httpResource`), com Angular Material e CDK, testada com Vitest via `@angular/build:unit-test`. A URL da API vem de `src/environments/`. Este arquivo acrescenta as regras específicas do front às do [`AGENTS.md`](../AGENTS.md) da raiz (TDD, segurança, performance, contrato com o back e fluxo de trabalho).
+SPA em Angular 21 (componentes standalone, signals, signal forms e `httpResource`), com Angular Material e CDK, testada com Vitest via `@angular/build:unit-test`. A URL da API vem de `public/app-settings.json`, lido ao iniciar o app (`core/injectables/app-settings.ts`); os services pedem URLs relativas, e o `core/interceptors/app-settings.interceptor.ts` as resolve contra o `apiUrl` (que termina em `/`). Este arquivo acrescenta as regras específicas do front às do [`AGENTS.md`](../AGENTS.md) da raiz (TDD, segurança, performance, contrato com o back e fluxo de trabalho).
 
 ## Princípios
 

@@ -18,7 +18,7 @@ Model: `categories/services/categories.service.spec.ts`.
 
 ```ts
 describe('{Plural}Service', () => {
-	const baseUrl = `${environment.apiUrl}/{plural}`;
+	const baseUrl = '{plural}';
 	let service: {Plural}Service;
 	let httpTesting: HttpTestingController;
 

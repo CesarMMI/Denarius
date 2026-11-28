@@ -1,4 +1,4 @@
 {
 	"apiUrl": "http://localhost:5276/api/",
-	"apiDelay": 1000
+	"apiDelay": 0
 }

@@ -15,4 +15,5 @@ describe('provideLocale', () => {
 	it('should read and show dates with the pt-BR adapter and the native formats', () => {
 		expect(TestBed.inject(DateAdapter)).toBeInstanceOf(PtBrDateAdapter);
 		expect(TestBed.inject(MAT_DATE_FORMATS)).toBe(MAT_NATIVE_DATE_FORMATS);
-	});});
+	});
+});

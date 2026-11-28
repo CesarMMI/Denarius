@@ -1,14 +1,17 @@
 import { HttpInterceptorFn } from '@angular/common/http';
-import { AppSettings } from '../injectables/app-settings';
 import { inject } from '@angular/core';
 import { delay } from 'rxjs';
+import { AppSettings } from '../injectables/app-settings';
 
+/**
+ * Sends the relative URLs the services request to `apiUrl`, which must end with `/`
+ * (`new URL('categories', 'http://host/api')` drops `api`). Absolute URLs go as they are.
+ * `apiDelay` (ms) holds each response, to see the loading states while developing.
+ */
 export const appSettingsInterceptor: HttpInterceptorFn = (req, next) => {
-	const settings = inject(AppSettings).settings;
-	if (!settings) return next(req);
+	const { apiUrl, apiDelay } = inject(AppSettings).settings;
+	if (!apiUrl) return next(req);
 
-	const delayTime = settings.apiDelay ?? 0;
-	const newReq = req.clone({ url: new URL(req.url, settings.apiUrl ?? '').toString() });
-
-	return next(newReq).pipe(delay(delayTime));
+	const response = next(req.clone({ url: new URL(req.url, apiUrl).toString() }));
+	return apiDelay ? response.pipe(delay(apiDelay)) : response;
 };

@@ -5,11 +5,7 @@ import { Sidenav } from './core/components/sidenav/sidenav';
 
 @Component({
 	selector: 'app-root',
-	imports: [
-		RouterOutlet,
-		MatSidenavModule,
-		Sidenav
-	],
+	imports: [RouterOutlet, MatSidenavModule, Sidenav],
 	template: `
 		<mat-sidenav-container fullscreen autosize>
 			<mat-sidenav mode="side" opened disableClose>
@@ -28,6 +24,4 @@ import { Sidenav } from './core/components/sidenav/sidenav';
 		}
 	`,
 })
-export class App {
-
-}
+export class App {}

@@ -81,7 +81,7 @@ export const accountTypes = Object.keys(accountTypeLabels) as AccountType[];
 
 ### service
 
-`providedIn: 'root'`, `baseUrl = \`${environment.apiUrl}/{plural}\``. `list()` does **not** call HTTP — it returns `{ url, params }` for the page's `httpResource`, skipping empty filters so the API applies its defaults. Month → `dateRef` via `DateUtils.toDateKey`; sort → `orderBy` (the API's camelCase field) + `asc`. `create`/`update`/`delete` return `HttpClient` observables. Copy `categories.service.ts`.
+`providedIn: 'root'`, relative URLs (`'{plural}'`, `` `{plural}/${id}` ``) that `appSettingsInterceptor` resolves against `apiUrl`. `list()` does **not** call HTTP — it returns `{ url, params }` for the page's `httpResource`, skipping empty filters so the API applies its defaults. Month → `dateRef` via `DateUtils.toDateKey`; sort → `orderBy` (the API's camelCase field) + `asc`. `create`/`update`/`delete` return `HttpClient` observables. Copy `categories.service.ts`.
 
 ### page
 
