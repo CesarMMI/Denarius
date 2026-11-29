@@ -11,8 +11,7 @@
 O cenário do bug (o teste `ChartThemeService > should read each color from its Material system token`) não falha
 mais: o teste e o service concordam nos oito tokens (`primaryVariant` = `secondary`, `grid` =
 `surface-container-high`). A suíte completa, o lint e o build do front passam, sem regressão. A conferência visual da
-grade nos temas claro e escuro fica pendente para o dono (sem navegador nesta verificação); ela não muda o veredito
-do bug, mas pode levar a uma nova decisão sobre o token da grade.
+grade nos temas claro e escuro, feita pelo dono em 2026-11-29, aprovou `surface-container-high`.
 
 ## Verificações realizadas
 
@@ -29,7 +28,7 @@ Todos os comandos rodados em `front/`, sobre a árvore de trabalho com a correç
 | Lint | `npm run lint` | pass | "All files pass linting." |
 | Build e budgets | `npm run build` | pass | Sem aviso nem erro de budget; "Initial total" 633,08 kB (aviso em 700 kB); chunk `reports-page` 24,43 kB. |
 | Formatação | `npx prettier --check` nos dois arquivos de código | pass | "All matched files use Prettier code style!" |
-| Conferência visual da grade | manual, no navegador (passos abaixo) | not-run | Sem navegador nesta verificação; pendente para o dono. |
+| Conferência visual da grade | manual, no navegador (passos abaixo) | pass | Conferida pelo dono em 2026-11-29: grade legível nos dois temas. |
 
 ## Trechos da saída
 
@@ -51,7 +50,7 @@ chunk-IBZ77VEV.js   | reports-page        |  24.43 kB |                 6.29 kB
 Application bundle generation complete.
 ```
 
-## Verificação manual pendente (dono)
+## Verificação manual (dono, aprovada em 2026-11-29)
 
 A correção deixa a grade dos gráficos um pouco mais apagada (`surface-container-high`: 1,10:1 contra 1,17:1 no
 claro; 1,19:1 contra 1,39:1 no escuro, segundo o diagnóstico). Passos:
@@ -68,7 +67,6 @@ dono e um novo ajuste no service, no teste e no `research.md` da 003.
 
 ## Riscos residuais
 
-- A legibilidade da grade em `surface-container-high` não foi conferida na tela (verificação manual acima).
 - As duas linhas da comparação acumulada têm a mesma luminância (1,00:1 entre si); em escala de cinza ou com
   deficiência de visão de cores, só a legenda e o tooltip as distinguem. Risco aceito pelo dono na P1 = A.
 - A verificação rodou sobre a árvore de trabalho não commitada; o estado commitado deve ser conferido de novo depois
