@@ -11,8 +11,8 @@ import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, Observable, tap } from 'rxjs';
-import { AccountsService } from '../../../accounts/services/accounts.service';
-import { CategoriesService } from '../../../categories/services/categories.service';
+import { AccountListService } from '../../../shared/accounts/account-list.service';
+import { CategoryListService } from '../../../shared/categories/category-list.service';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { ListPaginator } from '../../../shared/paging/list-paginator/list-paginator';
@@ -47,8 +47,8 @@ import { TransactionFilters } from '../../types/transaction-filters';
 })
 export class TransactionsPage {
 	private readonly transactionsService = inject(TransactionsService);
-	private readonly categoriesService = inject(CategoriesService);
-	private readonly accountsService = inject(AccountsService);
+	private readonly categoryListService = inject(CategoryListService);
+	private readonly accountListService = inject(AccountListService);
 	private readonly router = inject(Router);
 	private readonly dialog = inject(MatDialog);
 	private readonly snackBar = inject(MatSnackBar);
@@ -94,10 +94,10 @@ export class TransactionsPage {
 	/** How many undone deletions are being restored; they may overlap. */
 	protected readonly restoring = signal(0);
 	/** Every category, through every page: they name and color the rows, and feed the filters and the form. */
-	protected readonly categories = rxResource({ stream: () => this.categoriesService.listAll() });
+	protected readonly categories = rxResource({ stream: () => this.categoryListService.listAll() });
 	protected readonly categoryList = computed(() => (this.categories.hasValue() ? this.categories.value() : []));
 	/** Every account, through every page, for the same uses; a transaction can't be saved without one. */
-	protected readonly accounts = rxResource({ stream: () => this.accountsService.listAll() });
+	protected readonly accounts = rxResource({ stream: () => this.accountListService.listAll() });
 	protected readonly accountList = computed(() => (this.accounts.hasValue() ? this.accounts.value() : []));
 	/** Until the accounts first load, an empty list can't tell "no account" from "not loaded yet". */
 	protected readonly accountsPending = computed(() => !this.accounts.hasValue() && !this.accounts.error());

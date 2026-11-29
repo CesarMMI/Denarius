@@ -5,7 +5,7 @@
 ## Conferência com as regras
 
 - **Organização (F1)**: há uma feature nova, `src/app/accounts/`, com `pages/`, `components/`, `services/`, `types/` e `testing/` e a rota lazy. Também muda `src/app/transactions/`. O `ColorsService` sai de `categories/services/` e vai para `shared/colors/`, porque passa a servir a categorias e a contas, como pede a F1.
-  **Exceção aprovada pelo usuário (2026-11-11)**: `transactions/` vai importar `AccountsService`, `Account` e `buildAccount` (só nos testes) de `accounts/`. É a mesma exceção que o usuário aprovou em 2026-10-05 para `categories/` ([002 plan](../002-transacoes/plan.md)), e ela vale até a refatoração que levar essas peças para `shared/`.
+  **Exceção aprovada pelo usuário (2026-11-11)**: `transactions/` vai importar `AccountsService`, `Account` e `buildAccount` (só nos testes) de `accounts/`. É a mesma exceção que o usuário aprovou em 2026-10-05 para `categories/` ([002 plan](../002-transacoes/plan.md)), e ela vale até a refatoração que levar essas peças para `shared/`. Encerrada em 2026-11-29 (alteração abaixo).
 - **Contrato (F2 e IV)**: o front consome `accounts-api.yaml` 1.0.0 (listar, criar, editar, excluir) e `transactions-api.yaml` 2.0.0 (`accountId` obrigatório no `POST` e no `PUT`, no `TransactionOutput` e no filtro da listagem). Nenhuma mudança no back. Os tipos `Account`, `AccountInput` e `AccountFilters` espelham os schemas, e `Transaction` ganha `accountId`.
 - **Rotas (F2)**: entra a rota nova `/accounts` e o parâmetro novo `accountId` em `/transactions`. Nenhum caminho foi renomeado.
 - **Banco (F3)**: o front depende da migration `AddAccounts` do back (`20261111012605`). Sem ela, a API não tem contas, e o front não funciona com o schema de antes do rollback. Isso é inevitável: o contrato 2.0.0 exige `accountId`, e o rollback do back volta também o contrato 1.x. Front e back saem juntos na mesma branch.
@@ -134,3 +134,21 @@ Entrega o FR-016, o FR-017 e o SC-008 da spec com as peças genéricas da [005](
 - [X] T014 [P] Testes: `accounts-table.spec.ts` (linhas a partir de `items`). Implementar: a tabela.
 - [X] T015 Testes: `accounts-page.spec.ts`, com o paginador como no T003 da 001 e o mês voltando à página 1, com uma só consulta estando na página 3. Implementar: a página. Depende de T001 a T004 da 005.
 - [X] T016 Testes: `transactions-page.spec.ts`. Cobrir: as contas por `listAll`, buscadas uma vez; a falha de uma página das contas; "Nova transação" desabilitado até as contas chegarem. Implementar: a página de transações, junto com o T003 da 002. Depende do T013.
+
+## Alteração de 2026-11-29: peças compartilhadas
+
+Entrega o FR-018 e o SC-009 da spec. Encerra a exceção à F1 de 2026-11-11. É a mesma mudança da [001](../001-categorias/plan.md) (alteração de 2026-11-29), com as mesmas regras, decisões e riscos, aplicada às contas.
+
+### Mudanças
+
+- **`shared/accounts/`** (nova): `account.ts` (`Account` e `AccountInput`), `account-fixture.ts` (`buildAccount`) e `account-list.service.ts` (`AccountListService.listAll()`, com os testes dele), movidos de `accounts/`.
+- **`accounts/`**: o `AccountsService` fica com `list`, `create`, `update` e `delete`, e os imports passam a vir de `shared/accounts/`.
+- **`transactions/`**: a página injeta o `AccountListService`, e os componentes e specs importam `Account` e `buildAccount` de `shared/accounts/`.
+- **`../002-transacoes/contracts/transactions-ui.md`**: o `listAll()` das contas com o novo dono. `docs/design.md` não muda.
+
+### Tarefas
+
+- [X] T017 Testes: criar `shared/accounts/account-list.service.spec.ts` com os testes de `listAll` e ver a suíte falhar.
+- [X] T018 Implementar: `shared/accounts/`; tirar `listAll()` e os testes dele do `AccountsService`; trocar os imports em `accounts/` e `transactions/`; apagar `accounts/types/account.ts` e `accounts/testing/account-fixture.ts`.
+- [X] T019 Verificação: suíte, lint e build pelo compose; nenhum import de `accounts/` fora de `accounts/` (junto com o T008 da 001).
+- [X] T020 Atualizar `../002-transacoes/contracts/transactions-ui.md` (junto com o T009 da 001); `docs/design.md` não muda.

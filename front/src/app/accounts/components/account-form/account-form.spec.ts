@@ -3,8 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of, Subject } from 'rxjs';
-import { buildAccount } from '../../testing/account-fixture';
-import { Account } from '../../types/account';
+import { buildAccount } from '../../../shared/accounts/account-fixture';
+import { Account } from '../../../shared/accounts/account';
 import { AccountForm } from './account-form';
 
 const PALETTE = ['#F4511E', '#8E24AA', '#1E88E5'];

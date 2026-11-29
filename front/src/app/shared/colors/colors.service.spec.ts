@@ -46,14 +46,4 @@ describe('ColorsService', () => {
 		expect(service.resource.error()).toBeTruthy();
 		expect(service.colors()).toEqual([]);
 	});
-
-	it('should fetch the palette again on reload', async () => {
-		await respond('error');
-
-		service.reload();
-		TestBed.tick();
-		await respond(PALETTE);
-
-		expect(service.colors()).toEqual(PALETTE);
-	});
 });

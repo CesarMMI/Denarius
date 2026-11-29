@@ -74,3 +74,10 @@ A API passou a devolver a lista de contas em páginas ([back 004](../../../../ba
 - **FR-016**: A lista da página de contas DEVE ser paginada conforme a [005](../005-paginacao/spec.md). O mês, os filtros e a ordenação continuam como estão, e mudá-los volta à página 1.
 - **FR-017**: As contas da página de transações (o filtro "Conta", o campo "Conta" do formulário e a etiqueta de cada linha) DEVEM ser a lista completa da [005](../005-paginacao/spec.md) (FR-011), em ordem de nome. Uma falha dela DEVE ser tratada como hoje (FR-011 e FR-014), e "Nova transação" continua desabilitado até ela chegar.
 - **SC-008**: Abrir a página de transações faz ⌈A/100⌉ consultas de contas (uma só com até 100 contas), que não se repetem ao mudar de página, de tamanho, de filtro ou de ordenação.
+
+## Alteração de 2026-11-29: peças compartilhadas
+
+A página de transações usa a lista de contas e, até aqui, tirava essas peças de dentro desta feature, por uma exceção à F1 aprovada em 2026-11-11. Elas passam a ser compartilhadas e a exceção se encerra. É só organização: nada muda para o usuário.
+
+- **FR-018**: As páginas de contas e de transações DEVEM manter o comportamento, os textos e as consultas à API que têm hoje.
+- **SC-009**: A suíte que já existe passa sem nenhum teste removido ou enfraquecido, e nenhum arquivo de `transactions/` importa de `accounts/`.

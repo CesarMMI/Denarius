@@ -10,7 +10,7 @@ import { RouterLink } from '@angular/router';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
 import { PagedList } from '../../../shared/paging/paged-list';
-import { Account } from '../../types/account';
+import { Account } from '../../../shared/accounts/account';
 
 @Component({
 	selector: 'app-accounts-table',

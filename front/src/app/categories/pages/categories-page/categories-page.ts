@@ -20,7 +20,7 @@ import { CategoriesFilters } from '../../components/categories-filters/categorie
 import { CategoriesTable } from '../../components/categories-table/categories-table';
 import { CategoryForm, CategoryFormData } from '../../components/category-form/category-form';
 import { CategoriesService } from '../../services/categories.service';
-import { Category } from '../../types/category';
+import { Category } from '../../../shared/categories/category';
 import { CategoryFilters } from '../../types/category-filters';
 
 @Component({

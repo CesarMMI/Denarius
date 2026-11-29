@@ -2,9 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Sort } from '@angular/material/sort';
 import { DateUtils } from '../../shared/date/utils/date-utils';
-import { fetchAllPages } from '../../shared/paging/fetch-all-pages';
 import { PageRequest } from '../../shared/paging/paged-list';
-import { Account, AccountInput } from '../types/account';
+import { Account, AccountInput } from '../../shared/accounts/account';
 import { AccountFilters } from '../types/account-filters';
 
 @Injectable({
@@ -23,11 +22,6 @@ export class AccountsService {
 		if (sort?.direction) params = params.set('orderBy', sort.active).set('asc', sort.direction === 'asc');
 		if (page) params = params.set('page', page.page).set('pageSize', page.pageSize);
 		return { url: 'accounts', params };
-	}
-
-	/** Every account, by name, going through the pages of the list. */
-	listAll() {
-		return fetchAllPages<Account>(this.httpClient, 'accounts', new HttpParams().set('orderBy', 'name').set('asc', true));
 	}
 
 	create(account: AccountInput) {

@@ -21,7 +21,7 @@ import { AccountForm, AccountFormData } from '../../components/account-form/acco
 import { AccountsFilters } from '../../components/accounts-filters/accounts-filters';
 import { AccountsTable } from '../../components/accounts-table/accounts-table';
 import { AccountsService } from '../../services/accounts.service';
-import { Account } from '../../types/account';
+import { Account } from '../../../shared/accounts/account';
 import { AccountFilters } from '../../types/account-filters';
 
 @Component({

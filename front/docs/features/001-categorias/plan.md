@@ -40,7 +40,7 @@ Um `*.spec.ts` ao lado de cada arquivo de código (só `categories.routes.ts`, `
 ## Riscos
 
 - Desvios ainda abertos, cada um num fluxo de bugs próprio, sem bloquear: link da quantidade sem o mês (FR-004, `categories-table.html`); dia escolhido no `month-field` que não muda o filtro (FR-016, campo compartilhado).
-- Trabalho futuro, em ciclos próprios: remover `ColorsService.reload()`, sem uso em produção (`colors.service.ts:15`); mover `Category`, a fixture e a requisição da lista para `shared/` (exceção da F1 acima); uma feature de acessibilidade (pontos da spec). As correções no `shared/month-field` e essa refatoração mexem em peças desta página e precisam rodar os specs de `categories/`.
+- Trabalho futuro, em ciclos próprios (os dois primeiros itens foram entregues na alteração de 2026-11-29, T005 a T009): remover `ColorsService.reload()`, sem uso em produção (`colors.service.ts:15`); mover `Category`, a fixture e a requisição da lista para `shared/` (exceção da F1 acima); uma feature de acessibilidade (pontos da spec). As correções no `shared/month-field` e essa refatoração mexem em peças desta página e precisam rodar os specs de `categories/`.
 
 ## Verificação
 
@@ -75,3 +75,55 @@ Entrega o FR-024 e o SC-010 da spec com as peças genéricas da [005](../005-pag
 - [X] T002 [P] Testes: `categories-table.spec.ts` (linhas a partir de `items`; estados vazio e de erro). Implementar: a tabela.
 - [X] T003 Testes: `categories-page.spec.ts`. Cobrir: primeira página com 10; troca de página e de tamanho com uma consulta e o endereço; `?page=` inicial; filtro, mês e ordenação voltando à página 1, com uma só consulta estando na página 3; recarga e exclusão mantendo a página; ida à última página; paginador oculto quando vazio ou no erro. Implementar: a página. Depende de T001 a T004 da 005.
 - [X] T004 Atualizar `contracts/categories-ui.md`.
+
+## Alteração de 2026-11-29: peças compartilhadas
+
+Entrega o FR-025 e o SC-011 da spec. Encerra a exceção à F1 de `transactions/` (Conferência acima e [plan da 002](../002-transacoes/plan.md)) e os dois primeiros itens de trabalho futuro dos Riscos. As contas fazem o mesmo na [004](../004-contas/plan.md), com as mesmas decisões.
+
+### Conferência com as regras
+
+- **Organização (F1)**: depois da mudança, nenhuma feature importa de outra. `categories/` e `transactions/` passam a importar de `shared/categories/`. A exceção do `CategoryForm` com o `ColorsService` não muda.
+- **Contrato (F2 e IV)**: os mesmos endpoints e parâmetros. `Category` continua espelhando o `CategoryOutput`.
+- **Rotas, banco, Material, segurança e dependências**: nada muda.
+- **Performance (III)**: as mesmas consultas (FR-025). O `shared/categories/` é importado só pelos chunks lazy de categorias e de transações e fica fora do bundle inicial.
+
+### Mudanças
+
+- **`shared/categories/`** (nova):
+  - `category.ts`: `Category` e `CategoryInput`, movidos de `categories/types/category.ts`;
+  - `category-fixture.ts`: `buildCategory`, movido de `categories/testing/`;
+  - `category-list.service.ts`: `CategoryListService.listAll()`, movido do `CategoriesService`, com os testes dele.
+- **`categories/`**: o `CategoriesService` fica com `list`, `create`, `update` e `delete`, e os imports de `Category`, `CategoryInput` e `buildCategory` passam a vir de `shared/categories/`.
+- **`transactions/`**: a página injeta o `CategoryListService`, e os componentes e specs importam `Category` e `buildCategory` de `shared/categories/`.
+- **`shared/colors/colors.service.ts`**: sai o `reload()`, com o teste `should fetch the palette again on reload`.
+- **`contracts/categories-ui.md`** e **`../002-transacoes/contracts/transactions-ui.md`**: os módulos compartilhados e o `listAll()` com o novo dono.
+- **`docs/design.md`**: nada muda.
+
+### Decisões
+
+- **Só o que mais de uma feature usa vai para `shared/`**: o tipo, a fixture e o `listAll()`. O CRUD e os filtros ficam em `categories/`, onde está a única tela que os usa. Mover o `CategoriesService` inteiro tiraria da feature o que é só dela. Escolha do usuário em 2026-11-29.
+- **Um service próprio para o `listAll()`**, e não uma função solta: o padrão do projeto é service injetável com `HttpClient`, e a página de transações já o usa assim.
+- **`CategoryInput` vai junto com `Category`**: os dois espelham o mesmo schema e ficam no mesmo arquivo, como hoje.
+- **Sem regra de lint para barrar imports entre features**: evitaria regressão, mas é configuração nova sem pedido; fica como sugestão.
+
+### Testes previstos
+
+- `shared/categories/category-list.service.spec.ts`: os três testes de `describe('listAll')` saem do `categories.service.spec.ts` e vêm para cá, iguais.
+- Os demais specs só trocam os caminhos dos imports. A suíte inteira prova o FR-025.
+
+### Riscos
+
+- Um import esquecido quebra a compilação, e não a execução: o build e a suíte acusam.
+
+### Tarefas
+
+- [X] T005 Testes: criar `shared/categories/category-list.service.spec.ts` com os testes de `listAll` e ver a suíte falhar (o service não existe).
+- [X] T006 Implementar: `shared/categories/` (tipo, fixture e `CategoryListService`); tirar `listAll()` e os testes dele do `CategoriesService`; trocar os imports em `categories/` e `transactions/`; apagar `categories/types/category.ts` e `categories/testing/category-fixture.ts`.
+- [X] T007 Remover o `ColorsService.reload()` e o teste dele.
+- [X] T008 Verificação: suíte, lint e build pelo compose; nenhum import de `categories/` fora de `categories/`.
+- [X] T009 Atualizar `contracts/categories-ui.md` e `../002-transacoes/contracts/transactions-ui.md`; `docs/design.md` não muda.
+
+### Execução
+
+- **TDD**: os specs de `shared/categories/` e `shared/accounts/` foram criados primeiro, e a suíte falhou por compilação (os services não existiam). Os testes de `listAll` saíram dos specs dos services de `categories/` e `accounts/` iguais aos de antes.
+- **T008**: `ng test` passou com 579 testes em 49 arquivos (eram 580; saiu o do `reload()`). `npm run lint` e `npm run build` passaram. O bundle inicial ficou igual ao da `main` (655,18 kB), e os chunks lazy de categorias, contas e transações cresceram cerca de 0,7 kB cada, o custo do módulo compartilhado. Nenhum arquivo de uma feature importa de outra.

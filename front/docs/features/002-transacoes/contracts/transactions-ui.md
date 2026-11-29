@@ -105,3 +105,7 @@ Vale sobre as tabelas acima, segundo os contratos `transactions-api.yaml` 3.0.0,
 - **Endereço**: `page` e `pageSize` convivem com `categoryId`, `accountId` e `month`. A página lê `ActivatedRoute.queryParamMap` (o snapshot e as mudanças).
 - **Página**: `app-list-paginator` abaixo de `app-transactions-table`, dentro do cartão, com só as linhas (`.rows`) rolando.
 - **`app-transactions-table`**: `transactions: Resource<PagedList<Transaction> | undefined>`. `categories` e `accounts` continuam listas completas.
+
+## Alteração de 2026-11-29: peças compartilhadas
+
+As categorias e as contas da página vêm de `CategoryListService.listAll()` (`shared/categories/`) e de `AccountListService.listAll()` (`shared/accounts/`), no lugar de `CategoriesService.listAll()` e `AccountsService.listAll()` da tabela acima, com as mesmas requisições e respostas. Os tipos `Category` e `Account` e as fixtures também vêm de `shared/`. `transactions/` não importa mais de `categories/` nem de `accounts/` ([001](../../001-categorias/plan.md) e [004](../../004-contas/plan.md), alterações de 2026-11-29).

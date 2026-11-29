@@ -7,9 +7,9 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
-import { buildAccount } from '../../testing/account-fixture';
+import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
-import { Account } from '../../types/account';
+import { Account } from '../../../shared/accounts/account';
 import { AccountsTable } from './accounts-table';
 
 registerLocaleData(localePt);

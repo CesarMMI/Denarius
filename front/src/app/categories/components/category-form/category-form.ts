@@ -8,7 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Observable } from 'rxjs';
 import { ColorsService } from '../../../shared/colors/colors.service';
-import { Category, CategoryInput } from '../../types/category';
+import { Category, CategoryInput } from '../../../shared/categories/category';
 
 export interface CategoryFormData {
 	category?: Category;

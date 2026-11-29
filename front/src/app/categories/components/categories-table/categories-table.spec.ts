@@ -7,8 +7,8 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
-import { buildCategory } from '../../testing/category-fixture';
-import { Category } from '../../types/category';
+import { buildCategory } from '../../../shared/categories/category-fixture';
+import { Category } from '../../../shared/categories/category';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { CategoriesTable } from './categories-table';
 

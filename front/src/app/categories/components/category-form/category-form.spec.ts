@@ -3,8 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of, Subject } from 'rxjs';
-import { buildCategory } from '../../testing/category-fixture';
-import { Category } from '../../types/category';
+import { buildCategory } from '../../../shared/categories/category-fixture';
+import { Category } from '../../../shared/categories/category';
 import { CategoryForm } from './category-form';
 
 const PALETTE = ['#F4511E', '#8E24AA', '#1E88E5'];

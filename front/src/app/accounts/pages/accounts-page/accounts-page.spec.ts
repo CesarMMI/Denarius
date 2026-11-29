@@ -15,9 +15,9 @@ import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { AccountForm } from '../../components/account-form/account-form';
 import { AccountsFilters } from '../../components/accounts-filters/accounts-filters';
-import { buildAccount } from '../../testing/account-fixture';
+import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
-import { Account } from '../../types/account';
+import { Account } from '../../../shared/accounts/account';
 import { AccountsPage } from './accounts-page';
 
 registerLocaleData(localePt);

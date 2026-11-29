@@ -4,7 +4,7 @@
 
 ## Conferência com as regras
 
-- Organização (F1): feature `src/app/transactions/` (`pages/`, `components/`, `services/`, `types/`, `testing/`), com rota lazy. **Exceção aprovada pelo usuário (2026-10-05)**: `transactions/` importa o `CategoriesService`, o tipo `Category` e o `buildCategory` (testes) de `categories/` (`transactions-page.ts`, `transaction-form.ts`, `transactions-filters.ts`, `transactions-table.ts`), até uma refatoração mover essas peças para `shared/`; refatorar agora mexeria em três features, contra o princípio V.
+- Organização (F1): feature `src/app/transactions/` (`pages/`, `components/`, `services/`, `types/`, `testing/`), com rota lazy. **Exceção aprovada pelo usuário (2026-10-05)**: `transactions/` importa o `CategoriesService`, o tipo `Category` e o `buildCategory` (testes) de `categories/` (`transactions-page.ts`, `transaction-form.ts`, `transactions-filters.ts`, `transactions-table.ts`), até uma refatoração mover essas peças para `shared/`; refatorar agora mexeria em três features, contra o princípio V. **Encerrada em 2026-11-29**: as peças foram para `shared/` (alterações de 2026-11-29 da [001](../001-categorias/plan.md) e da [004](../004-contas/plan.md)).
 - Contrato (F2 e IV): consome `transactions-api.yaml` e a lista de `categories-api.yaml` como estão ([`back/docs/api.md`](../../../../back/docs/api.md)); `Transaction`, `TransactionInput` e `Category` espelham os schemas. O contrato declara `dateRef` como `date-time`, embora a API aceite a data sem hora que o front envia: é documentação do back, sem efeito aqui.
 - Rotas (F2): `/transactions`, a raiz (`''` redireciona) e os parâmetros `categoryId` e `month`, lidos uma vez do `snapshot`; nenhum caminho renomeado.
 - Banco (F3): nenhuma migration.

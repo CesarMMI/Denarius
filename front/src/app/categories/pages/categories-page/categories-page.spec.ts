@@ -13,9 +13,9 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, Subject, of } from 'rxjs';
 import { CategoriesFilters } from '../../components/categories-filters/categories-filters';
 import { CategoryForm } from '../../components/category-form/category-form';
-import { buildCategory } from '../../testing/category-fixture';
+import { buildCategory } from '../../../shared/categories/category-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
-import { Category } from '../../types/category';
+import { Category } from '../../../shared/categories/category';
 import { CategoriesPage } from './categories-page';
 
 registerLocaleData(localePt);

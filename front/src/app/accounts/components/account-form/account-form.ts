@@ -8,7 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Observable } from 'rxjs';
 import { ColorsService } from '../../../shared/colors/colors.service';
-import { Account, AccountInput } from '../../types/account';
+import { Account, AccountInput } from '../../../shared/accounts/account';
 
 export interface AccountFormData {
 	account?: Account;

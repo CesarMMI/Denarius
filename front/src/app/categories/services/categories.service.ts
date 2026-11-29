@@ -2,9 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Sort } from '@angular/material/sort';
 import { DateUtils } from '../../shared/date/utils/date-utils';
-import { fetchAllPages } from '../../shared/paging/fetch-all-pages';
 import { PageRequest } from '../../shared/paging/paged-list';
-import { Category, CategoryInput } from '../types/category';
+import { Category, CategoryInput } from '../../shared/categories/category';
 import { CategoryFilters } from '../types/category-filters';
 
 @Injectable({
@@ -22,15 +21,6 @@ export class CategoriesService {
 		if (sort?.direction) params = params.set('orderBy', sort.active).set('asc', sort.direction === 'asc');
 		if (page) params = params.set('page', page.page).set('pageSize', page.pageSize);
 		return { url: 'categories', params };
-	}
-
-	/** Every category, by name, going through the pages of the list. */
-	listAll() {
-		return fetchAllPages<Category>(
-			this.httpClient,
-			'categories',
-			new HttpParams().set('orderBy', 'name').set('asc', true),
-		);
 	}
 
 	create(category: CategoryInput) {

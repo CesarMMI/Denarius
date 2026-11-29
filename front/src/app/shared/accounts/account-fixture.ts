@@ -1,4 +1,4 @@
-import { Account } from '../types/account';
+import { Account } from './account';
 
 export function buildAccount(overrides: Partial<Account> = {}): Account {
 	return {

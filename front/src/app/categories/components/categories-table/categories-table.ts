@@ -9,7 +9,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
 import { PagedList } from '../../../shared/paging/paged-list';
-import { Category } from '../../types/category';
+import { Category } from '../../../shared/categories/category';
 
 @Component({
 	selector: 'app-categories-table',

@@ -89,3 +89,10 @@ A API passou a devolver a lista de categorias em páginas ([back 001](../../../.
 
 - **FR-024**: A lista da página de categorias DEVE ser paginada conforme a [005](../005-paginacao/spec.md). O mês, os filtros e a ordenação continuam como estão, e mudá-los volta à página 1.
 - **SC-010**: Abrir a página de categorias traz da API no máximo uma página da lista, qualquer que seja a quantidade de categorias.
+
+## Alteração de 2026-11-29: peças compartilhadas
+
+A página de transações usa a lista de categorias e, até aqui, tirava essas peças de dentro desta feature, por uma exceção à F1 aprovada em 2026-10-05. Elas passam a ser compartilhadas, a exceção se encerra e sai do código o pedido de recarregar a paleta, que nada usa. É só organização: nada muda para o usuário.
+
+- **FR-025**: As páginas de categorias e de transações DEVEM manter o comportamento, os textos e as consultas à API que têm hoje.
+- **SC-011**: A suíte que já existe passa sem nenhum teste removido ou enfraquecido, exceto o do pedido de recarregar a paleta, que sai junto com ele (aprovado pelo usuário em 2026-11-29), e nenhum arquivo de `transactions/` importa de `categories/`.

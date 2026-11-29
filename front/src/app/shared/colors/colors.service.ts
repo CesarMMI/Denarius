@@ -11,8 +11,4 @@ export class ColorsService {
 
 	readonly resource = this._resource.asReadonly();
 	readonly colors = computed(() => (this.resource.hasValue() ? this.resource.value() : []));
-
-	reload() {
-		this._resource.reload();
-	}
 }

@@ -89,3 +89,8 @@ Vale sobre as tabelas acima, segundo o contrato `categories-api.yaml` 2.0.0 e a 
 - **Endereço**: `/categories` aceita `?page=N&pageSize=…` (`shared/paging/url-paging.ts`).
 - **Página**: `app-list-paginator` abaixo de `app-categories-table`, dentro do cartão, com só as linhas (`.rows`) rolando.
 - **`app-categories-table`**: `categories: Resource<PagedList<Category> | undefined>`, e mostra os `items`.
+
+## Alteração de 2026-11-29: peças compartilhadas
+
+- **Módulos compartilhados**: `Category`, `CategoryInput` e `buildCategory` estão em `shared/categories/` (`category.ts` e `category-fixture.ts`), e nenhuma outra feature importa de `categories/`. Isso encerra a exceção à F1 da seção "Módulos que outras features importam", acima.
+- **`listAll()`**: sai do `CategoriesService` e vai para o `CategoryListService` (`shared/categories/category-list.service.ts`), com a mesma requisição e a mesma resposta da tabela da alteração de 2026-11-16. O `CategoriesService` fica com `list`, `create`, `update` e `delete`.
