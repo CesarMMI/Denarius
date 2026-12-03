@@ -12,6 +12,20 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
         return await Context.Set<Transaction>().AsNoTracking().ToListAsync();
     }
 
+    public async Task<IReadOnlyList<Transaction>> ListForDuplicateCheckAsync(IReadOnlyCollection<Guid> accountIds, DateOnly from, DateOnly to, IReadOnlyCollection<decimal> values)
+    {
+        var start = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        // Inclusive, so that the last representable day needs no "next day".
+        var end = to.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+
+        return await Context.Set<Transaction>()
+            .AsNoTracking()
+            .Where(t => accountIds.Contains(t.AccountId) && t.Date >= start && t.Date <= end && values.Contains(t.Value))
+            .OrderBy(t => t.CreatedAt)
+            .ThenById(t => t.Id)
+            .ToListAsync();
+    }
+
     public async Task<PagedResult<Transaction>> ListAsync(TransactionListQuery query, Page page)
     {
         var transactions = Context.Set<Transaction>().AsNoTracking();

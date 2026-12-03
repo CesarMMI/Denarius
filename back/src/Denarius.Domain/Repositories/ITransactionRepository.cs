@@ -13,6 +13,12 @@ public interface ITransactionRepository : IRepository<Transaction>
 
     Task<bool> ExistsByAccountIdAsync(Guid accountId);
 
+    /// <summary>
+    /// The transactions of the given accounts, dated from day <paramref name="from"/> through day <paramref name="to"/>
+    /// and with one of the given values, from the first registered to the last (then by id).
+    /// </summary>
+    Task<IReadOnlyList<Transaction>> ListForDuplicateCheckAsync(IReadOnlyCollection<Guid> accountIds, DateOnly from, DateOnly to, IReadOnlyCollection<decimal> values);
+
     // The report queries add up the transactions dated from `from` up to, but excluding, `to`, and give money out
     // (negative values) as a positive amount.
 

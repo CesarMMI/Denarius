@@ -395,4 +395,16 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
         Assert.Empty(page.Items);
         Assert.Equal(2, page.Total);
     }
+
+    [Fact]
+    public async Task GetExistingIdsAsync_ReturnsOnlyTheIdsThatExist()
+    {
+        var carteira = await AddAccountAsync("Carteira");
+        await AddAccountAsync("Banco");
+        await using var context = fixture.CreateContext();
+
+        var ids = await new AccountRepository(context).GetExistingIdsAsync([carteira.Id, Guid.NewGuid()]);
+
+        Assert.Equal(new HashSet<Guid> { carteira.Id }, ids);
+    }
 }

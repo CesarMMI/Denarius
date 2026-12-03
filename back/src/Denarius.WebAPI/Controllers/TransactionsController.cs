@@ -1,6 +1,8 @@
 using Denarius.Application.IO;
 using Denarius.Application.IO.Transactions;
+using Denarius.Application.UseCases.Transactions.CheckBatch;
 using Denarius.Application.UseCases.Transactions.Create;
+using Denarius.Application.UseCases.Transactions.CreateBatch;
 using Denarius.Application.UseCases.Transactions.Delete;
 using Denarius.Application.UseCases.Transactions.List;
 using Denarius.Application.UseCases.Transactions.Update;
@@ -11,7 +13,13 @@ namespace Denarius.WebAPI.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class TransactionsController(ICreateTransactionUseCase createTransactionUseCase, IUpdateTransactionUseCase updateTransactionUseCase, IDeleteTransactionUseCase deleteTransactionUseCase, IListTransactionsUseCase listTransactionsUseCase) : ControllerBase
+public class TransactionsController(
+    ICreateTransactionUseCase createTransactionUseCase,
+    IUpdateTransactionUseCase updateTransactionUseCase,
+    IDeleteTransactionUseCase deleteTransactionUseCase,
+    IListTransactionsUseCase listTransactionsUseCase,
+    ICreateTransactionBatchUseCase createTransactionBatchUseCase,
+    ICheckTransactionBatchUseCase checkTransactionBatchUseCase) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedOutput<TransactionOutput>>> List(
@@ -34,6 +42,25 @@ public class TransactionsController(ICreateTransactionUseCase createTransactionU
     {
         var output = await createTransactionUseCase.Execute(input);
         return Created($"/api/transactions/{output.Id}", output);
+    }
+
+    /// <summary>The largest legitimate batch (2,000 items, descriptions fully escaped) is about 3.4 MB.</summary>
+    private const long BatchBodyLimit = 4 * 1024 * 1024;
+
+    [HttpPost("batch")]
+    [RequestSizeLimit(BatchBodyLimit)]
+    public async Task<ActionResult<TransactionBatchOutput>> CreateBatch([FromBody] CreateTransactionBatchInput input)
+    {
+        var output = await createTransactionBatchUseCase.Execute(input);
+        return StatusCode(StatusCodes.Status201Created, output);
+    }
+
+    [HttpPost("batch/duplicates")]
+    [RequestSizeLimit(BatchBodyLimit)]
+    public async Task<ActionResult<TransactionBatchDuplicatesOutput>> CheckBatch([FromBody] CheckTransactionBatchInput input)
+    {
+        var output = await checkTransactionBatchUseCase.Execute(input);
+        return Ok(output);
     }
 
     [HttpPut("{id}")]

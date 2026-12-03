@@ -203,4 +203,44 @@ public class TransactionTests
         Assert.Throws<DomainException>(() => transaction.Update("Mercado", ValidDate, 150.75m, transaction.CategoryId, Guid.Empty));
         Assert.Equal(accountId, transaction.AccountId);
     }
+
+    [Fact]
+    public void Constructor_WithCreatedAt_UsesItAsCreationAndUpdateTime()
+    {
+        var createdAt = new DateTime(2026, 12, 2, 13, 45, 10, 123, 456, DateTimeKind.Utc);
+        var categoryId = ValidCategoryId;
+        var accountId = ValidAccountId;
+
+        var transaction = new Transaction("Mercado", ValidDate, -150.75m, categoryId, accountId, createdAt);
+
+        Assert.NotEqual(Guid.Empty, transaction.Id);
+        Assert.Equal("Mercado", transaction.Description);
+        Assert.Equal(ValidDate, transaction.Date);
+        Assert.Equal(-150.75m, transaction.Value);
+        Assert.Equal(categoryId, transaction.CategoryId);
+        Assert.Equal(accountId, transaction.AccountId);
+        Assert.Equal(createdAt, transaction.CreatedAt);
+        Assert.Equal(createdAt, transaction.UpdatedAt);
+    }
+
+    [Fact]
+    public void Constructor_WithCreatedAt_AppliesTheSameRules()
+    {
+        var createdAt = new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc);
+
+        Assert.Throws<DomainException>(() => new Transaction("Mercado", ValidDate, 0m, ValidCategoryId, ValidAccountId, createdAt));
+        Assert.Throws<DomainException>(() => new Transaction("Mercado", default, 10m, ValidCategoryId, ValidAccountId, createdAt));
+        Assert.Throws<DomainException>(() => new Transaction(new string('a', Transaction.DescriptionMaxLength + 1), ValidDate, 10m, ValidCategoryId, ValidAccountId, createdAt));
+        Assert.Throws<DomainException>(() => new Transaction("Mercado", ValidDate, 10m, Guid.Empty, ValidAccountId, createdAt));
+        Assert.Throws<DomainException>(() => new Transaction("Mercado", ValidDate, 10m, ValidCategoryId, Guid.Empty, createdAt));
+    }
+
+    [Fact]
+    public void Constructor_WithCreatedAt_TrimsAndNormalizesTheDescription()
+    {
+        var createdAt = new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc);
+
+        Assert.Equal("Mercado", new Transaction("  Mercado  ", ValidDate, 10m, ValidCategoryId, ValidAccountId, createdAt).Description);
+        Assert.Null(new Transaction("   ", ValidDate, 10m, ValidCategoryId, ValidAccountId, createdAt).Description);
+    }
 }

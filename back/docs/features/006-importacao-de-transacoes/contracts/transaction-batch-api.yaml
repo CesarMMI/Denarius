@@ -1,0 +1,207 @@
+openapi: 3.0.3
+info:
+  title: API de lotes de transações do Denarius
+  description: >
+    Contrato dos endpoints de lote de transações (feature back/docs/features/006-importacao-de-transacoes),
+    implementados por Denarius.WebAPI.Controllers.TransactionsController. Um lote registra de uma vez até 2.000
+    transações, todas ou nenhuma, e pode ser verificado antes, sem gravar nada, para apontar os itens que parecem já
+    registrados. A API recebe os itens já estruturados e não recebe arquivos. As duas rotas são novas (aditivas) e
+    não mudam as demais.
+  version: "1.0.0"
+paths:
+  /api/transactions/batch:
+    post:
+      summary: Registrar um lote de transações
+      operationId: createTransactionBatch
+      description: >
+        Registra todos os itens numa só operação: se algum item for inválido, ou se a gravação falhar, nenhuma
+        transação é registrada. Cada item segue as mesmas regras do corpo do POST /api/transactions. Itens que
+        coincidem com transações já registradas não são recusados. Nos desempates da listagem de transações, os itens
+        contam como registrados um a um, na ordem do lote.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionBatchRequest'
+      responses:
+        '201':
+          description: Lote registrado. Sem cabeçalho Location, porque não há um recurso único criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionBatchResult'
+        '400':
+          description: >
+            Lote recusado, sem registrar nada. Com o detail "O lote deve ter de 1 a 2.000 transações." quando items
+            falta, está vazio ou tem mais de 2.000 itens. Com o detail "O lote tem itens inválidos." e o campo errors
+            quando algum item é inválido: cada item inválido aparece sob a chave items[i] (posição a partir de 0),
+            com os motivos encontrados: a primeira regra da transação que ele viola e, se for o caso, "Categoria não
+            encontrada." e "Conta não encontrada." (400, e não 404, porque o erro é de um item do lote). Item nulo:
+            "O item do lote é obrigatório.". Corpo malformado ou campo de tipo errado: validação padrão do MVC, com as
+            chaves dela (por exemplo, $.items[2].value). Nenhuma resposta de erro repete os dados dos itens.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BatchProblemDetails'
+        '413':
+          description: >
+            Corpo acima de 4 MB (4.194.304 bytes), com o detail "O corpo da requisição passa do tamanho
+            permitido.". Nada é registrado.
+        '500':
+          description: >
+            Erro inesperado, por exemplo na gravação, com o detail genérico "Ocorreu um erro inesperado.". Nenhuma
+            transação do lote fica registrada.
+  /api/transactions/batch/duplicates:
+    post:
+      summary: Verificar as possíveis duplicadas de um lote
+      operationId: checkTransactionBatchDuplicates
+      description: >
+        Não grava nada. Aponta os itens que coincidem com uma transação já registrada: mesma conta, mesmo dia do
+        calendário e mesmo valor (com o sinal), sem olhar descrição nem categoria. Cada transação registrada
+        corresponde a no máximo um item: os itens são considerados na ordem do lote e, entre as transações
+        registradas que coincidem com eles, a registrada antes é associada primeiro. Itens iguais entre si não são
+        duplicadas uns dos outros. Um item com conta inexistente, ou com um valor que nenhuma transação pode ter
+        (zero, mais de duas casas decimais ou acima do limite), não é apontado e não é erro.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionBatchCheckRequest'
+      responses:
+        '200':
+          description: Os itens apontados, em ordem crescente de posição. Lista vazia quando nenhum coincide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionBatchDuplicates'
+        '400':
+          description: >
+            Lote recusado. Com o detail "O lote deve ter de 1 a 2.000 transações." quando items falta, está vazio ou
+            tem mais de 2.000 itens. Com o detail "O lote tem itens inválidos." e o campo errors quando algum item é
+            nulo ("O item do lote é obrigatório.") ou não tem conta ("A conta da transação é obrigatória."), data
+            ("A data da transação é obrigatória.") ou valor ("O valor da transação é obrigatório."), sob a chave
+            items[i] (posição a partir de 0). Corpo
+            malformado ou campo de tipo errado: validação padrão do MVC. Nenhuma resposta de erro repete os dados dos
+            itens.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BatchProblemDetails'
+        '413':
+          description: >
+            Corpo acima de 4 MB (4.194.304 bytes), com o detail "O corpo da requisição passa do tamanho
+            permitido.". Nada é registrado.
+components:
+  schemas:
+    TransactionBatchRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            $ref: '#/components/schemas/TransactionBatchItem'
+    TransactionBatchItem:
+      type: object
+      nullable: true
+      description: Os mesmos campos e as mesmas regras do corpo do POST /api/transactions.
+      properties:
+        description:
+          type: string
+          nullable: true
+          maxLength: 255
+          description: Opcional. Sem espaços nas pontas; em branco vira nulo. No máximo 255 caracteres.
+        date:
+          type: string
+          format: date-time
+          description: Obrigatória. Vale o dia do calendário, sem fuso.
+        value:
+          type: number
+          description: >
+            Diferente de zero, com no máximo duas casas decimais e módulo até 9.999.999.999.999,99. Positivo é
+            entrada; negativo, saída.
+        categoryId:
+          type: string
+          format: uuid
+          description: Obrigatório e de uma categoria existente.
+        accountId:
+          type: string
+          format: uuid
+          description: Obrigatório e de uma conta existente.
+    TransactionBatchResult:
+      type: object
+      required: [created]
+      properties:
+        created:
+          type: integer
+          description: A quantidade de transações registradas, igual à de itens do lote.
+    TransactionBatchCheckRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            $ref: '#/components/schemas/TransactionBatchCheckItem'
+    TransactionBatchCheckItem:
+      type: object
+      nullable: true
+      required: [accountId, date, value]
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date-time
+          description: Vale o dia do calendário; a hora é ignorada na comparação.
+        value:
+          type: number
+          description: Comparado com o sinal.
+    TransactionBatchDuplicates:
+      type: object
+      required: [duplicates]
+      properties:
+        duplicates:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransactionBatchDuplicate'
+    TransactionBatchDuplicate:
+      type: object
+      required: [index, transactionId, description]
+      properties:
+        index:
+          type: integer
+          description: A posição do item no lote, a partir de 0.
+        transactionId:
+          type: string
+          format: uuid
+          description: A transação já registrada com que o item coincide.
+        description:
+          type: string
+          nullable: true
+          description: A descrição dessa transação registrada, ou nulo se ela não tiver.
+    BatchProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        errors:
+          type: object
+          description: Por chave (items[i] ou a chave da validação do MVC), as mensagens de erro, em português.
+          additionalProperties:
+            type: array
+            items:
+              type: string

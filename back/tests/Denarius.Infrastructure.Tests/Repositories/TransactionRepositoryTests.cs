@@ -4,6 +4,7 @@ using Denarius.Application.UseCases.Transactions.List;
 using Denarius.Domain.Entities;
 using Denarius.Domain.Repositories;
 using Denarius.Domain.ValueObjects;
+using Denarius.Infrastructure.Persistence;
 using Denarius.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -799,5 +800,176 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         var items = await new TransactionRepository(readContext).GetWithCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 10, 1));
 
         Assert.Equal("#0000FF", Assert.Single(items).Category.Color.HexCode);
+    }
+
+    private static async Task<List<string?>> ListForDuplicateCheckAsync(DenariusDbContext context, IReadOnlyCollection<Guid> accountIds, DateOnly from, DateOnly to, IReadOnlyCollection<decimal> values) =>
+        (await new TransactionRepository(context).ListForDuplicateCheckAsync(accountIds, from, to, values)).Select(t => t.Description).ToList();
+
+    [Fact]
+    public async Task ListForDuplicateCheckAsync_KeepsOnlyTheAccountsDaysAndValuesAsked()
+    {
+        var category = await AddCategoryAsync();
+        var carteira = await AddAccountAsync("Carteira");
+        var banco = await AddAccountAsync("Banco");
+        await AddAsync(category, carteira,
+            ("antes do primeiro dia", Utc(2026, 11, 4, 23, 59, 59, 999), -42.90m),
+            ("início do primeiro dia", Utc(2026, 11, 5), -42.90m),
+            ("meio do primeiro dia", Utc(2026, 11, 5, 12), 5m),
+            ("outro valor", Utc(2026, 11, 5), -10m),
+            ("sinal trocado", Utc(2026, 11, 5), 42.90m),
+            ("fim do último dia", Utc(2026, 11, 6, 23, 59, 59, 999), -42.90m),
+            ("depois do último dia", Utc(2026, 11, 7), -42.90m));
+        await AddAsync(category, banco, ("outra conta", Utc(2026, 11, 5), -42.90m));
+        await using var context = fixture.CreateContext();
+
+        var descriptions = await ListForDuplicateCheckAsync(context, [carteira.Id, Guid.NewGuid()], new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 6), [-42.90m, 5m]);
+
+        Assert.Equal(["início do primeiro dia", "meio do primeiro dia", "fim do último dia"], descriptions);
+    }
+
+    [Fact]
+    public async Task ListForDuplicateCheckAsync_WithAValueNoTransactionCanHave_FindsNothing()
+    {
+        var category = await AddCategoryAsync();
+        await AddAsync(category, ("cinco reais", Utc(2026, 11, 5), 5m));
+        await using var context = fixture.CreateContext();
+
+        var descriptions = await ListForDuplicateCheckAsync(context, [_defaultAccount!.Id], new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 5), [5.001m, 0m, 99_999_999_999_999m]);
+
+        Assert.Empty(descriptions);
+    }
+
+    [Fact]
+    public async Task ListForDuplicateCheckAsync_OrdersFromTheFirstRegisteredThenById()
+    {
+        var category = await AddCategoryAsync();
+        var account = await AddAccountAsync();
+        var later = new Transaction("depois", Utc(2026, 11, 5), -5m, category.Id, account.Id, Utc(2026, 11, 20, 10));
+        var tied = Enumerable.Range(0, 3)
+            .Select(i => new Transaction($"empate {i}", Utc(2026, 11, 5), -5m, category.Id, account.Id, Utc(2026, 11, 20, 9)))
+            .ToList();
+        await using (var context = fixture.CreateContext())
+        {
+            context.Transactions.AddRange([later, .. tied]);
+            await context.SaveChangesAsync();
+        }
+        await using var readContext = fixture.CreateContext();
+
+        var items = await new TransactionRepository(readContext).ListForDuplicateCheckAsync([account.Id], new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 5), [-5m]);
+
+        Assert.Equal([.. tied.Select(t => t.Id).OrderBy(id => id.ToString(), StringComparer.Ordinal), later.Id], items.Select(t => t.Id));
+    }
+
+    [Fact]
+    public async Task ListForDuplicateCheckAsync_UpToTheLastRepresentableDay_FindsItsTransactions()
+    {
+        var category = await AddCategoryAsync();
+        await AddAsync(category, ("último dia", Utc(9999, 12, 31, 23, 59, 59, 999), -1m));
+        await using var context = fixture.CreateContext();
+
+        var descriptions = await ListForDuplicateCheckAsync(context, [_defaultAccount!.Id], new DateOnly(9999, 12, 31), DateOnly.MaxValue, [-1m]);
+
+        Assert.Equal(["último dia"], descriptions);
+    }
+
+    [Fact]
+    public async Task ListForDuplicateCheckAsync_RunsInOneDatabaseCommandWithTheFiltersAndWithoutTracking()
+    {
+        var category = await AddCategoryAsync();
+        await AddAsync(category, ("Feira", Utc(2026, 11, 5), -42.90m));
+        var commands = new List<string>();
+        await using var context = fixture.CreateContext(commands.Add);
+
+        var items = await new TransactionRepository(context).ListForDuplicateCheckAsync([_defaultAccount!.Id], new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 5), [-42.90m]);
+
+        Assert.Single(items);
+        var command = Assert.Single(commands);
+        Assert.Contains("WHERE", command);
+        Assert.Contains("ORDER BY", command);
+        Assert.Contains("ANY", command);
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task SaveBatch_WithSequentialCreationTimes_ListsTheBatchInItsOrder()
+    {
+        var category = await AddCategoryAsync();
+        var account = await AddAccountAsync();
+        var start = Utc(2026, 12, 2, 13, 45, 10);
+        var names = Enumerable.Range(0, 50).Select(i => (string?)$"item {i:00}").ToList();
+        await using (var context = fixture.CreateContext())
+        {
+            var repository = new TransactionRepository(context);
+            for (var i = 0; i < names.Count; i++)
+                await repository.AddAsync(new Transaction(names[i], Utc(2026, 11, 5), -1m, category.Id, account.Id, start.AddTicks(i * TimeSpan.TicksPerMicrosecond)));
+            await context.SaveChangesAsync();
+        }
+
+        var descending = await ListDescriptionsAsync(new TransactionListQuery());
+        var ascending = await ListDescriptionsAsync(new TransactionListQuery { Ascending = true });
+
+        Assert.Equal(names.AsEnumerable().Reverse(), descending);
+        Assert.Equal(names, ascending);
+    }
+
+    [Fact]
+    public async Task SaveBatch_KeepsTheItemsAndChangesEachAccountBalanceByTheirSum()
+    {
+        var category = await AddCategoryAsync();
+        var carteira = await AddAccountAsync("Carteira");
+        var banco = await AddAccountAsync("Banco");
+        await AddAsync(category, carteira, ("antiga", Utc(2026, 10, 1), 100m));
+        var batch = new[]
+        {
+            new Transaction("Padaria", Utc(2026, 11, 5), -12.50m, category.Id, carteira.Id),
+            new Transaction(null, Utc(2026, 11, 6), 1500m, category.Id, banco.Id),
+            new Transaction("Farmácia", Utc(2026, 11, 7), -42.90m, category.Id, carteira.Id)
+        };
+        var before = await BalancesAsync();
+        await using (var context = fixture.CreateContext())
+        {
+            var repository = new TransactionRepository(context);
+            foreach (var transaction in batch)
+                await repository.AddAsync(transaction);
+            await context.SaveChangesAsync();
+        }
+
+        var after = await BalancesAsync();
+        Assert.Equal(before[carteira.Id] - 12.50m - 42.90m, after[carteira.Id]);
+        Assert.Equal(before[banco.Id] + 1500m, after[banco.Id]);
+        await using var readContext = fixture.CreateContext();
+        var ids = batch.Select(t => t.Id).ToList();
+        var stored = await readContext.Transactions.Where(t => ids.Contains(t.Id)).ToListAsync();
+        Assert.Equal(
+            batch.Select(t => (t.Description, t.Date, t.Value, t.CategoryId, t.AccountId)).OrderBy(t => t.Date),
+            stored.Select(t => (t.Description, t.Date, t.Value, t.CategoryId, t.AccountId)).OrderBy(t => t.Date));
+    }
+
+    private async Task<Dictionary<Guid, decimal>> BalancesAsync()
+    {
+        await using var context = fixture.CreateContext();
+        var query = new AccountListQuery { MonthStart = new DateOnly(2026, 12, 1), Tomorrow = new DateOnly(2027, 1, 1) };
+        var page = await new AccountRepository(context).ListWithBalancesAsync(query, AllItems);
+
+        return page.Items.ToDictionary(a => a.Account.Id, a => a.Balance);
+    }
+
+    [Fact]
+    public async Task SaveBatch_WithAnItemTheDatabaseRejects_KeepsNoneOfTheBatch()
+    {
+        var category = await AddCategoryAsync();
+        var account = await AddAccountAsync();
+        await using (var context = fixture.CreateContext())
+        {
+            var repository = new TransactionRepository(context);
+            await repository.AddAsync(new Transaction("primeira", Utc(2026, 11, 5), -1m, category.Id, account.Id));
+            await repository.AddAsync(new Transaction("órfã", Utc(2026, 11, 5), -1m, category.Id, Guid.NewGuid()));
+            await repository.AddAsync(new Transaction("terceira", Utc(2026, 11, 5), -1m, category.Id, account.Id));
+
+            await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
+        }
+
+        await using var readContext = fixture.CreateContext();
+        Assert.Equal(0, await readContext.Transactions.CountAsync());
     }
 }

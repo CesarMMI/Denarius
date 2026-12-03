@@ -4,7 +4,9 @@ using System.Text.Json;
 using Denarius.Application.Exceptions;
 using Denarius.Application.IO;
 using Denarius.Application.IO.Transactions;
+using Denarius.Application.UseCases.Transactions.CheckBatch;
 using Denarius.Application.UseCases.Transactions.Create;
+using Denarius.Application.UseCases.Transactions.CreateBatch;
 using Denarius.Application.UseCases.Transactions.Delete;
 using Denarius.Application.UseCases.Transactions.List;
 using Denarius.Application.UseCases.Transactions.Update;
@@ -16,7 +18,9 @@ using Denarius.WebAPI.Routing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -36,7 +40,9 @@ public class TransactionsControllerTests
         Func<CreateTransactionInput, TransactionOutput>? create = null,
         Func<(Guid Id, UpdateTransactionInput Input), TransactionOutput>? update = null,
         Action<Guid>? delete = null,
-        Func<ListTransactionsInput, PagedOutput<TransactionOutput>>? list = null)
+        Func<ListTransactionsInput, PagedOutput<TransactionOutput>>? list = null,
+        Func<CreateTransactionBatchInput, TransactionBatchOutput>? createBatch = null,
+        Func<CheckTransactionBatchInput, TransactionBatchDuplicatesOutput>? checkBatch = null)
     {
         var host = await new HostBuilder()
             .ConfigureWebHost(webHost =>
@@ -52,6 +58,10 @@ public class TransactionsControllerTests
                         delete ?? (_ => throw new InvalidOperationException("Delete not configured for this test."))));
                     services.AddSingleton<IListTransactionsUseCase>(new FakeListTransactionsUseCase(
                         list ?? (_ => throw new InvalidOperationException("List not configured for this test."))));
+                    services.AddSingleton<ICreateTransactionBatchUseCase>(new FakeCreateTransactionBatchUseCase(
+                        createBatch ?? (_ => throw new InvalidOperationException("CreateBatch not configured for this test."))));
+                    services.AddSingleton<ICheckTransactionBatchUseCase>(new FakeCheckTransactionBatchUseCase(
+                        checkBatch ?? (_ => throw new InvalidOperationException("CheckBatch not configured for this test."))));
                     services.AddExceptionHandler<GlobalExceptionHandler>();
                     services.AddProblemDetails();
                     services.AddControllers(options => options.UseCamelCaseRoutes()).AddApplicationPart(typeof(TransactionsController).Assembly);
@@ -392,6 +402,171 @@ public class TransactionsControllerTests
 
     private sealed record TransactionResponseBody(Guid Id, string? Description, DateTime Date, decimal Value, Guid CategoryId, Guid AccountId);
 
+    private static readonly object BatchItem = new { description = "Padaria", date = ValidDate, value = -12.50m, categoryId = Guid.NewGuid(), accountId = Guid.NewGuid() };
+
+    private static async Task<HttpValidationProblemDetails> ReadValidationProblemAsync(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+        return JsonSerializer.Deserialize<HttpValidationProblemDetails>(body)!;
+    }
+
+    [Fact]
+    public async Task CreateBatch_ValidBody_PassesTheItemsInOrderAndReturns201WithTheCount()
+    {
+        CreateTransactionBatchInput? received = null;
+        var categoryId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        using var host = await CreateHostAsync(createBatch: input =>
+        {
+            received = input;
+            return new TransactionBatchOutput(input.Items!.Count);
+        });
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions/batch", new
+        {
+            items = new object?[]
+            {
+                new { description = "Padaria", date = ValidDate, value = -12.50m, categoryId, accountId },
+                null,
+                new { date = ValidDate, value = 1500m, categoryId, accountId }
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Null(response.Headers.Location);
+        Assert.Equal("""{"created":3}""", await response.Content.ReadAsStringAsync());
+        Assert.Equal(3, received!.Items!.Count);
+        Assert.Equal(new CreateTransactionInput("Padaria", ValidDate, -12.50m, categoryId, accountId), received.Items[0]);
+        Assert.Null(received.Items[1]);
+        Assert.Equal(new CreateTransactionInput(null, ValidDate, 1500m, categoryId, accountId), received.Items[2]);
+    }
+
+    [Fact]
+    public async Task CreateBatch_InvalidItems_Returns400WithTheErrorsByItemWithoutTheirData()
+    {
+        using var host = await CreateHostAsync(createBatch: _ => throw new BatchValidationException(new Dictionary<string, string[]>
+        {
+            ["items[0]"] = ["O valor da transação não pode ser zero.", "Categoria não encontrada."]
+        }));
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions/batch", new
+        {
+            items = new[] { new { description = "SEGREDO-123", date = ValidDate, value = 0m, categoryId = Guid.NewGuid(), accountId = Guid.NewGuid() } }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("SEGREDO-123", body);
+        var problem = await ReadValidationProblemAsync(response);
+        Assert.Equal("O lote tem itens inválidos.", problem.Detail);
+        Assert.Equal(["O valor da transação não pode ser zero.", "Categoria não encontrada."], problem.Errors["items[0]"]);
+    }
+
+    [Fact]
+    public async Task CreateBatch_EmptyOrOverTheLimit_Returns400()
+    {
+        using var host = await CreateHostAsync(createBatch: _ => throw new AppException("O lote deve ter de 1 a 2.000 transações."));
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions/batch", new { items = Array.Empty<object>() });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("O lote deve ter de 1 a 2.000 transações.", (await ReadProblemDetailsAsync(response)).Detail);
+    }
+
+    [Fact]
+    public async Task CreateBatch_FieldOfTheWrongType_Returns400FromTheValidationWithoutTheItemData()
+    {
+        using var host = await CreateHostAsync(createBatch: _ => throw new InvalidOperationException("The use case must not run."));
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions/batch", new
+        {
+            items = new object[] { BatchItem, new { description = "SEGREDO-123", date = ValidDate, value = "muito-dinheiro", categoryId = Guid.NewGuid(), accountId = Guid.NewGuid() } }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("SEGREDO-123", body);
+        Assert.DoesNotContain("muito-dinheiro", body);
+        var problem = await ReadValidationProblemAsync(response);
+        Assert.Contains(problem.Errors.Keys, key => key.Contains("items[1].value", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task CreateBatch_UnexpectedError_Returns500WithTheGenericDetail()
+    {
+        using var host = await CreateHostAsync(createBatch: _ => throw new InvalidOperationException("stack trace secret"));
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions/batch", new { items = new[] { BatchItem } });
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("stack trace secret", body);
+        Assert.Equal("Ocorreu um erro inesperado.", (await ReadProblemDetailsAsync(response)).Detail);
+    }
+
+    [Fact]
+    public async Task CheckBatch_ValidBody_PassesTheItemsAndReturns200WithTheDuplicates()
+    {
+        CheckTransactionBatchInput? received = null;
+        var accountId = Guid.NewGuid();
+        var registeredId = Guid.NewGuid();
+        using var host = await CreateHostAsync(checkBatch: input =>
+        {
+            received = input;
+            return new TransactionBatchDuplicatesOutput([new TransactionBatchDuplicateOutput(0, registeredId, "Farmácia"), new TransactionBatchDuplicateOutput(2, registeredId, null)]);
+        });
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions/batch/duplicates", new
+        {
+            items = new object?[] { new { accountId, date = ValidDate, value = -42.90m }, new { accountId, date = ValidDate }, null }
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var duplicates = json.RootElement.GetProperty("duplicates").EnumerateArray()
+            .Select(d => (d.GetProperty("index").GetInt32(), d.GetProperty("transactionId").GetGuid(), d.GetProperty("description").GetString()))
+            .ToList();
+        Assert.Equal([(0, registeredId, "Farmácia"), (2, registeredId, null)], duplicates);
+        Assert.Equal(
+            new CheckTransactionBatchItemInput?[] { new(accountId, ValidDate, -42.90m), new(accountId, ValidDate, null), null },
+            received!.Items!);
+    }
+
+    [Fact]
+    public async Task CheckBatch_InvalidItems_Returns400WithTheErrorsByItem()
+    {
+        using var host = await CreateHostAsync(checkBatch: _ => throw new BatchValidationException(new Dictionary<string, string[]>
+        {
+            ["items[0]"] = ["O valor da transação é obrigatório."]
+        }));
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions/batch/duplicates", new { items = new[] { new { accountId = Guid.NewGuid(), date = ValidDate } } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(["O valor da transação é obrigatório."], (await ReadValidationProblemAsync(response)).Errors["items[0]"]);
+    }
+
+    [Theory]
+    [InlineData("api/transactions/batch")]
+    [InlineData("api/transactions/batch/duplicates")]
+    public async Task BatchEndpoints_LimitTheRequestBodyTo4MB(string route)
+    {
+        using var host = await CreateHostAsync();
+
+        var endpoint = host.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Single(e => e.RoutePattern.RawText == route);
+
+        Assert.Equal(4L * 1024 * 1024, endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize);
+    }
+
     private sealed class FakeCreateTransactionUseCase(Func<CreateTransactionInput, TransactionOutput> handler) : ICreateTransactionUseCase
     {
         public Task<TransactionOutput> Execute(CreateTransactionInput input) => Task.FromResult(handler(input));
@@ -414,5 +589,15 @@ public class TransactionsControllerTests
     private sealed class FakeListTransactionsUseCase(Func<ListTransactionsInput, PagedOutput<TransactionOutput>> handler) : IListTransactionsUseCase
     {
         public Task<PagedOutput<TransactionOutput>> Execute(ListTransactionsInput input) => Task.FromResult(handler(input));
+    }
+
+    private sealed class FakeCreateTransactionBatchUseCase(Func<CreateTransactionBatchInput, TransactionBatchOutput> handler) : ICreateTransactionBatchUseCase
+    {
+        public Task<TransactionBatchOutput> Execute(CreateTransactionBatchInput input) => Task.FromResult(handler(input));
+    }
+
+    private sealed class FakeCheckTransactionBatchUseCase(Func<CheckTransactionBatchInput, TransactionBatchDuplicatesOutput> handler) : ICheckTransactionBatchUseCase
+    {
+        public Task<TransactionBatchDuplicatesOutput> Execute(CheckTransactionBatchInput input) => Task.FromResult(handler(input));
     }
 }

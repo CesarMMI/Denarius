@@ -18,12 +18,22 @@ Uma movimentação de dinheiro: entrada (valor positivo) ou saída (valor negati
 
 - **Tipo pelo sinal:** valor positivo é entrada (`in`), negativo é saída (`out`). Os relatórios mostram o valor em módulo (`Amount`) junto com o tipo.
 - Valor zero, mais de 2 casas decimais ou acima do limite: `DomainException`. As casas extras não são arredondadas em silêncio, porque a coluna guarda só duas.
-- Data ausente, categoria vazia ou conta vazia: `DomainException`. Categoria ou conta que não existe: `NotFoundException`, na criação e na edição.
+- Data ausente, categoria vazia ou conta vazia: `DomainException`. Categoria ou conta que não existe: `NotFoundException`, na criação e na edição. Num [lote](#lote), é um erro do item (400).
 - O valor da transação compõe o saldo da conta dela (ver [conta](conta.md#saldo)); não há outra forma de mudar esse saldo.
 - A exclusão é definitiva.
 - **Datas nos relatórios:** a transação pertence ao mês e ao dia da própria data. "Hoje" e o mês padrão vêm do fuso `America/Sao_Paulo`.
 - **Listagem:** filtra opcionalmente por conta (uma conta inexistente devolve lista vazia). A busca por descrição ignora maiúsculas e acentos, trata `%`, `_` e `\` como texto comum e é feita no banco. A ordem alfabética (descrição e nome da categoria) é a da seção [Ordenação](../api.md#ordenação) do `api.md`. Desempates: data e depois horário de criação, ambos decrescentes, exceto na ordenação por data crescente, em que também são crescentes; por fim, o id. Transações sem descrição ficam no início da ordem crescente e no fim da decrescente. A listagem é paginada conforme a seção [Paginação](../api.md#paginação) (10 por página sem parâmetros).
 
+## Lote
+
+- **Registro em lote:** de 1 a 2.000 transações numa só operação, tudo ou nada. Cada item segue as regras da criação de uma transação. Se algum item for inválido, nada é gravado, e a resposta traz todos os itens inválidos, pela posição (`items[i]`, a partir de 0) e com os motivos, inclusive categoria ou conta inexistente. Registrado, o lote responde só com a quantidade criada.
+- **Ordem:** os itens contam como registrados um a um, na ordem do lote. Cada um recebe o horário de criação 1 µs depois do anterior (o construtor de `Transaction` com `createdAt`), e é isso que os mantém na ordem do lote nos desempates da listagem.
+- **Possível duplicada:** a verificação de um lote não grava nada. Um item coincide com uma transação registrada quando os dois têm a mesma conta, o mesmo dia do calendário (a hora não conta) e o mesmo valor, com o sinal, sem olhar descrição nem categoria.
+  - Cada transação registrada corresponde a no máximo um item: os itens são considerados na ordem do lote, e a registrada antes é associada primeiro.
+  - Itens iguais entre si não são duplicadas uns dos outros.
+  - Um item com conta inexistente ou com um valor que nenhuma transação pode ter não coincide e não é erro.
+  - É só um aviso: o registro em lote não recusa duplicadas.
+
 ## Origem
 
-Specs [002-transacoes](../features/002-transacoes/spec.md), [003-relatorios](../features/003-relatorios/spec.md) e [004-contas](../features/004-contas/spec.md).
+Specs [002-transacoes](../features/002-transacoes/spec.md), [003-relatorios](../features/003-relatorios/spec.md), [004-contas](../features/004-contas/spec.md) e [006-importacao-de-transacoes](../features/006-importacao-de-transacoes/spec.md).

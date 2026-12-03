@@ -63,7 +63,9 @@ public class RoutingExtensionsTests
                 "api/reports/summary",
                 "api/reports/transactions",
                 "api/transactions",
-                "api/transactions/{id}"
+                "api/transactions/{id}",
+                "api/transactions/batch",
+                "api/transactions/batch/duplicates"
             ],
             routes);
     }

@@ -13,7 +13,15 @@ public class Transaction : Entity
     public Guid CategoryId { get; private set; }
     public Guid AccountId { get; private set; }
 
-    public Transaction(string? description, DateTime date, decimal value, Guid categoryId, Guid accountId) : base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)
+    public Transaction(string? description, DateTime date, decimal value, Guid categoryId, Guid accountId) : this(description, date, value, categoryId, accountId, DateTime.UtcNow)
+    {
+    }
+
+    /// <summary>
+    /// A new transaction registered at <paramref name="createdAt"/>. Transactions registered together use it to keep
+    /// their order, since the creation time breaks ties in the listing.
+    /// </summary>
+    public Transaction(string? description, DateTime date, decimal value, Guid categoryId, Guid accountId, DateTime createdAt) : base(Guid.NewGuid(), createdAt, createdAt)
     {
         Description = ValidateDescription(description);
         Date = ValidateDate(date);

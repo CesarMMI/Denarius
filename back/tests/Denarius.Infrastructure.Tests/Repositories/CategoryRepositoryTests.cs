@@ -419,4 +419,17 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
 
         Assert.Empty(context.ChangeTracker.Entries());
     }
+
+    [Fact]
+    public async Task GetExistingIdsAsync_ReturnsOnlyTheIdsThatExistWithoutTrackingThem()
+    {
+        var mercado = await AddCategoryAsync("Mercado");
+        var lazer = await AddCategoryAsync("Lazer");
+        await using var context = fixture.CreateContext();
+
+        var ids = await new CategoryRepository(context).GetExistingIdsAsync([mercado.Id, Guid.NewGuid(), lazer.Id, mercado.Id]);
+
+        Assert.Equal(new HashSet<Guid> { mercado.Id, lazer.Id }, ids);
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
 }

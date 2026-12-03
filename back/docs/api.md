@@ -12,6 +12,7 @@ O que o OpenAPI gerado não diz. Rotas, parâmetros, schemas e status de cada en
 - **Datas de transação** são dias do calendário, sem fuso. O mês padrão dos relatórios e o "hoje" usam `America/Sao_Paulo`.
 - **Listas** paginadas e ordenadas seguem as seções [Paginação](#paginação) e [Ordenação](#ordenação); o OpenAPI diz quais listas são paginadas e por quais campos cada uma ordena.
 - **Cor** da categoria e da conta é `#RRGGBB` em maiúsculas, em qualquer endpoint que a devolva.
+- **Lotes** de transações: `POST api/transactions/batch` (registro) e `POST api/transactions/batch/duplicates` (verificação), com o corpo `{ "items": [...] }`, de 1 a 2.000 itens e no máximo 4 MB. As regras estão em [transação](dominio/transacao.md#lote).
 
 ## Paginação
 
@@ -37,20 +38,22 @@ Vale para toda lista ordenável (feature [005-paginacao-e-ordenacao](features/00
 
 ## Erros
 
-O formato é `ProblemDetails` (`GlobalExceptionHandler`):
+O formato é `ProblemDetails` (`GlobalExceptionHandler`). Um lote com itens inválidos usa o `HttpValidationProblemDetails`, o mesmo formato da validação do MVC: um `ProblemDetails` com `errors`, cujas chaves são os itens (`items[i]`, a partir de 0) e cujos valores são os motivos.
 
 | Origem | Status | `detail` |
 | --- | --- | --- |
 | `NotFoundException` (conta, categoria ou transação inexistente) | 404 | a mensagem da exceção |
 | `DomainException` (regra de domínio violada) | 400 | a mensagem da exceção, em português |
+| `BatchValidationException` (lote com itens inválidos) | 400 | "O lote tem itens inválidos.", com `errors` por item |
 | `AppException` | 400 | a mensagem da exceção |
+| Corpo acima do limite do endpoint (`BadHttpRequestException` de 413) | 413 | "O corpo da requisição passa do tamanho permitido." |
 | Qualquer outra exceção | 500 | "Ocorreu um erro inesperado.", sem detalhes internos |
 | Parâmetro inválido na ligação do MVC (mês malformado, `months` fora de 1 a 24, `page` ou `pageSize` fora da faixa) | 400 | validação padrão do MVC |
 
 ## Regras que cruzam endpoints
 
 - Excluir uma categoria ou uma conta com transações é recusado (400). Ver [categoria](dominio/categoria.md) e [conta](dominio/conta.md).
-- Toda transação tem conta: `accountId` é obrigatório no `POST` e no `PUT` de `api/transactions` (ausente: 400; inexistente: 404).
+- Toda transação tem conta: `accountId` é obrigatório no `POST` e no `PUT` de `api/transactions` (ausente: 400; inexistente: 404). Num lote, categoria ou conta inexistente é um erro do item (400), e não 404, porque o recurso pedido é o lote.
 - O saldo de uma conta é sempre a soma das transações dela e não pode ser informado. `api/accounts` devolve três saldos do mês pedido: ao fim do mês (com as transações futuras do mês), o movimento do mês e o de hoje. Só a listagem calcula os saldos; as respostas do `POST` e do `PUT` de uma conta os trazem zerados, como as de categoria.
 - Os relatórios leem só os meses que cobrem e fazem as somas no banco. Mês sem movimentação devolve zeros ou listas vazias, nunca erro.
 - O relatório "transações do mês" devolve todas as transações do mês, da data mais recente para a mais antiga (na mesma data, a registrada por último primeiro), com o valor em módulo e o tipo à parte, e com a cor atual da categoria.
