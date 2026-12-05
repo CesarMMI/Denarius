@@ -37,14 +37,14 @@ _Por quê:_ um link salvo que quebra é a primeira regressão que o usuário vê
 
 ## Ambiente local (Docker)
 
-De dentro de `front/`, `docker compose up` sobe o `ng serve` com hot reload em `http://localhost:4200`. O `node_modules` fica num volume e é reinstalado (`npm ci`) quando o `package-lock.json` muda. A API não faz parte deste compose: suba o `back/` ou use o `compose.yaml` da raiz.
+De dentro de `front/`, `docker compose up` sobe o `ng serve` com hot reload em `http://localhost:4200`. O `node_modules` fica num volume e é reinstalado (`npm ci`) quando o `package-lock.json` muda, antes de qualquer comando do serviço `web`. A API não faz parte deste compose: suba o `back/` ou use o `compose.yaml` da raiz.
 
 ## Testes e verificação
 
-De dentro de `front/`:
+De dentro de `front/`, cada comando roda no container, com o Node do projeto: `docker compose run --rm --no-deps web <comando>`. Depois de mudar o `package-lock.json`, reinicie o `web` se ele estiver rodando: o primeiro comando reinstala o `node_modules` que o `ng serve` está usando.
 
 - `npx ng test --watch=false`: a suíte inteira passa, e cada arquivo novo ou alterado tem o seu `*.spec.ts` ao lado.
 - `npm run lint`
 - `npm run build`: sem erro de budget.
-- Se o back também mudou, `dotnet test` em `back/` passa.
+- Se o back também mudou, `docker compose run --rm test` em `back/` passa.
 - Mudou a identidade visual ou um padrão de interface de forma permanente: atualize `docs/design.md` (tarefa obrigatória do `plan.md`).

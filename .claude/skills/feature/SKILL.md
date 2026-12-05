@@ -1,11 +1,13 @@
 ---
 name: feature
-description: Use when a change alters application behavior, the API contract, data or security, or is a refactoring (anything beyond a trivial change or a bug). Runs the Denarius feature flow: spec, plan, tasks, gates, implementation and review.
+description: Use when a change alters application behavior, the API contract, data or security, or is a refactoring (anything beyond a trivial change or a bug). Runs the Denarius feature flow: spec, missing scenarios, plan, tasks, gates, implementation, usage test and review.
 ---
 
 # Fluxo de feature
 
 Este fluxo vale para o `back/` ou o `front/`, um projeto por vez. Os `AGENTS.md` (raiz e do projeto) são a constituição: leia os dois antes de começar. Artefatos novos são escritos em português (pt-BR) e ficam enxutos: cite `arquivo:linha`, nome de teste e hash de commit em vez de copiar código, diffs ou saída de comandos, e apague as seções do template que não se aplicam.
+
+Você conduz o fluxo: conversa com o usuário, escreve os artefatos e aplica os portões. Os agentes de `.claude/agents/` fazem partes do trabalho e devolvem um relatório; as dúvidas deles chegam a você, e você as leva ao usuário.
 
 ## 1. Preparar
 
@@ -20,6 +22,8 @@ Este fluxo vale para o `back/` ou o `front/`, um projeto por vez. Os `AGENTS.md`
 
 Numa feature nova, copie `<projeto>/.claude/templates/spec.md` para `<projeto>/docs/features/NNN-nome/spec.md` e preencha. A spec diz o quê e por quê, sem implementação, com requisitos testáveis (`FR-001`) e critérios de sucesso mensuráveis (`SC-001`), incluindo metas de desempenho que importam ao usuário.
 
+Com a spec escrita, chame o agente `scenario-finder` (prompt com projeto, pasta e decisões do usuário). Para cada cenário que ele devolver, decida: vira requisito ou critério, se a resposta já está clara na spec e nos documentos vivos; vira `[NEEDS CLARIFICATION: …]`, se muda escopo, comportamento, contrato, dados ou segurança; ou fica de fora, com o motivo no resumo do portão.
+
 Cada ambiguidade que muda escopo, comportamento, contrato, dados ou segurança vira `[NEEDS CLARIFICATION: …]` e vai ao usuário (no máximo 5 perguntas por vez, cada uma com as opções, as consequências e uma recomendação). Não decida sozinho. Apague o marcador ao resolver.
 
 ## 3. Plan e tarefas
@@ -30,12 +34,13 @@ Numa feature nova, copie `<projeto>/.claude/templates/plan.md` para `plan.md` na
 - A última tarefa atualiza os documentos vivos com o que mudou de permanente (obrigatória).
 - Contrato novo ou alterado vai em `contracts/` na pasta da feature.
 - `research.md` só se a pesquisa for longa demais para as decisões do plan.
+- Numa feature grande, agrupe as tarefas em lotes (`### Lote N: <parte>` dentro de `## Tarefas`) que o `implementer` consiga fazer sozinho: cada lote cobre uma parte coesa (uma camada, um endpoint, uma tela), começa pelos testes e termina com a suíte verde.
 
 ## 4. Portões
 
 Antes de cada portão, faça a revisão: se a feature toca contrato, dados ou segurança, chame o agente `reviewer` (prompt com projeto, pasta, momento e decisões do usuário); nos demais casos, releia os artefatos contra os `AGENTS.md`. Corrija os achados CRITICAL e HIGH. Depois de 2 rodadas com achados desses níveis, o usuário decide.
 
-Em cada portão, apresente um resumo do que foi produzido, os achados da revisão (resolvidos e pendentes), as decisões tomadas e os riscos, e **espere a aprovação**.
+Em cada portão, apresente um resumo do que foi produzido, os cenários do `scenario-finder` que ficaram de fora, os achados da revisão (resolvidos e pendentes), as decisões tomadas e os riscos, e **espere a aprovação**.
 
 | Tamanho | Portões |
 | --- | --- |
@@ -46,11 +51,29 @@ Em cada portão, apresente um resumo do que foi produzido, os achados da revisã
 
 Só depois da aprovação. TDD: teste que falha, o mínimo de código para passar, refatoração com os testes verdes. Marque cada tarefa `[X]` ao concluí-la. Nenhum teste existente é apagado, ignorado ou enfraquecido para a suíte passar.
 
+- **Pequena**: implemente você mesmo.
+- **Grande**: entregue um lote por vez ao agente `implementer`, com o pedido abaixo. Leia o relatório, marque `[X]` nas tarefas feitas e leve as dúvidas ao usuário. Ajustes do mesmo lote voltam ao mesmo implementador (`SendMessage`, com o id que a chamada devolveu); cada lote novo vai para um implementador novo, para a conversa dele ficar curta. Se um lote parar duas vezes pelo mesmo problema, assuma-o você.
+
+O pedido ao `implementer` traz:
+
+- o projeto e a pasta da feature;
+- as tarefas do lote (`T0NN`) e os requisitos que elas cobrem (`FR-0NN`);
+- as referências: o `arquivo:linha` do código a seguir e as skills do projeto a ler (`<projeto>/.claude/skills/<nome>/SKILL.md`);
+- o comando dos testes, do `AGENTS.md` do projeto;
+- o que não tocar: outros lotes, o outro projeto, arquivos fora do lote;
+- as decisões do usuário que afetam o lote.
+
 Dúvida que surgir (conflito entre regras, teste que quebra fora do escopo, necessidade de mexer no outro projeto) volta ao usuário antes de seguir, com opções e uma recomendação.
 
-## 6. Revisão final e entrega
+## 6. Teste de uso (só feature com tela)
 
-1. Rode a suíte do projeto (`dotnet test` no back; no front, `ng test`, lint e build), com os comandos do `AGENTS.md` dele.
-2. Chame o agente `reviewer` para o fim do implement. Corrija os CRITICAL e HIGH e repita, com o mesmo limite de 2 rodadas.
+1. Suba o ambiente completo (`docker compose up` na raiz) e avise o usuário: o `end-user` cria dados no banco local de desenvolvimento.
+2. Chame o agente `end-user` com o endereço do app (`http://localhost:4200`), a feature e os cenários de uso da spec.
+3. Para cada observação, decida: bug da própria feature volta ao passo 5, com um teste que o reproduz; ideia nova ou mudança de escopo vai ao usuário; o resto entra no resumo da entrega.
+
+## 7. Revisão final e entrega
+
+1. Rode a suíte do projeto (no front, também o lint e o build), com os comandos do `AGENTS.md` dele.
+2. Chame o agente `reviewer` para o fim do implement, com os relatórios do `implementer` e as observações do `end-user` no prompt. Corrija os CRITICAL e HIGH e repita, com o mesmo limite de 2 rodadas.
 3. Confirme que os documentos vivos foram atualizados (ou que nada permanente mudou).
 4. Entregue um resumo ao usuário. Não faça commit sem ele pedir.

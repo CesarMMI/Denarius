@@ -51,8 +51,30 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Testes no container, com o mesmo SDK da API: há máquinas que bloqueiam no host os DLLs de
+  # teste recém-compilados. Os testes de Infrastructure sobem o PostgreSQL pelo Testcontainers,
+  # no Docker do host. Uso: docker compose run --rm test [argumentos do dotnet test]
+  test:
+    build: .
+    working_dir: /app
+    entrypoint: ["dotnet", "test"]
+    environment:
+      UseArtifactsOutput: "true"
+      ArtifactsPath: /artifacts
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/app
+      - test-artifacts:/artifacts
+      - nuget:/root/.nuget/packages
+      - /var/run/docker.sock:/var/run/docker.sock
+    profiles: [test]
+
 volumes:
   artifacts:
     name: denarius-back-artifacts
+  test-artifacts:
+    name: denarius-back-test-artifacts
   nuget:
     name: denarius-nuget

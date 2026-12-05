@@ -13,7 +13,7 @@ Este arquivo reúne as regras que valem para o repositório inteiro e o fluxo de
 | --- | --- |
 | `compose.yaml` | Ambiente de desenvolvimento completo: inclui o `compose.yaml` de cada projeto e liga o `web` à `api`. É só orquestração; os projetos continuam independentes e cada um também sobe sozinho |
 | `<projeto>/Dockerfile`, `<projeto>/compose.yaml` | Ambiente de desenvolvimento do projeto em Docker. Só desenvolvimento: imagens de produção ainda não existem e serão uma feature própria |
-| `.claude/agents/reviewer.md` | O revisor independente (ver "Revisão") |
+| `.claude/agents/` | Os agentes que fazem partes do fluxo com o contexto limpo (ver "Agentes") |
 | `.claude/skills/feature`, `.claude/skills/bug` | Os fluxos de trabalho, abaixo |
 | `<projeto>/.claude/skills/` | Skills específicas de cada projeto |
 | `<projeto>/.claude/templates/` | Templates de `spec.md`, `plan.md` e `bug.md` do projeto |
@@ -77,9 +77,9 @@ Toda mudança implementada por um agente segue o fluxo do seu tamanho. Na dúvid
 | Tamanho | Quando | Fluxo |
 | --- | --- | --- |
 | Trivial | Só testes, estilo, textos, documentação ou configuração, sem mudar o comportamento da aplicação nem o contrato da API | TDD direto (princípio I), sem skill; entrega com suíte, lint e build passando e um resumo |
-| Bug | O comportamento difere do que a spec ou o usuário espera | Skill `bug`: diagnóstico em `docs/bugs/<slug>.md`, **portão**, teste que falha, correção, verificação |
-| Feature pequena | Comportamento novo ou alterado num só projeto, sem mudar contrato, dados nem segurança, que cabe numa tela, num endpoint ou numa regra | Skill `feature`: `spec.md` e `plan.md`, **um portão** (os dois aprovados juntos), implementação, revisão final |
-| Feature grande | O resto: contrato, dados, segurança, refatoração ampla ou mais de um projeto | Skill `feature`: `spec.md`, **portão**, `plan.md` com as tarefas, **portão**, implementação, revisão final |
+| Bug | O comportamento difere do que a spec ou o usuário espera | Skill `bug`: diagnóstico em `docs/bugs/<slug>.md`, **portão**, teste que falha, correção, verificação (com o `end-user`, num bug de tela) |
+| Feature pequena | Comportamento novo ou alterado num só projeto, sem mudar contrato, dados nem segurança, que cabe numa tela, num endpoint ou numa regra | Skill `feature`: `spec.md` (com os cenários do `scenario-finder`) e `plan.md`, **um portão** (os dois aprovados juntos), implementação, teste de uso (com tela), revisão final |
+| Feature grande | O resto: contrato, dados, segurança, refatoração ampla ou mais de um projeto | Skill `feature`: `spec.md` (com os cenários do `scenario-finder`), **portão**, `plan.md` com as tarefas em lotes, **portão**, implementação pelo `implementer`, teste de uso (com tela), revisão final |
 
 - Em cada portão, apresente um resumo do que foi produzido, os achados da revisão (resolvidos e pendentes), as decisões tomadas e os riscos, e espere a aprovação.
 - Trabalho que envolve os dois projetos faz o ciclo completo no back primeiro e depois no front, com uma spec em cada projeto.
@@ -97,9 +97,23 @@ Qualquer dúvida (na spec, no plan, na implementação, num conflito entre regra
 - O relatório de um bug tem no máximo ~30 linhas.
 - Omita as seções do template que não se aplicam, em vez de preenchê-las com "N/A".
 
+### Agentes
+
+As etapas rodam no agente principal: ele conversa com o usuário, escreve os artefatos e aplica os portões. Os agentes de `.claude/agents/` fazem partes do trabalho com o contexto limpo e devolvem um relatório. Nenhum deles fala com o usuário nem decide escopo: as dúvidas deles voltam ao agente principal, que as leva ao usuário. Outros sub-agentes, só quando o usuário pedir.
+
+| Agente | O que faz | Quando |
+| --- | --- | --- |
+| `scenario-finder` | Lê a spec sem o contexto de quem a escreveu e lista os cenários que faltam | Toda feature, antes do portão da spec |
+| `implementer` | Implementa um lote de tarefas do `plan.md` com TDD, a partir do pedido do agente principal; não faz commit | Feature grande, na implementação |
+| `end-user` | Usa o app rodando como uma pessoa comum, sem ver o código, e relata o que viu | Feature com tela, antes da revisão final; verificação de bug de tela |
+| `reviewer` | Confere o resultado contra os `AGENTS.md` e os artefatos | Nos momentos da revisão, abaixo |
+
+Sem sub-agentes, o agente principal faz esses papéis como passos separados.
+
+_Por quê:_ um agente com o contexto limpo não herda as suposições de quem escreveu e custa menos por passo; quem decide e fala com o usuário é um só.
+
 ### Revisão
 
-- As etapas rodam no agente principal, que conversa com o usuário e aplica os portões. Sub-agentes só para a revisão abaixo ou quando o usuário pedir.
 - Um revisor novo e sem o contexto do autor (o agente `reviewer`, em `.claude/agents/`) confere o resultado contra os `AGENTS.md` e os artefatos anteriores. Ele não edita: aponta achados com severidade, local e recomendação.
 - O autor corrige os achados CRITICAL e HIGH e a revisão roda de novo; depois de 2 rodadas com achados CRITICAL ou HIGH, o usuário decide.
 - O prompt do revisor informa o projeto, a pasta da feature ou o arquivo do bug, o momento e as decisões que o usuário já tomou.

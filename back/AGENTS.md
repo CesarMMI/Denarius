@@ -51,7 +51,7 @@ De dentro de `back/`, `docker compose up` sobe o PostgreSQL (`localhost:5433`, p
 
 De dentro de `back/`:
 
-- `dotnet test`: as quatro suítes passam, e comportamento novo ganha teste no projeto de testes da camada correspondente.
+- `docker compose run --rm test`: as quatro suítes passam, e comportamento novo ganha teste no projeto de testes da camada correspondente. O serviço `test` roda o `dotnet test` no container, com o mesmo SDK da API, porque há máquinas que bloqueiam no host os DLLs de teste recém-compilados; argumentos extras vão para o `dotnet test` (por exemplo, `--filter`). Ele tem um perfil próprio e fica fora do `docker compose up`. É só de desenvolvimento: o socket do Docker montado para o Testcontainers dá ao código de teste o controle do Docker do host, então ele roda só código do repositório, e os testes novos passam pela revisão antes de entrar.
 - Mudou um controller ou DTO: a entrega diz se a mudança é aditiva ou incompatível e, se for incompatível, como foi versionada.
 - Criou uma migration: aplique e reverta localmente (`Up()` e `Down()`) antes de concluir.
 - Mudou o domínio ou a API de forma permanente: atualize `docs/dominio/` e `docs/api.md` (tarefa obrigatória do `plan.md`).

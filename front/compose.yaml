@@ -5,14 +5,17 @@ services:
     build: .
     working_dir: /app
     # O node_modules do Windows não serve no container: ele fica num volume e é reinstalado
-    # quando o package-lock.json muda.
-    command:
+    # quando o package-lock.json muda, antes de qualquer comando. Assim os testes, o lint e o
+    # build também rodam aqui: docker compose run --rm --no-deps web npx ng test --watch=false
+    entrypoint:
       - sh
       - -c
       - >-
         (md5sum package-lock.json | cmp -s - node_modules/.lock-stamp ||
         (npm ci && md5sum package-lock.json > node_modules/.lock-stamp)) &&
-        npx ng serve --host 0.0.0.0 --poll 1000
+        exec "$$@"
+      - --
+    command: npx ng serve --host 0.0.0.0 --poll 1000
     ports:
       - "4200:4200"
     volumes:

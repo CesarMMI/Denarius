@@ -19,6 +19,8 @@ Apresente o diagnóstico e a correção proposta ao usuário e **espere a aprova
 
 ## 3. Correção
 
+A correção fica com você, sem o `implementer`: um bug é curto, e passá-lo adiante custa mais do que economiza.
+
 1. Escreva primeiro o teste que reproduz o bug e rode-o: ele precisa falhar.
 2. Faça a correção mínima até o teste passar.
 3. Preencha **Correção aplicada** com o nome do teste e o commit (se o usuário pediu o commit).
@@ -27,6 +29,6 @@ Nenhum teste existente é apagado, ignorado ou enfraquecido.
 
 ## 4. Verificação e revisão
 
-1. Rode a reprodução original e a suíte completa do projeto; no front, também o lint e o build. Preencha **Verificação**.
-2. Chame o agente `reviewer` para o fim do bug-fix (prompt com projeto, arquivo do bug, momento e decisões do usuário). Corrija os CRITICAL e HIGH e repita, no máximo 2 rodadas; depois o usuário decide.
+1. Rode a reprodução original e a suíte completa do projeto, com os comandos do `AGENTS.md` dele; no front, também o lint e o build. Num bug de tela, suba o ambiente completo (`docker compose up` na raiz), avise o usuário de que o `end-user` cria dados no banco local e chame o agente `end-user` com o endereço do app e os passos do **Sintoma**, para refazer o cenário original. Preencha **Verificação**.
+2. Chame o agente `reviewer` para o fim do bug-fix (prompt com projeto, arquivo do bug, momento, decisões do usuário e, se houver, as observações do `end-user`). Corrija os CRITICAL e HIGH e repita, no máximo 2 rodadas; depois o usuário decide.
 3. Entregue um resumo ao usuário.
