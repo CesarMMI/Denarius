@@ -6,6 +6,11 @@ export const routes: Routes = [
 		pathMatch: 'full',
 		redirectTo: 'transactions',
 	},
+	// Before `transactions`, which would otherwise take the path as its own.
+	{
+		path: 'transactions/import',
+		loadChildren: () => import('./transaction-import/transaction-import.routes').then((m) => m.transactionImportRoutes),
+	},
 	{
 		path: 'transactions',
 		loadChildren: () => import('./transactions/transactions.routes').then((m) => m.transactionsRoutes),

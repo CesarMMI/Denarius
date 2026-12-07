@@ -1,0 +1,63 @@
+<mat-form-field class="header">
+	<mat-label>Linha do cabeçalho</mat-label>
+	<mat-select [value]="mapping().headerIndex" [disabled]="disabled()" (selectionChange)="setHeader($event.value)">
+		@for (header of headers(); track header.index) {
+			<mat-option [value]="header.index">{{ header.label }}</mat-option>
+		}
+	</mat-select>
+</mat-form-field>
+
+<mat-form-field>
+	<mat-label>Coluna da data</mat-label>
+	<mat-select
+		[value]="mapping().dateColumn"
+		[disabled]="disabled()"
+		required
+		(selectionChange)="setColumn('dateColumn', $event.value)"
+	>
+		@for (column of columns(); track column.index) {
+			<mat-option [value]="column.index">{{ column.label }}</mat-option>
+		}
+	</mat-select>
+</mat-form-field>
+
+<mat-form-field>
+	<mat-label>Coluna da descrição</mat-label>
+	<mat-select
+		[value]="mapping().descriptionColumn ?? noColumn"
+		[disabled]="disabled()"
+		(selectionChange)="setColumn('descriptionColumn', $event.value)"
+	>
+		<mat-option [value]="noColumn">Nenhuma</mat-option>
+		@for (column of columns(); track column.index) {
+			<mat-option [value]="column.index">{{ column.label }}</mat-option>
+		}
+	</mat-select>
+</mat-form-field>
+
+<mat-form-field>
+	<mat-label>Coluna do valor</mat-label>
+	<mat-select
+		[value]="mapping().valueColumn"
+		[disabled]="disabled()"
+		required
+		(selectionChange)="setColumn('valueColumn', $event.value)"
+	>
+		@for (column of columns(); track column.index) {
+			<mat-option [value]="column.index">{{ column.label }}</mat-option>
+		}
+	</mat-select>
+</mat-form-field>
+
+<div class="format">
+	<span class="format-label">Formato do valor</span>
+	<mat-button-toggle-group
+		aria-label="Formato do valor"
+		[value]="mapping().valueFormat"
+		[disabled]="disabled()"
+		(change)="setFormat($event.value)"
+	>
+		<mat-button-toggle value="br">1.234,56</mat-button-toggle>
+		<mat-button-toggle value="us">1,234.56</mat-button-toggle>
+	</mat-button-toggle-group>
+</div>

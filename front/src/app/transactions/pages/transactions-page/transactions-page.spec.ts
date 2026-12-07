@@ -599,6 +599,22 @@ describe('TransactionsPage', () => {
 		});
 	});
 
+	describe('importing', () => {
+		beforeEach(async () => {
+			await create();
+			await load([feira]);
+		});
+
+		it('should offer "Importar", linking to the import page, before "Nova transação"', () => {
+			const link = element.querySelector<HTMLAnchorElement>('app-page-header a[href="/transactions/import"]')!;
+
+			expect(link.textContent).toContain('Importar');
+			expect(link.querySelector('mat-icon')?.textContent).toBe('upload_file');
+			const actions = Array.from(element.querySelectorAll('app-page-header .actions > *'));
+			expect(actions.indexOf(link)).toBe(actions.indexOf(button('Nova transação')) - 1);
+		});
+	});
+
 	describe('sorting', () => {
 		beforeEach(async () => {
 			await create();

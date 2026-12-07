@@ -9,7 +9,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, Observable, tap } from 'rxjs';
 import { AccountListService } from '../../../shared/accounts/account-list.service';
 import { CategoryListService } from '../../../shared/categories/category-list.service';
@@ -39,6 +39,7 @@ import { TransactionFilters } from '../../types/transaction-filters';
 		MatProgressBarModule,
 		MatTooltipModule,
 		PageHeader,
+		RouterLink,
 		SortMenu,
 		TransactionsFilters,
 		TransactionsTable,

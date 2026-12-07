@@ -15,6 +15,10 @@
 		}
 	</button>
 	<app-sort-menu [options]="sortOptions" [(sort)]="sort" />
+	<a matButton="outlined" routerLink="/transactions/import">
+		<mat-icon>upload_file</mat-icon>
+		<span>Importar</span>
+	</a>
 	<button matButton="filled" [disabled]="accountsPending()" (click)="openForm()">
 		<mat-icon>add</mat-icon>
 		<span>Nova transação</span>

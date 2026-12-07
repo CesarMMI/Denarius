@@ -1,0 +1,21 @@
+:host {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0 1rem;
+	align-items: start;
+}
+
+.header {
+	grid-column: 1 / -1;
+}
+
+.format {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.format-label {
+	color: var(--mat-sys-on-surface-variant);
+	font: var(--mat-sys-body-small);
+}

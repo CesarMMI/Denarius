@@ -1,7 +1,11 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { Sidenav } from './sidenav';
+
+@Component({ template: '' })
+class Blank {}
 
 describe('Sidenav', () => {
 	let component: Sidenav;
@@ -10,7 +14,13 @@ describe('Sidenav', () => {
 	beforeEach(async () => {
 		await TestBed.configureTestingModule({
 			imports: [Sidenav],
-			providers: [provideRouter([])],
+			providers: [
+				provideRouter([
+					{ path: 'transactions/import', component: Blank },
+					{ path: 'transactions', component: Blank },
+					{ path: 'categories', component: Blank },
+				]),
+			],
 		}).compileComponents();
 
 		fixture = TestBed.createComponent(Sidenav);
@@ -20,5 +30,27 @@ describe('Sidenav', () => {
 
 	it('should create', () => {
 		expect(component).toBeTruthy();
+	});
+
+	function activeLinks() {
+		return Array.from(
+			(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('a.mdc-list-item--activated'),
+		).map((link) => link.textContent?.trim());
+	}
+
+	it('should mark "Transações" on the transactions page and on the import page', async () => {
+		const router = TestBed.inject(Router);
+
+		await router.navigateByUrl('/transactions');
+		await fixture.whenStable();
+		expect(activeLinks()).toEqual(['receipt_long Transações']);
+
+		await router.navigateByUrl('/transactions/import');
+		await fixture.whenStable();
+		expect(activeLinks()).toEqual(['receipt_long Transações']);
+
+		await router.navigateByUrl('/categories');
+		await fixture.whenStable();
+		expect(activeLinks()).toEqual(['sell Categorias']);
 	});
 });
