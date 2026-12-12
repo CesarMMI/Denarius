@@ -66,12 +66,12 @@ Each of these cost an investigation; the last one hangs the test without an erro
 
 ## Run
 
-From `front/`:
+From `front/`, in the `web` container, with the project's Node (see `front/AGENTS.md`: the host has no usable `node_modules`):
 ```bash
-npx ng test --watch=false --include='src/app/categories/**/*.spec.ts'   # while iterating
-npx ng test --watch=false                                                # before finishing
-npm run lint
-npx prettier --write <changed specs>
+docker compose run --rm --no-deps web npx ng test --watch=false --include='src/app/categories/**/*.spec.ts'   # while iterating
+docker compose run --rm --no-deps web npx ng test --watch=false                                                # before finishing
+docker compose run --rm --no-deps web npm run lint
+docker compose run --rm --no-deps web npx prettier --write <changed specs>
 ```
 `afterEach(() => httpTesting.verify())` fails a test that left a request unanswered — flush it rather than dropping the `verify()`.
 

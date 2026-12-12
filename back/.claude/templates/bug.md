@@ -20,4 +20,4 @@
 
 ## Verificação
 
-<!-- Reprodução original agora passa; suíte completa do projeto (dotnet test) verde. -->
+<!-- Reprodução original agora passa; suíte completa do projeto (`docker compose run --rm test`, em `back/`) verde. -->

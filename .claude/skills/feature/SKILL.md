@@ -47,17 +47,19 @@ Em cada portão, apresente um resumo do que foi produzido, os cenários do `scen
 | Pequena | 1: spec e plan aprovados juntos |
 | Grande | 2: primeiro a spec; depois o plan com as tarefas |
 
+Numa feature grande, aprovado o portão 2, proponha ao usuário seguir a implementação numa sessão nova (com um pedido curto: a pasta da feature, os dois portões aprovados e seguir do passo 5) ou compactar a conversa: daqui em diante bastam os `AGENTS.md`, a spec e o plan. Não leia o código que é de um lote (isso é do `implementer`) e edite os artefatos com `Edit`, sem reescrevê-los inteiros.
+
 ## 5. Implementar
 
 Só depois da aprovação. TDD: teste que falha, o mínimo de código para passar, refatoração com os testes verdes. Marque cada tarefa `[X]` ao concluí-la. Nenhum teste existente é apagado, ignorado ou enfraquecido para a suíte passar.
 
 - **Pequena**: implemente você mesmo.
-- **Grande**: entregue um lote por vez ao agente `implementer`, com o pedido abaixo. Leia o relatório, marque `[X]` nas tarefas feitas e leve as dúvidas ao usuário. Ajustes do mesmo lote voltam ao mesmo implementador (`SendMessage`, com o id que a chamada devolveu); cada lote novo vai para um implementador novo, para a conversa dele ficar curta. Se um lote parar duas vezes pelo mesmo problema, assuma-o você.
+- **Grande**: entregue um lote por vez ao agente `implementer`, com o pedido abaixo. Leia o relatório, marque `[X]` nas tarefas feitas e leve as dúvidas ao usuário. Ajustes do mesmo lote voltam ao mesmo implementador (`SendMessage`, com o id que a chamada devolveu); cada lote novo vai para um implementador novo, para a conversa dele ficar curta. Um implementador por vez: não chame nem retome dois em paralelo, porque duas suítes rodando com o ambiente do teste de uso no ar esgotam a memória do Docker. Se um lote parar duas vezes pelo mesmo problema, assuma-o você.
 
 O pedido ao `implementer` traz:
 
 - o projeto e a pasta da feature;
-- as tarefas do lote (`T0NN`) e os requisitos que elas cobrem (`FR-0NN`);
+- as tarefas do lote (`T0NN`) e os ids dos requisitos que elas cobrem (`FR-0NN`, `SC-0NN`), sem parafraseá-los: o `implementer` lê o texto deles na spec;
 - as referências: o `arquivo:linha` do código a seguir e as skills do projeto a ler (`<projeto>/.claude/skills/<nome>/SKILL.md`);
 - o comando dos testes, do `AGENTS.md` do projeto;
 - o que não tocar: outros lotes, o outro projeto, arquivos fora do lote;
@@ -68,7 +70,7 @@ Dúvida que surgir (conflito entre regras, teste que quebra fora do escopo, nece
 ## 6. Teste de uso (só feature com tela)
 
 1. Suba o ambiente completo (`docker compose up` na raiz) e avise o usuário: o `end-user` cria dados no banco local de desenvolvimento.
-2. Chame o agente `end-user` com o endereço do app (`http://localhost:4200`), a feature e os cenários de uso da spec.
+2. Chame o agente `end-user` com o endereço do app (`http://localhost:4200`), a feature e os cenários de uso da spec. Ele não consegue escolher arquivos (o seletor do sistema não abre no navegador do app): se um cenário pede um, abra a tela, injete o arquivo no `input[type=file]` com o `javascript_tool` do navegador (um `File` num `DataTransfer`, atribuído a `files`, e um evento `change`) e diga ao `end-user` para continuar na aba aberta, sem navegar.
 3. Para cada observação, decida: bug da própria feature volta ao passo 5, com um teste que o reproduz; ideia nova ou mudança de escopo vai ao usuário; o resto entra no resumo da entrega.
 
 ## 7. Revisão final e entrega

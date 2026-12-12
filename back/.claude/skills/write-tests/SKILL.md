@@ -67,8 +67,11 @@ Always assert both sides of a mutation: the output value **and** that persistenc
 
 ## Running Tests
 
+From `back/`, in the `test` container (see `back/AGENTS.md`: some machines block freshly built test DLLs on the host, so don't run `dotnet test` there). Docker must be running: the Infrastructure tests start PostgreSQL through Testcontainers. Extra arguments go to `dotnet test`.
+
 ```bash
-dotnet test Denarius.slnx
+docker compose run --rm test --filter "FullyQualifiedName~CategoryTests"   # while iterating
+docker compose run --rm test                                               # before finishing: the four suites
 ```
 
 ## Common Mistakes

@@ -35,8 +35,16 @@
 
 ## Tarefas
 
-<!-- Os testes vêm antes da implementação que eles cobrem (princípio I). [P] marca tarefa que pode rodar em paralelo. -->
+<!-- Os testes vêm antes da implementação que eles cobrem (princípio I). [P] marca tarefa que pode rodar em paralelo. As tarefas de teste citam os requisitos que cobrem (FR-0NN, SC-0NN).
+Feature grande: agrupe as tarefas em lotes que o `implementer` faça sozinho. Cada lote cobre uma parte coesa (um serviço, um componente, uma tela), começa pelos testes e termina com a suíte verde.
+Feature pequena: apague os títulos dos lotes e deixe só a lista de tarefas. -->
 
-- [ ] T001 Teste: ...
+### Lote 1: <parte>
+
+- [ ] T001 Teste: ... (FR-001)
 - [ ] T002 Implementar: ...
+- [ ] T003 Suíte, lint e build verdes
+
+### Depois dos lotes (agente principal)
+
 - [ ] T0NN Atualizar `docs/design.md` com o que mudou de permanente (obrigatória, ou registrar que nada mudou)

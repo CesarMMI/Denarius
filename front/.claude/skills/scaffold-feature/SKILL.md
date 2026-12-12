@@ -121,14 +121,14 @@ Write a spec for every file above, modeled on the matching `categories/` or `tra
 
 ## Verify
 
-From `front/`:
+From `front/`, in the `web` container, with the project's Node (see `front/AGENTS.md`):
 ```bash
-npx prettier --write src/app/{plural} src/app/app.routes.ts src/app/app.ts src/app/app.spec.ts
-npx ng test --watch=false
-npm run lint
-npx ng build
+docker compose run --rm --no-deps web npx prettier --write src/app/{plural} src/app/app.routes.ts src/app/app.ts src/app/app.spec.ts
+docker compose run --rm --no-deps web npx ng test --watch=false
+docker compose run --rm --no-deps web npm run lint
+docker compose run --rm --no-deps web npm run build
 ```
-`ng build` warns at 700 kB initial (it's ~630 kB). A lazy feature shouldn't move the initial total; if it does, something was imported eagerly — find it before touching the budget.
+The build warns at 700 kB initial (it's ~630 kB). A lazy feature shouldn't move the initial total; if it does, something was imported eagerly — find it before touching the budget.
 
 ## Checklist
 

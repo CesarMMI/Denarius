@@ -77,10 +77,15 @@ Register in `Denarius.Infrastructure/DependencyInjection.cs`:
 services.AddScoped<I{Entity}Repository, {Entity}Repository>();
 ```
 
-Generate and apply the migration (Infrastructure holds migrations, WebAPI is the startup project):
+Generate and apply the migration (Infrastructure holds migrations, WebAPI is the startup project). From `back/`, in the `migrate` container, which has `dotnet-ef` (like the tests, don't build and load the project on the host; see `back/AGENTS.md`). Only `src/` is mounted there, so the migration lands in `src/Denarius.Infrastructure/Migrations`:
 ```bash
-dotnet ef migrations add Add{Entity} --project src/Denarius.Infrastructure --startup-project src/Denarius.WebAPI
-dotnet ef database update --project src/Denarius.Infrastructure --startup-project src/Denarius.WebAPI
+docker compose run --rm --no-deps migrate dotnet ef migrations add Add{Entity} --project src/Denarius.Infrastructure --startup-project src/Denarius.WebAPI
+docker compose run --rm migrate   # starts the database and applies every migration
+```
+To check the rollback (B3), revert to the previous migration and apply again:
+```bash
+docker compose run --rm migrate dotnet ef database update {PreviousMigration} --project src/Denarius.Infrastructure --startup-project src/Denarius.WebAPI
+docker compose run --rm migrate
 ```
 
 ### 4. WebAPI (`Denarius.WebAPI`)
@@ -101,7 +106,7 @@ dotnet ef database update --project src/Denarius.Infrastructure --startup-projec
 | Infrastructure | `Repositories/{Entity}Repository.cs` | one-liner |
 | Infrastructure | `Persistence/DenariusDbContext.cs` | add `DbSet` |
 | Infrastructure | `DependencyInjection.cs` | `AddScoped` repository |
-| Infrastructure | migration | `dotnet ef migrations add` + `database update` |
+| Infrastructure | migration | `dotnet ef migrations add` + apply, in the `migrate` container |
 | WebAPI | `Controllers/{Entity}sController.cs` | one action per use case |
 | Tests | `tests/Denarius.Domain.Tests/...`, `tests/Denarius.Application.Tests/...` | see Testing section below |
 

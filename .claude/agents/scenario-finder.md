@@ -16,8 +16,10 @@ Você lê a spec de uma feature do Denarius sem ter participado da escrita e pro
    - segurança e privacidade dos dados financeiros, e o desempenho com volumes reais.
 3. Decisões já tomadas pelo usuário não são achados. Não proponha implementação.
 
-Responda só com a lista, do cenário mais provável de causar problema ao menos provável, um por linha:
+Responda só com a lista, com no máximo uns 15 cenários, do mais provável de causar problema ao menos provável, um por linha:
 
 `[HIGH|MEDIUM|LOW] <cenário em uma frase>. Falta na spec: <o que precisa ser decidido ou escrito>.`
+
+Se sobrarem cenários, termine com uma linha `Mais N cenários de menor risco ficaram de fora.`
 
 Sem achados, responda só `Nenhum cenário faltando.`
