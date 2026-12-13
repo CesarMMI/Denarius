@@ -7,18 +7,18 @@ description: Use when adding a single new operation (Update, Delete, GetById, Li
 
 ## Overview
 
-Narrower slice of `scaffold-entity` for when the entity already has its Domain/Infrastructure plumbing (repository, EF configuration, DbSet) and you're only adding one more Application-layer operation plus its WebAPI endpoint. Reference implementation: `Create` for `Category` — read `src/Denarius.Application/UseCases/Categories/Create/*`, `src/Denarius.Application/IO/Categories/*`, and `src/Denarius.WebAPI/Controllers/CategoriesController.cs` first.
+Narrower slice of `scaffold-entity` for when the entity already has its Domain/Infrastructure plumbing (repository, EF configuration, DbSet) and you're only adding one more Application-layer operation plus its WebAPI endpoint. Reference implementation: the `Account` use cases (`Create`, `Update`, `Delete`, `List`) — read `src/Denarius.Application/UseCases/Accounts/*`, `src/Denarius.Application/IO/Accounts/*`, and `src/Denarius.WebAPI/Controllers/AccountsController.cs` first. Errors follow the table in `scaffold-entity` ("Errors"): `DomainException` → 400, `NotFoundException` → 404, `AppException` → 400, mapped by `GlobalExceptionHandler`.
 
 ## Before Starting
 
-- If the operation needs a "not found" outcome (`GetById`, `Update`, `Delete` on a missing id): there is no established exception/status-code convention in this codebase yet (only `ArgumentException` → 400 is wired). Ask the user how they want it handled instead of guessing.
-- If the operation mutates the entity, check whether `Entity.cs` already exposes a method for it (e.g. `Update(...)`). If not, add that domain method first — use cases should not mutate entity state directly, they call entity methods.
+- If the operation targets one entity by id (`GetById`, `Update`, `Delete`), a missing id throws `NotFoundException` with a pt-BR message, as in `UpdateAccountUseCase.cs:13-14`. Any other exception type or status code is a contract change: ask the user.
+- If the operation mutates the entity, check whether `{Entity}.cs` already exposes a method for it (e.g. `Update(...)`). If not, add that domain method first — use cases should not mutate entity state directly, they call entity methods.
 
 ## Steps
 
 1. **Input/Output records** in `Application/IO/{Entity}s/`:
-   - Only add an `{Verb}{Entity}Input.cs` if the operation takes parameters beyond an id (an id-only input can just be a `Guid` parameter on the use case, no record needed — check existing precedent before adding one preemptively).
-   - Reuse the existing `{Entity}Output.cs` for the return shape; don't create a new output record unless the operation returns a genuinely different shape (e.g. `List` returns `IEnumerable<{Entity}Output>`, still the same record).
+   - Only add an `{Verb}{Entity}Input.cs` if the operation takes parameters beyond an id (an id-only input is just a `Guid`, as in `IDeleteAccountUseCase`; an id plus a body is a tuple, `(Guid Id, Update{Entity}Input Input)`, as in `IUpdateAccountUseCase`).
+   - Reuse the existing `{Entity}Output.cs` for the return shape; don't create a new output record unless the operation returns a genuinely different shape (e.g. `List` returns `PagedOutput<{Entity}Output>`, still the same record).
 
 2. **Use case interface + implementation** in `Application/UseCases/{Entity}s/{Verb}/`:
    ```csharp
@@ -30,7 +30,8 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
    {
        public async Task<...> Execute(TInput input)
        {
-           // fetch via repository.GetByIdAsync when the op targets one entity
+           // fetch via repository.GetByIdAsync when the op targets one entity: ?? throw new NotFoundException("...")
+           // a rule checked against the repository throws DomainException (DeleteAccountUseCase)
            // mutate via the entity's own method, never by setting properties directly
            // await unitOfWork.SaveChangesAsync() for any mutation (Create/Update/Delete) — skip for pure reads (GetById/List)
        }
@@ -46,11 +47,11 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
 4. **Controller action** in `Controllers/{Entity}sController.cs`:
    - Add the new use case interface to the primary constructor parameter list.
    - Add an action following the existing HTTP-verb convention (`[HttpGet("{id}")]`, `[HttpPut("{id}")]`, `[HttpDelete("{id}")]`, `[HttpGet]` for list).
-   - Wrap in `try { ... } catch (ArgumentException ex) { return BadRequest(ex.Message); }` like `Create` does, plus whatever "not found" handling was agreed on in "Before Starting".
+   - Call the use case and return `Ok`/`NoContent`/`Created`, with no `try`/`catch`: exceptions go to `GlobalExceptionHandler` (see `AccountsController.cs:38-50`).
 
 ## Testing
 
-After wiring the use case, use the **write-tests** skill to add a `{Verb}{Entity}UseCaseTests` covering: the happy path (output shape + `Received(1)` on the repository call and `SaveChangesAsync`), and one case per validation/not-found failure (`DidNotReceive()` on persistence calls). If the entity gained a new method (e.g. `Update`) to support this use case, cover it in `Denarius.Domain.Tests` too.
+After wiring the use case, use the **write-tests** skill to add a `{Verb}{Entity}UseCaseTests` covering: the happy path (output shape + `Received(1)` on the repository call and `SaveChangesAsync`), and one case per `DomainException`/`NotFoundException` (`DidNotReceive()` on persistence calls). Add the action's status codes (success, 400, 404) to `{Entity}sControllerTests` in `Denarius.WebAPI.Tests`. If the entity gained a new method (e.g. `Update`) to support this use case, cover it in `Denarius.Domain.Tests` too.
 
 ## Common Mistakes
 

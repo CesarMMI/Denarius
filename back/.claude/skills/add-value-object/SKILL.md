@@ -13,7 +13,7 @@ Reference implementation: `src/Denarius.Domain/ValueObjects/Color.cs` (base clas
 
 1. **Class** in `Domain/ValueObjects/{Name}.cs`, inherits `ValueObject`. Mark `partial` only if using `[GeneratedRegex]` like `Color` does.
 
-2. **Constructor validates and normalizes**, throwing `ArgumentException` with a **pt-BR message** on invalid input (match `Color`'s tone: `"A cor não pode ser vazia."`, `"'{valor}' não é uma cor válida."`). Store only the normalized value.
+2. **Constructor validates and normalizes**, throwing `DomainException` (`Denarius.Domain.Exceptions`, mapped to 400 by the `GlobalExceptionHandler`) with a **pt-BR message** on invalid input (match `Color`'s tone, `Color.cs:12-18`). Store only the normalized value.
 
 3. **Implement `GetEqualityComponents()`**:
    ```csharp
@@ -34,7 +34,7 @@ Reference implementation: `src/Denarius.Domain/ValueObjects/Color.cs` (base clas
 
 ## Testing
 
-Use the **write-tests** skill to add a `{Name}Tests` in `Denarius.Domain.Tests`: valid input normalizes as expected (use `[Theory]`/`[InlineData]` for the different accepted formats), invalid input throws `ArgumentException` per rule, and equality holds for two instances built from different-but-equivalent raw input.
+Use the **write-tests** skill to add a `{Name}Tests` in `Denarius.Domain.Tests`: valid input normalizes as expected (use `[Theory]`/`[InlineData]` for the different accepted formats), invalid input throws `DomainException` per rule, and equality holds for two instances built from different-but-equivalent raw input.
 
 ## Common Mistakes
 

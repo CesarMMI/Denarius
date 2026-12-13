@@ -1,6 +1,6 @@
 ---
 name: write-tests
-description: Use when writing unit tests for Denarius entities, value objects, or use cases, or when scaffolding a new test project for a layer that doesn't have one yet
+description: Use when writing tests for Denarius entities, value objects, use cases or controllers, or when scaffolding a new test project for a layer that doesn't have one yet
 ---
 
 # Write Tests
@@ -8,10 +8,12 @@ description: Use when writing unit tests for Denarius entities, value objects, o
 ## Overview
 
 Denarius uses **xUnit** + **NSubstitute**, plain `Assert.*` (no FluentAssertions). One test project per `src/` project needing coverage, mirroring its folder structure. Reference implementations — read these before writing new tests:
-- `tests/Denarius.Domain.Tests/Entities/CategoryTests.cs`, `ValueObjects/ColorTests.cs`
-- `tests/Denarius.Application.Tests/UseCases/Categories/Create/CreateCategoryUseCaseTests.cs`
+- `tests/Denarius.Domain.Tests/Entities/AccountTests.cs`, `ValueObjects/ColorTests.cs`
+- `tests/Denarius.Application.Tests/UseCases/Accounts/*` (`UpdateAccountUseCaseTests` has the not-found case)
+- `tests/Denarius.WebAPI.Tests/Accounts/AccountsControllerTests.cs`
+- `tests/Denarius.Infrastructure.Tests/Repositories/AccountRepositoryTests.cs`
 
-## Project Setup (only if the layer has no test project yet)
+## Project Setup (only if the layer has no test project yet; all four have one today)
 
 ```bash
 dotnet new xunit -o tests/Denarius.{Layer}.Tests -n Denarius.{Layer}.Tests
@@ -26,7 +28,7 @@ If the project under test has `internal` use-case implementation classes (it doe
 ## Naming and Structure
 
 - Test class: `{TypeUnderTest}Tests.cs`, placed in the same relative folder as the source file (`Entities/CategoryTests.cs` mirrors `Entities/Category.cs`).
-- Test method: `MethodUnderTest_Scenario_ExpectedResult` (e.g. `Constructor_EmptyOrWhitespaceName_ThrowsArgumentException`, `Execute_InvalidColor_ThrowsArgumentExceptionAndDoesNotPersist`).
+- Test method: `MethodUnderTest_Scenario_ExpectedResult` (e.g. `Constructor_EmptyOrWhitespaceName_ThrowsDomainException`, `Execute_AccountNotFound_ThrowsNotFoundExceptionAndDoesNotPersist`).
 - Use `[Theory]`/`[InlineData]` for validation edge cases (empty/whitespace/null/too-long) instead of repeating near-identical `[Fact]`s.
 - Arrange/Act/Assert, no comments marking the sections — the blank lines and code shape make it obvious.
 
@@ -34,16 +36,16 @@ If the project under test has `internal` use-case implementation classes (it doe
 
 Cover, per entity/value object:
 - Valid construction sets all fields correctly.
-- Each validation rule has its own `[Theory]` (or `[Fact]` if it's a single case) proving it throws `ArgumentException`.
+- Each validation rule has its own `[Theory]` (or `[Fact]` if it's a single case) proving it throws `DomainException`, asserting the pt-BR message where it matters (`AccountTests.Constructor_EmptyOrWhitespaceName_ThrowsDomainException`).
 - Normalization behavior (trimming, casing) if the type does any.
-- `Update(...)` methods: valid update changes fields; invalid update throws **and leaves prior state untouched** (test this explicitly — see `CategoryTests.Update_EmptyName_ThrowsArgumentExceptionAndKeepsOriginalState`).
+- `Update(...)` methods: valid update changes fields; invalid update throws **and leaves prior state untouched** (test this explicitly — see `AccountTests.Update_EmptyName_ThrowsDomainExceptionAndKeepsOriginalState`).
 - Value Object equality: same normalized value → `Equal`; different value → `NotEqual`.
 
-**Known gotcha:** `Entity`'s public constructor is called as `base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)` — the two `DateTime.UtcNow` calls can differ by a tick, so don't assert `CreatedAt == UpdatedAt` exactly. Assert the difference is within a small tolerance instead (see `CategoryTests.Constructor_ValidNameAndColor_CreatesCategory`).
+**Known gotcha:** `Entity`'s public constructor is called as `base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)` — the two `DateTime.UtcNow` calls can differ by a tick, so don't assert `CreatedAt == UpdatedAt` exactly. Assert the difference is within a small tolerance instead (see `AccountTests.Constructor_ValidNameAndColor_CreatesAccount`).
 
 ## Testing Use Cases (`Denarius.Application.Tests`)
 
-Pattern (see `CreateCategoryUseCaseTests`):
+Pattern (see `UpdateAccountUseCaseTests`):
 ```csharp
 public class {Verb}{Entity}UseCaseTests
 {
@@ -58,12 +60,16 @@ public class {Verb}{Entity}UseCaseTests
 
     // one [Fact] for the happy path: asserts the output shape AND
     // asserts the repository/unitOfWork calls with .Received(1)
-    // one [Fact] per validation failure: asserts it throws AND
-    // asserts the repository/unitOfWork were NOT called, via .DidNotReceive()
+    // one [Fact] per failure (DomainException for a rule, NotFoundException for a missing id):
+    // asserts the exception type (and message) AND that the repository/unitOfWork were NOT called, via .DidNotReceive()
 }
 ```
 
 Always assert both sides of a mutation: the output value **and** that persistence was (or wasn't) triggered. A test that only checks the output can pass even if `SaveChangesAsync()` was never called.
+
+## Testing Controllers (`Denarius.WebAPI.Tests`)
+
+Integration tests through `TestServer`: the host registers fake use cases plus `GlobalExceptionHandler` and `AddProblemDetails`, as `Program.cs` does (`AccountsControllerTests.CreateHostAsync`, `AccountsControllerTests.cs:33-67`). Cover each action's success status and, with a fake that throws `DomainException` or `NotFoundException`, the 400/404 and the `ProblemDetails.Detail` (`Create_UseCaseThrowsDomainException_Returns400`, `Update_UnknownAccount_Returns404`). The mapping itself is covered once, in `Middleware/GlobalExceptionHandlerTests.cs`.
 
 ## Running Tests
 

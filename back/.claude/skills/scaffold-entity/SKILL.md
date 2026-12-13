@@ -7,21 +7,33 @@ description: Use when adding a new domain entity to Denarius (e.g. Account, Tran
 
 ## Overview
 
-Denarius is a .NET 10 Clean Architecture solution (`Denarius.Domain` → `Denarius.Application` → `Denarius.Infrastructure` → `Denarius.WebAPI`) with a strict one-class-per-use-case pattern. Every entity repeats the same file skeleton across all four projects. `Category` (see files below) is the reference implementation — copy its shape, don't invent a new one.
+Denarius is a .NET 10 Clean Architecture solution (`Denarius.Domain` → `Denarius.Application` → `Denarius.Infrastructure` → `Denarius.WebAPI`) with a strict one-class-per-use-case pattern. Every entity repeats the same file skeleton across all four projects. `Account` (see files below) is the reference implementation, with `Category` as its twin — copy their shape, don't invent a new one.
 
 Reference files to read before starting:
-- `src/Denarius.Domain/Entities/Category.cs`, `Entity.cs`
-- `src/Denarius.Application/IO/Categories/*`, `UseCases/Categories/Create/*`
-- `src/Denarius.Infrastructure/Persistence/Configurations/CategoryConfiguration.cs`, `Repositories/CategoryRepository.cs`
-- `src/Denarius.WebAPI/Controllers/CategoriesController.cs`
+- `src/Denarius.Domain/Entities/Account.cs`, `Entity.cs`, `Exceptions/DomainException.cs`
+- `src/Denarius.Application/IO/Accounts/*`, `UseCases/Accounts/*`, `Exceptions/*`
+- `src/Denarius.Infrastructure/Persistence/Configurations/AccountConfiguration.cs`, `Repositories/AccountRepository.cs`
+- `src/Denarius.WebAPI/Controllers/AccountsController.cs`, `Middleware/GlobalExceptionHandler.cs`
+
+## Errors
+
+Nothing catches exceptions in a controller: they reach `GlobalExceptionHandler` (registered in `Program.cs`), which maps them in `MapException` (`GlobalExceptionHandler.cs:52-60`) to a `ProblemDetails` whose `detail` is the exception message. The table is in `docs/api.md` ("Erros").
+
+| Throw | Where | Status |
+|---|---|---|
+| `DomainException` (`Denarius.Domain.Exceptions`) | a domain rule: entity/value object validation, or a rule a use case checks against the repository (`DeleteAccountUseCase.cs:14-15`) | 400 |
+| `NotFoundException` (`Denarius.Application.Exceptions`) | a use case whose `GetByIdAsync` returns `null` (`UpdateAccountUseCase.cs:13-14`) | 404 |
+| `AppException` (same namespace) | invalid input that is not a domain rule (`CheckTransactionBatchUseCase.cs:14`) | 400 |
+| anything else | — | 500, generic message |
+
+Messages are pt-BR (they go to the client as `detail`) and carry no financial data, since exceptions are logged (see `BatchValidationException.cs:3-6`). A new exception type or status code is a contract change (B2): ask the user first.
 
 ## Before Starting
 
 Confirm with the user (don't guess):
 1. Entity name (singular, PascalCase) and its fields (name + C# type + validation rules).
-2. Which use cases are needed now — `Create` is the only one implemented anywhere in the codebase today. `Update` / `Delete` / `GetById` / `List` are not yet established patterns.
+2. Which use cases are needed now. `Create`, `Update`, `Delete` and a paged `List` exist for `Account` and `Category`; there is no `GetById` use case yet.
 3. Whether any field needs a Value Object (money, email, percentage, hex color, ...) — see the `add-value-object` skill.
-4. If a use case is `GetById`/`Update`/`Delete` and the entity might not be found: **there is no NotFound/domain-exception convention yet** (the only wired error path is `ArgumentException` → 400 in the controller). Ask the user how they want "not found" handled before inventing an exception type or status code.
 
 ## Layer-by-Layer
 
@@ -29,7 +41,7 @@ Confirm with the user (don't guess):
 
 `Entities/{Entity}.cs`:
 - Inherits `Entity` (`Id`, `CreatedAt`, `UpdatedAt` already provided).
-- Public constructor: `: base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)`, validates every field via private static `Validate*` helpers that throw `ArgumentException` with **pt-BR messages** (match the tone of `Category.ValidateName`).
+- Public constructor: `: base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)`, validates every field via private static `Validate*` helpers that throw `DomainException` with **pt-BR messages** (match the tone of `Account.ValidateName`, `Account.cs:33-44`).
 - Private constructor `(Guid id, DateTime createdAt, DateTime updatedAt, ...allFieldsInDeclarationOrder)` with **no validation** — this exists purely so EF Core can materialize rows via constructor binding. Parameter names must match the property names (case-insensitive) and include every persisted property.
 - `public void Update(...)` re-validates and calls `MarkAsUpdated()` at the end.
 
@@ -39,7 +51,7 @@ public interface I{Entity}Repository : IRepository<{Entity}>
 {
 }
 ```
-Add custom query signatures here only if the use case needs more than the base CRUD in `IRepository<T>`.
+Add custom query signatures here only if the use case needs more than the base CRUD in `IRepository<T>` (a paged `List` does: see `IAccountRepository.ListWithBalancesAsync`).
 
 ### 2. Application (`Denarius.Application`)
 
@@ -53,8 +65,9 @@ public interface I{Verb}{Entity}UseCase : IUseCase<{Verb}{Entity}Input, Task<{En
 {
 }
 ```
+That is `Create`'s shape; `Update` takes `(Guid Id, Update{Entity}Input Input)`, `Delete` takes a `Guid` and returns `Task`, and `List` returns `Task<PagedOutput<{Entity}Output>>` (see the interfaces in `UseCases/Accounts/*`).
 
-`UseCases/{Entity}s/{Verb}/{Verb}{Entity}UseCase.cs` — class is `internal`, interface is `public`; primary-constructor DI of `I{Entity}Repository` and `IUnitOfWork`; always ends a mutation with `await unitOfWork.SaveChangesAsync()`.
+`UseCases/{Entity}s/{Verb}/{Verb}{Entity}UseCase.cs` — class is `internal`, interface is `public`; primary-constructor DI of `I{Entity}Repository` and `IUnitOfWork`; always ends a mutation with `await unitOfWork.SaveChangesAsync()`. A use case that loads by id throws `NotFoundException` when the repository returns `null` (see "Errors").
 
 Register **every** new use case in `Denarius.Application/DependencyInjection.cs`:
 ```csharp
@@ -65,7 +78,7 @@ services.AddScoped<I{Verb}{Entity}UseCase, {Verb}{Entity}UseCase>();
 
 `Persistence/Configurations/{Entity}Configuration.cs` — `IEntityTypeConfiguration<{Entity}>`, `ToTable("{Entity}s")`, `HasKey`, `.Property(...).HasMaxLength(...).IsRequired()` per field, `.HasConversion(...)` for any Value Object.
 
-`Repositories/{Entity}Repository.cs`:
+`Repositories/{Entity}Repository.cs` (a one-liner until its interface has custom queries):
 ```csharp
 public class {Entity}Repository(DenariusDbContext context) : Repository<{Entity}>(context), I{Entity}Repository;
 ```
@@ -90,7 +103,7 @@ docker compose run --rm migrate
 
 ### 4. WebAPI (`Denarius.WebAPI`)
 
-`Controllers/{Entity}sController.cs` — `[ApiController] [Route("api/[controller]")]`, primary constructor injects one use case interface per action, each action wraps the use case call in `try { ... } catch (ArgumentException ex) { return BadRequest(ex.Message); }`. Follow `CategoriesController.Create` exactly for the `Created($"/api/{entity}s/{output.Id}", output)` shape.
+`Controllers/{Entity}sController.cs` — `[ApiController] [Route("api/[controller]")]`, primary constructor injects one use case interface per action, each action calls its use case and returns `Created`/`Ok`/`NoContent` with no `try`/`catch` (errors are the `GlobalExceptionHandler`'s, see "Errors"). Follow `AccountsController.cs:31-50` exactly, including the `Created($"/api/{entity}s/{output.Id}", output)` shape.
 
 ## Checklist
 
@@ -108,16 +121,17 @@ docker compose run --rm migrate
 | Infrastructure | `DependencyInjection.cs` | `AddScoped` repository |
 | Infrastructure | migration | `dotnet ef migrations add` + apply, in the `migrate` container |
 | WebAPI | `Controllers/{Entity}sController.cs` | one action per use case |
-| Tests | `tests/Denarius.Domain.Tests/...`, `tests/Denarius.Application.Tests/...` | see Testing section below |
+| Tests | one project per layer in `tests/` | see Testing section below |
 
 ## Testing
 
-Once the entity and its use cases exist, use the **write-tests** skill to cover them: validation rules and `Update()` behavior on the entity/value objects (`Denarius.Domain.Tests`), and the happy path + validation failures for each use case with a mocked repository/unit of work (`Denarius.Application.Tests`). Do this per use case as you add it, not as a single pass at the end.
+Once the entity and its use cases exist, use the **write-tests** skill to cover them: validation rules and `Update()` behavior on the entity/value objects (`Denarius.Domain.Tests`), the happy path + each `DomainException`/`NotFoundException` for each use case with a mocked repository/unit of work (`Denarius.Application.Tests`), the status code of each action (`Denarius.WebAPI.Tests`), and the repository queries and the migration (`Denarius.Infrastructure.Tests`). Do this per use case as you add it, not as a single pass at the end.
 
 ## Common Mistakes
 
 - Forgetting to register the new use case/repository in **both** `DependencyInjection.cs` files (Application and Infrastructure) — DI resolution fails at startup, not compile time.
 - Skipping the private EF-materialization constructor, or getting its parameter order/names out of sync with the properties.
-- Writing validation exception messages in English — this codebase's domain messages are pt-BR (see `Category.ValidateName`).
-- Inventing a "not found" exception/status code convention on the spot instead of asking the user (see "Before Starting").
+- Writing validation exception messages in English — this codebase's domain messages are pt-BR (see `Account.ValidateName`).
+- Throwing `ArgumentException` or another unmapped exception for a rule: the handler answers 500 instead of 400.
+- Catching exceptions in the controller, or inventing an exception type/status code instead of asking the user (see "Errors").
 - Forgetting to actually run `dotnet ef migrations add` after changing the entity/configuration.
