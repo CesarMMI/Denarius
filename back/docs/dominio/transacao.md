@@ -34,6 +34,12 @@ Uma movimentação de dinheiro: entrada (valor positivo) ou saída (valor negati
   - Um item com conta inexistente ou com um valor que nenhuma transação pode ter não coincide e não é erro.
   - É só um aviso: o registro em lote não recusa duplicadas.
 
+## Leitura de arquivos
+
+- As regras de campo da descrição, da data e do valor são públicas e estáticas (`ValidateDescription`, `ValidateDate` e `ValidateValue`). A leitura de um arquivo com um [layout de importação](layout-de-importacao.md) as aplica a cada linha sem construir uma `Transaction`, com as mesmas mensagens.
+- Só a leitura restringe o ano da data (de 1900 a 2999); a criação e a edição de transações não mudam.
+- Ler um arquivo não registra nada: o registro continua sendo o lote.
+
 ## Origem
 
 Specs [002-transacoes](../features/002-transacoes/spec.md), [003-relatorios](../features/003-relatorios/spec.md), [004-contas](../features/004-contas/spec.md) e [006-importacao-de-transacoes](../features/006-importacao-de-transacoes/spec.md).

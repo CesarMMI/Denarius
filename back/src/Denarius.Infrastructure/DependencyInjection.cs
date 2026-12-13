@@ -1,4 +1,6 @@
+using Denarius.Application.UseCases.Imports;
 using Denarius.Domain.Repositories;
+using Denarius.Infrastructure.Imports;
 using Denarius.Infrastructure.Persistence;
 using Denarius.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +20,8 @@ public static class DependencyInjection
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<ITransactionRepository, TransactionRepository>();
         services.AddScoped<IAccountRepository, AccountRepository>();
+        services.AddScoped<IImportLayoutRepository, ImportLayoutRepository>();
+        services.AddSingleton<IDelimitedTextReader, DelimitedTextReader>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         return services;

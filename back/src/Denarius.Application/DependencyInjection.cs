@@ -6,6 +6,13 @@ using Denarius.Application.UseCases.Categories.Create;
 using Denarius.Application.UseCases.Categories.Delete;
 using Denarius.Application.UseCases.Categories.List;
 using Denarius.Application.UseCases.Categories.Update;
+using Denarius.Application.UseCases.Imports.Layouts.Create;
+using Denarius.Application.UseCases.Imports.Layouts.Delete;
+using Denarius.Application.UseCases.Imports.Layouts.Get;
+using Denarius.Application.UseCases.Imports.Layouts.List;
+using Denarius.Application.UseCases.Imports.Layouts.Update;
+using Denarius.Application.UseCases.Imports.Preview;
+using Denarius.Application.UseCases.Transactions;
 using Denarius.Application.UseCases.Reports.GetCumulativeExpenseComparison;
 using Denarius.Application.UseCases.Reports.GetExpensesByCategory;
 using Denarius.Application.UseCases.Reports.GetIncomeVsExpense;
@@ -44,6 +51,14 @@ public static class DependencyInjection
         services.AddScoped<IListTransactionsUseCase, ListTransactionsUseCase>();
         services.AddScoped<ICreateTransactionBatchUseCase, CreateTransactionBatchUseCase>();
         services.AddScoped<ICheckTransactionBatchUseCase, CheckTransactionBatchUseCase>();
+
+        services.AddScoped<ICreateImportLayoutUseCase, CreateImportLayoutUseCase>();
+        services.AddScoped<IUpdateImportLayoutUseCase, UpdateImportLayoutUseCase>();
+        services.AddScoped<IDeleteImportLayoutUseCase, DeleteImportLayoutUseCase>();
+        services.AddScoped<IGetImportLayoutUseCase, GetImportLayoutUseCase>();
+        services.AddScoped<IListImportLayoutsUseCase, ListImportLayoutsUseCase>();
+        services.AddScoped<IPreviewImportUseCase, PreviewImportUseCase>();
+        services.AddScoped<TransactionDuplicateMatcher>();
 
         services.AddScoped<IGetMonthlySummaryUseCase, GetMonthlySummaryUseCase>();
         services.AddScoped<IGetExpensesByCategoryUseCase, GetExpensesByCategoryUseCase>();

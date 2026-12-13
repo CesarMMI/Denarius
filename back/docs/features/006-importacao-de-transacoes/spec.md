@@ -4,7 +4,11 @@
 
 Registrar de uma vez muitas transações vindas de outra fonte, como o extrato de um banco, sem lançá-las uma a uma, e saber antes quais delas parecem já registradas, para não contar o mesmo dinheiro duas vezes. Entidade em [docs/dominio/transacao.md](../../dominio/transacao.md).
 
+Cada banco exporta o extrato num formato próprio. Para não descrever o arquivo a cada importação, o consumidor cadastra um **layout de importação** por formato de arquivo: como o arquivo é lido e em que coluna estão a data, a descrição e o valor. Com a definição de um layout, o sistema lê o arquivo e devolve as linhas interpretadas, com as inválidas e as que parecem já registradas apontadas, sem gravar nada; registrar continua sendo o lote. Entidade nova em `docs/dominio/layout-de-importacao.md`.
+
 ## Cenários
+
+### Lote
 
 1. **Dado** uma conta e uma categoria, **quando** o consumidor envia um lote de 300 transações válidas, **então** as 300 são registradas, a resposta informa a quantidade criada, e os saldos e os relatórios passam a incluí-las.
 2. **Dado** um lote em que o terceiro item tem valor zero e o sétimo tem descrição com 256 caracteres, **quando** ele é enviado, **então** nenhuma transação é registrada e a resposta aponta os dois itens pela posição, cada um com o motivo.
@@ -18,7 +22,39 @@ Registrar de uma vez muitas transações vindas de outra fonte, como o extrato d
 10. **Dado** um item com a mesma data e o mesmo valor de uma transação registrada noutra conta, ou na mesma conta com outra data ou outro valor (inclusive o mesmo valor com o sinal trocado), **quando** o lote é verificado, **então** o item não é apontado.
 11. **Dado** um item cuja conta não existe, ou cujo valor nenhuma transação poderia ter (zero, mais de 2 casas decimais ou acima do limite), **quando** o lote é verificado, **então** o item não é apontado, sem erro, como no filtro por conta inexistente da listagem.
 
+### Layouts de importação
+
+12. **Dado** uma categoria C e uma conta A, **quando** o consumidor cria um layout com o nome "Extrato TXT", o formato texto delimitado, o separador `;`, 3 colunas, nenhuma linha ignorada, sem cabeçalho, sem inverter o sinal, os campos 1 → data (dia, mês, ano), 2 → descrição e 3 → valor (vírgula decimal), a categoria padrão C e a conta padrão A, **então** o layout é salvo, e consultá-lo ou listá-lo devolve exatamente esses dados.
+13. **Dado** um layout sem campo de data ou sem campo de valor, com dois campos para o mesmo destino ou na mesma posição, com o formato da data num campo que não é de data (ou um campo de data sem ele), com o separador `"`, com o número de colunas menor que a maior posição dos campos ou com o nome em branco ou de 101 caracteres, **quando** o consumidor tenta salvá-lo, **então** ele é recusado com o motivo (400) e nada é salvo. Com uma categoria ou conta padrão inexistente, a resposta é 404.
+14. **Dado** o layout do cenário 12, **quando** o consumidor o edita trocando o nome, o separador e os campos, **então** os dados novos substituem os antigos. Uma edição com outro formato é recusada (400). Excluí-lo não afeta nenhuma transação. Consultar, editar ou excluir um layout inexistente responde 404. Com os layouts "Cartão", "árvore" e "Banco", a listagem os devolve na ordem "árvore", "Banco", "Cartão", paginada como as demais listas.
+15. **Dado** o layout do cenário 12, **quando** a categoria C, sem transações, é excluída, **então** o layout continua existindo, sem categoria padrão. O mesmo vale para a conta A.
+
+### Leitura de um arquivo
+
+Exemplo dos cenários 16 a 22: o arquivo `extrato.txt`, em Windows-1252, separado por `;` e sem cabeçalho, com 300 linhas como `05/11/2026;PADARIA SÃO JOÃO;-42,90`, e o layout L, igual ao do cenário 12.
+
+16. **Leitura**: **dado** `extrato.txt` e a definição do layout L, **quando** o consumidor pede a leitura sem conta, **então** recebe as 300 linhas na ordem do arquivo, cada uma com o número da sua linha no arquivo, a data 05/11/2026, a descrição "PADARIA SÃO JOÃO", com os acentos certos, e o valor −42,90. Nada é gravado.
+17. **Cabeçalho e linhas ignoradas**: **dado** um arquivo com duas linhas de agência e conta, o cabeçalho `Data;Histórico;Valor` e as transações, e um layout que ignora 2 linhas e tem cabeçalho, **quando** ele é lido, **então** a primeira linha devolvida é a 4 do arquivo, e o cabeçalho não aparece como transação.
+18. **Linhas inválidas**: **dado** um arquivo em que a linha 3 tem a data `31/02/2026`, a 5 tem o valor `42,90 D`, a 6 tem o valor `0,00`, a 8 tem só duas colunas, a 9 tem uma descrição de 256 caracteres e a 10 é `05/11/2026;PADARIA;SÃO JOÃO;-42,90`, com um `;` a mais na descrição, **quando** ele é lido, **então** essas linhas vêm com os motivos "Data inválida.", "Valor inválido.", o da regra do valor zero, "Linha incompleta.", o da regra da descrição e "Linha com colunas a mais.", e as demais vêm normalmente.
+19. **Linha de saldo**: **dado** a linha `04/11/2026;SALDO ANTERIOR;1.500,00`, **quando** o arquivo é lido, **então** ela vem válida, com o aviso de linha de saldo.
+20. **Possíveis duplicadas**: **dado** a transação registrada (conta A, 05/11/2026, −42,90, "Padaria"), **quando** `extrato.txt` é lido com a conta A, **então** a primeira linha com 05/11/2026 e −42,90 vem apontada como possível duplicada dessa transação, com o identificador e a descrição dela, pelas regras da verificação de um lote (cenários 8 a 11). Lida sem conta ou com outra conta, nenhuma linha vem apontada.
+21. **Inverter o sinal**: **dado** uma fatura de cartão em que as compras são positivas (`120,00`), **quando** ela é lida com um layout que inverte o sinal, **então** a linha vem com o valor −120,00.
+22. **Arquivo recusado**: **dado** um arquivo com mais de 5 MB, que não é texto legível (como uma planilha ou um PDF), com aspas sem fechamento, sem nenhuma linha de dados ou com mais de 2.000, **quando** ele é lido, **então** a resposta é um erro com o motivo, sem repetir o conteúdo do arquivo e sem nenhuma linha, e nada é gravado. Uma solicitação sem arquivo ou com dois arquivos também é recusada.
+23. **Definição inválida**: **dado** uma definição que quebra alguma regra de leitura do layout (formato, separador, linhas ignoradas ou campos, como no cenário 13), **quando** um arquivo é lido com ela, **então** ela é recusada (400), e o arquivo não é lido.
+
+**Casos-limite da leitura**
+
+- Uma linha é em branco quando todos os seus campos, sem os espaços e as tabulações das pontas, estão vazios (``, `   `, `;;;`, `; ;`, `"";""`). Ela é ignorada, não conta no limite de 2.000 e não pode ser o cabeçalho.
+- Colunas sem campo, dentro do número de colunas do layout, são ignoradas, assim como as colunas vazias além dele (`05/11/2026;PADARIA;-42,90;` vale). Uma coluna preenchida além dele torna a linha "Linha com colunas a mais.".
+- Uma linha sem a coluna do campo de data ou de valor é "Linha incompleta."; sem a coluna da descrição, ela vem sem descrição.
+- Um campo entre aspas pode conter o separador, quebras de linha e aspas duplicadas (`""`), e as aspas que o envolvem são retiradas antes de ler a data e o valor (`"05/11/2026";"-42,90"` vale). Um texto depois da aspa de fechamento faz parte do campo. Um campo que não começa com aspa, inclusive com um espaço antes dela, é lido sem aspas: as aspas são texto, e o separador dentro dele divide o campo.
+- Espaços nas pontas da data e do valor são ignorados (`05/11/2026; PADARIA; -42,90` vale), assim como entre o sinal, o `R$` e o número (`- 42,90`).
+- Duas linhas iguais no arquivo são duas transações; com uma conta, só a primeira coincide com uma transação registrada igual a elas (FR-010).
+- No formato dia, mês, ano: `05/11/26` é 05/11/2026; `5-11-2026` e `05.11.2026` valem; `05/11-2026`, com separadores diferentes, é "Data inválida.". A hora depois da data (`05/11/2026 10:30`, `2026-11-05T10:30:00`) é ignorada.
+
 ## Requisitos
+
+### Lote
 
 - **FR-001**: O sistema DEVE permitir registrar um lote de transações numa só solicitação, cada item com os mesmos campos da criação de uma transação: descrição, data, valor, categoria e conta.
 - **FR-002**: Cada item do lote DEVE ser validado com as mesmas regras da criação de uma transação.
@@ -35,11 +71,40 @@ Registrar de uma vez muitas transações vindas de outra fonte, como o extrato d
 - **FR-013**: A verificação DEVE ler da fonte dos dados só as transações registradas das contas, do período e dos valores presentes no lote, e não todas as transações.
 - **FR-014**: As respostas de erro e os logs NÃO DEVEM repetir os dados dos itens (valores, descrições, datas): só a posição do item e o motivo.
 
+### Layouts de importação
+
+- **FR-015**: O sistema DEVE permitir criar, consultar, listar, editar e excluir layouts de importação. Um layout tem nome, formato, as opções de leitura do formato, a categoria padrão e a conta padrão (ambas opcionais), se inverte o sinal dos valores, quantas linhas ignorar no início do arquivo, se o arquivo tem cabeçalho e os campos.
+- **FR-016**: O nome DEVE ser obrigatório, sem espaços nas pontas, com 1 a 100 caracteres depois de tirá-los, e não precisa ser único.
+- **FR-017**: O formato DEVE ser texto delimitado, o único por enquanto, e NÃO DEVE mudar depois da criação: uma edição com outro formato DEVE ser recusada. As opções de leitura dependem do formato. As do texto delimitado são o número de colunas do arquivo, de 1 a 100 e no mínimo a maior posição dos campos, e o separador: um só caractere (um ponto de código Unicode), que não pode ser letra, algarismo, espaço (qualquer espaço Unicode, inclusive o não separável), aspas (`"`) nem caractere de controle além da tabulação. Separadores que também aparecem na data ou no valor (`/`, `-`, `.`, `,`) são aceitos: a data e o valor são lidos depois da divisão em colunas, e o conflito vira colunas a mais (FR-027).
+- **FR-018**: As linhas a ignorar DEVEM ser um inteiro de 0 a 100, contado em linhas do arquivo desde a primeira, inclusive as em branco. As linhas ignoradas são descartadas como texto, antes de qualquer leitura de aspas ou colunas. Com cabeçalho, a primeira linha que não está em branco depois das ignoradas é o cabeçalho e não é lida como transação.
+- **FR-019**: Cada campo DEVE ter a posição (o número da coluna, de 1 a 100) e o destino: data, descrição ou valor. O campo de data DEVE ter o formato da data (dia, mês, ano; mês, dia, ano; ou ano, mês, dia), e o de valor, o formato do valor (vírgula decimal, como em 1.234,56, ou ponto decimal, como em 1,234.56). Os demais campos NÃO DEVEM ter formato.
+- **FR-020**: Um layout DEVE ter exatamente um campo de data, exatamente um de valor e no máximo um de descrição, cada um numa posição diferente.
+- **FR-021**: A categoria e a conta padrão, quando informadas, DEVEM existir. Excluir uma categoria ou uma conta DEVE tirá-la dos layouts que a têm como padrão, sem excluir esses layouts. O layout não impede a exclusão, e as demais regras de exclusão (como a de ter transações) continuam valendo.
+- **FR-022**: A listagem de layouts DEVE ser paginada conforme a seção "Paginação" do `api.md` e ordenada pelo nome, em ordem alfabética, com os desempates da seção "Ordenação".
+- **FR-023**: Excluir um layout NÃO DEVE afetar nenhuma transação: as transações não guardam o layout de onde vieram.
+
+### Leitura de um arquivo
+
+- **FR-024**: O sistema DEVE permitir ler um arquivo com a definição de leitura de um layout, sem gravar nada, devolvendo as linhas interpretadas. A definição vem na própria solicitação, pode ser a de um layout salvo ou uma ainda não salva, e traz só a parte de leitura: o formato, as opções do formato, as linhas ignoradas, o cabeçalho, inverter o sinal e os campos, com as regras dos FR-017 a FR-020. O nome e os padrões não fazem parte dela, e as duplicadas usam só a conta da solicitação (FR-032). A extensão e o tipo declarado do arquivo NÃO DEVEM decidir nada.
+- **FR-025**: O arquivo DEVE ter até 5 MB (5.242.880 bytes) e ser texto. Com o BOM do UTF-8, é lido como UTF-8; sem ele, como UTF-8 se for UTF-8 válido, e como Windows-1252 se não for. Não é legível se tiver um caractere de controle (U+0000 a U+001F, exceto a tabulação, o LF e o CR; U+007F; e U+0080 a U+009F), salvo um único 0x1A no fim do arquivo, que é ignorado, se tiver o BOM do UTF-8 e uma sequência UTF-8 inválida, ou se, lido como Windows-1252, tiver um dos cinco bytes sem caractere (0x81, 0x8D, 0x8F, 0x90 e 0x9D).
+- **FR-026**: As linhas DEVEM ser separadas por CRLF, LF ou CR, e os campos, pelo separador do layout, com os campos entre aspas como nos casos-limite. As linhas em branco (casos-limite) são ignoradas. As linhas de dados são as que sobram depois das ignoradas e do cabeçalho, de 1 a 2.000.
+- **FR-027**: Cada linha de dados DEVE vir na ordem do arquivo, com o número da linha do arquivo onde ela começa (a partir de 1) e, se válida, a data, a descrição e o valor; se inválida, o primeiro motivo desta ordem: "Linha incompleta." (falta a coluna do campo de data ou de valor), "Linha com colunas a mais." (uma coluna preenchida além do número de colunas do layout), "Data inválida.", "Valor inválido.", a regra do valor da transação que ela viola e a regra da descrição. Uma linha inválida não tem avisos.
+- **FR-028**: A data DEVE ser lida no formato do campo, sem os espaços das pontas: três partes só de algarismos, separadas pelo mesmo caractere (`/`, `-` ou `.`) nas duas posições, com o dia e o mês de 1 ou 2 algarismos e o ano de 4 ou de 2 (lido como 20aa), ignorando o que vier depois de um espaço ou de um `T`. É "Data inválida." uma data vazia, fora dessa forma, que não existe (31/02) ou com o ano fora de 1900 a 2999. Vale o dia do calendário, sem fuso. Essa faixa de anos é só da leitura: a criação e a edição de transações não mudam.
+- **FR-029**: O valor DEVE ser lido no formato do campo. O separador de milhar é opcional e só vale em grupos de três algarismos (com vírgula decimal, `42.90` é "Valor inválido."). O valor aceita o sinal (`+`, `-` ou o menos Unicode `−`) antes ou depois de `R$`, parênteses como negativo e espaços (inclusive o não separável) nas pontas e entre o sinal, o `R$` e o número. Outras formas (`42,90-`, `42,90 D`), o sinal repetido (`+-42,90`), o sinal junto com parênteses (`-(42,90)`), o `R$` repetido e o valor vazio são "Valor inválido.". O valor é conferido no texto, sem arredondar: mais de duas casas decimais, ou a parte inteira acima do limite, recebem a regra correspondente da transação, por mais algarismos que tenham. Num layout que inverte o sinal, o sinal é invertido antes das regras do valor da transação (diferente de zero, até duas casas decimais e até o limite).
+- **FR-030**: A descrição DEVE ter as quebras de linha e as tabulações trocadas por espaço e seguir as regras da descrição da transação (sem espaços nas pontas, em branco vira nenhuma, até 255 caracteres). Sem campo de descrição, as linhas vêm sem descrição.
+- **FR-031**: Uma linha válida cuja descrição começa com "SALDO" ou "S A L D O", sem distinguir maiúsculas, DEVE vir com o aviso de linha de saldo. É uma heurística e só um aviso: a linha continua válida (inclusive um "SALDOS DO MÊS" de uma compra real), e decidir é do consumidor.
+- **FR-032**: Com uma conta na solicitação, as linhas válidas sem o aviso de saldo DEVEM vir com a possível duplicada de cada uma, pelas regras dos FR-009 a FR-011, como se fossem os itens de um lote na ordem do arquivo. As linhas de saldo não entram no pareamento, para não tomarem a transação registrada de uma linha real. Sem conta, nenhuma linha é apontada; com uma conta inexistente, também não, e não é erro.
+- **FR-033**: Um arquivo acima de 5 MB, não legível (com o número da linha do primeiro caractere inválido), com aspas sem fechamento até o fim (com o número da linha onde elas abrem), sem linhas de dados ou com mais de 2.000 DEVE ser recusado inteiro, com o motivo e sem nenhuma linha.
+- **FR-034**: O sistema NÃO DEVE gravar o arquivo nem trechos dele (no banco, em disco ou nos logs) nem usar o nome dele em logs ou respostas, e as respostas de erro da leitura NÃO DEVEM repetir o conteúdo do arquivo: só o motivo e, quando houver, o número da linha. Uma solicitação com mais de um arquivo DEVE ser recusada.
+
 ## Regras de negócio e erros
 
 - Item inválido (inclusive categoria ou conta inexistente) e lote vazio ou acima de 2.000 itens: 400, sem registrar nada. Diferente da criação de uma transação, categoria ou conta inexistente num item é 400, e não 404: o recurso pedido é o lote, e o erro é de um item dele. Essa exceção à tabela de erros do `api.md` entra nele.
 - O erro segue o `ProblemDetails`, com os erros identificados pela posição do item; o formato exato fica em `contracts/`. Item nulo é um item inválido, apontado pela posição. Corpo malformado ou campo de tipo errado: 400, com a validação padrão do MVC.
 - Uma possível duplicada é só um aviso: duas transações legítimas podem ter a mesma conta, data e valor (dois cafés no mesmo dia).
+- Layout inválido: 400, com o motivo, sem salvar. Edição com outro formato: 400. Layout inexistente: 404. Categoria ou conta padrão inexistente: 404 ("Categoria não encontrada." ou "Conta não encontrada."), como na criação de uma transação.
+- Leitura com a definição inválida, sem o arquivo, com mais de um arquivo ou com o arquivo recusado (FR-033): 400, com o motivo. O limite da requisição de leitura deixa uma folga acima dos 5 MB do arquivo, para a definição, e fica no contrato: um arquivo acima de 5 MB numa requisição dentro desse limite é 400 ("O arquivo passa de 5 MB."); uma requisição acima dele é 413, como no `api.md`. Linhas inválidas não são erro da solicitação: a leitura responde com sucesso, e cada uma traz o seu motivo.
+- O layout é só uma definição de leitura: ler um arquivo não registra nada, e o layout não é usado no registro do lote.
 
 ## Critérios de sucesso
 
@@ -47,10 +112,19 @@ Registrar de uma vez muitas transações vindas de outra fonte, como o extrato d
 - **SC-002**: Depois de registrar um lote de N itens, há exatamente N transações novas, com os dados dos itens, e o saldo de cada conta muda exatamente pela soma dos valores dos itens dela.
 - **SC-003**: Em 100% dos casos, a verificação aponta exatamente os itens e as transações registradas definidos pelo FR-009 e pelo FR-010, nem mais nem menos.
 - **SC-004**: No PostgreSQL do ambiente local de desenvolvimento, com 10.000 transações registradas, um lote de 2.000 itens é registrado em até 2 s e verificado em até 500 ms; com 100.000, a verificação continua em até 500 ms (mediana de 20 requisições).
+- **SC-005**: Em 100% dos arquivos de teste, em UTF-8 e em Windows-1252, com e sem cabeçalho, cada linha devolvida tem exatamente o número da linha, a data, a descrição (com os acentos do arquivo), o valor, o motivo e os avisos esperados.
+- **SC-006**: Depois de qualquer leitura, aceita ou recusada, não há nenhuma transação nova, nenhum arquivo gravado em disco e nenhum dado do arquivo nos logs.
+- **SC-007**: No PostgreSQL do ambiente local de desenvolvimento, com 100.000 transações registradas, um arquivo de 2.000 linhas é lido com uma conta em até 500 ms (mediana de 20 requisições, depois de 5 de aquecimento).
+- **SC-008**: No mesmo ambiente, os piores arquivos aceitos de 5 MB (uma só linha, uma linha com milhões de colunas e milhões de linhas em branco) são lidos ou recusados em até 2 s cada, e a memória alocada pela leitura não passa de 10 vezes o tamanho do arquivo.
 
 ## Fora de escopo
 
-- Receber, ler ou interpretar arquivos de qualquer formato: a API recebe os itens já estruturados.
+- Outros formatos além do texto delimitado (planilhas, OFX, texto de largura fixa) e outras codificações (UTF-16).
+- Sugerir um layout ou descobrir o separador, o cabeçalho ou as colunas pelo conteúdo do arquivo: o layout é definido pelo consumidor.
+- Registrar as transações a partir do arquivo numa só solicitação: a leitura só devolve as linhas, e o registro continua sendo o lote.
+- Guardar o arquivo ou o resultado de uma leitura, e ligar a transação ao layout ou ao arquivo de origem.
+- Colunas de débito e crédito separadas, indicador D/C, sinal depois do valor, descrição montada com várias colunas, datas sem separador ou com o nome do mês.
+- Mudar o formato de um layout existente.
 - Idempotência: reenviar um lote já registrado (por exemplo, depois de um timeout) o registra de novo. A verificação aponta os itens dele como possíveis duplicadas.
 - Desfazer um lote, guardar o identificador da transação na fonte de origem, sugerir categorias e criar categorias ou contas a partir do lote.
 - Editar ou excluir transações em lote.

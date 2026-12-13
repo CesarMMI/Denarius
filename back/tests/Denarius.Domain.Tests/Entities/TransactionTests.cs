@@ -243,4 +243,58 @@ public class TransactionTests
         Assert.Equal("Mercado", new Transaction("  Mercado  ", ValidDate, 10m, ValidCategoryId, ValidAccountId, createdAt).Description);
         Assert.Null(new Transaction("   ", ValidDate, 10m, ValidCategoryId, ValidAccountId, createdAt).Description);
     }
+
+    [Theory]
+    [InlineData("  Mercado  ", "Mercado")]
+    [InlineData("   ", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void ValidateDescription_AcceptedDescription_ReturnsTheNormalizedDescription(string? description, string? expected)
+    {
+        Assert.Equal(expected, Transaction.ValidateDescription(description));
+    }
+
+    [Fact]
+    public void ValidateDescription_LongerThanMaxLength_ThrowsDomainException()
+    {
+        var exception = Assert.Throws<DomainException>(() => Transaction.ValidateDescription(new string('a', Transaction.DescriptionMaxLength + 1)));
+
+        Assert.Equal("A descrição da transação não pode ter mais que 255 caracteres.", exception.Message);
+        Assert.Equal(Transaction.DescriptionMaxLength, Transaction.ValidateDescription(new string('a', Transaction.DescriptionMaxLength))!.Length);
+    }
+
+    [Fact]
+    public void ValidateDate_DefaultDate_ThrowsDomainException()
+    {
+        var exception = Assert.Throws<DomainException>(() => Transaction.ValidateDate(default));
+
+        Assert.Equal("A data da transação é obrigatória.", exception.Message);
+        Assert.Equal(ValidDate, Transaction.ValidateDate(ValidDate));
+    }
+
+    [Theory]
+    [InlineData("0", "O valor da transação não pode ser zero.")]
+    [InlineData("0.001", "O valor da transação não pode ter mais que duas casas decimais.")]
+    [InlineData("10.005", "O valor da transação não pode ter mais que duas casas decimais.")]
+    [InlineData("10000000000000", "O valor da transação não pode passar de 9.999.999.999.999,99, para mais ou para menos.")]
+    [InlineData("-10000000000000", "O valor da transação não pode passar de 9.999.999.999.999,99, para mais ou para menos.")]
+    public void ValidateValue_RejectedValue_ThrowsDomainException(string value, string message)
+    {
+        var exception = Assert.Throws<DomainException>(() => Transaction.ValidateValue(decimal.Parse(value, CultureInfo.InvariantCulture)));
+
+        Assert.Equal(message, exception.Message);
+    }
+
+    [Theory]
+    [InlineData("150.75")]
+    [InlineData("-50")]
+    [InlineData("0.01")]
+    [InlineData("9999999999999.99")]
+    [InlineData("-9999999999999.99")]
+    public void ValidateValue_AcceptedValue_ReturnsTheValue(string value)
+    {
+        var expected = decimal.Parse(value, CultureInfo.InvariantCulture);
+
+        Assert.Equal(expected, Transaction.ValidateValue(expected));
+    }
 }

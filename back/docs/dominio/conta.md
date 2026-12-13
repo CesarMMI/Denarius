@@ -23,10 +23,10 @@ Onde o dinheiro está (conta corrente, carteira, poupança), com um nome e uma c
 ## Regras
 
 - Nome vazio, só com espaços ou acima de 100 caracteres, e cor inválida: `DomainException`.
-- **Exclusão:** uma conta com ao menos uma transação, de qualquer data, não pode ser excluída (`DomainException`: "Não é possível excluir uma conta que possui transações associadas."). A FK `Transactions.AccountId` é `RESTRICT`, como rede de segurança. Conta inexistente: `NotFoundException` ("Conta não encontrada.").
+- **Exclusão:** uma conta com ao menos uma transação, de qualquer data, não pode ser excluída (`DomainException`: "Não é possível excluir uma conta que possui transações associadas."). A FK `Transactions.AccountId` é `RESTRICT`, como rede de segurança. Conta inexistente: `NotFoundException` ("Conta não encontrada."). Excluir uma conta que é a padrão de [layouts de importação](layout-de-importacao.md) não exclui os layouts: eles ficam sem conta padrão.
 - `CanDelete` na listagem reflete a regra de exclusão e por isso ignora o mês pedido. Só a listagem calcula `CanDelete` e os saldos: as respostas de criação e edição os trazem com os valores padrão (saldos zero e `CanDelete` verdadeiro), como nas categorias. Depois de editar uma conta, quem precisa desses valores relê a listagem.
 - **Listagem:** busca por parte do nome sem diferenciar maiúsculas nem acentos (`unaccent`); filtros por uso (com ou sem transações, de qualquer data) e pelo sinal do saldo ao fim do mês (positivo, negativo ou zero); ordem por nome (alfabética, conforme a seção [Ordenação](../api.md#ordenação) do `api.md`), saldo ao fim do mês, movimento do mês ou saldo de hoje. Empates caem no nome e depois na data de criação, ambos crescentes, e por fim no id. Somas, filtros, ordem e paginação são feitos no banco: uma consulta conta o total e outra traz a página ([Paginação](../api.md#paginação), 10 por página sem parâmetros).
 
 ## Origem
 
-Spec [004-contas](../features/004-contas/spec.md). A migration `AddAccounts` criou a "Conta principal" (`#607D8B`) para as transações que existiam antes dela; o `Down()` mantém as transações e descarta as contas.
+Specs [004-contas](../features/004-contas/spec.md) e [006-importacao-de-transacoes](../features/006-importacao-de-transacoes/spec.md). A migration `AddAccounts` criou a "Conta principal" (`#607D8B`) para as transações que existiam antes dela; o `Down()` mantém as transações e descarta as contas.

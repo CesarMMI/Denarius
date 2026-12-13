@@ -1,6 +1,8 @@
 # Plano: Importação de transações
 
-**Spec**: [spec.md](./spec.md) · **Contrato**: [contracts/transaction-batch-api.yaml](./contracts/transaction-batch-api.yaml) (1.0.0, novo)
+**Spec**: [spec.md](./spec.md) · **Contratos**: [contracts/transaction-batch-api.yaml](./contracts/transaction-batch-api.yaml) (1.0.0, novo) e [contracts/import-api.yaml](./contracts/import-api.yaml) (1.0.0, novo, da [extensão](#extensão-layouts-de-importação-e-leitura-de-arquivos))
+
+As seções de "Conferência com as regras" a "Riscos" são do lote de transações (FR-001 a FR-014, entregue). A extensão (FR-015 a FR-034) tem as suas na seção [Extensão](#extensão-layouts-de-importação-e-leitura-de-arquivos), e as tarefas das duas estão em "Tarefas".
 
 ## Conferência com as regras
 
@@ -109,6 +111,120 @@
 - **Corrida com exclusões:** uma categoria ou conta excluída entre a conferência e o `SaveChangesAsync` cai na FK e responde 500 genérico, sem gravar nada (o lote é atômico). É o mesmo limite aceito na criação de uma transação.
 - **Memória:** são 2.000 entidades rastreadas num só contexto, por requisição, e o T013 mede.
 
+## Extensão: layouts de importação e leitura de arquivos
+
+### Conferência com as regras
+
+- Camadas (B1):
+  - O Domain ganha as entidades do layout (herança TPT), a definição de leitura e a interpretação de uma linha (data, valor, descrição e saldo). A `Transaction` expõe as regras de campo.
+  - O Application tem os casos de uso do layout e da leitura, as regras do arquivo (cabeçalho, linhas em branco, 2.000 linhas), a interface do leitor de texto delimitado e o pareamento de duplicadas, compartilhado com a verificação do lote.
+  - O Infrastructure tem o mapeamento, a migration, o repositório e o leitor de texto delimitado (codificação, legibilidade, aspas e colunas).
+  - O WebAPI só expõe: dois controllers e um binder para o JSON numa parte do multipart.
+- Compatibilidade da API (B2): **aditiva**. Entram as rotas de `api/imports/layouts` e `POST api/imports/preview`. `batch` e `batch/duplicates` não mudam: o pareamento é extraído sem mudar o comportamento, e os testes atuais continuam verdes.
+- Migrations (B3): `AddImportLayouts` cria três tabelas e não toca nas existentes; o `Down()` as remove. O rollback é verificado por `AddImportLayoutsMigrationTests` e aplicando e revertendo localmente.
+- Segurança (II):
+  - **Entrada:** a definição é validada no domínio (FR-017 a FR-020), com limites (posição, colunas e linhas ignoradas até 100). O arquivo é conferido pelo tamanho (5 MB no caso de uso; 6 MB na requisição, `[RequestSizeLimit]`), pela legibilidade e pelo limite de 2.000 linhas. A extensão e o `Content-Type` do arquivo não decidem nada.
+  - **Arquivo só na memória:** por padrão, o ASP.NET passa para um arquivo temporário em disco a parte do multipart acima de 64 KB. O endpoint sobe o `MemoryBufferThreshold` (`[RequestFormLimits]`) para acima do limite da requisição, e um teste prova que nada vai para o disco (SC-006).
+  - **Erros e logs:** mensagens fixas, com no máximo o número da linha (FR-034). O nome do arquivo não é lido. Nenhum log novo. O `GlobalExceptionHandler` registra a mensagem de qualquer exceção inesperada, então o leitor e o `ImportLineReader` não usam APIs que lançam exceção com o texto de entrada (`decimal.Parse`, `DateOnly.Parse`, o `UTF8Encoding` que lança `DecoderFallbackException` com os bytes): usam `TryParse`, conversão própria e a validação do UTF-8 sem exceção. Um teste com um marcador único no arquivo confere que ele não aparece na resposta nem no log (SC-006).
+  - **Multipart malformado:** um corpo multipart quebrado ou um campo acima do limite do formulário lança `InvalidDataException` ao ler o formulário, o que hoje viraria 500. O endpoint responde 400 com uma mensagem fixa ("O formulário enviado é inválido."), e um `Content-Type` que não é multipart responde 415 (`[Consumes]`). O mecanismo (a `ValueProviderException` que o MVC já transforma em erro de validação, ou a leitura do formulário com a captura da `InvalidDataException`) fica com o teste, que exige 400 ou 415 com a mensagem fixa, nunca 500.
+  - **Corpo do layout:** `POST` e `PUT` de `api/imports/layouts` têm `[RequestSizeLimit(64 KB)]`, contra os 30 MB padrão do Kestrel. Um layout válido tem no máximo três campos e um nome de 100 caracteres.
+  - **Consultas:** só LINQ. A exclusão de uma categoria ou conta limpa o padrão dos layouts por `ON DELETE SET NULL` no banco, sem consulta nova.
+- Performance (III):
+  - **SC-007:** uma só consulta de duplicadas, a mesma do lote (20 ms com 100.000 transações no T013), e uma leitura linear em memória.
+  - **SC-008:** o leitor guarda no máximo `ColumnCount` células por linha, mais a marca de coluna preenchida a mais, e não acumula as linhas em branco. Um teste confere a alocação, e o T038 mede o tempo.
+  - **Listagem:** paginada e ordenada no banco, com `ToPagedResultAsync` e `ThenById`.
+- Dependência nova: nenhuma. O Windows-1252 é decodificado por uma tabela própria, que também identifica os cinco bytes sem caractere (FR-025) e dispensa registrar o `CodePagesEncodingProvider` global.
+
+### Mudanças
+
+- **Domínio** (`Denarius.Domain`):
+  - `Transaction`: `ValidateDescription`, `ValidateDate` e `ValidateValue` (`Transaction.cs:52-86`) passam a públicos e estáticos, sem mudar o comportamento.
+  - Em `Imports/`:
+    - os enums `ImportFormat` (`DelimitedText`), `ImportFieldDestination` (`Date`, `Description`, `Value`), `ImportDateFormat` (`DayMonthYear`, `MonthDayYear`, `YearMonthDay`) e `ImportValueFormat` (`CommaDecimal`, `DotDecimal`);
+    - `ImportLayoutField(position, destination, dateFormat?, valueFormat?)`, que valida a posição e o formato de cada destino (FR-019);
+    - `ImportReading` (abstrata), com `SkippedLines`, `HasHeader`, `InvertSign` e `Fields`, que valida as regras dos campos (FR-018 a FR-020); e `DelimitedTextReading : ImportReading`, com `Separator` (um ponto de código, FR-017) e `ColumnCount`. É a definição que a leitura recebe (FR-024) e a que o layout reaproveita;
+    - `ImportLayout : Entity` (abstrata), com `Name` (FR-016), `DefaultCategoryId?`, `DefaultAccountId?`, os campos comuns da leitura e `Format`; e `DelimitedTextImportLayout : ImportLayout`, com `Separator` e `ColumnCount`, criado e editado com nome, padrões e uma `DelimitedTextReading`, e que devolve a sua definição. Uma edição com uma definição de outro formato lança `DomainException` ("O formato de um layout não pode ser alterado.");
+    - `ImportRecord` (número da linha, células e a marca de coluna preenchida a mais), `ImportLine` e `ImportLineReader`, que interpreta um registro com a definição (FR-027 a FR-031), usando as regras públicas da `Transaction`.
+  - `Repositories/IImportLayoutRepository : IRepository<ImportLayout>`, com `ListAsync(Page page)`, que devolve um `PagedResult<ImportLayout>`, como `IAccountRepository`.
+- **Aplicação**:
+  - `IO/Imports/`: as entradas do layout (`ImportLayoutInput`, com nome, padrões e `Reading`), da definição (`ImportReadingInput`, `DelimitedTextOptionsInput`, `ImportLayoutFieldInput`) e da leitura (`ImportPreviewInput`, com o `Stream`, a definição e a conta), as saídas (`ImportLayoutOutput`, `ImportPreviewOutput`, `ImportPreviewLineOutput`, `ImportPreviewDuplicateOutput`) e o mapeamento da definição para o domínio. Os enums do JSON ficam no `IO`, com os nomes do contrato (`JsonStringEnumMemberName`, como em `TransactionType.cs:6`), e são mapeados para os do domínio, como `TransactionType` e `TransactionKind`.
+  - `UseCases/Imports/Layouts/{Create,Get,List,Update,Delete}`: o padrão de `UseCases/Accounts/`. A criação e a edição conferem a categoria e a conta padrão (`NotFoundException`, com as mensagens de `CreateTransactionUseCase.cs:13` e `:29`); a edição e a consulta, o layout ("Layout de importação não encontrado.").
+  - `UseCases/Imports/Preview/PreviewImportUseCase`:
+    1. Mapeia e valida a definição.
+    2. Lê do `Stream` no máximo 5 MB e 1 byte. Acima de 5 MB, lança `AppException` ("O arquivo passa de 5 MB.").
+    3. Pede os registros ao `IDelimitedTextReader`.
+    4. Pula as linhas em branco, tira o cabeçalho e conta as linhas de dados. Sem nenhuma, ou na 2.001ª, lança `AppException`.
+    5. Interpreta cada registro com o `ImportLineReader`.
+    6. Com a conta, pareia as linhas válidas sem saldo com o `TransactionDuplicateMatcher`.
+    7. Devolve as linhas, sem usar o `IUnitOfWork`.
+  - `UseCases/Transactions/TransactionDuplicateMatcher` (interno): a consulta e o pareamento de `CheckTransactionBatchUseCase.cs:16-37`, para chaves (conta, dia, valor) em ordem. A verificação do lote passa a usá-lo.
+  - `IDelimitedTextReader`: decodifica o arquivo, confere a legibilidade, descarta as linhas ignoradas e devolve os registros sob demanda. Os motivos do arquivo saem como `AppException`.
+  - Registro dos casos de uso no `DependencyInjection.cs`.
+- **Infraestrutura**:
+  - `ImportLayoutConfiguration`:
+    - TPT (`UseTptMappingStrategy`), com as tabelas `ImportLayouts` e `DelimitedTextImportLayouts`;
+    - os campos com `OwnsMany`, na tabela `ImportLayoutFields`, com cascade;
+    - os enums gravados como texto;
+    - as FKs `DefaultCategoryId` e `DefaultAccountId` com `OnDelete(DeleteBehavior.SetNull)`;
+    - `Name` com até 100 caracteres e `Separator` com até 2 (um ponto de código pode ter duas unidades UTF-16).
+  - A migration `AddImportLayouts`, com `Down()`.
+  - `ImportLayoutRepository`: a listagem com `AsNoTracking`, por `Collate(Name, pt_br_icu)`, `CreatedAt` e `ThenById`, com `ToPagedResultAsync` (`AccountRepository.cs:55-58`).
+  - `Imports/DelimitedTextReader : IDelimitedTextReader`:
+    - UTF-8 estrito (com BOM, só UTF-8) e, se não for válido, a tabela do Windows-1252;
+    - a varredura dos caracteres de controle, com o número da linha (um 0x1A final é ignorado);
+    - o descarte de `SkippedLines` linhas físicas;
+    - os registros com aspas (FR-026 e casos-limite), com a linha onde cada um começa, no máximo `ColumnCount` células e a marca de coluna preenchida a mais.
+  - Registro do repositório e do leitor no `DependencyInjection.cs` do Infrastructure.
+- **API**:
+  - `ImportLayoutsController`, em `api/imports/layouts`: `GET` paginado (`PageQuery`), `GET {id}`, `POST` (201 com `Location`), `PUT {id}` e `DELETE {id}` (204). `POST` e `PUT` com `[RequestSizeLimit(64 KB)]`.
+  - `ImportsController`, em `api/imports`, com o `POST preview`:
+    - o multipart, com `[Consumes("multipart/form-data")]`, `[RequestSizeLimit(6 MB)]` e `[RequestFormLimits]` (`MultipartBodyLengthLimit` de 6 MB, `MemoryBufferThreshold` acima dele e `ValueLengthLimit` de 64 KB para o `reading`);
+    - multipart malformado ou campo acima do limite: 400 com "O formulário enviado é inválido." (ver "Segurança");
+    - os arquivos contados em `Request.Form.Files`: nenhum dá "Envie o arquivo.", e mais de um, "Envie um só arquivo.";
+    - `reading` lido por um binder de JSON (`JsonFormFieldModelBinder`), com as opções JSON do MVC: ausente ou malformado dá o 400 do MVC;
+    - `accountId` opcional;
+    - só o `Stream` do arquivo vai para o Application.
+  - O `GlobalExceptionHandler` não muda, a não ser que o teste do multipart malformado mostre que só ele consegue traduzir a `InvalidDataException` da leitura do formulário: `DomainException` e `AppException` já dão 400, `NotFoundException` dá 404, e o 413 já é traduzido.
+  - O contrato está em `contracts/import-api.yaml`.
+
+### Decisões
+
+- **A definição de leitura é um objeto do domínio** (`DelimitedTextReading`), que a leitura recebe e o layout reaproveita. Assim, as regras dos FR-017 a FR-020 ficam num lugar só (decisão (a) do portão da spec: a leitura recebe só a parte de leitura).
+- **Herança com TPT** (decisão do usuário): `ImportLayouts` com o que é comum e `DelimitedTextImportLayouts` com `Separator` e `ColumnCount` obrigatórios no banco. Um formato novo é uma subclasse e uma tabela. O formato não muda, porque o EF não troca a classe de uma entidade salva.
+- **JSON da definição sem polimorfismo**: `format` mais um objeto de opções com o nome do formato (`delimitedText`). O mesmo corpo serve ao MVC e à parte JSON do multipart, e um formato novo é uma propriedade opcional nova (aditiva). Descartei o `[JsonPolymorphic]`: ele exigiria o discriminador no início do objeto (ou `AllowOutOfOrderMetadataProperties`) e configuração própria no binder do multipart.
+- **Layout = nome + padrões + `reading`**: o `reading` do cadastro é o mesmo objeto da leitura, então o consumidor envia o `reading` de um layout salvo sem transformá-lo.
+- **Campos como coleção própria do layout** (`OwnsMany`), substituída inteira na edição. O banco não tem índice único na posição: o domínio garante a regra (FR-020), e o índice complicaria trocar a lista num só `SaveChanges`.
+- **Enums como texto no banco**: a ordem dos membros não importa, e um valor novo não pede migração de dados.
+- **Padrões com `ON DELETE SET NULL`**: o banco limpa a referência quando a categoria ou a conta é excluída, sem corrida e sem mudar os casos de uso de exclusão (FR-021). As regras atuais de exclusão (transações) continuam valendo antes.
+- **`GET` por id** existe para os layouts (FR-015, "consultar"), diferente de contas e categorias, que só têm a listagem.
+- **Leitor de texto delimitado no Infrastructure**, atrás de `IDelimitedTextReader`: é onde um formato que precise de biblioteca (planilha) vai ficar. A interpretação de uma linha fica no domínio, igual para todo formato tabular, e as regras do arquivo, no caso de uso.
+- **Arquivo em memória pelo `MemoryBufferThreshold`**, e não lendo o multipart à mão (`MultipartReader`): menos código e o mesmo efeito, provado pelo teste do SC-006. Se o teste mostrar o contrário, a saída é o `MultipartReader`.
+- **Limite da requisição de 6 MB**: os 5 MB do arquivo, mais folga para a definição e os cabeçalhos do multipart. O limite do arquivo é do caso de uso (400 com o motivo); o da requisição, do endpoint (413).
+- **Data na saída** como `DateTime` à meia-noite e sem `Kind`, como em `TransactionOutput`, para o consumidor mandar o mesmo valor no lote.
+- **Linha inválida só com `line` e `error`**, e os avisos (saldo e duplicada) só nas válidas (FR-027).
+- **Pareamento extraído** para o `TransactionDuplicateMatcher`: uma regra, dois usos (FR-032), sem mudar o `batch/duplicates`.
+- **Mensagens** fixas e listadas no contrato. Nas regras da transação, valem as mensagens do domínio (FR-029 e FR-030).
+- **Skills do back desatualizadas:** a `scaffold-entity` ainda fala em `ArgumentException`. Vale o código atual (`DomainException`, `NotFoundException` e o `GlobalExceptionHandler`). Corrigir a skill fica fora desta feature (ver "Riscos").
+- **Troca de formato só alcançável no domínio:** hoje o enum `format` tem um só valor, então pela API um formato diferente é o 400 do MVC (valor fora do enum). A regra fica no domínio, testada com uma subclasse de `ImportReading` só do teste, e passa a valer pela API quando houver um segundo formato.
+
+### Testes previstos
+
+| Camada | Testes |
+| --- | --- |
+| Domain | `TransactionTests`: as três regras públicas aceitam e recusam o mesmo que o construtor (FR-029, FR-030). `ImportLayoutFieldTests`: posição de 1 a 100, formato obrigatório e proibido por destino (FR-019). `DelimitedTextReadingTests`: separador (tabulação, `;`, `/` e um emoji valem; letra, algarismo, espaço, espaço não separável, aspas, controle, vazio e dois caracteres não), colunas de 1 a 100 e no mínimo a maior posição, linhas ignoradas de 0 a 100, um campo de data e um de valor, até um de descrição, posições diferentes (FR-017 a FR-020, cenário 13). `ImportLayoutTests`: nome (FR-016), padrões opcionais, edição que substitui tudo e troca de formato recusada, com uma subclasse de `ImportReading` só do teste (cenário 14). `ImportLineReaderTests`: datas nos três formatos, com os três separadores, zeros, ano de 2 algarismos, hora, data inexistente e a faixa de anos (FR-028); valores nos dois formatos, milhar, sinais, `R$`, parênteses, espaços, `−`, formas inválidas, precisão sem arredondar e inversão do sinal (FR-029, cenário 21); descrição (FR-030); ordem dos motivos, linha incompleta e colunas a mais (FR-027, cenário 18); saldo (FR-031, cenário 19) |
+| Application | Os testes dos cinco casos de uso do layout: com e sem padrões, padrão inexistente (404), layout inexistente, opções ausentes e saída igual à entrada (FR-015, FR-021, cenários 12 a 14). `PreviewImportUseCaseTests`, com um `IDelimitedTextReader` falso: arquivo acima de 5 MB, cabeçalho, linhas em branco, 0 e 2.001 linhas recusadas e 2.000 aceitas, ordem e número das linhas, duplicadas só com conta e só em linhas válidas sem saldo, conta inexistente, nenhuma gravação (FR-024, FR-026, FR-032, FR-033, cenários 16, 17, 20, 22 e 23). `TransactionDuplicateMatcherTests`. Os `CheckTransactionBatchUseCaseTests` atuais continuam verdes |
+| Infrastructure | `DelimitedTextReaderTests`: UTF-8 com e sem BOM, Windows-1252 com acentos, BOM com UTF-8 inválido, bytes sem caractere, controles com a linha, 0x1A final, CRLF, LF e CR, aspas (separador e quebra de linha dentro, `""`, texto depois da aspa de fechamento, aspa no meio, espaço antes), aspas sem fechamento com a linha, linhas ignoradas como texto, linha de início de cada registro, `ColumnCount` e a marca de coluna a mais, alocação dos três piores arquivos de 5 MB até 10 vezes o tamanho (FR-025, FR-026, FR-033, SC-008). Os arquivos do SC-005 (UTF-8 e Windows-1252, com e sem cabeçalho), lidos até as linhas interpretadas. `ImportLayoutRepositoryTests`: ida e volta com campos e opções (TPT), edição que troca os campos, exclusão que limpa as três tabelas, padrão nulo depois de excluir a categoria e a conta (FR-021, cenário 15), listagem por nome pt-BR, criação e id, paginação, contagem e página cada uma num só comando, sem N+1 nos campos (FR-022). `AddImportLayoutsMigrationTests`: o `Up()` cria as tabelas e as FKs; o `Down()` as remove sem tocar nas outras |
+| WebAPI | `ImportLayoutsControllerTests`: as cinco rotas, 201 com `Location`, 404, 400 do domínio e do MVC (enum desconhecido), paginação. `ImportsControllerTests`: multipart válido (200); sem arquivo, com dois arquivos, `reading` ausente ou malformado e `accountId` inválido (400); multipart malformado e `reading` acima de 64 KB (400 com a mensagem fixa, nunca 500); `Content-Type` que não é multipart (415); o nome do arquivo não aparece na resposta; um marcador único do arquivo não aparece na resposta nem no log capturado, com uma linha inválida, um arquivo ilegível e aspas sem fechamento (SC-006); a metadata dos limites, inclusive os 64 KB do layout; um upload de 5 MB não vai para o disco, num teste que falha sem o `MemoryBufferThreshold` (SC-006). `RoutingExtensionsTests`: as rotas novas |
+
+### Riscos
+
+- **TPT com a coleção própria na base:** o EF Core aceita `OwnsMany` num tipo base de uma hierarquia TPT, mas a troca da lista na edição precisa ser provada pelo teste de repositório. A saída é `HasMany`, com uma entidade de campo com chave própria.
+- **`MemoryBufferThreshold`:** se ele não valer para a parte do arquivo, a saída é ler o multipart com o `MultipartReader`, direto para a memória.
+- **Regras de leitura numerosas:** são a maior parte dos testes, concentrados nos lotes 2 e 5.
+- **Visibilidade na `Transaction`:** as regras ficam públicas, mas o comportamento não muda, e os testes atuais continuam.
+- **`api.md` crescendo:** entram as rotas, o multipart e os erros da leitura. Se ele ficar longo demais, a divisão por assunto vai ao usuário na entrega.
+- **Skill `scaffold-entity` desatualizada** (`ArgumentException`): fora do escopo; a correção vai ao usuário como pendência.
+
 ## Tarefas
 
 - [X] T001 [P] Teste: `TransactionTests` com o construtor de `createdAt`
@@ -134,6 +250,61 @@
     - em "Erros", que o lote inválido usa o `HttpValidationProblemDetails` (`ProblemDetails` com `errors`), e, na tabela, a `BatchValidationException` (400, `errors` por `items[i]`) e o 413 do corpo acima do limite;
     - em "Regras que cruzam endpoints", junto da regra de `accountId` inexistente (404), a exceção: categoria ou conta inexistente num item do lote é 400, e não 404.
 
+As tarefas a partir do T015 são da extensão, em lotes para o `implementer`. Cada lote termina com a suíte verde (`docker compose run --rm test`, de dentro de `back/`).
+
+### Lote 1: domínio do layout
+
+- [X] T015 Teste: `TransactionTests` (regras públicas), `ImportLayoutFieldTests`, `DelimitedTextReadingTests` e `ImportLayoutTests` (FR-016 a FR-020, cenários 12 a 14)
+- [X] T016 Implementar: as regras públicas da `Transaction`, os enums, `ImportLayoutField`, `ImportReading`, `DelimitedTextReading`, `ImportLayout`, `DelimitedTextImportLayout` e a interface `IImportLayoutRepository`
+- [X] T017 Suíte verde
+
+### Lote 2: interpretação de uma linha
+
+- [X] T018 Teste: `ImportLineReaderTests` (FR-027 a FR-031, cenários 18, 19 e 21, casos-limite de espaços, aspas retiradas e datas)
+- [X] T019 Implementar: `ImportRecord`, `ImportLine` e `ImportLineReader`
+- [X] T020 Suíte verde
+
+### Lote 3: persistência do layout
+
+- [X] T021 Teste: `ImportLayoutRepositoryTests` e `AddImportLayoutsMigrationTests` (FR-015, FR-021 a FR-023, cenários 14 e 15)
+- [X] T022 Implementar: `ImportLayoutConfiguration`, a migration `AddImportLayouts` (aplicada e revertida localmente) e `ImportLayoutRepository`, com o DI
+- [X] T023 Suíte verde
+
+### Lote 4: casos de uso do layout
+
+- [X] T024 Teste: os testes dos cinco casos de uso do layout (FR-015, FR-016, FR-021, cenários 12 a 14)
+- [X] T025 Implementar: as entradas e saídas do layout e da definição em `IO/Imports`, o mapeamento para o domínio e os cinco casos de uso, com o DI
+- [X] T026 Suíte verde
+
+### Lote 5: leitor de texto delimitado
+
+- [X] T027 Teste: `DelimitedTextReaderTests`, com os arquivos do SC-005 e o teste de alocação do SC-008 (FR-025, FR-026, FR-033)
+- [X] T028 Implementar: `IDelimitedTextReader` (Application) e `DelimitedTextReader` (Infrastructure), com o DI
+- [X] T029 Suíte verde
+
+### Lote 6: caso de uso da leitura
+
+- [X] T030 Teste: `TransactionDuplicateMatcherTests` e `PreviewImportUseCaseTests` (FR-024, FR-026, FR-032, FR-033, cenários 16, 17, 20, 22 e 23), sem mudar os `CheckTransactionBatchUseCaseTests`
+- [X] T031 Implementar: o `TransactionDuplicateMatcher` e o uso dele no `CheckTransactionBatchUseCase`, as entradas e saídas da leitura e o `PreviewImportUseCase`, com o DI
+- [X] T032 Suíte verde
+
+### Lote 7: endpoints
+
+- [X] T033 Teste: `ImportLayoutsControllerTests`, `ImportsControllerTests` e `RoutingExtensionsTests`, seguindo `contracts/import-api.yaml` (FR-015, FR-022, FR-024, FR-033, FR-034, SC-006)
+- [X] T034 Implementar: os dois controllers e o `JsonFormFieldModelBinder`
+- [X] T035 Suíte verde
+
+### Depois dos lotes (agente principal)
+
+- [X] T036 Suíte completa verde e build sem avisos novos
+- [X] T037 Conferir o OpenAPI gerado (`/openapi/v1.json`) contra `contracts/import-api.yaml` e ajustar o que divergir
+- [X] T038 Medir num PostgreSQL descartável (sem tocar em `back/.data`), com a API em `Release`: o SC-007 (100.000 transações, arquivo de 2.000 linhas com conta, mediana de 20 requisições depois de 5 de aquecimento), o tempo do SC-008 (os três piores arquivos de 5 MB) e o 413 acima de 6 MB no Kestrel. Registrar em "Execução". Se uma meta falhar, parar e levar ao usuário
+- [X] T039 Atualizar os documentos vivos (obrigatória):
+  - criar `docs/dominio/layout-de-importacao.md`: campos, definição de leitura, regras de leitura de uma linha, exclusão dos padrões e origem;
+  - em `docs/dominio/categoria.md` e `conta.md`: excluir a categoria ou a conta limpa o padrão dos layouts;
+  - em `docs/dominio/transacao.md`: a leitura de um arquivo aplica as regras de campo da transação;
+  - em `docs/api.md`: as rotas de importação, o multipart e os limites (64 KB no layout, 6 MB na leitura) nas convenções; a listagem de layouts por nome, na ordem alfabética da seção "Ordenação"; os campos de um layout na saída por posição crescente; os erros da leitura (400 do arquivo e do formulário, 415 e o 413 de 6 MB) na tabela; em "Regras que cruzam endpoints", que a leitura não grava nada e que a exclusão de categoria e conta limpa o padrão dos layouts; em "Compatibilidade", que as rotas de importação são aditivas.
+
 ## Execução
 
 - **Onde os testes rodaram:** no container do SDK do .NET 10, com o código montado e o socket do Docker para o Testcontainers. No host, uma política de Controle de Aplicativo do Windows bloqueou o carregamento das DLLs de teste recém-compiladas ("Uma política de Controle de Aplicativo bloqueou este arquivo").
@@ -158,4 +329,47 @@
   - **Limite de corpo:**
     - um corpo de 6,8 MB recebeu 413 no Kestrel, com o detail fixo, e nada foi gravado;
     - o maior lote legítimo (2.000 itens com descrições de 255 caracteres acentuados, todas escapadas, e o valor máximo) tem 3,4 MB e foi registrado (201).
+
+### Execução da extensão (T015 a T039)
+
+- **TDD:** em cada lote, os testes vieram antes, contra um esqueleto que compila. Nos lotes 1, 3, 5, 6 e 7 o vermelho foi por asserção; nos lotes 2 e 4, por `NotImplementedException` do esqueleto. Nas regras públicas da `Transaction`, foi de compilação, porque elas eram privadas.
+- **Decisões tomadas na implementação, onde a spec e o plan não fecham:**
+  - **Ordem das regras da definição:** primeiro o campo (posição e formatos), depois a leitura (linhas ignoradas, campo nulo, posição repetida, data, valor e descrição) e por fim o texto delimitado (separador e colunas). No layout, o formato vem antes do nome.
+  - **Casas decimais** contadas sem os zeros à direita: `42,900` vale 42,90, como a regra numérica da transação. Os parênteses só valem em volta de tudo (`R$ (1,00)` é "Valor inválido."), e a hora é cortada no primeiro espaço ou `T`.
+  - **Linha em branco:** só espaço e tabulação nas pontas, como no texto da spec. O leitor (`DelimitedTextReader`) já não devolve os registros em branco: um registro por linha em branco passaria do limite de memória do SC-008.
+  - **Campos do layout na saída** por posição crescente, porque o banco não guarda a ordem de envio. Isso foi registrado no contrato (`fields`) e no `api.md`.
+  - **Existência dos padrões:** a categoria e a conta padrão são conferidas antes da validação do domínio, como em `CreateTransactionUseCase`. Na edição, o layout (404) vem primeiro.
+  - **"As opções do texto delimitado são obrigatórias."** é uma `DomainException`, como as demais regras da definição.
+  - **Obrigatórios do contrato:** `[JsonRequired]` nas entradas de `IO/Imports` e um conversor de enum sem inteiros (`ImportEnumConverter<T>`). A ausência, o número no lugar do nome e o `reading` ausente dão o 400 padrão do MVC, e não o valor padrão nem 500.
+  - **Pareamento:** o `TransactionDuplicateMatcher` é registrado no DI para a leitura. O `CheckTransactionBatchUseCase` mantém o construtor e cria o próprio matcher, para os testes atuais não mudarem.
+- **Desvios do plan no WebAPI:**
+  - O `ValueLengthLimit` do `[RequestFormLimits]` só vale para formulários urlencoded. O filtro `ReadFormOrFail` lê o formulário antes do binding e recusa um campo de texto acima de 64 KB com "O formulário enviado é inválido.". O `reading` é lido inteiro, até o limite da requisição, antes de ser recusado.
+  - Um corpo multipart cortado lança `IOException`, e não `InvalidDataException`: o filtro traduz as duas em 400. O `BadHttpRequestException` (413), que também deriva de `IOException`, passa direto para o `GlobalExceptionHandler`. A medição do T038 achou essa troca (413 virava 400), e `ImportsControllerBodyLimitTests` a cobre. O `GlobalExceptionHandler` não mudou.
+  - O `MemoryBufferThreshold` vale para a parte do arquivo, e o `MultipartReader` não foi necessário. O teste do SC-006 aponta o `ASPNETCORE_TEMP` para uma pasta própria e falha sem o threshold.
+- **Migration (B3):** `20261213115913_AddImportLayouts` foi aplicada, revertida até `AddAccounts` e reaplicada num `postgres:18.0` descartável. `AddImportLayoutsMigrationTests` repete o ciclo com dados. O risco do `OwnsMany` na base TPT não se confirmou.
+- **T036:** 1.168 testes verdes depois do lote 7 (Domain 341, Application 274, Infrastructure 295, WebAPI 258). Com os testes do T037 e da correção do 413, a suíte final tem 1.172 (WebAPI 262), todos verdes. No build limpo, o único aviso é o CS8765 de `ValueObject.cs:18`, que já existia.
+- **T037:**
+  - Os layouts batem com o contrato: rotas, `ImportLayoutInput`, `ImportLayoutOutput`, a página, os enums com os nomes do contrato e os obrigatórios.
+  - A saída da leitura também bate: `lines` e os campos de cada linha e da duplicada.
+  - **Corrigido:** o corpo da leitura saía como `application/x-www-form-urlencoded`, com a definição achatada e sem o arquivo. O `ImportPreviewFormTransformer` (`Denarius.WebAPI/OpenApi/`, registrado por `AddOpenApiDocument` no `Program.cs`) o descreve como no contrato: `multipart/form-data`, com `file` binário, `reading` em JSON e `accountId`. `OpenApiDocumentTests` falhou antes do transformador.
+  - **Mantido**, como em todo o projeto: só 200 nos status (ver T012), `Page`/`PageSize` com maiúscula e os parâmetros anuláveis dos records em `required` (`defaultCategoryId`, `defaultAccountId` e `delimitedText`, como `description` em `CreateTransactionInput`).
+- **T038 (SC-007, SC-008 e limites):**
+  - **Ambiente:** `postgres:18.0` descartável (porta 55438, removido no fim), sem tocar em `back/.data`, com as migrations aplicadas pelo `migrate`. API em `Release` num container, com log em `Warning`. Dados: 50 categorias, 20 contas e 100.000 transações pelos 365 dias de 2026.
+  - **Arquivo do SC-007:** 2.000 linhas UTF-8 da conta com 5.004 transações, embaralhadas. 1.000 são cópias de transações dela, e 1.000 não coincidem com nada.
+
+  | Leitura | Mediana | Máximo | Resultado |
+  | --- | --- | --- | --- |
+  | SC-007: 2.000 linhas, com a conta (20 depois de 5) | 84,9 ms | 114,1 ms | 200; 2.000 linhas, exatamente 1.000 duplicadas |
+  | 2.000 linhas, sem conta (20 depois de 5) | 11,1 ms | 31,2 ms | 200; nenhuma duplicada |
+  | SC-008: uma só linha de 5 MB (10 depois de 2) | 57,5 ms | 78,2 ms | 200; "Linha incompleta." |
+  | SC-008: uma linha com 2,6 milhões de colunas (10 depois de 2) | 224,7 ms | 338,3 ms | 200; "Linha com colunas a mais." |
+  | SC-008: 5,2 milhões de linhas em branco (10 depois de 2) | 111,1 ms | 126,2 ms | 400; "O arquivo não tem transações." |
+
+  - **Resultado:** as metas (500 ms e 2 s) estão cumpridas. A alocação do SC-008 ficou entre 2 e 4 vezes o tamanho do arquivo (`DelimitedTextReaderTests`).
+  - **Limites no Kestrel:**
+    - a leitura com 6,5 MB recebeu 413, com o detail fixo, depois da correção do filtro;
+    - um arquivo de 5 MB + 1 byte, numa requisição abaixo de 6 MB, recebeu 400 "O arquivo passa de 5 MB.";
+    - o layout com 70 KB recebeu 413;
+    - o `Content-Type` JSON na leitura recebeu 415, sem corpo.
+  - **SC-006:** depois de todas as leituras, o banco continuou com 100.000 transações e nenhum layout. Não havia arquivo temporário do ASP.NET no `/tmp` da API, e o log não tinha nenhum trecho dos arquivos.
 

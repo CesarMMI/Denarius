@@ -1,4 +1,5 @@
 using Denarius.Domain.Entities;
+using Denarius.Domain.Imports;
 using Microsoft.EntityFrameworkCore;
 
 namespace Denarius.Infrastructure.Persistence;
@@ -11,6 +12,7 @@ public class DenariusDbContext(DbContextOptions<DenariusDbContext> options) : Db
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<ImportLayout> ImportLayouts => Set<ImportLayout>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

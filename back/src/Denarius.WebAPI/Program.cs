@@ -2,6 +2,7 @@ using Denarius.Application;
 using Denarius.Infrastructure;
 using Denarius.WebAPI.Cors;
 using Denarius.WebAPI.Middleware;
+using Denarius.WebAPI.OpenApi;
 using Denarius.WebAPI.Routing;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,7 +16,7 @@ builder.Services
 builder.Services
     .AddExceptionHandler<GlobalExceptionHandler>()
     .AddProblemDetails()
-    .AddOpenApi();
+    .AddOpenApiDocument();
 
 var app = builder.Build();
 

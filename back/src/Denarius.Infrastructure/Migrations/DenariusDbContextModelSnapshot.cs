@@ -120,6 +120,64 @@ namespace Denarius.Infrastructure.Migrations
                     b.ToTable("Transactions", (string)null);
                 });
 
+            modelBuilder.Entity("Denarius.Domain.Imports.ImportLayout", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DefaultAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DefaultCategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("HasHeader")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("InvertSign")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("SkippedLines")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DefaultAccountId");
+
+                    b.HasIndex("DefaultCategoryId");
+
+                    b.ToTable("ImportLayouts", (string)null);
+
+                    b.UseTptMappingStrategy();
+                });
+
+            modelBuilder.Entity("Denarius.Domain.Imports.DelimitedTextImportLayout", b =>
+                {
+                    b.HasBaseType("Denarius.Domain.Imports.ImportLayout");
+
+                    b.Property<int>("ColumnCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Separator")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.ToTable("DelimitedTextImportLayouts", (string)null);
+                });
+
             modelBuilder.Entity("Denarius.Domain.Entities.Transaction", b =>
                 {
                     b.HasOne("Denarius.Domain.Entities.Account", null)
@@ -132,6 +190,67 @@ namespace Denarius.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Denarius.Domain.Imports.ImportLayout", b =>
+                {
+                    b.HasOne("Denarius.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultAccountId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Denarius.Domain.Entities.Category", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.OwnsMany("Denarius.Domain.Imports.ImportLayoutField", "Fields", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("Id"));
+
+                            b1.Property<string>("DateFormat")
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)");
+
+                            b1.Property<string>("Destination")
+                                .IsRequired()
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)");
+
+                            b1.Property<Guid>("ImportLayoutId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ValueFormat")
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("ImportLayoutId");
+
+                            b1.ToTable("ImportLayoutFields", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ImportLayoutId");
+                        });
+
+                    b.Navigation("Fields");
+                });
+
+            modelBuilder.Entity("Denarius.Domain.Imports.DelimitedTextImportLayout", b =>
+                {
+                    b.HasOne("Denarius.Domain.Imports.ImportLayout", null)
+                        .WithOne()
+                        .HasForeignKey("Denarius.Domain.Imports.DelimitedTextImportLayout", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

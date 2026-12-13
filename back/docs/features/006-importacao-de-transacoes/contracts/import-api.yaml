@@ -1,0 +1,421 @@
+openapi: 3.0.3
+info:
+  title: API de importação do Denarius
+  description: >
+    Contrato dos layouts de importação e da leitura de arquivos (feature back/docs/features/006-importacao-de-transacoes,
+    FR-015 a FR-034), implementados por Denarius.WebAPI.Controllers.ImportLayoutsController e ImportsController. Um
+    layout diz como um arquivo é lido e em que coluna estão a data, a descrição e o valor. A leitura aplica a parte de
+    leitura de um layout a um arquivo e devolve as linhas interpretadas, sem gravar nada; o registro continua sendo
+    POST /api/transactions/batch. Todas as rotas são novas (aditivas) e não mudam as demais. As mensagens de erro são
+    fixas, em português, e nunca repetem o conteúdo do arquivo.
+  version: "1.0.0"
+paths:
+  /api/imports/layouts:
+    get:
+      summary: Listar os layouts de importação
+      operationId: listImportLayouts
+      description: >
+        Paginada conforme a seção Paginação do api.md (10 por página sem parâmetros) e ordenada pelo nome, em ordem
+        alfabética pt-BR (api.md, Ordenação), depois pela data de criação e por fim pelo id, todos crescentes. Não tem
+        filtros nem outras ordens.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Uma página de layouts, com os campos e as opções de leitura de cada um.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportLayoutPage'
+        '400':
+          description: page ou pageSize fora da faixa; validação padrão do MVC.
+    post:
+      summary: Criar um layout de importação
+      operationId: createImportLayout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportLayoutRequest'
+      responses:
+        '201':
+          description: Layout criado, com o cabeçalho Location /api/imports/layouts/{id}.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportLayout'
+        '400':
+          description: >
+            Layout inválido, com o detail da primeira regra violada (ver ImportLayoutRequest e ImportReading). Corpo
+            malformado, campo de tipo errado ou valor fora de um enum: validação padrão do MVC. Nada é salvo.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Categoria padrão ("Categoria não encontrada.") ou conta padrão ("Conta não encontrada.") inexistente.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '413':
+          description: >
+            Corpo acima de 64 KB (65.536 bytes), com o detail "O corpo da requisição passa do tamanho permitido.".
+  /api/imports/layouts/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      summary: Consultar um layout de importação
+      operationId: getImportLayout
+      responses:
+        '200':
+          description: O layout.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportLayout'
+        '404':
+          description: '"Layout de importação não encontrado."'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    put:
+      summary: Editar um layout de importação
+      operationId: updateImportLayout
+      description: >
+        Substitui todos os dados do layout, inclusive a lista de campos. O formato (reading.format) não muda. Hoje
+        só existe delimitedText, e outro valor é recusado pela validação padrão do MVC; quando houver outros
+        formatos, uma edição com outro formato será recusada com "O formato de um layout não pode ser alterado.".
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportLayoutRequest'
+      responses:
+        '200':
+          description: O layout editado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportLayout'
+        '400':
+          description: Como no POST, mais a troca de formato.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: >
+            Layout inexistente ("Layout de importação não encontrado."), ou categoria ou conta padrão inexistente,
+            como no POST.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '413':
+          description: Como no POST.
+    delete:
+      summary: Excluir um layout de importação
+      operationId: deleteImportLayout
+      description: Sem restrição; nenhuma transação guarda o layout de onde veio.
+      responses:
+        '204':
+          description: Layout excluído.
+        '404':
+          description: '"Layout de importação não encontrado."'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/imports/preview:
+    post:
+      summary: Ler um arquivo com a definição de leitura de um layout
+      operationId: previewImport
+      description: >
+        Lê o arquivo com a definição de leitura enviada (de um layout salvo ou ainda não salvo) e devolve cada linha
+        de dados interpretada, na ordem do arquivo, sem gravar nada. O arquivo fica só na memória: não é gravado em
+        disco, no banco nem nos logs, e o nome dele não é usado. A extensão e o Content-Type do arquivo são
+        ignorados. Com accountId, as linhas válidas que não parecem saldo vêm com a possível duplicada, pelas regras
+        de POST /api/transactions/batch/duplicates, como itens de um lote na ordem do arquivo; uma conta inexistente
+        não aponta nada e não é erro.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, reading]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: >
+                    Exatamente um arquivo, de até 5 MB (5.242.880 bytes), em UTF-8 (com ou sem BOM) ou Windows-1252.
+                reading:
+                  type: string
+                  description: O JSON de um ImportReading.
+                accountId:
+                  type: string
+                  format: uuid
+                  description: Opcional. A conta das possíveis duplicadas.
+            encoding:
+              reading:
+                contentType: application/json
+      responses:
+        '200':
+          description: As linhas de dados, na ordem do arquivo. Linhas inválidas não são erro da solicitação.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportPreview'
+        '400':
+          description: >
+            Nada é devolvido nem gravado. Definição inválida: o detail da primeira regra violada, como no POST
+            /api/imports/layouts. reading ausente ou com JSON malformado, ou accountId que não é um uuid: validação
+            padrão do MVC. Corpo multipart malformado ou campo acima do limite do formulário (reading acima de 64
+            KB): "O formulário enviado é inválido.". Arquivo: "Envie o arquivo.", "Envie um só arquivo.", "O arquivo passa de 5 MB.",
+            "O arquivo não é um texto legível (linha N).", "O arquivo tem aspas sem fechamento na linha N.",
+            "O arquivo não tem transações." ou "O arquivo tem mais de 2.000 transações.".
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '413':
+          description: >
+            Requisição acima de 6 MB (6.291.456 bytes), com o detail "O corpo da requisição passa do tamanho
+            permitido.".
+        '415':
+          description: Content-Type que não é multipart/form-data.
+components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+  schemas:
+    ImportLayoutRequest:
+      type: object
+      required: [name, reading]
+      properties:
+        name:
+          type: string
+          description: >
+            Obrigatório, sem espaços nas pontas, de 1 a 100 caracteres depois de tirá-los; não precisa ser único.
+            Mensagens: "O nome do layout não pode ser vazio." e "O nome do layout não pode ter mais que 100
+            caracteres.".
+        defaultCategoryId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Opcional; se informada, de uma categoria existente. Some do layout quando a categoria é excluída.
+        defaultAccountId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Opcional; se informada, de uma conta existente. Some do layout quando a conta é excluída.
+        reading:
+          $ref: '#/components/schemas/ImportReading'
+    ImportLayout:
+      allOf:
+        - $ref: '#/components/schemas/ImportLayoutRequest'
+        - type: object
+          required: [id, createdAt, updatedAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+    ImportLayoutPage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportLayout'
+        total:
+          type: integer
+    ImportReading:
+      type: object
+      description: >
+        A parte de leitura de um layout, a mesma no cadastro e na leitura de um arquivo. As opções próprias do formato
+        ficam na propriedade com o nome dele (hoje só delimitedText), obrigatória para o formato escolhido. Mensagens:
+        "As opções do texto delimitado são obrigatórias.", "As linhas a ignorar devem ser de 0 a 100.",
+        "O campo do layout é obrigatório.", "A posição de um campo deve ser de 1 a 100.", "Dois campos não podem ter
+        a mesma posição.", "O layout deve ter exatamente um campo de data.", "O layout deve ter exatamente um campo
+        de valor.", "O layout pode ter no máximo um campo de descrição.", "O campo de data precisa do formato da
+        data.", "O campo de valor precisa do formato do valor.", "Só o campo de data tem formato da data." e
+        "Só o campo de valor tem formato do valor.".
+      required: [format, skippedLines, hasHeader, invertSign, fields]
+      properties:
+        format:
+          type: string
+          enum: [delimitedText]
+          description: Definido na criação; não muda depois.
+        delimitedText:
+          $ref: '#/components/schemas/DelimitedTextOptions'
+        skippedLines:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: >
+            Linhas do arquivo descartadas desde a primeira, inclusive as em branco, como texto, antes de ler aspas ou
+            colunas.
+        hasHeader:
+          type: boolean
+          description: Se verdadeiro, a primeira linha não em branco depois das ignoradas é o cabeçalho e não é lida.
+        invertSign:
+          type: boolean
+          description: Se verdadeiro, o sinal de cada valor é invertido antes das regras do valor da transação.
+        fields:
+          type: array
+          description: >
+            Na entrada, em qualquer ordem. Na saída de um layout (GET, POST e PUT de /api/imports/layouts), em ordem
+            crescente de position, e não na ordem em que foram enviados.
+          items:
+            $ref: '#/components/schemas/ImportLayoutField'
+    DelimitedTextOptions:
+      type: object
+      nullable: true
+      required: [separator, columnCount]
+      properties:
+        separator:
+          type: string
+          description: >
+            Um só caractere (um ponto de código Unicode): a tabulação ou qualquer outro que não seja letra,
+            algarismo, espaço Unicode, aspas ou caractere de controle. Mensagem: "O separador deve ser um só
+            caractere, diferente de letra, algarismo, espaço, aspas e caracteres de controle (a tabulação é
+            aceita).".
+        columnCount:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: >
+            O número de colunas do arquivo, no mínimo a maior posição dos campos. Uma linha com uma coluna preenchida
+            além dele é "Linha com colunas a mais.". Mensagens: "O número de colunas deve ser de 1 a 100." e "O
+            número de colunas não pode ser menor que a posição de um campo.".
+    ImportLayoutField:
+      type: object
+      nullable: true
+      required: [position, destination]
+      properties:
+        position:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: O número da coluna, a partir de 1.
+        destination:
+          type: string
+          enum: [date, description, value]
+        dateFormat:
+          type: string
+          nullable: true
+          enum: [dayMonthYear, monthDayYear, yearMonthDay]
+          description: >
+            Obrigatório no campo de data e proibido nos outros. A ordem das partes da data; o separador pode ser /,
+            - ou ., o mesmo nas duas posições; dia e mês com 1 ou 2 algarismos; ano com 4, ou com 2 (lido como 20aa).
+        valueFormat:
+          type: string
+          nullable: true
+          enum: [commaDecimal, dotDecimal]
+          description: >
+            Obrigatório no campo de valor e proibido nos outros. commaDecimal é 1.234,56; dotDecimal é 1,234.56.
+    ImportPreview:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            $ref: '#/components/schemas/ImportPreviewLine'
+    ImportPreviewLine:
+      type: object
+      required: [line, date, description, value, error, looksLikeBalance, duplicateOf]
+      description: Uma linha válida tem date e value, e error nulo; uma inválida tem só line e error.
+      properties:
+        line:
+          type: integer
+          description: O número da linha do arquivo onde a linha de dados começa, a partir de 1.
+        date:
+          type: string
+          format: date-time
+          nullable: true
+          description: O dia do calendário, à meia-noite e sem fuso, como em TransactionOutput.
+        description:
+          type: string
+          nullable: true
+          description: Sem espaços nas pontas; nula quando vazia ou quando o layout não tem campo de descrição.
+        value:
+          type: number
+          nullable: true
+          description: Com o sinal já invertido, se o layout inverte o sinal.
+        error:
+          type: string
+          nullable: true
+          description: >
+            O primeiro motivo, nesta ordem: "Linha incompleta.", "Linha com colunas a mais.", "Data inválida.",
+            "Valor inválido.", a mensagem da regra do valor da transação ou a da regra da descrição.
+        looksLikeBalance:
+          type: boolean
+          description: >
+            Verdadeiro numa linha válida cuja descrição começa com "SALDO" ou "S A L D O", sem distinguir
+            maiúsculas. É só um aviso.
+        duplicateOf:
+          $ref: '#/components/schemas/ImportPreviewDuplicate'
+    ImportPreviewDuplicate:
+      type: object
+      nullable: true
+      required: [transactionId, description]
+      description: A transação registrada com que a linha coincide; nulo sem accountId ou sem coincidência.
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        description:
+          type: string
+          nullable: true
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        errors:
+          type: object
+          description: Só na validação padrão do MVC.
+          additionalProperties:
+            type: array
+            items:
+              type: string

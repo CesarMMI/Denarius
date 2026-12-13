@@ -5,7 +5,7 @@ O que o OpenAPI gerado não diz. Rotas, parâmetros, schemas e status de cada en
 ## Convenções
 
 - **Rotas** em `api/<recurso>`, em camelCase (`CamelCaseRouteTransformer`): `api/accounts`, `api/categories`, `api/transactions`, `api/reports/expensesByCategory`.
-- **Enums** nos parâmetros de consulta e no JSON em minúsculas quando têm nome público: o tipo da transação é `all`, `in` ou `out`.
+- **Enums** nos parâmetros de consulta e no JSON pelo nome público, em camelCase: o tipo da transação é `all`, `in` ou `out`; o formato de um layout de importação, `delimitedText`. Nos enums da importação, um número no lugar do nome é recusado (400, com a validação padrão do MVC).
 - **Mês** é sempre `yyyy-MM` (`2026-09`), no tipo `YearMonth`. Um mês malformado é recusado na ligação do parâmetro, antes de qualquer caso de uso.
 - **Mês nas listagens** (`dateRef`, em `accounts`, `categories` e `transactions`): é uma data; só o ano e o mês dela valem. Em `accounts`, sem ele vale o mês atual (`America/Sao_Paulo`); nas outras, sem ele não há filtro de mês.
 - **Dinheiro** é decimal exato. Valores projetados e percentuais saem arredondados para duas casas.
@@ -13,6 +13,7 @@ O que o OpenAPI gerado não diz. Rotas, parâmetros, schemas e status de cada en
 - **Listas** paginadas e ordenadas seguem as seções [Paginação](#paginação) e [Ordenação](#ordenação); o OpenAPI diz quais listas são paginadas e por quais campos cada uma ordena.
 - **Cor** da categoria e da conta é `#RRGGBB` em maiúsculas, em qualquer endpoint que a devolva.
 - **Lotes** de transações: `POST api/transactions/batch` (registro) e `POST api/transactions/batch/duplicates` (verificação), com o corpo `{ "items": [...] }`, de 1 a 2.000 itens e no máximo 4 MB. As regras estão em [transação](dominio/transacao.md#lote).
+- **Importação:** os layouts em `api/imports/layouts` (listagem, consulta por id, criação, edição e exclusão, com o corpo JSON de até 64 KB) e a leitura de um arquivo em `POST api/imports/preview`. A leitura é `multipart/form-data`: uma parte `file` (exatamente um arquivo, de até 5 MB), uma parte `reading` com o JSON da parte de leitura de um layout e `accountId`, opcional; a requisição inteira tem até 6 MB. O `reading` de um layout salvo vai à leitura sem transformação, e os campos dele saem por posição crescente. As regras estão em [layout de importação](dominio/layout-de-importacao.md).
 
 ## Paginação
 
@@ -34,6 +35,7 @@ Vale para toda lista ordenável (feature [005-paginacao-e-ordenacao](features/00
 - **Campo desconhecido** (inclusive um número fora do enum da lista) ou direção inválida: 400, com a validação padrão do MVC.
 - **Ordem total**, em toda lista paginada ou ordenável: depois do campo pedido (ou da ordem padrão) e dos desempates da própria lista, o identificador desempata, em ordem crescente.
 - **Ordem alfabética** de textos: a do português do Brasil, igual em qualquer ambiente (collation `pt_br_icu`). Compara-se primeiro sem acentos e sem diferenciar maiúsculas; depois, a letra sem acento vem antes da acentuada; por fim, a minúscula vem antes da maiúscula.
+- **Ordem fixa**: a listagem de layouts de importação não tem `orderBy` nem `asc`; ela ordena pelo nome (ordem alfabética), depois pela data de criação e pelo id, todos crescentes.
 - **Na fonte**: a ordenação acontece no banco, inclusive por somas e contagens.
 
 ## Erros
@@ -42,17 +44,21 @@ O formato é `ProblemDetails` (`GlobalExceptionHandler`). Um lote com itens inv�
 
 | Origem | Status | `detail` |
 | --- | --- | --- |
-| `NotFoundException` (conta, categoria ou transação inexistente) | 404 | a mensagem da exceção |
+| `NotFoundException` (conta, categoria, transação ou layout de importação inexistente) | 404 | a mensagem da exceção |
 | `DomainException` (regra de domínio violada) | 400 | a mensagem da exceção, em português |
 | `BatchValidationException` (lote com itens inválidos) | 400 | "O lote tem itens inválidos.", com `errors` por item |
 | `AppException` | 400 | a mensagem da exceção |
-| Corpo acima do limite do endpoint (`BadHttpRequestException` de 413) | 413 | "O corpo da requisição passa do tamanho permitido." |
+| Leitura de um arquivo recusada: sem o arquivo, com mais de um, acima de 5 MB, não legível, com aspas sem fechamento, sem transações ou com mais de 2.000 (`AppException`) | 400 | o motivo, no máximo com o número da linha; nunca o conteúdo nem o nome do arquivo |
+| Formulário multipart malformado ou com um campo de texto acima de 64 KB, na leitura de um arquivo | 400 | "O formulário enviado é inválido." |
+| `Content-Type` que não é `multipart/form-data`, na leitura de um arquivo | 415 | sem corpo |
+| Corpo acima do limite do endpoint (`BadHttpRequestException` de 413): 4 MB nos lotes, 64 KB nos layouts de importação, 6 MB na leitura de um arquivo | 413 | "O corpo da requisição passa do tamanho permitido." |
 | Qualquer outra exceção | 500 | "Ocorreu um erro inesperado.", sem detalhes internos |
-| Parâmetro inválido na ligação do MVC (mês malformado, `months` fora de 1 a 24, `page` ou `pageSize` fora da faixa) | 400 | validação padrão do MVC |
+| Parâmetro inválido na ligação do MVC (mês malformado, `months` fora de 1 a 24, `page` ou `pageSize` fora da faixa; na importação, campo obrigatório ausente, valor fora de um enum e `reading` ausente ou com JSON inválido) | 400 | validação padrão do MVC |
 
 ## Regras que cruzam endpoints
 
-- Excluir uma categoria ou uma conta com transações é recusado (400). Ver [categoria](dominio/categoria.md) e [conta](dominio/conta.md).
+- Excluir uma categoria ou uma conta com transações é recusado (400). Ver [categoria](dominio/categoria.md) e [conta](dominio/conta.md). Excluída, ela sai dos layouts de importação que a têm como padrão, que continuam existindo sem ele.
+- A leitura de um arquivo (`POST api/imports/preview`) não grava nada: nem transações, nem o arquivo, que fica só na memória e não vai para o disco nem para os logs. O registro continua sendo `POST api/transactions/batch`, e as possíveis duplicadas da leitura seguem as regras de `batch/duplicates`.
 - Toda transação tem conta: `accountId` é obrigatório no `POST` e no `PUT` de `api/transactions` (ausente: 400; inexistente: 404). Num lote, categoria ou conta inexistente é um erro do item (400), e não 404, porque o recurso pedido é o lote.
 - O saldo de uma conta é sempre a soma das transações dela e não pode ser informado. `api/accounts` devolve três saldos do mês pedido: ao fim do mês (com as transações futuras do mês), o movimento do mês e o de hoje. Só a listagem calcula os saldos; as respostas do `POST` e do `PUT` de uma conta os trazem zerados, como as de categoria.
 - Os relatórios leem só os meses que cobrem e fazem as somas no banco. Mês sem movimentação devolve zeros ou listas vazias, nunca erro.
@@ -66,4 +72,5 @@ O formato é `ProblemDetails` (`GlobalExceptionHandler`). Um lote com itens inv�
 - Remover ou renomear endpoint, mudar um formato ou a semântica de um status é incompatível, e só sai com versionamento e caminho de migração (B2 do `AGENTS.md` do back).
 - **Exceção registrada:** o envelope da [paginação](#paginação) nas listas de contas (2.0.0), categorias (2.0.0) e transações (3.0.0) saiu sem versionar as rotas, por decisão do usuário em 2026-11-13 (features 001-categorias, 002-transacoes e 004-contas). O caminho de migração é o consumidor ler `items` e, se precisar da lista completa, percorrer as páginas.
 - **Exceção registrada:** a obrigatoriedade de `accountId` nas transações (contrato de transações 2.0.0, feature [004-contas](features/004-contas/plan.md)) saiu sem versionar a rota, por decisão do usuário em 2026-11-10. O caminho de migração é o consumidor passar a enviar `accountId`; até lá, ele não consegue criar nem editar transações.
+- As rotas de importação (`api/imports/layouts` e `api/imports/preview`, contrato 1.0.0 da feature [006-importacao-de-transacoes](features/006-importacao-de-transacoes/contracts/import-api.yaml)) são aditivas: nenhuma rota, corpo ou status existente mudou.
 - O CORS aceita só as origens da seção `Cors` do `appsettings`.

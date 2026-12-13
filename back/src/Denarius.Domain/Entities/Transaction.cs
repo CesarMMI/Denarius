@@ -49,7 +49,7 @@ public class Transaction : Entity
         MarkAsUpdated();
     }
 
-    private static string? ValidateDescription(string? description)
+    public static string? ValidateDescription(string? description)
     {
         if (string.IsNullOrWhiteSpace(description))
             return null;
@@ -62,7 +62,7 @@ public class Transaction : Entity
         return description;
     }
 
-    private static DateTime ValidateDate(DateTime date)
+    public static DateTime ValidateDate(DateTime date)
     {
         if (date == default)
             throw new DomainException("A data da transação é obrigatória.");
@@ -70,7 +70,7 @@ public class Transaction : Entity
         return date;
     }
 
-    private static decimal ValidateValue(decimal value)
+    public static decimal ValidateValue(decimal value)
     {
         if (value == 0)
             throw new DomainException("O valor da transação não pode ser zero.");
