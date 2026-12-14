@@ -1,0 +1,12 @@
+<ol aria-label="Início do arquivo">
+	@for (line of lines(); track line.line) {
+		<li>
+			<span class="number">{{ line.line }}</span>
+			<span class="text">
+				@for (segment of line.segments; track $index) {
+					<span [class.tab]="segment.tab">{{ segment.text }}</span>
+				}
+			</span>
+		</li>
+	}
+</ol>

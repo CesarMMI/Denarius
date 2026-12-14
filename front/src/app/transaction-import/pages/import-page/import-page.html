@@ -1,4 +1,5 @@
 <app-page-header text="Importar transações">
+	<a matButton routerLink="/transactions/import/layouts">Layouts</a>
 	<button matButton [disabled]="importing()" (click)="cancel()">Cancelar</button>
 	@if (preview()) {
 		<button matButton="filled" [disabled]="!canImport()" (click)="confirmImport()">
@@ -10,13 +11,13 @@
 	}
 </app-page-header>
 
-@if (accounts.error() || categories.error()) {
+@if (accounts.error() || categories.error() || layouts.error()) {
 	<mat-card class="notice">
-		<p>Não foi possível carregar as contas e as categorias.</p>
+		<p>Não foi possível carregar as contas, as categorias e os layouts.</p>
 		<button matButton (click)="reloadLists()">Tentar de novo</button>
 	</mat-card>
-} @else if (!accounts.hasValue() || !categories.hasValue()) {
-	<mat-progress-bar mode="indeterminate" aria-label="Carregando as contas e as categorias" />
+} @else if (!accounts.hasValue() || !categories.hasValue() || !layouts.hasValue()) {
+	<mat-progress-bar mode="indeterminate" aria-label="Carregando as contas, as categorias e os layouts" />
 } @else if (!accountList().length || !categoryList().length) {
 	<mat-card class="notice">
 		@if (!accountList().length) {
@@ -28,7 +29,7 @@
 	</mat-card>
 } @else {
 	<mat-card class="section">
-		<input #fileInput hidden type="file" accept=".csv,text/csv" (change)="readFile($event)" />
+		<input #fileInput hidden type="file" accept=".csv,.txt" (change)="chooseFile($event)" />
 		<div class="file">
 			<button matButton="outlined" [disabled]="importing()" (click)="fileInput.click()">
 				<mat-icon>upload_file</mat-icon>
@@ -41,70 +42,126 @@
 		@if (fileError()) {
 			<p class="file-error" role="alert">{{ fileError() }}</p>
 		}
+		<div class="fields">
+			<mat-form-field>
+				<mat-label>Layout</mat-label>
+				<mat-select [value]="layoutChoice()" [disabled]="importing()" (selectionChange)="chooseLayout($event.value)">
+					<mat-option [value]="newDefinition">Nova definição</mat-option>
+					@for (layout of layoutList(); track layout.id) {
+						<mat-option [value]="layout.id">{{ layout.name }}</mat-option>
+					}
+				</mat-select>
+			</mat-form-field>
+		</div>
+		<div class="layout-actions">
+			<button matButton="outlined" [disabled]="!canSaveLayout()" (click)="saveAsLayout()">Salvar como layout</button>
+			@if (unsaved()) {
+				<span class="unsaved">Alterações não salvas</span>
+				<button matButton [disabled]="!canSaveLayout()" (click)="saveChanges()">Salvar alterações</button>
+				<button matButton [disabled]="importing()" (click)="discardChanges()">Descartar alterações</button>
+			}
+		</div>
 	</mat-card>
 
-	@if (preview(); as preview) {
+	@if (file()) {
 		<mat-card class="section">
-			<app-import-mapping
-				[file]="file()!"
-				[mapping]="mapping()!"
-				[disabled]="importing()"
-				(mappingChange)="mapping.set($event)"
-			/>
-			<div class="fields">
-				<mat-form-field>
-					<mat-label>Conta</mat-label>
-					<mat-select
-						[value]="preview.accountId()"
-						[disabled]="importing()"
-						(selectionChange)="preview.setAccount($event.value)"
-					>
-						@for (account of accountList(); track account.id) {
-							<mat-option [value]="account.id">{{ account.name }}</mat-option>
-						}
-					</mat-select>
-				</mat-form-field>
-				<mat-form-field>
-					<mat-label>Categoria padrão</mat-label>
-					<mat-select
-						[value]="preview.defaultCategoryId()"
-						[disabled]="importing()"
-						(selectionChange)="preview.setDefaultCategory($event.value)"
-					>
-						@for (category of categoryList(); track category.id) {
-							<mat-option [value]="category.id">{{ category.name }}</mat-option>
-						}
-					</mat-select>
-				</mat-form-field>
-			</div>
-		</mat-card>
-
-		<mat-card class="section">
-			@if (preview.validCount() === 0) {
-				<p class="notice-text">Nenhuma linha válida para importar.</p>
-			} @else if (checking()) {
-				<div role="status">
-					<mat-progress-bar mode="indeterminate" aria-label="Verificando possíveis duplicadas" />
-					<p class="notice-text">Verificando possíveis duplicadas…</p>
-				</div>
-			} @else if (check.error()) {
-				<div class="notice-row" role="alert">
-					<span>Não foi possível verificar as duplicadas.</span>
-					<button matButton (click)="check.reload()">Tentar de novo</button>
-				</div>
+			@if (startLines(); as lines) {
+				<app-file-start [lines]="lines" />
 			}
-			<app-import-preview-table
-				[entries]="preview.filteredEntries()"
-				[counts]="preview.counts()"
-				[toggleAll]="preview.toggleAll()"
-				[categories]="categoryList()"
-				[selectionLocked]="checking()"
-				[disabled]="importing()"
-				[(filter)]="preview.filter"
-				(selectedChange)="preview.setSelected($event.index, $event.checked)"
-				(selectAll)="preview.setAllEligible($event)"
-				(categoryChange)="preview.setCategory($event.index, $event.categoryId)"
-			/>
+			@if (!layoutChoice()) {
+				<p class="notice-text">Escolha um layout ou "Nova definição" para ler o arquivo.</p>
+			} @else {
+				<mat-expansion-panel [expanded]="definitionOpen()" (expandedChange)="definitionOpen.set($event)">
+					<mat-expansion-panel-header>
+						<mat-panel-title>Definição de leitura</mat-panel-title>
+					</mat-expansion-panel-header>
+					<app-reading-form [draft]="draft()" [disabled]="importing()" (draftChange)="changeDraft($event)" />
+				</mat-expansion-panel>
+			}
 		</mat-card>
+	}
+
+	<mat-card class="section">
+		<div class="fields">
+			<mat-form-field>
+				<mat-label>Conta</mat-label>
+				<mat-select [value]="accountId()" [disabled]="importing()" (selectionChange)="chooseAccount($event.value)">
+					@for (account of accountList(); track account.id) {
+						<mat-option [value]="account.id">{{ account.name }}</mat-option>
+					}
+				</mat-select>
+				@if (accountHint()) {
+					<mat-hint>Este layout não tem conta padrão.</mat-hint>
+				}
+			</mat-form-field>
+			<mat-form-field>
+				<mat-label>Categoria padrão</mat-label>
+				<mat-select [value]="categoryId()" [disabled]="importing()" (selectionChange)="chooseCategory($event.value)">
+					@for (category of categoryList(); track category.id) {
+						<mat-option [value]="category.id">{{ category.name }}</mat-option>
+					}
+				</mat-select>
+				@if (categoryHint()) {
+					<mat-hint>Este layout não tem categoria padrão.</mat-hint>
+				}
+			</mat-form-field>
+		</div>
+	</mat-card>
+
+	@if (invalidDefinition()) {
+		<mat-card class="section">
+			<p class="notice-text">Corrija a definição de leitura para ver a prévia.</p>
+		</mat-card>
+	} @else {
+		@if (fileFailure(); as failure) {
+			<mat-card class="section">
+				<div class="notice-row" role="alert">
+					<span>{{ failure.message }}</span>
+					@if (failure.retry) {
+						<button matButton (click)="retry()">Tentar de novo</button>
+					}
+				</div>
+			</mat-card>
+		} @else if (reading()) {
+			<mat-card class="section">
+				<div role="status">
+					<mat-progress-bar mode="indeterminate" aria-label="Lendo o arquivo" />
+					<p class="notice-text">Lendo o arquivo…</p>
+				</div>
+			</mat-card>
+		}
+
+		@if (preview(); as current) {
+			<!-- One table per preview, so a new read starts at the first page. -->
+			@for (preview of [current]; track preview) {
+				<mat-card class="section">
+					@if (preview.validCount() === 0) {
+						<p class="notice-text">Nenhuma linha válida para importar.</p>
+					} @else if (checking()) {
+						<div role="status">
+							<mat-progress-bar mode="indeterminate" aria-label="Verificando possíveis duplicadas" />
+							<p class="notice-text">Verificando possíveis duplicadas…</p>
+						</div>
+					} @else if (checkFailure(); as failure) {
+						<div class="notice-row" role="alert">
+							<span>{{ failure.message }}</span>
+							<button matButton (click)="retry()">Tentar de novo</button>
+						</div>
+					}
+					<app-import-preview-table
+						[entries]="preview.filteredEntries()"
+						[counts]="preview.counts()"
+						[toggleAll]="preview.toggleAll()"
+						[categories]="categoryList()"
+						[selectionLocked]="checking()"
+						[disabled]="importing() || stale()"
+						[(filter)]="preview.filter"
+						(selectedChange)="preview.setSelected($event.index, $event.checked)"
+						(selectAll)="preview.setAllEligible($event)"
+						(categoryChange)="preview.setCategory($event.index, $event.categoryId)"
+					/>
+				</mat-card>
+			}
+		}
 	}
 }

@@ -6,6 +6,8 @@ export interface ConfirmDialogData {
 	title: string;
 	/** Optional text under the title. */
 	message?: string;
+	/** Optional notice under the message (FR-039). */
+	warning?: string;
 	/** The label of the action that confirms. */
 	confirmLabel: string;
 }

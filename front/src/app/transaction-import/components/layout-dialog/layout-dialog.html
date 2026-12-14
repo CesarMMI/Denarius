@@ -1,0 +1,48 @@
+<h2 mat-dialog-title>{{ title }}</h2>
+
+<mat-dialog-content>
+	<form id="layout-form" [formGroup]="form" (ngSubmit)="submit()">
+		<div class="layout-fields">
+			<mat-form-field>
+				<mat-label>Nome</mat-label>
+				<input matInput formControlName="name" [maxlength]="nameMaxLength" />
+				<mat-hint align="end">{{ form.controls.name.value.length }}/{{ nameMaxLength }}</mat-hint>
+				<mat-error>Informe um nome</mat-error>
+			</mat-form-field>
+
+			<mat-form-field>
+				<mat-label>Conta padrão</mat-label>
+				<mat-select formControlName="accountId">
+					<mat-option [value]="none">Nenhuma</mat-option>
+					@for (account of data.accounts; track account.id) {
+						<mat-option [value]="account.id">{{ account.name }}</mat-option>
+					}
+				</mat-select>
+			</mat-form-field>
+
+			<mat-form-field>
+				<mat-label>Categoria padrão</mat-label>
+				<mat-select formControlName="categoryId">
+					<mat-option [value]="none">Nenhuma</mat-option>
+					@for (category of data.categories; track category.id) {
+						<mat-option [value]="category.id">{{ category.name }}</mat-option>
+					}
+				</mat-select>
+			</mat-form-field>
+		</div>
+
+		@if (data.mode === 'edit') {
+			<app-reading-form [(draft)]="draft" [disabled]="saving()" />
+		}
+	</form>
+</mat-dialog-content>
+
+<mat-dialog-actions>
+	<button matButton mat-dialog-close [disabled]="saving()">Cancelar</button>
+	<button matButton="filled" type="submit" form="layout-form" [disabled]="saving()">
+		@if (saving()) {
+			<mat-progress-spinner mode="indeterminate" diameter="18" />
+		}
+		Salvar
+	</button>
+</mat-dialog-actions>

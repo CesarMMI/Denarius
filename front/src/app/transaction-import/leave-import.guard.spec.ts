@@ -18,12 +18,12 @@ describe('leaveImportGuard', () => {
 		TestBed.configureTestingModule({ providers: [{ provide: MatDialog, useValue: dialog }] });
 	});
 
-	it('should let the person leave without asking when there is no preview, or the import is registered', () => {
+	it('should let the person leave without asking when no file is chosen, or the import is registered', () => {
 		expect(run(false)).toBe(true);
 		expect(dialog.open).not.toHaveBeenCalled();
 	});
 
-	it('should ask to discard the import when a preview is on screen', async () => {
+	it('should ask to discard the import when a file is chosen, with or without a preview', async () => {
 		const result = run(true);
 
 		const [component, config] = dialog.open.mock.calls[0];

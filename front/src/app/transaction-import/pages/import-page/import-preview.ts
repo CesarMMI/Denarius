@@ -1,10 +1,8 @@
 import { computed, signal } from '@angular/core';
+import { toImportRow } from '../../reading/preview-rows';
 import { ImportRow, RowFilter } from '../../types/import';
-import {
-	TransactionBatchCheckItem,
-	TransactionBatchDuplicates,
-	TransactionBatchItem,
-} from '../../types/transaction-batch';
+import { ImportPreviewLine } from '../../types/import-preview-response';
+import { TransactionBatchItem } from '../../types/transaction-batch';
 
 /** One row of the preview with what the person sees and decides about it. */
 export interface ImportPreviewEntry {
@@ -44,7 +42,7 @@ function duplicateWarning(description: string | null) {
 
 /**
  * The state of the import preview: what is selected, the category of each row, the warnings, the counts and
- * the items of the two requests. It does no HTTP; the page calls the service and hands the answers here.
+ * the items of the batch. It does no HTTP; the page calls the services and hands the answers here.
  */
 export class ImportPreview {
 	readonly accountId = signal<string | null>(null);
@@ -60,9 +58,11 @@ export class ImportPreview {
 	private readonly apiErrors = signal<string[][]>([]);
 
 	constructor(readonly rows: ImportRow[]) {
-		this.selected.set(rows.map((row) => isValid(row) && !row.isBalance));
+		this.selected.set(rows.map((row) => isValid(row) && !row.isBalance && !row.duplicateOf));
 		this.ownCategories.set(rows.map(() => null));
-		this.duplicateNotes.set(rows.map(() => null));
+		this.duplicateNotes.set(
+			rows.map((row) => (isValid(row) && row.duplicateOf ? duplicateWarning(row.duplicateOf.description) : null)),
+		);
 		this.apiErrors.set(rows.map(() => []));
 	}
 
@@ -110,7 +110,7 @@ export class ImportPreview {
 		};
 	});
 
-	/** How many rows are valid, and so are checked for duplicates. */
+	/** How many rows are valid: with none, there is nothing to import, and no read with the account. */
 	readonly validCount = computed(() => this.rows.filter(isValid).length);
 
 	/** The state of the select-all box: it covers only the valid rows without a warning. */
@@ -149,28 +149,42 @@ export class ImportPreview {
 		this.apiErrors.update((errors) => errors.map((reasons, index) => (own[index] === null ? [] : reasons)));
 	}
 
-	/** Changes the account; the reasons the API gave no longer apply. The page then checks the duplicates again. */
+	/** Changes the account; the reasons the API gave no longer apply. The page then reads the file again with it. */
 	setAccount(accountId: string | null) {
 		this.accountId.set(accountId);
 		this.clearBatchErrors();
 	}
 
-	/** The valid rows, in order. Empty while there is no account. */
-	checkItems(): TransactionBatchCheckItem[] {
-		const accountId = this.accountId();
-		if (!accountId) return [];
-		return this.rows.filter(isValid).map((row) => ({ accountId, date: toIsoDate(row.date), value: row.value }));
+	/**
+	 * Applies the read of the file with the account, whose lines match the rows by the line number. It keeps the
+	 * selection and the categories and applies the possible duplicates by the rules of FR-017. Returns `false`, and
+	 * changes nothing, when the lines are not the same as the rows (the file changed): the page then takes the answer
+	 * as a new read.
+	 */
+	applyAccountRead(lines: ImportPreviewLine[]): boolean {
+		if (lines.length !== this.rows.length) return false;
+		const same = lines.every((line, index) => {
+			const row = this.rows[index];
+			const read = toImportRow(line);
+			return (
+				row.line === read.line &&
+				row.date === read.date &&
+				row.description === read.description &&
+				row.value === read.value &&
+				row.reason === read.reason &&
+				row.isBalance === read.isBalance
+			);
+		});
+		if (!same) return false;
+		const notes = lines.map((line, index) =>
+			isValid(this.rows[index]) && line.duplicateOf ? duplicateWarning(line.duplicateOf.description) : null,
+		);
+		this.applyDuplicateNotes(notes);
+		return true;
 	}
 
-	/** Applies the answer to the last `checkItems()`, whose position `index` counts only the valid rows. */
-	applyDuplicates(response: TransactionBatchDuplicates) {
-		const validIndexes = this.rows.flatMap((row, index) => (isValid(row) ? [index] : []));
+	private applyDuplicateNotes(notes: (string | null)[]) {
 		const previous = this.duplicateNotes();
-		const notes: (string | null)[] = this.rows.map(() => null);
-		for (const duplicate of response.duplicates) {
-			const index = validIndexes[duplicate.index];
-			if (index !== undefined) notes[index] = duplicateWarning(duplicate.description);
-		}
 		this.selected.update((selected) =>
 			selected.map((value, index) => {
 				if (notes[index]) return false;

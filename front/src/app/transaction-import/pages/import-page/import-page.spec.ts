@@ -12,8 +12,12 @@ import { provideLocale } from '../../../core/providers/locale.providers';
 import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { buildCategory } from '../../../shared/categories/category-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
-import { fakeFile, STATEMENT_CSV, statementWithRows } from '../../testing/csv-fixtures';
-import { TransactionBatchDuplicates, TransactionBatchItem } from '../../types/transaction-batch';
+import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
+import { LayoutDialog, LayoutDialogData } from '../../components/layout-dialog/layout-dialog';
+import { buildImportLayout, buildImportPreviewLine, buildImportReading } from '../../testing/import-fixtures';
+import { ImportLayout, ImportLayoutInput, ImportReading } from '../../types/import-layout';
+import { ImportPreviewLine } from '../../types/import-preview-response';
+import { TransactionBatchItem } from '../../types/transaction-batch';
 import { ImportPage } from './import-page';
 
 registerLocaleData(localePt);
@@ -22,15 +26,35 @@ const MERCADO_ID = '3f2a1c4e-0000-4000-8000-0000000000a1';
 const SALARIO_ID = '3f2a1c4e-0000-4000-8000-0000000000a2';
 const CORRENTE_ID = '7c1d2e3f-0000-4000-8000-0000000000c1';
 const POUPANCA_ID = '7c1d2e3f-0000-4000-8000-0000000000c2';
+const EXCLUIDA_ID = '7c1d2e3f-0000-4000-8000-0000000000ff';
 
-/** A statement whose every line has an impossible date, so no line is valid. */
-const INVALID_CSV = ['Data;Descrição;Valor', '31/02/2026;Erro;-1,00', '32/01/2026;Outro erro;-2,00'].join('\n');
+const STATEMENT = [
+	'04/11/2026;SALDO ANTERIOR;1.500,00',
+	'05/11/2026;PADARIA SÃO JOÃO;-42,90',
+	'06/11/2026;SALÁRIO;5.000,00',
+].join('\r\n');
+
+const LIST_URLS = { accounts: 'accounts', categories: 'categories', layouts: 'imports/layouts' } as const;
 
 describe('ImportPage', () => {
 	const mercado = buildCategory({ id: MERCADO_ID, name: 'Mercado' });
 	const salario = buildCategory({ id: SALARIO_ID, name: 'Salário' });
 	const corrente = buildAccount({ id: CORRENTE_ID, name: 'Conta corrente' });
 	const poupanca = buildAccount({ id: POUPANCA_ID, name: 'Poupança' });
+	/** A layout with both defaults, and a reading that is not the initial one. */
+	const nubank = buildImportLayout({
+		id: 'nubank',
+		name: 'Nubank',
+		defaultAccountId: CORRENTE_ID,
+		defaultCategoryId: MERCADO_ID,
+		reading: buildImportReading({ invertSign: true, skippedLines: 2 }),
+	});
+	/** A layout with no default account or category. */
+	const itau = buildImportLayout({
+		id: 'itau',
+		name: 'Itaú',
+		reading: buildImportReading({ delimitedText: { separator: ',', columnCount: 3 }, hasHeader: true }),
+	});
 
 	let fixture: ComponentFixture<ImportPage>;
 	let element: HTMLElement;
@@ -62,43 +86,105 @@ describe('ImportPage', () => {
 		element = fixture.nativeElement;
 	}
 
-	afterEach(() => httpTesting.verify());
+	afterEach(() => {
+		vi.useRealTimers();
+		try {
+			httpTesting.verify();
+		} finally {
+			// A request left open must not leak the module into the next test.
+			TestBed.resetTestingModule();
+		}
+	});
 
 	function page<T>(items: T[]): PagedList<T> {
 		return { items, total: items.length };
 	}
 
-	function expectList(url: 'accounts' | 'categories'): TestRequest {
+	function expectList(list: keyof typeof LIST_URLS): TestRequest {
 		TestBed.tick();
-		return httpTesting.expectOne((req) => req.method === 'GET' && req.url === url);
+		return httpTesting.expectOne((req) => req.method === 'GET' && req.url === LIST_URLS[list]);
 	}
 
-	async function load(accounts = [corrente, poupanca], categories = [mercado, salario]) {
+	async function load(accounts = [corrente, poupanca], categories = [mercado, salario], layouts: ImportLayout[] = []) {
 		expectList('accounts').flush(page(accounts));
 		expectList('categories').flush(page(categories));
+		expectList('layouts').flush(page(layouts));
 		await fixture.whenStable();
 	}
 
-	function expectCheck(): TestRequest {
-		TestBed.tick();
-		return httpTesting.expectOne((req) => req.method === 'POST' && req.url === 'transactions/batch/duplicates');
+	/** The lines of the statement as the API reads them: a balance line, an expense and an income. */
+	function apiLines(overrides: Record<number, Partial<ImportPreviewLine>> = {}): ImportPreviewLine[] {
+		return [
+			buildImportPreviewLine({
+				line: 1,
+				date: '2026-11-04T00:00:00',
+				description: 'SALDO ANTERIOR',
+				value: 1500,
+				looksLikeBalance: true,
+				...overrides[1],
+			}),
+			buildImportPreviewLine({
+				line: 2,
+				date: '2026-11-05T00:00:00',
+				description: 'PADARIA SÃO JOÃO',
+				value: -42.9,
+				...overrides[2],
+			}),
+			buildImportPreviewLine({
+				line: 3,
+				date: '2026-11-06T00:00:00',
+				description: 'SALÁRIO',
+				value: 5000,
+				...overrides[3],
+			}),
+		];
 	}
 
-	function expectNoCheck() {
+	const PADARIA = { transactionId: 't1', description: 'Padaria Centro' };
+
+	function expectRead(): TestRequest {
 		TestBed.tick();
-		httpTesting.expectNone((req) => req.method === 'POST' && req.url === 'transactions/batch/duplicates');
+		return httpTesting.expectOne((req) => req.method === 'POST' && req.url === 'imports/preview');
+	}
+
+	function expectNoRead() {
+		TestBed.tick();
+		httpTesting.expectNone((req) => req.method === 'POST' && req.url === 'imports/preview');
+	}
+
+	/** What a read sent: the file, the reading and the account. */
+	function sent(request: TestRequest) {
+		const body = request.request.body as FormData;
+		return {
+			file: body.get('file') as File,
+			reading: JSON.parse(body.get('reading') as string) as ImportReading,
+			accountId: body.get('accountId') as string | null,
+			parts: [...body.keys()].sort(),
+		};
+	}
+
+	function flushLines(request: TestRequest, lines = apiLines()) {
+		request.flush({ lines });
 	}
 
 	function fileInput() {
 		return element.querySelector<HTMLInputElement>('input[type=file]')!;
 	}
 
+	function fileOf(content: string | Uint8Array, name: string) {
+		const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
+		const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+		const file = new File([buffer], name);
+		Object.defineProperty(file, 'arrayBuffer', { value: () => Promise.resolve(buffer.slice(0)) });
+		return file;
+	}
+
 	/** Picks a file the way the browser does: the input gets the file and fires `change`. */
-	async function chooseFile(content: string, name = 'extrato.csv') {
+	async function chooseFile(content: string | Uint8Array = STATEMENT, name = 'extrato.txt') {
 		const input = fileInput();
-		Object.defineProperty(input, 'files', { configurable: true, value: [{ ...fakeFile(content), name }] });
+		Object.defineProperty(input, 'files', { configurable: true, value: [fileOf(content, name)] });
 		input.dispatchEvent(new Event('change'));
-		// The reading is a promise chain: a timer runs after all of it.
+		// The reading of the start is a promise chain: a timer runs after all of it.
 		await new Promise((resolve) => setTimeout(resolve));
 		fixture.detectChanges();
 	}
@@ -122,6 +208,18 @@ describe('ImportPage', () => {
 		fixture.detectChanges();
 	}
 
+	/** The options of a select, in order. */
+	function optionsOf(label: string) {
+		field(label).querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+		fixture.detectChanges();
+		const texts = Array.from(document.querySelectorAll<HTMLElement>('mat-option')).map((option) =>
+			option.textContent?.trim(),
+		);
+		document.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
+		fixture.detectChanges();
+		return texts;
+	}
+
 	function button(text: string) {
 		return Array.from(element.querySelectorAll<HTMLButtonElement>('button')).find((candidate) =>
 			candidate.textContent?.includes(text),
@@ -136,24 +234,50 @@ describe('ImportPage', () => {
 		return element.textContent ?? '';
 	}
 
-	function duplicates(...indexes: number[]): TransactionBatchDuplicates {
-		return {
-			duplicates: indexes.map((index) => ({ index, transactionId: 'x', description: 'Padaria Centro' })),
-		};
+	/** Marks or unmarks "Inverter o sinal dos valores": a change of the definition, as the person makes it. */
+	function toggleInvert() {
+		const box = Array.from(element.querySelectorAll('mat-checkbox')).find((candidate) =>
+			candidate.textContent?.includes('Inverter o sinal dos valores'),
+		)!;
+		box.querySelector<HTMLInputElement>('input')!.click();
+		fixture.detectChanges();
 	}
 
-	/** Loads the lists, reads the statement and chooses the account: the state where the check is asked for. */
-	async function readWithAccount() {
+	function typeNumber(label: string, value: string) {
+		const input = field(label).querySelector<HTMLInputElement>('input')!;
+		input.value = value;
+		input.dispatchEvent(new Event('input'));
+		fixture.detectChanges();
+	}
+
+	function definitionOpen() {
+		return element.querySelector('mat-expansion-panel')?.classList.contains('mat-expanded') ?? false;
+	}
+
+	/** Loads the lists, chooses the statement and "Nova definição" and answers the read: a preview with no account. */
+	async function readNewDefinition(layouts: ImportLayout[] = []) {
 		create();
-		await load();
-		await chooseFile(STATEMENT_CSV);
-		choose('Conta', 'Conta corrente');
+		await load(undefined, undefined, layouts);
+		await chooseFile();
+		if (layouts.length) choose('Layout', 'Nova definição');
+		flushLines(expectRead());
+		await fixture.whenStable();
 	}
 
-	describe('lists', () => {
+	/** The state of the four actions of SC-008: the statement and the layout "Nubank", with its account and category. */
+	async function readWithNubank() {
+		create();
+		await load(undefined, undefined, [nubank, itau]);
+		await chooseFile();
+		choose('Layout', 'Nubank');
+		flushLines(expectRead());
+		await fixture.whenStable();
+	}
+
+	describe('lists and the Layout field', () => {
 		beforeEach(create);
 
-		it('should title the page and show a progress bar until the lists load', async () => {
+		it('should title the page and show a progress bar until the accounts, categories and layouts load', async () => {
 			fixture.detectChanges();
 
 			expect(element.querySelector('h1')?.textContent).toBe('Importar transações');
@@ -165,19 +289,36 @@ describe('ImportPage', () => {
 			expect(button('Escolher arquivo')).toBeDefined();
 		});
 
-		it('should say when the lists fail and load them again', async () => {
+		it('should load the layouts through every page, 100 at a time, along with the accounts and the categories', async () => {
 			fixture.detectChanges();
-			expectList('accounts').flush(null, { status: 500, statusText: 'Server Error' });
+			TestBed.tick();
+			const layoutsRequest = httpTesting.expectOne((req) => req.url === 'imports/layouts');
+			expect(layoutsRequest.request.params.toString()).toBe('page=1&pageSize=100');
+			layoutsRequest.flush(page([]));
+			expectList('accounts').flush(page([corrente]));
 			expectList('categories').flush(page([mercado]));
 			await fixture.whenStable();
-
-			expect(text()).toContain('Não foi possível carregar as contas e as categorias.');
-			button('Tentar de novo')!.click();
-			await load();
-
-			expect(text()).not.toContain('Não foi possível carregar as contas e as categorias.');
-			expect(button('Escolher arquivo')).toBeDefined();
 		});
+
+		it.each(['accounts', 'categories', 'layouts'] as const)(
+			'should say when the %s fail and load the three lists again',
+			async (failing) => {
+				fixture.detectChanges();
+				const answers = { accounts: page([corrente]), categories: page([mercado]), layouts: page([]) };
+				for (const list of ['accounts', 'categories', 'layouts'] as const) {
+					if (list === failing) expectList(list).flush(null, { status: 500, statusText: 'Server Error' });
+					else expectList(list).flush(answers[list]);
+				}
+				await fixture.whenStable();
+
+				expect(text()).toContain('Não foi possível carregar as contas, as categorias e os layouts.');
+				button('Tentar de novo')!.click();
+				await load();
+
+				expect(text()).not.toContain('Não foi possível carregar');
+				expect(button('Escolher arquivo')).toBeDefined();
+			},
+		);
 
 		it('should ask for an account first when there is none, with a link to the accounts', async () => {
 			await load([], [mercado]);
@@ -194,6 +335,20 @@ describe('ImportPage', () => {
 			expect(element.querySelector('a[href="/categories"]')).not.toBeNull();
 			expect(button('Escolher arquivo')).toBeUndefined();
 		});
+
+		it('should offer "Nova definição" and the saved layouts in the order of the API, with the field empty', async () => {
+			await load(undefined, undefined, [nubank, itau]);
+
+			expect(fieldValue('Layout')).toBe('');
+			expect(optionsOf('Layout')).toEqual(['Nova definição', 'Nubank', 'Itaú']);
+		});
+
+		it('should start the field in "Nova definição" when there are no saved layouts', async () => {
+			await load();
+
+			expect(fieldValue('Layout')).toBe('Nova definição');
+			expect(optionsOf('Layout')).toEqual(['Nova definição']);
+		});
 	});
 
 	describe('file', () => {
@@ -202,58 +357,111 @@ describe('ImportPage', () => {
 			await load();
 		});
 
-		it('should offer only the file choice, with a hidden CSV input, until a file is read', () => {
-			expect(fileInput().accept).toBe('.csv,text/csv');
+		it('should offer .csv and .txt files through a hidden input, and no definition or preview before a file', () => {
+			expect(fileInput().accept).toBe('.csv,.txt');
 			expect(fileInput().hidden).toBe(true);
-			expect(element.querySelector('app-import-mapping')).toBeNull();
+			expect(element.querySelector('app-reading-form')).toBeNull();
+			expect(element.querySelector('app-file-start')).toBeNull();
 			expect(element.querySelector('app-import-preview-table')).toBeNull();
-			expect(text()).not.toContain('Categoria padrão');
 		});
 
-		it('should show the name of the file and, once read, the fields and the preview, with account and category empty', async () => {
-			await chooseFile(STATEMENT_CSV, 'extrato-novembro.csv');
+		it('should show the name of the file and its start, numbered, with the accessible name "Início do arquivo"', async () => {
+			await chooseFile(STATEMENT, 'extrato-novembro.txt');
+			expectRead().flush({ lines: [] });
 
-			expect(text()).toContain('extrato-novembro.csv');
-			expect(element.querySelector('app-import-mapping')).not.toBeNull();
+			expect(text()).toContain('extrato-novembro.txt');
+			const start = element.querySelector('ol[aria-label="Início do arquivo"]')!;
+			const lines = Array.from(start.querySelectorAll('li')).map(
+				(li) => `${li.querySelector('.number')?.textContent} ${li.querySelector('.text')?.textContent}`,
+			);
+			expect(lines).toEqual([
+				'1 04/11/2026;SALDO ANTERIOR;1.500,00',
+				'2 05/11/2026;PADARIA SÃO JOÃO;-42,90',
+				'3 06/11/2026;SALÁRIO;5.000,00',
+			]);
+		});
+
+		it('should show the definition with the preview, with the account and the default category empty', async () => {
+			await chooseFile();
+			flushLines(expectRead());
+			await fixture.whenStable();
+
+			expect(element.querySelector('app-reading-form')).not.toBeNull();
 			expect(text()).toContain('PADARIA SÃO JOÃO');
 			expect(fieldValue('Conta')).toBe('');
 			expect(fieldValue('Categoria padrão')).toBe('');
 		});
 
-		it('should say why a file is refused, next to the field, and show nothing more', async () => {
-			await chooseFile('só uma coluna', 'ruim.csv');
+		it('should refuse a file above 5 MB at once, without sending it, and drop the previous file, start and preview', async () => {
+			await chooseFile();
+			flushLines(expectRead());
+			await fixture.whenStable();
+			const input = fileInput();
+			const big = fileOf('x', 'enorme.txt');
+			Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 });
+			Object.defineProperty(input, 'files', { configurable: true, value: [big] });
 
-			expect(text()).toContain('ruim.csv');
-			expect(element.querySelector('.file-error')?.textContent?.trim()).toBe(
-				'O arquivo precisa ter ao menos duas colunas, a data e o valor.',
-			);
-			expect(element.querySelector('app-import-mapping')).toBeNull();
+			input.dispatchEvent(new Event('change'));
+			await new Promise((resolve) => setTimeout(resolve));
+			fixture.detectChanges();
+
+			expect(element.querySelector('.file-error')?.textContent?.trim()).toBe('O arquivo passa de 5 MB.');
+			expectNoRead();
+			expect(element.querySelector('app-file-start')).toBeNull();
 			expect(element.querySelector('app-import-preview-table')).toBeNull();
+			expect(element.querySelector('app-reading-form')).toBeNull();
+			expect(fieldValue('Layout')).toBe('Nova definição');
 		});
 
-		it('should treat a file that cannot be read as a refused one, with no name and no preview left', async () => {
-			await chooseFile(STATEMENT_CSV, 'extrato.csv');
-			const unreadable = { size: 10, name: 'sumiu.csv', arrayBuffer: () => Promise.reject(new Error('gone')) };
+		it('should accept a file of exactly 5 MB', async () => {
+			const input = fileInput();
+			const exact = fileOf('x', 'justo.txt');
+			Object.defineProperty(exact, 'size', { value: 5 * 1024 * 1024 });
+			Object.defineProperty(input, 'files', { configurable: true, value: [exact] });
+
+			input.dispatchEvent(new Event('change'));
+			await new Promise((resolve) => setTimeout(resolve));
+			fixture.detectChanges();
+
+			expect(element.querySelector('.file-error')).toBeNull();
+			expectRead().flush({ lines: [] });
+		});
+
+		it('should keep the layout and the definition when a file is refused', async () => {
+			await chooseFile();
+			flushLines(expectRead());
+			toggleInvert();
+			const input = fileInput();
+			const big = fileOf('x', 'enorme.txt');
+			Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 });
+			Object.defineProperty(input, 'files', { configurable: true, value: [big] });
+			input.dispatchEvent(new Event('change'));
+			await new Promise((resolve) => setTimeout(resolve));
+			fixture.detectChanges();
+			await chooseFile();
+
+			const read = expectRead();
+			expect(sent(read).reading.invertSign).toBe(true);
+			read.flush({ lines: [] });
+		});
+
+		it('should treat a file that cannot be read as a refused one, with no name and nothing else left', async () => {
+			await chooseFile();
+			flushLines(expectRead());
+			await fixture.whenStable();
+			const unreadable = new File(['x'], 'sumiu.txt');
+			Object.defineProperty(unreadable, 'arrayBuffer', { value: () => Promise.reject(new Error('gone')) });
 			Object.defineProperty(fileInput(), 'files', { configurable: true, value: [unreadable] });
 
 			fileInput().dispatchEvent(new Event('change'));
 			await new Promise((resolve) => setTimeout(resolve));
 			fixture.detectChanges();
 
-			expect(element.querySelector('.file-error')?.textContent?.trim()).toBe(
-				'Não foi possível ler o arquivo. Escolha um arquivo CSV.',
-			);
-			expect(text()).not.toContain('sumiu.csv');
-			expect(element.querySelector('app-import-mapping')).toBeNull();
+			expect(element.querySelector('.file-error')?.textContent?.trim()).toBe('Não foi possível ler o arquivo.');
+			expect(text()).not.toContain('sumiu.txt');
+			expect(element.querySelector('app-file-start')).toBeNull();
 			expect(element.querySelector('app-import-preview-table')).toBeNull();
-		});
-
-		it('should discard the preview when the next file is refused', async () => {
-			await chooseFile(STATEMENT_CSV);
-			await chooseFile('só uma coluna');
-
-			expect(element.querySelector('app-import-preview-table')).toBeNull();
-			expect(element.querySelector('.file-error')).not.toBeNull();
+			expectNoRead();
 		});
 
 		it('should clear the input after each choice, so the same file reads again', async () => {
@@ -261,131 +469,1418 @@ describe('ImportPage', () => {
 			const setValue = vi.fn();
 			Object.defineProperty(input, 'value', { configurable: true, get: () => '', set: setValue });
 
-			await chooseFile(STATEMENT_CSV);
-			await chooseFile(STATEMENT_CSV);
+			await chooseFile();
+			expectRead().flush({ lines: [] });
+			await chooseFile();
+			expectRead().flush({ lines: [] });
 
 			expect(setValue).toHaveBeenCalledTimes(2);
 			expect(setValue).toHaveBeenCalledWith('');
 		});
 
-		it('should drop the adjustments of the rows when the file is read again', async () => {
-			await chooseFile(STATEMENT_CSV);
-			checkbox(5).click();
+		it('should read the file again, with the layout and the definition in use, and drop the adjustments of the rows', async () => {
+			await chooseFile();
+			flushLines(expectRead());
+			await fixture.whenStable();
+			checkbox(2).click();
 			fixture.detectChanges();
-			expect(checkbox(5).checked).toBe(false);
+			expect(checkbox(2).checked).toBe(false);
 
-			await chooseFile(STATEMENT_CSV);
+			await chooseFile();
+			const read = expectRead();
+			expect(sent(read).reading).toEqual(buildImportReading());
+			flushLines(read);
+			await fixture.whenStable();
 
-			expect(checkbox(5).checked).toBe(true);
+			expect(checkbox(2).checked).toBe(true);
+		});
+
+		it('should send the file to the API only in the read, as one file part with the reading', async () => {
+			await chooseFile(STATEMENT, 'extrato.txt');
+
+			const read = expectRead();
+			expect(sent(read).parts).toEqual(['file', 'reading']);
+			expect(sent(read).file.name).toBe('extrato.txt');
+			expect(sent(read).accountId).toBeNull();
+			read.flush({ lines: [] });
+		});
+
+		it('should not show the start of a file with control characters, and still read it in the API', async () => {
+			await chooseFile(Uint8Array.of(0x50, 0x4b, 0x03, 0x04, 0x00, 0x01), 'planilha.txt');
+
+			expect(element.querySelector('app-file-start')).toBeNull();
+			const read = expectRead();
+			read.flush({ detail: 'O arquivo não é um texto legível.' }, { status: 400, statusText: 'Bad Request' });
+			fixture.detectChanges();
+
+			expect(text()).toContain('O arquivo não é um texto legível.');
+			expect(element.querySelector('app-file-start')).toBeNull();
 		});
 	});
 
-	describe('checking duplicates', () => {
-		it('should not check before an account is chosen', async () => {
+	describe('first import with a new definition', () => {
+		it('should open the definition with the initial values and read the file at once, with no account', async () => {
 			create();
 			await load();
-			await chooseFile(STATEMENT_CSV);
+			await chooseFile();
 
-			expectNoCheck();
-		});
-
-		it('should check the valid rows once the account is chosen, and show the ones pointed as duplicates unselected', async () => {
-			await readWithAccount();
-
-			const request = expectCheck();
-			expect(request.request.body).toEqual({
-				items: [
-					{ accountId: CORRENTE_ID, date: '2026-11-04T00:00:00.000Z', value: 1500 },
-					{ accountId: CORRENTE_ID, date: '2026-11-05T00:00:00.000Z', value: -42.9 },
-					{ accountId: CORRENTE_ID, date: '2026-11-06T00:00:00.000Z', value: 5000 },
-				],
-			});
-			request.flush(duplicates(1));
+			expect(definitionOpen()).toBe(true);
+			expect(fieldValue('Separador')).toBe('Ponto e vírgula');
+			expect(fieldValue('Coluna da data')).toBe('1');
+			expect(fieldValue('Coluna da descrição')).toBe('2');
+			expect(fieldValue('Coluna do valor')).toBe('3');
+			const read = expectRead();
+			expect(sent(read).reading).toEqual(buildImportReading());
+			expect(sent(read).accountId).toBeNull();
+			flushLines(read);
 			await fixture.whenStable();
 
-			expect(checkbox(5).checked).toBe(false);
-			expect(text()).toContain('Possível duplicada de: Padaria Centro');
-			expect(checkbox(6).checked).toBe(true);
+			expect(text()).toContain('SALÁRIO');
+			expect(element.querySelectorAll('tr[mat-row]')).toHaveLength(3);
 		});
 
-		it('should lock the check boxes and say it is checking while the answer is pending', async () => {
-			await readWithAccount();
-			const request = expectCheck();
+		it('should say it is reading the file, in place of the preview, until the API answers', async () => {
+			create();
+			await load();
+			await chooseFile();
+			const read = expectRead();
 			fixture.detectChanges();
 
-			expect(text()).toContain('Verificando possíveis duplicadas…');
-			expect(checkbox(6).disabled).toBe(true);
+			expect(text()).toContain('Lendo o arquivo…');
+			expect(element.querySelector('app-import-preview-table')).toBeNull();
 
-			request.flush(duplicates());
+			flushLines(read);
 			await fixture.whenStable();
-
-			expect(text()).not.toContain('Verificando possíveis duplicadas…');
-			expect(checkbox(6).disabled).toBe(false);
+			expect(text()).not.toContain('Lendo o arquivo…');
 		});
 
-		it('should check once more when the account changes, and ignore the answer of the previous one', async () => {
-			await readWithAccount();
-			const first = expectCheck();
-
-			choose('Conta', 'Poupança');
-			const second = expectCheck();
-
-			expect(first.cancelled).toBe(true);
-			expect(second.request.body.items[0].accountId).toBe(POUPANCA_ID);
-			second.flush(duplicates(2));
-			await fixture.whenStable();
-
-			expect(checkbox(6).checked).toBe(false);
-			expect(checkbox(5).checked).toBe(true);
-		});
-
-		it('should say when the check fails and check again on "Tentar de novo"', async () => {
-			await readWithAccount();
-			expectCheck().flush(null, { status: 500, statusText: 'Server Error' });
-			await fixture.whenStable();
-
-			expect(text()).toContain('Não foi possível verificar as duplicadas.');
-
-			button('Tentar de novo')!.click();
-			expectCheck().flush(duplicates());
-			await fixture.whenStable();
-
-			expect(text()).not.toContain('Não foi possível verificar as duplicadas.');
-			expect(checkbox(6).disabled).toBe(false);
-		});
-
-		it('should say there is no valid row, and not check, when every row is invalid', async () => {
+		it('should keep the filter and go back to the first page when the file is read again', async () => {
 			create();
 			await load();
-			await chooseFile(INVALID_CSV);
-			choose('Conta', 'Conta corrente');
+			await chooseFile();
+			const lines = Array.from({ length: 120 }, (_, index) =>
+				buildImportPreviewLine({ line: index + 1, description: `Item ${index + 1}`, value: -1 }),
+			);
+			flushLines(expectRead(), lines);
+			await fixture.whenStable();
+			element.querySelector<HTMLElement>('mat-button-toggle[value="selected"] button')!.click();
+			fixture.detectChanges();
+			element.querySelector<HTMLElement>('.mat-mdc-paginator-navigation-next')!.click();
+			fixture.detectChanges();
+			expect(checkbox(1)).toBeNull();
+			expect(checkbox(51)).not.toBeNull();
 
-			expect(text()).toContain('Nenhuma linha válida para importar.');
-			expectNoCheck();
+			await chooseFile();
+			flushLines(expectRead(), lines);
+			await fixture.whenStable();
+
+			expect(checkbox(1)).not.toBeNull();
+			expect(checkbox(51)).toBeNull();
+			expect(element.querySelector('mat-button-toggle[value="selected"]')!.classList).toContain(
+				'mat-button-toggle-checked',
+			);
+		});
+
+		it('should show what the API gives for each line: the day, the balance warning and the reason of an invalid line', async () => {
+			create();
+			await load();
+			await chooseFile();
+			flushLines(
+				expectRead(),
+				apiLines({ 2: { error: 'Linha incompleta.', date: null, description: null, value: null } }),
+			);
+			await fixture.whenStable();
+
+			expect(text()).toContain('04/11/2026');
+			expect(text()).toContain('Parece uma linha de saldo');
+			expect(text()).toContain('Linha incompleta.');
+			expect(checkbox(2).checked).toBe(false);
+			expect(checkbox(2).disabled).toBe(true);
+			expect(text()).toContain('Inválidas (1)');
 		});
 	});
 
-	describe('changing the mapping', () => {
-		it('should read the rows again, keeping the account and the default category, and check again', async () => {
-			await readWithAccount();
-			choose('Categoria padrão', 'Mercado');
-			expectCheck().flush(duplicates());
-			await fixture.whenStable();
+	describe('choosing a layout', () => {
+		it('should say there is no definition to read with while the Layout field is empty, with the start of the file', async () => {
+			create();
+			await load(undefined, undefined, [nubank]);
+			await chooseFile();
 
-			// In the other format no value of the statement is written right: no valid row is left.
-			element.querySelector<HTMLElement>('mat-button-toggle[value="us"] button')!.click();
-			fixture.detectChanges();
-			expect(text()).toContain('Nenhuma linha válida para importar.');
-			expectNoCheck();
+			expect(text()).toContain('Escolha um layout ou "Nova definição" para ler o arquivo.');
+			expect(element.querySelector('ol[aria-label="Início do arquivo"]')).not.toBeNull();
+			expect(element.querySelector('app-reading-form')).toBeNull();
+			expectNoRead();
+		});
 
-			element.querySelector<HTMLElement>('mat-button-toggle[value="br"] button')!.click();
+		it('should bring the definition, the account and the category of the layout and read once, with the account', async () => {
+			create();
+			await load(undefined, undefined, [nubank, itau]);
+			await chooseFile();
+
+			choose('Layout', 'Nubank');
+			// The selects of the definition, which has just been drawn, show their value after a turn.
+			await new Promise((resolve) => setTimeout(resolve));
 			fixture.detectChanges();
-			expectCheck().flush(duplicates());
-			await fixture.whenStable();
 
 			expect(fieldValue('Conta')).toBe('Conta corrente');
 			expect(fieldValue('Categoria padrão')).toBe('Mercado');
-			expect(text()).not.toContain('Nenhuma linha válida para importar.');
+			expect(fieldValue('Coluna do valor')).toBe('3');
+			expect(field('Linhas a ignorar').querySelector('input')!.value).toBe('2');
+			const read = expectRead();
+			expect(sent(read).reading).toEqual(nubank.reading);
+			expect(sent(read).accountId).toBe(CORRENTE_ID);
+			flushLines(read, apiLines({ 2: { duplicateOf: PADARIA } }));
+			await fixture.whenStable();
+
+			expect(checkbox(2).checked).toBe(false);
+			expect(text()).toContain('Possível duplicada de: Padaria Centro');
+			expectNoRead();
+		});
+
+		it('should show the definition of a saved layout closed, and let it be opened', async () => {
+			create();
+			await load(undefined, undefined, [nubank]);
+			await chooseFile();
+
+			choose('Layout', 'Nubank');
+			expect(definitionOpen()).toBe(false);
+			expectRead().flush({ lines: [] });
+
+			element.querySelector<HTMLElement>('mat-expansion-panel-header')!.click();
+			fixture.detectChanges();
+			expect(definitionOpen()).toBe(true);
+			expectNoRead();
+		});
+
+		it('should open the definition of "Nova definição"', async () => {
+			create();
+			await load(undefined, undefined, [nubank]);
+			await chooseFile();
+			choose('Layout', 'Nubank');
+			expectRead().flush({ lines: [] });
+
+			choose('Layout', 'Nova definição');
+
+			expect(definitionOpen()).toBe(true);
+			expectRead().flush({ lines: [] });
+		});
+
+		it('should read when the file comes after the layout, once', async () => {
+			create();
+			await load(undefined, undefined, [nubank]);
+			choose('Layout', 'Nubank');
+			expectNoRead();
+			expect(fieldValue('Conta')).toBe('Conta corrente');
+
+			await chooseFile();
+
+			const read = expectRead();
+			expect(sent(read).reading).toEqual(nubank.reading);
+			expect(sent(read).accountId).toBe(CORRENTE_ID);
+			flushLines(read);
+			await fixture.whenStable();
+		});
+
+		it('should keep the account and the category already chosen when the layout has none, and say it has none when empty', async () => {
+			create();
+			await load(undefined, undefined, [itau]);
+			await chooseFile();
+			choose('Layout', 'Itaú');
+			flushLines(expectRead());
+			await fixture.whenStable();
+
+			expect(fieldValue('Conta')).toBe('');
+			expect(fieldValue('Categoria padrão')).toBe('');
+			expect(text()).toContain('Este layout não tem conta padrão.');
+			expect(text()).toContain('Este layout não tem categoria padrão.');
+
+			choose('Categoria padrão', 'Salário');
+			expect(text()).not.toContain('Este layout não tem categoria padrão.');
+			expectNoRead();
+		});
+
+		it('should keep the account chosen before, with no hint, when the layout has no default account', async () => {
+			create();
+			await load(undefined, undefined, [itau]);
+			choose('Conta', 'Poupança');
+			await chooseFile();
+
+			choose('Layout', 'Itaú');
+
+			expect(fieldValue('Conta')).toBe('Poupança');
+			expect(text()).not.toContain('Este layout não tem conta padrão.');
+			const read = expectRead();
+			expect(sent(read).accountId).toBe(POUPANCA_ID);
+			flushLines(read);
+			await fixture.whenStable();
+		});
+
+		it('should take a default account or category that is not in the lists as empty', async () => {
+			const stale = buildImportLayout({
+				id: 'velho',
+				name: 'Velho',
+				defaultAccountId: EXCLUIDA_ID,
+				defaultCategoryId: EXCLUIDA_ID,
+			});
+			create();
+			await load(undefined, undefined, [stale]);
+			await chooseFile();
+
+			choose('Layout', 'Velho');
+
+			expect(fieldValue('Conta')).toBe('');
+			expect(fieldValue('Categoria padrão')).toBe('');
+			expect(text()).toContain('Este layout não tem conta padrão.');
+			const read = expectRead();
+			expect(sent(read).accountId).toBeNull();
+			flushLines(read);
+			await fixture.whenStable();
+		});
+
+		it('should read the file again with the account chosen afterwards, for a layout with no default account', async () => {
+			create();
+			await load(undefined, undefined, [itau]);
+			await chooseFile();
+			choose('Layout', 'Itaú');
+			flushLines(expectRead());
+			await fixture.whenStable();
+
+			choose('Conta', 'Conta corrente');
+
+			const read = expectRead();
+			expect(sent(read).accountId).toBe(CORRENTE_ID);
+			expect(sent(read).reading).toEqual(itau.reading);
+			flushLines(read);
+			await fixture.whenStable();
+		});
+
+		it('should go back to the initial definition on "Nova definição", keeping the account and the category, and read', async () => {
+			await readWithNubank();
+
+			choose('Layout', 'Nova definição');
+
+			expect(fieldValue('Conta')).toBe('Conta corrente');
+			expect(fieldValue('Categoria padrão')).toBe('Mercado');
+			const read = expectRead();
+			expect(sent(read).reading).toEqual(buildImportReading());
+			expect(sent(read).accountId).toBe(CORRENTE_ID);
+			flushLines(read);
+			await fixture.whenStable();
+		});
+
+		it('should drop the preview and the adjustments of the rows, and read, when another layout is chosen', async () => {
+			await readWithNubank();
+			checkbox(3).click();
+			fixture.detectChanges();
+			expect(checkbox(3).checked).toBe(false);
+
+			choose('Layout', 'Itaú');
+			fixture.detectChanges();
+
+			expect(element.querySelector('app-import-preview-table')).toBeNull();
+			expect(text()).toContain('Lendo o arquivo…');
+			const read = expectRead();
+			expect(sent(read).reading).toEqual(itau.reading);
+			expect(fieldValue('Conta')).toBe('Conta corrente');
+			flushLines(read);
+			await fixture.whenStable();
+			expect(checkbox(3).checked).toBe(true);
+		});
+
+		it('should read nothing when a layout is chosen with no file', async () => {
+			create();
+			await load(undefined, undefined, [nubank]);
+
+			choose('Layout', 'Nubank');
+
+			expectNoRead();
+			expect(element.querySelector('app-reading-form')).toBeNull();
+		});
+	});
+
+	describe('changing the definition', () => {
+		beforeEach(async () => {
+			await readNewDefinition();
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		});
+
+		it('should read once, 500 ms after the last change, with the new definition and the file', async () => {
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(400);
+			expectNoRead();
+
+			typeNumber('Linhas a ignorar', '1');
+			await vi.advanceTimersByTimeAsync(499);
+			expectNoRead();
+
+			await vi.advanceTimersByTimeAsync(1);
+			const read = expectRead();
+			expect(sent(read).reading).toEqual(buildImportReading({ invertSign: true, skippedLines: 1 }));
+			expect(sent(read).file.name).toBe('extrato.txt');
+			flushLines(read);
+		});
+
+		it('should keep the preview, with the check boxes, the categories and the import disabled, until the new read arrives', async () => {
+			toggleInvert();
+
+			expect(element.querySelector('app-import-preview-table')).not.toBeNull();
+			expect(checkbox(2).disabled).toBe(true);
+			expect(element.querySelector('mat-select[aria-label="Categoria da linha 2"]')!.getAttribute('aria-disabled')).toBe(
+				'true',
+			);
+
+			await vi.advanceTimersByTimeAsync(500);
+			const read = expectRead();
+			fixture.detectChanges();
+			expect(checkbox(2).disabled).toBe(true);
+			expect(text()).toContain('Lendo o arquivo…');
+			expect(text()).toContain('PADARIA SÃO JOÃO');
+
+			flushLines(read, apiLines({ 2: { value: -43 } }));
+			fixture.detectChanges();
+			expect(checkbox(2).disabled).toBe(false);
+			expect(text()).not.toContain('Lendo o arquivo…');
+		});
+
+		it('should replace the preview with the new lines and drop the adjustments of the rows', async () => {
+			checkbox(2).click();
+			fixture.detectChanges();
+			expect(checkbox(2).checked).toBe(false);
+
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(500);
+			flushLines(expectRead(), apiLines({ 2: { error: 'Valor inválido.', date: null, description: null, value: null } }));
+			fixture.detectChanges();
+
+			expect(text()).toContain('Valor inválido.');
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(500);
+			flushLines(expectRead());
+			fixture.detectChanges();
+			expect(checkbox(2).checked).toBe(true);
+		});
+
+		it('should keep the filter and go back to the first page when the new read arrives', async () => {
+			const lines = Array.from({ length: 120 }, (_, index) =>
+				buildImportPreviewLine({ line: index + 1, description: `Item ${index + 1}`, value: -1 }),
+			);
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(500);
+			flushLines(expectRead(), lines);
+			fixture.detectChanges();
+			element.querySelector<HTMLElement>('mat-button-toggle[value="selected"] button')!.click();
+			fixture.detectChanges();
+			element.querySelector<HTMLElement>('.mat-mdc-paginator-navigation-next')!.click();
+			fixture.detectChanges();
+			expect(checkbox(51)).not.toBeNull();
+
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(500);
+			flushLines(expectRead(), lines);
+			fixture.detectChanges();
+
+			expect(checkbox(1)).not.toBeNull();
+			expect(checkbox(51)).toBeNull();
+			expect(element.querySelector('mat-button-toggle[value="selected"]')!.classList).toContain(
+				'mat-button-toggle-checked',
+			);
+		});
+
+		it('should give a column to a role and take it from the role that had it, then read the result', async () => {
+			// The value goes to the column 2 and the description, which was in it, becomes "Nenhuma".
+			choose('Coluna do valor', '2');
+			expect(fieldValue('Coluna da descrição')).toBe('Nenhuma');
+
+			await vi.advanceTimersByTimeAsync(500);
+			const read = expectRead();
+			expect(sent(read).reading.fields).toEqual([
+				{ position: 1, destination: 'date', dateFormat: 'dayMonthYear' },
+				{ position: 2, destination: 'value', valueFormat: 'commaDecimal' },
+			]);
+			flushLines(read);
+		});
+
+		it('should read nothing, and let the preview and its adjustments count again, when the definition is back to the one in view', async () => {
+			checkbox(2).click();
+			fixture.detectChanges();
+			toggleInvert();
+			expect(checkbox(3).disabled).toBe(true);
+			toggleInvert();
+
+			await vi.advanceTimersByTimeAsync(500);
+
+			expectNoRead();
+			expect(checkbox(3).disabled).toBe(false);
+			expect(checkbox(2).checked).toBe(false);
+		});
+
+		it('should take the preview off the screen and drop the pending read when the definition is invalid', async () => {
+			toggleInvert();
+			typeNumber('Linhas a ignorar', '101');
+
+			expect(element.querySelector('app-import-preview-table')).toBeNull();
+			expect(text()).toContain('Corrija a definição de leitura para ver a prévia.');
+			expect(text()).toContain('Informe de 0 a 100 linhas.');
+			await vi.advanceTimersByTimeAsync(1000);
+			expectNoRead();
+		});
+
+		it('should read again with the definition once it is valid again', async () => {
+			typeNumber('Linhas a ignorar', '101');
+			await vi.advanceTimersByTimeAsync(600);
+			expectNoRead();
+
+			typeNumber('Linhas a ignorar', '0');
+			await vi.advanceTimersByTimeAsync(500);
+
+			const read = expectRead();
+			expect(sent(read).reading).toEqual(buildImportReading());
+			flushLines(read);
+			fixture.detectChanges();
+			expect(text()).not.toContain('Corrija a definição de leitura para ver a prévia.');
+			expect(element.querySelector('app-import-preview-table')).not.toBeNull();
+		});
+
+		it('should drop a read in flight when the definition turns invalid, and ignore its answer', async () => {
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(500);
+			const read = expectRead();
+
+			typeNumber('Linhas a ignorar', '101');
+			TestBed.tick();
+
+			expect(read.cancelled).toBe(true);
+			expect(element.querySelector('app-import-preview-table')).toBeNull();
+		});
+
+		it('should count only the answer of the last read: a new pause cancels the read in flight', async () => {
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(500);
+			const first = expectRead();
+
+			typeNumber('Linhas a ignorar', '1');
+			await vi.advanceTimersByTimeAsync(500);
+			TestBed.tick();
+			expect(first.cancelled).toBe(true);
+			const second = expectRead();
+			expect(sent(second).reading.skippedLines).toBe(1);
+			flushLines(second, apiLines({ 3: { value: 4000 } }));
+			fixture.detectChanges();
+
+			expect(text()).toContain('4.000,00');
+		});
+
+		it('should let a pause that ends with the definition of the read in flight cancel the read of the other definition', async () => {
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(500);
+			const inFlight = expectRead();
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(500);
+
+			TestBed.tick();
+			expect(inFlight.cancelled).toBe(true);
+			expectNoRead();
+			expect(checkbox(2).disabled).toBe(false);
+		});
+
+		it('should read with the account chosen during the pause, in one read with the pending definition', async () => {
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(200);
+
+			choose('Conta', 'Conta corrente');
+
+			const read = expectRead();
+			expect(sent(read).reading.invertSign).toBe(true);
+			expect(sent(read).accountId).toBe(CORRENTE_ID);
+			await vi.advanceTimersByTimeAsync(2000);
+			expectNoRead();
+			flushLines(read, apiLines({ 2: { duplicateOf: PADARIA } }));
+			fixture.detectChanges();
+			expect(checkbox(2).checked).toBe(false);
+		});
+
+		it('should read with the account when it is chosen during the pause of a definition equal to the preview', async () => {
+			toggleInvert();
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(200);
+
+			choose('Conta', 'Conta corrente');
+			await vi.advanceTimersByTimeAsync(500);
+
+			const read = expectRead();
+			expect(sent(read).reading).toEqual(buildImportReading());
+			expect(sent(read).accountId).toBe(CORRENTE_ID);
+			flushLines(read);
+			expectNoRead();
+		});
+
+		it('should not read when the default category is chosen, rows are marked, the filter changes or the definition opens', async () => {
+			choose('Categoria padrão', 'Mercado');
+			checkbox(3).click();
+			fixture.detectChanges();
+			element.querySelector<HTMLElement>('mat-button-toggle[value="selected"] button')!.click();
+			element.querySelector<HTMLElement>('mat-expansion-panel-header')!.click();
+			fixture.detectChanges();
+			await vi.advanceTimersByTimeAsync(1000);
+
+			expectNoRead();
+		});
+	});
+
+	describe('the account', () => {
+		it('should read the file again with the account and the same definition, and keep the filter, the marks and the categories', async () => {
+			await readNewDefinition();
+			choose('Categoria padrão', 'Mercado');
+			checkbox(3).click();
+			element.querySelector<HTMLElement>('mat-button-toggle[value="warning"] button')!.click();
+			fixture.detectChanges();
+
+			choose('Conta', 'Conta corrente');
+
+			const read = expectRead();
+			const readSent = sent(read);
+			expect(readSent.accountId).toBe(CORRENTE_ID);
+			expect(readSent.reading).toEqual(buildImportReading());
+			expect(readSent.file.name).toBe('extrato.txt');
+			flushLines(read, apiLines({ 2: { duplicateOf: PADARIA } }));
+			await fixture.whenStable();
+
+			// Line 2 is pointed and unselected; line 3, which the person unmarked, stays so; the balance line has a warning.
+			expect(checkbox(2).checked).toBe(false);
+			expect(text()).toContain('Possível duplicada de: Padaria Centro');
+			expect(element.querySelector('mat-button-toggle[value="warning"]')!.classList).toContain(
+				'mat-button-toggle-checked',
+			);
+			element.querySelector<HTMLElement>('mat-button-toggle[value="all"] button')!.click();
+			fixture.detectChanges();
+			expect(checkbox(3).checked).toBe(false);
+			expect(fieldValue('Categoria padrão')).toBe('Mercado');
+		});
+
+		it('should say it is checking, lock the check boxes and keep the preview while the read with the account is pending', async () => {
+			await readNewDefinition();
+			choose('Conta', 'Conta corrente');
+			const read = expectRead();
+			fixture.detectChanges();
+
+			expect(text()).toContain('Verificando possíveis duplicadas…');
+			expect(text()).not.toContain('Lendo o arquivo…');
+			expect(checkbox(3).disabled).toBe(true);
+			expect(element.querySelector('app-import-preview-table')).not.toBeNull();
+
+			flushLines(read);
+			await fixture.whenStable();
+			expect(text()).not.toContain('Verificando possíveis duplicadas…');
+			expect(checkbox(3).disabled).toBe(false);
+		});
+
+		it('should apply the possible duplicates by the rules of FR-017 on each read with the account', async () => {
+			await readNewDefinition();
+			choose('Conta', 'Conta corrente');
+			flushLines(expectRead(), apiLines({ 2: { duplicateOf: PADARIA } }));
+			await fixture.whenStable();
+			expect(checkbox(2).checked).toBe(false);
+
+			// The person marks the pointed row; the next read points it again and unmarks it.
+			checkbox(2).click();
+			fixture.detectChanges();
+			expect(checkbox(2).checked).toBe(true);
+			choose('Conta', 'Poupança');
+			flushLines(expectRead(), apiLines({ 2: { duplicateOf: PADARIA } }));
+			await fixture.whenStable();
+			expect(checkbox(2).checked).toBe(false);
+
+			// A read that no longer points it marks it again.
+			choose('Conta', 'Conta corrente');
+			flushLines(expectRead());
+			await fixture.whenStable();
+			expect(checkbox(2).checked).toBe(true);
+			expect(text()).not.toContain('Possível duplicada');
+		});
+
+		it('should read again with the account chosen during a read, and ignore the answer of the first', async () => {
+			create();
+			await load();
+			await chooseFile();
+			const first = expectRead();
+
+			choose('Conta', 'Poupança');
+			const second = expectRead();
+
+			expect(first.cancelled).toBe(true);
+			expect(sent(second).accountId).toBe(POUPANCA_ID);
+			expect(sent(second).reading).toEqual(buildImportReading());
+			flushLines(second, apiLines({ 3: { duplicateOf: PADARIA } }));
+			await fixture.whenStable();
+			expect(checkbox(3).checked).toBe(false);
+		});
+
+		it('should check again with the new account when it changes during the read with the previous one', async () => {
+			await readNewDefinition();
+			choose('Conta', 'Conta corrente');
+			const first = expectRead();
+
+			choose('Conta', 'Poupança');
+			const second = expectRead();
+
+			expect(first.cancelled).toBe(true);
+			expect(sent(second).accountId).toBe(POUPANCA_ID);
+			flushLines(second);
+			await fixture.whenStable();
+			expect(text()).not.toContain('Verificando possíveis duplicadas…');
+		});
+
+		it('should only keep the account, with no read, while there is no file', async () => {
+			create();
+			await load();
+
+			choose('Conta', 'Conta corrente');
+
+			expectNoRead();
+			expect(fieldValue('Conta')).toBe('Conta corrente');
+		});
+
+		it('should only keep the account, with no read, while no layout or definition is chosen', async () => {
+			create();
+			await load(undefined, undefined, [nubank]);
+			await chooseFile();
+
+			choose('Conta', 'Conta corrente');
+
+			expectNoRead();
+		});
+
+		it('should say there is no valid line and not read again when the account changes and no line is valid', async () => {
+			create();
+			await load();
+			await chooseFile();
+			flushLines(
+				expectRead(),
+				apiLines({
+					1: { error: 'Data inválida.', date: null, description: null, value: null },
+					2: { error: 'Data inválida.', date: null, description: null, value: null },
+					3: { error: 'Data inválida.', date: null, description: null, value: null },
+				}),
+			);
+			await fixture.whenStable();
+
+			choose('Conta', 'Conta corrente');
+
+			expect(text()).toContain('Nenhuma linha válida para importar.');
+			expectNoRead();
+		});
+
+		it('should take the answer as a new read, and drop the adjustments, when the lines are not the same', async () => {
+			await readNewDefinition();
+			checkbox(3).click();
+			fixture.detectChanges();
+			expect(checkbox(3).checked).toBe(false);
+
+			choose('Conta', 'Conta corrente');
+			flushLines(expectRead(), apiLines().slice(0, 2));
+			await fixture.whenStable();
+
+			expect(element.querySelectorAll('tr[mat-row]')).toHaveLength(2);
+			expect(checkbox(2).checked).toBe(true);
+		});
+
+		it('should keep the preview, show the message of the API and keep the import disabled when the read is refused', async () => {
+			await readNewDefinition();
+			choose('Categoria padrão', 'Mercado');
+			choose('Conta', 'Conta corrente');
+
+			expectRead().flush({ detail: 'O arquivo não tem transações.' }, { status: 400, statusText: 'Bad Request' });
+			fixture.detectChanges();
+
+			expect(text()).toContain('O arquivo não tem transações.');
+			expect(element.querySelector('app-import-preview-table')).not.toBeNull();
+			expect((button('Importar 2 transações') as HTMLButtonElement).disabled).toBe(true);
+		});
+
+		it('should say the check failed, keep the import disabled and check again on "Tentar de novo"', async () => {
+			await readNewDefinition();
+			choose('Categoria padrão', 'Mercado');
+			choose('Conta', 'Conta corrente');
+			expectRead().flush(null, { status: 500, statusText: 'Server Error' });
+			await fixture.whenStable();
+
+			expect(text()).toContain('Não foi possível verificar as duplicadas.');
+			expect(element.querySelector('app-import-preview-table')).not.toBeNull();
+			expect((button('Importar 2 transações') as HTMLButtonElement).disabled).toBe(true);
+
+			button('Tentar de novo')!.click();
+			const read = expectRead();
+			expect(sent(read).accountId).toBe(CORRENTE_ID);
+			flushLines(read);
+			await fixture.whenStable();
+
+			expect(text()).not.toContain('Não foi possível verificar as duplicadas.');
+			expect((button('Importar 2 transações') as HTMLButtonElement).disabled).toBe(false);
+		});
+
+		it('should read again when the account is chosen after a failed check', async () => {
+			await readNewDefinition();
+			choose('Conta', 'Conta corrente');
+			expectRead().flush(null, { status: 500, statusText: 'Server Error' });
+			await fixture.whenStable();
+
+			choose('Conta', 'Poupança');
+
+			const read = expectRead();
+			expect(sent(read).accountId).toBe(POUPANCA_ID);
+			flushLines(read);
+			await fixture.whenStable();
+			expect(text()).not.toContain('Não foi possível verificar as duplicadas.');
+		});
+	});
+
+	describe('failures of the read that brings a new preview', () => {
+		it('should show the message of the API in place of the preview when it refuses the read, keeping the file and the definition', async () => {
+			create();
+			await load();
+			await chooseFile();
+
+			expectRead().flush({ detail: 'O arquivo não tem transações.' }, { status: 400, statusText: 'Bad Request' });
+			fixture.detectChanges();
+
+			expect(text()).toContain('O arquivo não tem transações.');
+			expect(button('Tentar de novo')).toBeUndefined();
+			expect(element.querySelector('app-import-preview-table')).toBeNull();
+			expect(text()).toContain('extrato.txt');
+			expect(element.querySelector('app-file-start')).not.toBeNull();
+			expect(element.querySelector('app-reading-form')).not.toBeNull();
+		});
+
+		it('should say the file could not be read, with "Tentar de novo" that reads again with the same file and definition', async () => {
+			create();
+			await load();
+			await chooseFile();
+			expectRead().flush(null, { status: 500, statusText: 'Server Error' });
+			fixture.detectChanges();
+
+			expect(text()).toContain('Não foi possível ler o arquivo.');
+			expect(element.querySelector('app-import-preview-table')).toBeNull();
+
+			button('Tentar de novo')!.click();
+			const read = expectRead();
+			expect(sent(read).reading).toEqual(buildImportReading());
+			flushLines(read);
+			await fixture.whenStable();
+
+			expect(text()).not.toContain('Não foi possível ler o arquivo.');
+			expect(element.querySelector('app-import-preview-table')).not.toBeNull();
+		});
+
+		it('should drop the preview and show the message of the API when the read of a changed definition is refused', async () => {
+			await readNewDefinition();
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(500);
+
+			expectRead().flush({ detail: 'O arquivo não tem transações.' }, { status: 400, statusText: 'Bad Request' });
+			fixture.detectChanges();
+
+			expect(text()).toContain('O arquivo não tem transações.');
+			expect(element.querySelector('app-import-preview-table')).toBeNull();
+		});
+
+		it('should drop the failure when a new read starts', async () => {
+			create();
+			await load();
+			await chooseFile();
+			expectRead().flush(null, { status: 500, statusText: 'Server Error' });
+			fixture.detectChanges();
+
+			await chooseFile();
+			fixture.detectChanges();
+
+			expect(text()).not.toContain('Não foi possível ler o arquivo.');
+			flushLines(expectRead());
+		});
+	});
+
+	describe('the layout in the import', () => {
+		/** A layout whose default account and category were deleted: they count as empty. */
+		const antigo = buildImportLayout({
+			id: 'antigo',
+			name: 'Antigo',
+			defaultAccountId: EXCLUIDA_ID,
+			defaultCategoryId: EXCLUIDA_ID,
+		});
+		const UNSAVED = 'Alterações não salvas';
+
+		function useClock() {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		}
+
+		/** Changes the definition of the layout in use and answers the read that comes after the pause. */
+		async function changeDefinition() {
+			toggleInvert();
+			await vi.advanceTimersByTimeAsync(500);
+			flushLines(expectRead());
+			fixture.detectChanges();
+		}
+
+		/** Clicks the button; the dialog (a fake) closes with nothing, and the test calls its `save` as the dialog does. */
+		function openLayoutDialog(label: string): LayoutDialogData {
+			dialog.open.mockReturnValue({ afterClosed: () => of(undefined) });
+			button(label)!.click();
+			fixture.detectChanges();
+			const calls = dialog.open.mock.calls.filter(([component]) => component === LayoutDialog);
+			return calls.at(-1)![1].data;
+		}
+
+		function inputOf(layout: ImportLayout, overrides: Partial<ImportLayoutInput> = {}): ImportLayoutInput {
+			const { name, defaultAccountId, defaultCategoryId, reading } = layout;
+			return { name, defaultAccountId, defaultCategoryId, reading, ...overrides };
+		}
+
+		/** What the dialog does with a `save`: subscribes, and leaves the error to the dialog, which stays open. */
+		function saveWith(data: LayoutDialogData, input: ImportLayoutInput) {
+			const outcome: { error?: unknown } = {};
+			data.save(input).subscribe({ error: (error) => (outcome.error = error) });
+			return outcome;
+		}
+
+		function expectLayoutsRequest(method: string, url: string): TestRequest {
+			return httpTesting.expectOne((req) => req.method === method && req.url === url);
+		}
+
+		describe('unsaved changes', () => {
+			it('should not say "Alterações não salvas" with "Nova definição" or with a layout as it is saved', async () => {
+				await readNewDefinition([nubank]);
+				expect(text()).not.toContain(UNSAVED);
+				expect(button('Salvar alterações')).toBeUndefined();
+				expect(button('Descartar alterações')).toBeUndefined();
+
+				choose('Layout', 'Nubank');
+				flushLines(expectRead());
+				await fixture.whenStable();
+
+				expect(text()).not.toContain(UNSAVED);
+				expect(button('Salvar alterações')).toBeUndefined();
+				expect(button('Descartar alterações')).toBeUndefined();
+				expect(button('Salvar como layout')!.disabled).toBe(false);
+			});
+
+			it('should say it while the definition differs from the layout, and stop when it is changed back by hand', async () => {
+				await readWithNubank();
+				useClock();
+
+				toggleInvert();
+				expect(text()).toContain(UNSAVED);
+				expect(button('Salvar alterações')!.disabled).toBe(false);
+				expect(button('Descartar alterações')!.disabled).toBe(false);
+
+				toggleInvert();
+				expect(text()).not.toContain(UNSAVED);
+				expect(button('Salvar alterações')).toBeUndefined();
+				await vi.advanceTimersByTimeAsync(500);
+				expectNoRead();
+			});
+
+			it('should say it for a different account or category, and not for one that is back to the layout', async () => {
+				await readWithNubank();
+
+				choose('Categoria padrão', 'Salário');
+				expect(text()).toContain(UNSAVED);
+				choose('Categoria padrão', 'Mercado');
+				expect(text()).not.toContain(UNSAVED);
+
+				choose('Conta', 'Poupança');
+				expect(text()).toContain(UNSAVED);
+				flushLines(expectRead());
+				choose('Conta', 'Conta corrente');
+				expect(text()).not.toContain(UNSAVED);
+				flushLines(expectRead());
+				await fixture.whenStable();
+			});
+
+			it('should take a default account or category that is not in the lists as empty', async () => {
+				create();
+				await load(undefined, undefined, [antigo]);
+				await chooseFile();
+				choose('Layout', 'Antigo');
+				flushLines(expectRead());
+				await fixture.whenStable();
+
+				expect(text()).not.toContain(UNSAVED);
+
+				choose('Conta', 'Conta corrente');
+				expect(text()).toContain(UNSAVED);
+				flushLines(expectRead());
+				await fixture.whenStable();
+			});
+
+			it('should say it, and allow only discarding, while the definition is invalid', async () => {
+				await readWithNubank();
+				useClock();
+
+				typeNumber('Linhas a ignorar', '101');
+
+				expect(text()).toContain(UNSAVED);
+				expect(button('Descartar alterações')!.disabled).toBe(false);
+				expect(button('Salvar alterações')!.disabled).toBe(true);
+				expect(button('Salvar como layout')!.disabled).toBe(true);
+			});
+
+			it('should not offer "Salvar como layout" before a file and a definition, and offer it with "Nova definição"', async () => {
+				create();
+				await load(undefined, undefined, [nubank]);
+				expect(button('Salvar como layout')!.disabled).toBe(true);
+
+				await chooseFile();
+				expect(button('Salvar como layout')!.disabled).toBe(true);
+
+				choose('Layout', 'Nova definição');
+				flushLines(expectRead());
+				await fixture.whenStable();
+				expect(button('Salvar como layout')!.disabled).toBe(false);
+			});
+		});
+
+		describe('saving as a layout', () => {
+			it('should open "Novo layout" with the account and the category of the screen and the definition in use', async () => {
+				await readNewDefinition();
+				choose('Conta', 'Conta corrente');
+				flushLines(expectRead());
+				choose('Categoria padrão', 'Salário');
+				await fixture.whenStable();
+
+				const data = openLayoutDialog('Salvar como layout');
+
+				expect(data).toMatchObject({
+					mode: 'new',
+					name: '',
+					accountId: CORRENTE_ID,
+					categoryId: SALARIO_ID,
+					reading: buildImportReading(),
+					accounts: [corrente, poupanca],
+					categories: [mercado, salario],
+				});
+			});
+
+			it('should create the layout, say so, ask for the layouts again and choose it, without reading or touching the screen', async () => {
+				await readNewDefinition([nubank]);
+				choose('Conta', 'Poupança');
+				flushLines(expectRead());
+				choose('Categoria padrão', 'Salário');
+				checkbox(3).click();
+				fixture.detectChanges();
+				const data = openLayoutDialog('Salvar como layout');
+				// The dialog may save other defaults than the ones of the screen.
+				const input = inputOf(buildImportLayout({ name: 'Meu banco' }), {
+					defaultAccountId: CORRENTE_ID,
+					defaultCategoryId: SALARIO_ID,
+				});
+
+				saveWith(data, input);
+				const post = expectLayoutsRequest('POST', 'imports/layouts');
+				expect(post.request.body).toEqual(input);
+				post.flush(buildImportLayout({ ...input, id: 'novo' }));
+				expect(snackBar.open).toHaveBeenCalledWith('Layout criado.', undefined, { duration: 3000 });
+				expectList('layouts').flush(page([nubank, buildImportLayout({ ...input, id: 'novo' })]));
+				await fixture.whenStable();
+
+				expect(fieldValue('Layout')).toBe('Meu banco');
+				expectNoRead();
+				expect(fieldValue('Conta')).toBe('Poupança');
+				expect(fieldValue('Categoria padrão')).toBe('Salário');
+				expect(checkbox(3).checked).toBe(false);
+				// What was saved is compared with the screen: the account of the screen is not the one saved.
+				expect(text()).toContain(UNSAVED);
+			});
+
+			it('should not say "Alterações não salvas" when the screen is the layout that was saved', async () => {
+				await readNewDefinition();
+				choose('Conta', 'Conta corrente');
+				flushLines(expectRead());
+				choose('Categoria padrão', 'Mercado');
+				await fixture.whenStable();
+				const data = openLayoutDialog('Salvar como layout');
+				const saved = buildImportLayout({
+					id: 'novo',
+					name: 'Meu banco',
+					defaultAccountId: CORRENTE_ID,
+					defaultCategoryId: MERCADO_ID,
+				});
+
+				saveWith(data, inputOf(saved));
+				expectLayoutsRequest('POST', 'imports/layouts').flush(saved);
+				expectList('layouts').flush(page([saved]));
+				await fixture.whenStable();
+
+				expect(fieldValue('Layout')).toBe('Meu banco');
+				expect(text()).not.toContain(UNSAVED);
+				expect(button('Salvar alterações')).toBeUndefined();
+			});
+
+			it('should ask for every page of the layouts again after saving: one request up to 100 layouts, one more for each 100', async () => {
+				await readNewDefinition();
+				const data = openLayoutDialog('Salvar como layout');
+				const saved = buildImportLayout({ id: 'novo', name: 'Meu banco' });
+
+				saveWith(data, inputOf(saved));
+				expectLayoutsRequest('POST', 'imports/layouts').flush(saved);
+				TestBed.tick();
+				const first = httpTesting.expectOne((req) => req.method === 'GET' && req.url === 'imports/layouts');
+				expect(first.request.params.toString()).toBe('page=1&pageSize=100');
+				const others = Array.from({ length: 99 }, (_, index) => buildImportLayout({ id: `l${index}`, name: `L${index}` }));
+				first.flush({ items: [saved, ...others], total: 101 });
+				const second = httpTesting.expectOne((req) => req.method === 'GET' && req.url === 'imports/layouts');
+				expect(second.request.params.toString()).toBe('page=2&pageSize=100');
+				second.flush({ items: [buildImportLayout({ id: 'l100', name: 'L100' })], total: 101 });
+				await fixture.whenStable();
+
+				expect(fieldValue('Layout')).toBe('Meu banco');
+			});
+
+			it.each([
+				['the message of the API', { detail: 'Conta não encontrada.' }, 'Conta não encontrada.'],
+				['a generic message', null, 'Não foi possível salvar o layout.'],
+			])('should show %s on a refusal, keep the dialog open and ask for nothing else', async (_, body, message) => {
+				await readNewDefinition([nubank]);
+				const data = openLayoutDialog('Salvar como layout');
+
+				const outcome = saveWith(data, inputOf(buildImportLayout({ name: 'Meu banco' })));
+				expectLayoutsRequest('POST', 'imports/layouts').flush(body, { status: 400, statusText: 'Bad Request' });
+
+				expect(snackBar.open).toHaveBeenCalledWith(message, 'Fechar', { duration: 5000 });
+				expect(outcome.error).toBeDefined();
+				expect(snackBar.open).not.toHaveBeenCalledWith('Layout criado.', undefined, expect.anything());
+				expect(fieldValue('Layout')).toBe('Nova definição');
+				expectNoRead();
+			});
+		});
+
+		describe('saving the changes', () => {
+			it('should open "Salvar layout" with the name of the layout and the account, the category and the definition of the screen', async () => {
+				await readWithNubank();
+				useClock();
+				await changeDefinition();
+				choose('Categoria padrão', 'Salário');
+
+				const data = openLayoutDialog('Salvar alterações');
+
+				expect(data).toMatchObject({
+					mode: 'save',
+					name: 'Nubank',
+					accountId: CORRENTE_ID,
+					categoryId: SALARIO_ID,
+					reading: { ...nubank.reading, invertSign: false },
+				});
+			});
+
+			it('should edit the layout, say so and ask for the layouts again, with no read and the preview as it was', async () => {
+				await readWithNubank();
+				useClock();
+				await changeDefinition();
+				checkbox(3).click();
+				fixture.detectChanges();
+				const data = openLayoutDialog('Salvar alterações');
+				const saved = buildImportLayout({ ...nubank, reading: { ...nubank.reading, invertSign: false } });
+
+				saveWith(data, inputOf(saved));
+				const put = expectLayoutsRequest('PUT', 'imports/layouts/nubank');
+				expect(put.request.body).toEqual(inputOf(saved));
+				put.flush(saved);
+				expect(snackBar.open).toHaveBeenCalledWith('Layout salvo.', undefined, { duration: 3000 });
+				expectList('layouts').flush(page([saved, itau]));
+				await fixture.whenStable();
+
+				expect(fieldValue('Layout')).toBe('Nubank');
+				expect(text()).not.toContain(UNSAVED);
+				expect(checkbox(3).checked).toBe(false);
+				expectNoRead();
+			});
+
+			it('should say "Alterações não salvas" when the dialog saved another account or category than the ones of the screen', async () => {
+				await readWithNubank();
+				useClock();
+				await changeDefinition();
+				const data = openLayoutDialog('Salvar alterações');
+				const saved = buildImportLayout({
+					...nubank,
+					defaultAccountId: POUPANCA_ID,
+					reading: { ...nubank.reading, invertSign: false },
+				});
+
+				saveWith(data, inputOf(saved));
+				expectLayoutsRequest('PUT', 'imports/layouts/nubank').flush(saved);
+				expectList('layouts').flush(page([saved, itau]));
+				fixture.detectChanges();
+
+				expect(text()).toContain(UNSAVED);
+				expect(fieldValue('Conta')).toBe('Conta corrente');
+			});
+
+			it('should show the message of the API when the layout was deleted elsewhere, and keep the layout chosen', async () => {
+				await readWithNubank();
+				useClock();
+				await changeDefinition();
+				const data = openLayoutDialog('Salvar alterações');
+
+				const outcome = saveWith(data, inputOf(nubank));
+				expectLayoutsRequest('PUT', 'imports/layouts/nubank').flush(
+					{ detail: 'Layout de importação não encontrado.' },
+					{ status: 404, statusText: 'Not Found' },
+				);
+				fixture.detectChanges();
+
+				expect(snackBar.open).toHaveBeenCalledWith('Layout de importação não encontrado.', 'Fechar', { duration: 5000 });
+				expect(outcome.error).toBeDefined();
+				expect(fieldValue('Layout')).toBe('Nubank');
+				expect(text()).toContain(UNSAVED);
+			});
+
+			it('should offer "Salvar como layout" to create another one from the layout with changes', async () => {
+				await readWithNubank();
+				useClock();
+				await changeDefinition();
+
+				const data = openLayoutDialog('Salvar como layout');
+
+				expect(data).toMatchObject({ mode: 'new', name: '', reading: { ...nubank.reading, invertSign: false } });
+			});
+		});
+
+		describe('discarding the changes', () => {
+			it('should bring the definition, the account and the category back to the layout and read once, with the layout', async () => {
+				await readWithNubank();
+				useClock();
+				await changeDefinition();
+				choose('Conta', 'Poupança');
+				flushLines(expectRead());
+				choose('Categoria padrão', 'Salário');
+
+				button('Descartar alterações')!.click();
+				fixture.detectChanges();
+
+				const read = expectRead();
+				expect(sent(read).reading).toEqual(nubank.reading);
+				expect(sent(read).accountId).toBe(CORRENTE_ID);
+				flushLines(read);
+				fixture.detectChanges();
+				expect(fieldValue('Conta')).toBe('Conta corrente');
+				expect(fieldValue('Categoria padrão')).toBe('Mercado');
+				expect(text()).not.toContain(UNSAVED);
+				expect(button('Descartar alterações')).toBeUndefined();
+				await vi.advanceTimersByTimeAsync(1000);
+				expectNoRead();
+			});
+
+			it('should read again with the account of the layout, keeping the preview, when only the account differed', async () => {
+				await readWithNubank();
+				checkbox(3).click();
+				choose('Conta', 'Poupança');
+				flushLines(expectRead());
+				await fixture.whenStable();
+
+				button('Descartar alterações')!.click();
+				fixture.detectChanges();
+
+				const read = expectRead();
+				expect(sent(read).accountId).toBe(CORRENTE_ID);
+				flushLines(read);
+				await fixture.whenStable();
+				expect(fieldValue('Conta')).toBe('Conta corrente');
+				expect(checkbox(3).checked).toBe(false);
+			});
+
+			it('should read nothing when only the category differed', async () => {
+				await readWithNubank();
+				choose('Categoria padrão', 'Salário');
+
+				button('Descartar alterações')!.click();
+				fixture.detectChanges();
+
+				expectNoRead();
+				expect(fieldValue('Categoria padrão')).toBe('Mercado');
+				expect(text()).not.toContain(UNSAVED);
+			});
+
+			it('should leave the account and the category empty when the layout has none, with no read for the empty account', async () => {
+				create();
+				await load(undefined, undefined, [itau]);
+				await chooseFile();
+				choose('Conta', 'Poupança');
+				choose('Categoria padrão', 'Salário');
+				choose('Layout', 'Itaú');
+				flushLines(expectRead());
+				await fixture.whenStable();
+				expect(text()).toContain(UNSAVED);
+
+				button('Descartar alterações')!.click();
+				fixture.detectChanges();
+
+				expect(fieldValue('Conta')).toBe('');
+				expect(fieldValue('Categoria padrão')).toBe('');
+				expect(text()).not.toContain(UNSAVED);
+				expectNoRead();
+			});
+
+			it('should read with the layout, in place of the empty preview, when the definition was invalid', async () => {
+				await readWithNubank();
+				useClock();
+				typeNumber('Linhas a ignorar', '101');
+				expect(element.querySelector('app-import-preview-table')).toBeNull();
+
+				button('Descartar alterações')!.click();
+				fixture.detectChanges();
+
+				const read = expectRead();
+				expect(sent(read).reading).toEqual(nubank.reading);
+				flushLines(read);
+				fixture.detectChanges();
+				expect(text()).toContain('PADARIA SÃO JOÃO');
+				expect(text()).not.toContain(UNSAVED);
+			});
+		});
+
+		describe('the confirmation', () => {
+			const WARNING = 'A definição de leitura não está salva como layout.';
+
+			/** Asks to import and answers "no", so nothing is sent; returns what the confirmation showed. */
+			function confirmationData() {
+				dialog.open.mockReturnValue({ afterClosed: () => of(false) });
+				(button('Importar 2 transações') as HTMLButtonElement).click();
+				const calls = dialog.open.mock.calls.filter(([component]) => component === ConfirmDialog);
+				return calls.at(-1)![1].data;
+			}
+
+			it('should warn that the definition is not saved with "Nova definição"', async () => {
+				await readNewDefinition();
+				choose('Conta', 'Conta corrente');
+				flushLines(expectRead());
+				choose('Categoria padrão', 'Mercado');
+				await fixture.whenStable();
+
+				expect(confirmationData().warning).toBe(WARNING);
+			});
+
+			it('should warn when the definition of the layout was changed and is not saved', async () => {
+				await readWithNubank();
+				useClock();
+				await changeDefinition();
+
+				expect(confirmationData().warning).toBe(WARNING);
+			});
+
+			it('should not warn with a layout as it is saved, or with a difference only in the account or the category', async () => {
+				await readWithNubank();
+				expect(confirmationData().warning).toBeUndefined();
+
+				choose('Categoria padrão', 'Salário');
+				expect(confirmationData().warning).toBeUndefined();
+
+				choose('Conta', 'Poupança');
+				flushLines(expectRead());
+				await fixture.whenStable();
+				expect(confirmationData().warning).toBeUndefined();
+			});
+
+			it('should not warn once the definition was saved as a layout', async () => {
+				await readNewDefinition();
+				choose('Conta', 'Conta corrente');
+				flushLines(expectRead());
+				choose('Categoria padrão', 'Mercado');
+				await fixture.whenStable();
+				const saved = buildImportLayout({ id: 'novo', name: 'Meu banco' });
+				saveWith(openLayoutDialog('Salvar como layout'), inputOf(saved));
+				expectLayoutsRequest('POST', 'imports/layouts').flush(saved);
+				expectList('layouts').flush(page([saved]));
+				await fixture.whenStable();
+
+				expect(confirmationData().warning).toBeUndefined();
+			});
+		});
+
+		describe('while the import is sent', () => {
+			it('should lock the actions of the layout, and unlock them when the import is refused', async () => {
+				await readWithNubank();
+				useClock();
+				await changeDefinition();
+				choose('Categoria padrão', 'Mercado');
+				(button('Importar 2 transações') as HTMLButtonElement).click();
+				fixture.detectChanges();
+				const request = httpTesting.expectOne((req) => req.method === 'POST' && req.url === 'transactions/batch');
+
+				expect(button('Salvar como layout')!.disabled).toBe(true);
+				expect(button('Salvar alterações')!.disabled).toBe(true);
+				expect(button('Descartar alterações')!.disabled).toBe(true);
+
+				request.flush({ detail: 'Muito grande.' }, { status: 413, statusText: 'Payload Too Large' });
+				fixture.detectChanges();
+				expect(button('Salvar como layout')!.disabled).toBe(false);
+				expect(button('Salvar alterações')!.disabled).toBe(false);
+				expect(button('Descartar alterações')!.disabled).toBe(false);
+				flushLines(expectRead());
+			});
+		});
+
+		describe('announcements and privacy', () => {
+			it('should announce the read of the file, its end and its failure to screen readers', async () => {
+				create();
+				await load(undefined, undefined, [nubank]);
+				await chooseFile();
+				choose('Layout', 'Nova definição');
+				const read = expectRead();
+				expect(announcer.announce).toHaveBeenCalledWith('Lendo o arquivo…');
+
+				flushLines(read);
+				TestBed.tick();
+				expect(announcer.announce).toHaveBeenCalledWith('Leitura concluída.');
+
+				choose('Layout', 'Nubank');
+				const again = expectRead();
+				expect(announcer.announce.mock.calls.filter(([message]) => message === 'Lendo o arquivo…')).toHaveLength(2);
+				again.flush(null, { status: 500, statusText: 'Server Error' });
+				TestBed.tick();
+				expect(announcer.announce).toHaveBeenCalledWith('Não foi possível ler o arquivo.');
+			});
+
+			it('should not announce the read as the reading of a file when it only checks the account', async () => {
+				await readNewDefinition();
+				announcer.announce.mockClear();
+
+				choose('Conta', 'Conta corrente');
+				const read = expectRead();
+				flushLines(read);
+				await fixture.whenStable();
+
+				expect(announcer.announce).not.toHaveBeenCalledWith('Lendo o arquivo…');
+				expect(announcer.announce).toHaveBeenCalledWith('Verificando possíveis duplicadas…');
+			});
+
+			it('should keep the file, its start and its lines out of the storage, the address and the logs', async () => {
+				const setItem = vi.spyOn(Storage.prototype, 'setItem');
+				const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
+					vi.spyOn(console, method).mockImplementation(() => undefined),
+				);
+				const address = window.location.href;
+				await readWithNubank();
+				useClock();
+				await changeDefinition();
+				saveWith(openLayoutDialog('Salvar alterações'), inputOf(nubank));
+				expectLayoutsRequest('PUT', 'imports/layouts/nubank').flush(nubank);
+				expectList('layouts').flush(page([nubank, itau]));
+				dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+				(button('Importar 2 transações') as HTMLButtonElement).click();
+				httpTesting.expectOne((req) => req.url === 'transactions/batch').flush({ created: 2 });
+
+				expect(setItem).not.toHaveBeenCalled();
+				expect(localStorage.length).toBe(0);
+				expect(sessionStorage.length).toBe(0);
+				expect(window.location.href).toBe(address);
+				expect(navigate).toHaveBeenCalledWith(['/transactions'], { queryParams: { accountId: CORRENTE_ID } });
+				// Angular itself warns in development when the preview is replaced (NG0956); no log has the file or its lines.
+				const logged = JSON.stringify(logs.map((log) => log.mock.calls));
+				for (const content of ['PADARIA', 'SALÁRIO', 'SALDO ANTERIOR', 'extrato.txt', '5.000,00']) {
+					expect(logged).not.toContain(content);
+				}
+				setItem.mockRestore();
+				for (const log of logs) log.mockRestore();
+			});
 		});
 	});
 
@@ -396,14 +1891,6 @@ describe('ImportPage', () => {
 			return button(label) as HTMLButtonElement;
 		}
 
-		/** The statement with the account and the default category chosen and the check answered with no duplicates. */
-		async function readyToImport() {
-			await readWithAccount();
-			choose('Categoria padrão', 'Mercado');
-			expectCheck().flush(duplicates());
-			await fixture.whenStable();
-		}
-
 		/** Starts the import, which the dialog (a fake) confirms at once. */
 		function startImport(label = 'Importar 2 transações') {
 			importButton(label).click();
@@ -411,55 +1898,69 @@ describe('ImportPage', () => {
 			return httpTesting.expectOne((req) => req.method === 'POST' && req.url === 'transactions/batch');
 		}
 
-		it('should only enable the import with an account, a default category, a finished check and a selected row', async () => {
-			create();
-			await load();
-			await chooseFile(STATEMENT_CSV);
+		it('should import a statement with four actions: the file, the layout, the import and the confirmation', async () => {
+			await readWithNubank();
+
+			expect(importButton('Importar 2 transações').disabled).toBe(false);
+			startImport().flush({ created: 2 });
+
+			expect(dialog.open).toHaveBeenCalledTimes(1);
+			expect(navigate).toHaveBeenCalled();
+		});
+
+		it('should import without saving the definition as a layout', async () => {
+			await readNewDefinition();
+			choose('Conta', 'Conta corrente');
+			flushLines(expectRead());
+			choose('Categoria padrão', 'Mercado');
+			await fixture.whenStable();
+
+			startImport().flush({ created: 2 });
+
+			expect(navigate).toHaveBeenCalledWith(['/transactions'], { queryParams: { accountId: CORRENTE_ID } });
+		});
+
+		it('should only enable the import with an account, a default category, a finished read and a selected row', async () => {
+			await readNewDefinition();
+			expect(importButton('Importar 2 transações').disabled).toBe(true);
+
+			choose('Categoria padrão', 'Mercado');
 			expect(importButton('Importar 2 transações').disabled).toBe(true);
 
 			choose('Conta', 'Conta corrente');
-			choose('Categoria padrão', 'Mercado');
+			const read = expectRead();
 			fixture.detectChanges();
-			const request = expectCheck();
 			expect(importButton('Importar 2 transações').disabled).toBe(true);
 
-			request.flush(duplicates());
+			flushLines(read);
 			await fixture.whenStable();
 			expect(importButton('Importar 2 transações').disabled).toBe(false);
 
-			checkbox(5).click();
-			checkbox(6).click();
+			checkbox(2).click();
+			checkbox(3).click();
 			fixture.detectChanges();
 			expect(importButton('Importar 0 transações').disabled).toBe(true);
 		});
 
 		it('should keep the import disabled without a default category', async () => {
-			await readWithAccount();
-			expectCheck().flush(duplicates());
-			await fixture.whenStable();
-
-			expect(importButton('Importar 2 transações').disabled).toBe(true);
-		});
-
-		it('should keep the import disabled when the check fails', async () => {
-			await readWithAccount();
-			choose('Categoria padrão', 'Mercado');
-			expectCheck().flush(null, { status: 500, statusText: 'Server Error' });
+			await readNewDefinition();
+			choose('Conta', 'Conta corrente');
+			flushLines(expectRead());
 			await fixture.whenStable();
 
 			expect(importButton('Importar 2 transações').disabled).toBe(true);
 		});
 
 		it('should say "Importar 1 transação" for a single row', async () => {
-			await readyToImport();
-			checkbox(5).click();
+			await readWithNubank();
+			checkbox(2).click();
 			fixture.detectChanges();
 
 			expect(importButton('Importar 1 transação').disabled).toBe(false);
 		});
 
 		it('should ask for confirmation with the account and the totals, and send nothing if it is cancelled', async () => {
-			await readyToImport();
+			await readWithNubank();
 			dialog.open.mockReturnValue({ afterClosed: () => of(false) });
 
 			importButton('Importar 2 transações').click();
@@ -472,8 +1973,8 @@ describe('ImportPage', () => {
 		});
 
 		it('should word the confirmation for a single row in the singular', async () => {
-			await readyToImport();
-			checkbox(5).click();
+			await readWithNubank();
+			checkbox(2).click();
 			fixture.detectChanges();
 			dialog.open.mockReturnValue({ afterClosed: () => of(false) });
 
@@ -483,7 +1984,7 @@ describe('ImportPage', () => {
 		});
 
 		it('should send the selected rows, in the file order, with their date, description, value, category and account', async () => {
-			await readyToImport();
+			await readWithNubank();
 
 			const request = startImport();
 
@@ -507,8 +2008,20 @@ describe('ImportPage', () => {
 			request.flush({ created: 2 });
 		});
 
+		it('should send the category chosen for a row and leave the unmarked ones out', async () => {
+			await readWithNubank();
+			checkbox(3).click();
+			fixture.detectChanges();
+
+			const request = startImport('Importar 1 transação');
+
+			expect(request.request.body.items).toHaveLength(1);
+			expect(request.request.body.items[0].description).toBe('PADARIA SÃO JOÃO');
+			request.flush({ created: 1 });
+		});
+
 		it('should lock the page, and show a spinner on the button, while the import is sent', async () => {
-			await readyToImport();
+			await readWithNubank();
 
 			const request = startImport();
 
@@ -516,15 +2029,16 @@ describe('ImportPage', () => {
 			expect(importButton('Importar 2 transações').querySelector('mat-progress-spinner')).not.toBeNull();
 			expect(button('Cancelar')!.disabled).toBe(true);
 			expect(button('Escolher arquivo')!.disabled).toBe(true);
-			expect(checkbox(6).disabled).toBe(true);
-			for (const label of ['Linha do cabeçalho', 'Conta', 'Categoria padrão']) {
+			expect(checkbox(3).disabled).toBe(true);
+			for (const label of ['Layout', 'Separador', 'Coluna da data', 'Conta', 'Categoria padrão']) {
 				expect(field(label).querySelector('mat-select')!.getAttribute('aria-disabled')).toBe('true');
 			}
+			expect(field('Linhas a ignorar').querySelector('input')!.disabled).toBe(true);
 			request.flush({ created: 2 });
 		});
 
 		it('should say what was imported and go to the transactions of the account', async () => {
-			await readyToImport();
+			await readWithNubank();
 
 			startImport().flush({ created: 2 });
 
@@ -534,11 +2048,13 @@ describe('ImportPage', () => {
 
 		it('should write quantities above 999 in the pt-BR way: on the button, in the confirmation and in the snackbar', async () => {
 			create();
-			await load();
-			await chooseFile(statementWithRows(2000));
-			choose('Conta', 'Conta corrente');
-			choose('Categoria padrão', 'Mercado');
-			expectCheck().flush(duplicates());
+			await load(undefined, undefined, [nubank]);
+			await chooseFile();
+			choose('Layout', 'Nubank');
+			const lines = Array.from({ length: 2000 }, (_, index) =>
+				buildImportPreviewLine({ line: index + 1, description: `Item ${index + 1}`, value: -1 }),
+			);
+			flushLines(expectRead(), lines);
 			await fixture.whenStable();
 
 			expect(importButton('Importar 2.000 transações').disabled).toBe(false);
@@ -550,8 +2066,8 @@ describe('ImportPage', () => {
 		});
 
 		it('should say "1 transação importada." for a single row', async () => {
-			await readyToImport();
-			checkbox(5).click();
+			await readWithNubank();
+			checkbox(2).click();
 			fixture.detectChanges();
 
 			startImport('Importar 1 transação').flush({ created: 1 });
@@ -560,7 +2076,7 @@ describe('ImportPage', () => {
 		});
 
 		it('should show the reasons of the API on the rows, keep the preview and explain in a snackbar', async () => {
-			await readyToImport();
+			await readWithNubank();
 
 			startImport().flush(
 				{ detail: 'Algumas transações são inválidas.', errors: { 'items[0]': ['Categoria inexistente'] } },
@@ -571,13 +2087,13 @@ describe('ImportPage', () => {
 			expect(text()).toContain('Categoria inexistente');
 			expect(snackBar.open).toHaveBeenCalledWith('Algumas transações são inválidas.', 'Fechar', { duration: 5000 });
 			expect(navigate).not.toHaveBeenCalled();
-			expectNoCheck();
+			expectNoRead();
 			expect(importButton('Importar 2 transações').disabled).toBe(false);
-			expect(checkbox(6).disabled).toBe(false);
+			expect(checkbox(3).disabled).toBe(false);
 		});
 
 		it('should drop the reasons of the API when the import is tried again', async () => {
-			await readyToImport();
+			await readWithNubank();
 			startImport().flush(
 				{ detail: 'Inválido.', errors: { 'items[0]': ['Categoria inexistente'] } },
 				{ status: 400, statusText: 'Bad Request' },
@@ -590,22 +2106,55 @@ describe('ImportPage', () => {
 			request.flush({ created: 2 });
 		});
 
-		it('should show the message of the API on any other failure, check again and only then allow another import', async () => {
-			await readyToImport();
+		it('should drop the reasons of the API of every row when the account changes, and read with the new one', async () => {
+			await readWithNubank();
+			startImport().flush(
+				{ detail: 'Inválido.', errors: { 'items[0]': ['Categoria inexistente'] } },
+				{ status: 400, statusText: 'Bad Request' },
+			);
+			fixture.detectChanges();
+
+			choose('Conta', 'Poupança');
+
+			expect(text()).not.toContain('Categoria inexistente');
+			flushLines(expectRead());
+			await fixture.whenStable();
+		});
+
+		it('should show the message of the API on any other failure, read again with the account and only then allow another import', async () => {
+			await readWithNubank();
 
 			startImport().flush({ detail: 'Muito grande.' }, { status: 413, statusText: 'Payload Too Large' });
 			fixture.detectChanges();
 
 			expect(snackBar.open).toHaveBeenCalledWith('Muito grande.', 'Fechar', { duration: 5000 });
-			const check = expectCheck();
+			const read = expectRead();
+			expect(sent(read).accountId).toBe(CORRENTE_ID);
+			expect(sent(read).reading).toEqual(nubank.reading);
+			fixture.detectChanges();
 			expect(importButton('Importar 2 transações').disabled).toBe(true);
-			check.flush(duplicates());
+			flushLines(read, apiLines({ 2: { duplicateOf: PADARIA } }));
 			await fixture.whenStable();
-			expect(importButton('Importar 2 transações').disabled).toBe(false);
+
+			// The batch was registered in spite of the failure: the row is a possible duplicate, unselected.
+			expect(checkbox(2).checked).toBe(false);
+			expect(importButton('Importar 1 transação').disabled).toBe(false);
+		});
+
+		it('should keep the import disabled when the read after a failure fails too', async () => {
+			await readWithNubank();
+			startImport().flush(null, { status: 500, statusText: 'Server Error' });
+			fixture.detectChanges();
+
+			expectRead().flush(null, { status: 500, statusText: 'Server Error' });
+			await fixture.whenStable();
+
+			expect(text()).toContain('Não foi possível verificar as duplicadas.');
+			expect(importButton('Importar 2 transações').disabled).toBe(true);
 		});
 
 		it('should use a generic message when the API gives none', async () => {
-			await readyToImport();
+			await readWithNubank();
 
 			startImport().flush(null, { status: 500, statusText: 'Server Error' });
 			fixture.detectChanges();
@@ -613,12 +2162,30 @@ describe('ImportPage', () => {
 			expect(snackBar.open).toHaveBeenCalledWith('Não foi possível importar as transações.', 'Fechar', {
 				duration: 5000,
 			});
-			expectCheck().flush(duplicates());
+			flushLines(expectRead());
+		});
+
+		it('should make exactly one request to register and none to read, whatever the person marks or chooses', async () => {
+			await readWithNubank();
+			choose('Categoria padrão', 'Salário');
+			checkbox(3).click();
+			checkbox(3).click();
+			fixture.detectChanges();
+			expectNoRead();
+
+			startImport().flush({ created: 2 });
+
+			expectNoRead();
 		});
 
 		it('should announce the check and the import to screen readers', async () => {
-			await readyToImport();
+			await readNewDefinition();
+			choose('Categoria padrão', 'Mercado');
+			choose('Conta', 'Conta corrente');
+			fixture.detectChanges();
 			expect(announcer.announce).toHaveBeenCalledWith('Verificando possíveis duplicadas…');
+			flushLines(expectRead());
+			await fixture.whenStable();
 
 			startImport().flush({ created: 2 });
 
@@ -627,7 +2194,7 @@ describe('ImportPage', () => {
 
 		it('should keep the content of the file out of the browser storage', async () => {
 			const setItem = vi.spyOn(Storage.prototype, 'setItem');
-			await readyToImport();
+			await readWithNubank();
 			startImport().flush({ created: 2 });
 
 			expect(setItem).not.toHaveBeenCalled();
@@ -644,7 +2211,7 @@ describe('ImportPage', () => {
 			return event.defaultPrevented;
 		}
 
-		it('should have no import to discard until a file is read', async () => {
+		it('should have no import to discard until a file is chosen', async () => {
 			create();
 			await load();
 
@@ -652,20 +2219,40 @@ describe('ImportPage', () => {
 			expect(unload()).toBe(false);
 		});
 
-		it('should warn before the tab closes or reloads while a preview is on screen', async () => {
+		it('should have an import to discard once a file is chosen, even with no preview', async () => {
+			create();
+			await load(undefined, undefined, [nubank]);
+			await chooseFile();
+
+			expect(element.querySelector('app-import-preview-table')).toBeNull();
+			expect(fixture.componentInstance.hasPendingImport()).toBe(true);
+			expect(unload()).toBe(true);
+		});
+
+		it('should have no import to discard when the file was refused', async () => {
 			create();
 			await load();
-			await chooseFile(STATEMENT_CSV);
+			const input = fileInput();
+			const big = fileOf('x', 'enorme.txt');
+			Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 });
+			Object.defineProperty(input, 'files', { configurable: true, value: [big] });
+			input.dispatchEvent(new Event('change'));
+			await new Promise((resolve) => setTimeout(resolve));
+			fixture.detectChanges();
+
+			expect(fixture.componentInstance.hasPendingImport()).toBe(false);
+			expect(unload()).toBe(false);
+		});
+
+		it('should warn before the tab closes or reloads while a preview is on screen', async () => {
+			await readNewDefinition();
 
 			expect(fixture.componentInstance.hasPendingImport()).toBe(true);
 			expect(unload()).toBe(true);
 		});
 
 		it('should not warn once the import is registered', async () => {
-			await readWithAccount();
-			choose('Categoria padrão', 'Mercado');
-			expectCheck().flush(duplicates());
-			await fixture.whenStable();
+			await readWithNubank();
 			button('Importar 2 transações')!.click();
 			httpTesting.expectOne('transactions/batch').flush({ created: 2 });
 
@@ -681,6 +2268,16 @@ describe('ImportPage', () => {
 			button('Cancelar')!.click();
 
 			expect(navigateByUrl).toHaveBeenCalledWith('/transactions');
+		});
+
+		it('should have "Layouts" in the header, leading to the layouts page', async () => {
+			create();
+			await load();
+
+			const link = element.querySelector<HTMLAnchorElement>('app-page-header a');
+
+			expect(link?.textContent?.trim()).toBe('Layouts');
+			expect(link?.getAttribute('href')).toBe('/transactions/import/layouts');
 		});
 	});
 });

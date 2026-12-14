@@ -17,6 +17,7 @@ describe('Sidenav', () => {
 			providers: [
 				provideRouter([
 					{ path: 'transactions/import', component: Blank },
+					{ path: 'transactions/import/layouts', component: Blank },
 					{ path: 'transactions', component: Blank },
 					{ path: 'categories', component: Blank },
 				]),
@@ -38,7 +39,7 @@ describe('Sidenav', () => {
 		).map((link) => link.textContent?.trim());
 	}
 
-	it('should mark "Transações" on the transactions page and on the import page', async () => {
+	it('should mark "Transações" on the transactions page, on the import page and on the layouts page', async () => {
 		const router = TestBed.inject(Router);
 
 		await router.navigateByUrl('/transactions');
@@ -46,6 +47,10 @@ describe('Sidenav', () => {
 		expect(activeLinks()).toEqual(['receipt_long Transações']);
 
 		await router.navigateByUrl('/transactions/import');
+		await fixture.whenStable();
+		expect(activeLinks()).toEqual(['receipt_long Transações']);
+
+		await router.navigateByUrl('/transactions/import/layouts');
 		await fixture.whenStable();
 		expect(activeLinks()).toEqual(['receipt_long Transações']);
 

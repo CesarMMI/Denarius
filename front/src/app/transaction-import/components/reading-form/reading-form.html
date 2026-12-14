@@ -1,0 +1,96 @@
+<div class="fields" [formGroup]="form">
+	<mat-form-field>
+		<mat-label>Separador</mat-label>
+		<mat-select formControlName="separator">
+			<mat-option value="semicolon">Ponto e vírgula</mat-option>
+			<mat-option value="comma">Vírgula</mat-option>
+			<mat-option value="tab">Tabulação</mat-option>
+			<mat-option value="pipe">Barra vertical</mat-option>
+			<mat-option value="other">Outro</mat-option>
+		</mat-select>
+	</mat-form-field>
+
+	@if (draft().separator === 'other') {
+		<mat-form-field>
+			<mat-label>Caractere do separador</mat-label>
+			<input matInput formControlName="otherSeparator" [errorStateMatcher]="matchers.otherSeparator" />
+			@if (errors().otherSeparator; as message) {
+				<mat-error>{{ message }}</mat-error>
+			}
+		</mat-form-field>
+	}
+
+	<mat-form-field class="start">
+		<mat-label>Linhas a ignorar</mat-label>
+		<input matInput type="number" formControlName="skippedLines" [errorStateMatcher]="matchers.skippedLines" />
+		@if (errors().skippedLines; as message) {
+			<mat-error>{{ message }}</mat-error>
+		}
+	</mat-form-field>
+
+	<mat-form-field>
+		<mat-label>Número de colunas</mat-label>
+		<input matInput type="number" formControlName="columnCount" [errorStateMatcher]="matchers.columnCount" />
+		@if (errors().columnCount; as message) {
+			<mat-error>{{ message }}</mat-error>
+		}
+	</mat-form-field>
+
+	<mat-checkbox class="wide" formControlName="hasHeader">O arquivo tem cabeçalho</mat-checkbox>
+
+	<mat-form-field class="start">
+		<mat-label>Coluna da data</mat-label>
+		<mat-select formControlName="dateColumn" [errorStateMatcher]="matchers.dateColumn">
+			@for (column of columns(); track column) {
+				<mat-option [value]="column">{{ column }}</mat-option>
+			}
+		</mat-select>
+		@if (errors().dateColumn; as message) {
+			<mat-error>{{ message }}</mat-error>
+		}
+	</mat-form-field>
+
+	<mat-form-field>
+		<mat-label>Formato da data</mat-label>
+		<mat-select formControlName="dateFormat">
+			<mat-option value="dayMonthYear">Dia/mês/ano</mat-option>
+			<mat-option value="monthDayYear">Mês/dia/ano</mat-option>
+			<mat-option value="yearMonthDay">Ano/mês/dia</mat-option>
+		</mat-select>
+	</mat-form-field>
+
+	<mat-form-field class="start">
+		<mat-label>Coluna do valor</mat-label>
+		<mat-select formControlName="valueColumn" [errorStateMatcher]="matchers.valueColumn">
+			@for (column of columns(); track column) {
+				<mat-option [value]="column">{{ column }}</mat-option>
+			}
+		</mat-select>
+		@if (errors().valueColumn; as message) {
+			<mat-error>{{ message }}</mat-error>
+		}
+	</mat-form-field>
+
+	<mat-form-field>
+		<mat-label>Formato do valor</mat-label>
+		<mat-select formControlName="valueFormat">
+			<mat-option value="commaDecimal">1.234,56</mat-option>
+			<mat-option value="dotDecimal">1,234.56</mat-option>
+		</mat-select>
+	</mat-form-field>
+
+	<mat-form-field class="start">
+		<mat-label>Coluna da descrição</mat-label>
+		<mat-select formControlName="descriptionColumn" [errorStateMatcher]="matchers.descriptionColumn">
+			<mat-option [value]="noColumn">Nenhuma</mat-option>
+			@for (column of columns(); track column) {
+				<mat-option [value]="column">{{ column }}</mat-option>
+			}
+		</mat-select>
+		@if (errors().descriptionColumn; as message) {
+			<mat-error>{{ message }}</mat-error>
+		}
+	</mat-form-field>
+
+	<mat-checkbox class="wide" formControlName="invertSign">Inverter o sinal dos valores</mat-checkbox>
+</div>

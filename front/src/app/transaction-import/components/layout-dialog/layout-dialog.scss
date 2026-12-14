@@ -1,0 +1,12 @@
+form {
+	display: flex;
+	flex-direction: column;
+	row-gap: 1.5rem;
+}
+
+.layout-fields {
+	display: flex;
+	flex-direction: column;
+	row-gap: 1.5rem;
+	min-width: 400px;
+}

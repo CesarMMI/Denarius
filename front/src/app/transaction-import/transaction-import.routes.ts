@@ -7,4 +7,8 @@ export const transactionImportRoutes: Routes = [
 		canDeactivate: [leaveImportGuard],
 		loadComponent: () => import('./pages/import-page/import-page').then((m) => m.ImportPage),
 	},
+	{
+		path: 'layouts',
+		loadComponent: () => import('./pages/layouts-page/layouts-page').then((m) => m.LayoutsPage),
+	},
 ];

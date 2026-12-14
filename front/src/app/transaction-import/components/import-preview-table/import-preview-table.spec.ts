@@ -21,7 +21,6 @@ const SALARIO_ID = '3f2a1c4e-0000-4000-8000-0000000000a2';
 function row(overrides: Partial<ImportRow> = {}): ImportRow {
 	return {
 		line: 4,
-		raw: { date: '05/11/2026', description: 'PADARIA SÃO JOÃO', value: '-42,90' },
 		date: '2026-11-05',
 		description: 'PADARIA SÃO JOÃO',
 		value: -42.9,
@@ -51,7 +50,7 @@ function invalidEntry(index: number, reason: string, rowOverrides: Partial<Impor
 	return entry(
 		index,
 		{ selected: false, categoryId: null },
-		{ reason, date: null, value: null, raw: { date: '31/02/2026', description: 'X', value: 'abc' }, ...rowOverrides },
+		{ reason, date: null, description: null, value: null, ...rowOverrides },
 	);
 }
 
@@ -138,12 +137,7 @@ describe('ImportPreviewTable', () => {
 	}
 
 	describe('rows', () => {
-		beforeEach(() =>
-			render([
-				entry(0),
-				entry(1, { selected: false }, { line: 9, value: 1500, raw: { date: '', description: '', value: '' } }),
-			]),
-		);
+		beforeEach(() => render([entry(0), entry(1, { selected: false }, { line: 9, value: 1500 })]));
 
 		it('should show the headers of the columns', () => {
 			const headers = Array.from(element.querySelectorAll('th')).map((th) => th.textContent?.trim());
@@ -266,14 +260,67 @@ describe('ImportPreviewTable', () => {
 	});
 
 	describe('situation', () => {
-		it('should show the reason of an invalid row, the text of the file, and no category', async () => {
-			await render([invalidEntry(0, 'Data inválida')]);
+		it('should show the reason of an invalid row in place of the date, the description and the value, and no category', async () => {
+			await render([invalidEntry(0, 'Linha incompleta.'), entry(1)]);
 
-			expect(cell(4, 'date').textContent?.trim()).toBe('31/02/2026');
-			expect(cell(4, 'value').textContent?.trim()).toBe('abc');
-			expect(cell(4, 'value').classList).not.toContain('negative');
-			expect(cell(4, 'status').textContent?.trim()).toBe('Data inválida');
+			expect(cell(4, 'reason').textContent?.trim()).toBe('Linha incompleta.');
+			expect(cell(4, 'reason').getAttribute('colspan')).toBe('3');
+			expect(rows()[0].querySelector('.mat-column-date, .mat-column-description, .mat-column-value')).toBeNull();
 			expect(cell(4, 'category').querySelector('mat-select')).toBeNull();
+			expect(cell(5, 'category').querySelector('mat-select')).not.toBeNull();
+		});
+
+		it('should leave the situation of an invalid row empty', async () => {
+			await render([invalidEntry(0, 'Linha incompleta.')]);
+
+			expect(cell(4, 'status').textContent?.trim()).toBe('');
+			expect(cell(4, 'status').querySelector('li')).toBeNull();
+		});
+
+		it('should keep the line number and the unchecked, disabled box of an invalid row', async () => {
+			await render([invalidEntry(0, 'Linha incompleta.')]);
+
+			expect(cell(4, 'line').textContent?.trim()).toBe('4');
+			expect(rowCheckbox(4).checked).toBe(false);
+			expect(rowCheckbox(4).disabled).toBe(true);
+		});
+
+		it('should keep the columns of the header aligned with the cells of an invalid row', async () => {
+			await render([invalidEntry(0, 'Linha incompleta.')]);
+
+			const spans = Array.from(rows()[0].querySelectorAll('td')).reduce(
+				(total, td) => total + Number(td.getAttribute('colspan') ?? 1),
+				0,
+			);
+			expect(spans).toBe(element.querySelectorAll('th').length);
+		});
+
+		it('should show a reason with markup as plain text', async () => {
+			await render([invalidEntry(0, '<b>Linha</b> incompleta.')]);
+
+			expect(cell(4, 'reason').textContent?.trim()).toBe('<b>Linha</b> incompleta.');
+			expect(cell(4, 'reason').querySelector('b')).toBeNull();
+		});
+
+		it('should show a valid row as before next to an invalid one', async () => {
+			await render([invalidEntry(0, 'Linha incompleta.'), entry(1)]);
+
+			expect(cell(5, 'date').textContent?.trim()).toBe('05/11/2026');
+			expect(cell(5, 'description').textContent?.trim()).toBe('PADARIA SÃO JOÃO');
+			expect(cell(5, 'value').textContent).toContain('42,90');
+			expect(rows()[1].querySelector('.mat-column-reason')).toBeNull();
+		});
+
+		it('should show the reason, and then the cells again, when a row turns invalid and valid with the same index', async () => {
+			await render([entry(0)]);
+
+			await setEntries([invalidEntry(0, 'Valor inválido.')]);
+			expect(cell(4, 'reason').textContent?.trim()).toBe('Valor inválido.');
+			expect(rows()[0].querySelector('.mat-column-date')).toBeNull();
+
+			await setEntries([entry(0)]);
+			expect(rows()[0].querySelector('.mat-column-reason')).toBeNull();
+			expect(cell(4, 'description').textContent?.trim()).toBe('PADARIA SÃO JOÃO');
 		});
 
 		it('should show every warning of a row', async () => {

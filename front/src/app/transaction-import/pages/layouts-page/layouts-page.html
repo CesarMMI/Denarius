@@ -1,0 +1,29 @@
+<app-page-header text="Layouts de importação">
+	<button matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="layouts.reload()">
+		<mat-icon>refresh</mat-icon>
+	</button>
+	<a matButton="filled" routerLink="/transactions/import">
+		<mat-icon>upload_file</mat-icon>
+		<span>Importar</span>
+	</a>
+</app-page-header>
+
+<mat-card class="table">
+	<div class="rows">
+		@if (restoring()) {
+			<mat-progress-bar mode="indeterminate" aria-label="Restaurando o layout" />
+		}
+		<app-layouts-table
+			[layouts]="layouts"
+			[accounts]="accounts"
+			[categories]="categories"
+			[deleting]="deleting()"
+			(edit)="openEdit($event)"
+			(delete)="delete($event)"
+			(retry)="retry()"
+		/>
+	</div>
+	@if (paging.total()) {
+		<app-list-paginator [request]="paging.request()" [total]="paging.total()" (page)="paging.change($event)" />
+	}
+</mat-card>

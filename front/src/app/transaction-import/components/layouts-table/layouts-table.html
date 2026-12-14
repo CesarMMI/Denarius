@@ -1,0 +1,79 @@
+<table mat-table [dataSource]="rows()">
+	<ng-container matColumnDef="name">
+		<th mat-header-cell *matHeaderCellDef>Nome</th>
+		<td mat-cell *matCellDef="let layout">{{ layout.name }}</td>
+	</ng-container>
+
+	<ng-container matColumnDef="account">
+		<th mat-header-cell *matHeaderCellDef>Conta padrão</th>
+		<td mat-cell *matCellDef="let layout">
+			@let account = accountById().get(layout.defaultAccountId);
+			@if (account) {
+				<mat-chip [appMatChipColor]="account.color">
+					{{ account.name }}
+				</mat-chip>
+			}
+		</td>
+	</ng-container>
+
+	<ng-container matColumnDef="category">
+		<th mat-header-cell *matHeaderCellDef>Categoria padrão</th>
+		<td mat-cell *matCellDef="let layout">
+			@let category = categoryById().get(layout.defaultCategoryId);
+			@if (category) {
+				<mat-chip [appMatChipColor]="category.color">
+					{{ category.name }}
+				</mat-chip>
+			}
+		</td>
+	</ng-container>
+
+	<ng-container matColumnDef="actions">
+		<th mat-header-cell *matHeaderCellDef></th>
+		<td mat-cell *matCellDef="let layout">
+			@let beingDeleted = deleting().has(layout.id);
+			<div class="actions">
+				<!-- disabledInteractive keeps the focus and the tooltip working; the click still fires, hence the guards. -->
+				<button
+					matIconButton
+					aria-label="Editar"
+					matTooltip="Editar"
+					[disabled]="beingDeleted"
+					disabledInteractive
+					(click)="!beingDeleted && edit.emit(layout)"
+				>
+					<mat-icon>edit</mat-icon>
+				</button>
+				<button
+					matIconButton
+					aria-label="Excluir"
+					matTooltip="Excluir"
+					[disabled]="beingDeleted"
+					disabledInteractive
+					(click)="!beingDeleted && delete.emit(layout)"
+				>
+					@if (beingDeleted) {
+						<mat-progress-spinner mode="indeterminate" diameter="20" />
+					} @else {
+						<mat-icon>delete</mat-icon>
+					}
+				</button>
+			</div>
+		</td>
+	</ng-container>
+
+	<tr mat-header-row *matHeaderRowDef="columns"></tr>
+	<tr mat-row *matRowDef="let row; columns: columns"></tr>
+	<tr class="mat-mdc-row" *matNoDataRow>
+		<td class="mat-mdc-cell mdc-data-table__cell" [attr.colspan]="columns.length">
+			@if (layouts().isLoading() || accounts().isLoading() || categories().isLoading()) {
+				<mat-progress-spinner diameter="24" />
+			} @else if (layouts().error() || accounts().error() || categories().error()) {
+				Não foi possível carregar os layouts.
+				<button matButton (click)="retry.emit()">Tentar de novo</button>
+			} @else {
+				Nenhum layout salvo. Crie um ao <a routerLink="/transactions/import">importar um arquivo</a>.
+			}
+		</td>
+	</tr>
+</table>

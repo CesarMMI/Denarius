@@ -50,6 +50,10 @@ export class ImportPreviewTable {
 	readonly categoryChange = output<{ index: number; categoryId: string }>();
 
 	protected readonly columns = ['select', 'line', 'date', 'description', 'value', 'category', 'status'];
+	/** An invalid row: the reason spans the three columns of the date, the description and the value. */
+	protected readonly invalidColumns = ['select', 'line', 'reason', 'category', 'status'];
+
+	protected readonly isInvalid = (_: number, entry: PreviewEntry) => entry.row.reason !== null;
 
 	/** The page asked for; it goes back to the first one when the filter changes. */
 	private readonly requested = linkedSignal<RowFilter, PageRequest>({
@@ -69,16 +73,20 @@ export class ImportPreviewTable {
 		return this.entries().slice((page - 1) * pageSize, page * pageSize);
 	});
 
-	/** Keeps the row of an entry (and its select) while the entry is replaced by a new one with the same index. */
-	protected readonly trackEntry = (_: number, entry: PreviewEntry) => entry.index;
+	/**
+	 * Keeps the row of an entry (and its select) while the entry is replaced by a new one with the same index. An invalid
+	 * row has other columns, so it is another row: a read of the file again can turn a row valid or invalid.
+	 */
+	protected readonly trackEntry = (_: number, entry: PreviewEntry) =>
+		`${entry.index}${this.isInvalid(0, entry) ? '!' : ''}`;
 
 	protected changePage(event: PageEvent) {
 		this.requested.set({ page: event.pageIndex + 1, pageSize: event.pageSize });
 	}
 
-	/** `YYYY-MM-DD` as `dd/mm/aaaa`, cut from the text so no time zone gets in; the file text when it is no date. */
+	/** `YYYY-MM-DD` as `dd/mm/aaaa`, cut from the text so no time zone gets in. */
 	protected date(entry: PreviewEntry) {
 		const date = entry.row.date;
-		return date === null ? entry.row.raw.date : `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
+		return date === null ? '' : `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 	}
 }

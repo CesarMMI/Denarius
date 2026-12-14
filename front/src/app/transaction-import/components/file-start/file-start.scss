@@ -1,0 +1,36 @@
+:host {
+	display: block;
+}
+
+ol {
+	margin: 0;
+	padding: 0.5rem 0;
+	overflow-x: auto;
+	list-style: none;
+	font: var(--mat-sys-body-medium);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	background: var(--mat-sys-surface-container);
+	border-radius: var(--mat-sys-corner-small);
+}
+
+li {
+	display: flex;
+	gap: 1rem;
+	padding: 0 1rem;
+}
+
+.number {
+	flex: none;
+	min-width: 2ch;
+	color: var(--mat-sys-on-surface-variant);
+	text-align: end;
+	user-select: none;
+}
+
+.text {
+	white-space: pre;
+}
+
+.tab {
+	color: var(--mat-sys-outline);
+}

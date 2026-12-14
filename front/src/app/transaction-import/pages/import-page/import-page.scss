@@ -38,3 +38,13 @@ mat-card {
 	gap: 1rem;
 	margin-bottom: 0.5rem;
 }
+
+.layout-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.unsaved {
+	color: var(--mat-sys-on-surface-variant);
+}

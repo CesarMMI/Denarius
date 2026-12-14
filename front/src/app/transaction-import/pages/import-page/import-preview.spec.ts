@@ -1,4 +1,6 @@
-import { ImportRow } from '../../types/import';
+import { toImportRow } from '../../reading/preview-rows';
+import { buildImportPreviewLine } from '../../testing/import-fixtures';
+import { ImportPreviewLine } from '../../types/import-preview-response';
 import { ImportPreview } from './import-preview';
 
 const CORRENTE_ID = '7c1d2e3f-0000-4000-8000-0000000000c1';
@@ -6,35 +8,35 @@ const POUPANCA_ID = '7c1d2e3f-0000-4000-8000-0000000000c2';
 const MERCADO_ID = '3f2a1c4e-0000-4000-8000-0000000000a1';
 const TRANSPORTE_ID = '3f2a1c4e-0000-4000-8000-0000000000a4';
 
-function buildRow(overrides: Partial<ImportRow> = {}): ImportRow {
-	return {
-		line: 2,
-		raw: { date: '05/11/2026', description: 'PADARIA', value: '-42,90' },
-		date: '2026-11-05',
-		description: 'PADARIA',
-		value: -42.9,
-		reason: null,
-		isBalance: false,
-		...overrides,
-	};
+/** A valid line of the API: the 5th of November, "PADARIA", -42,90. */
+function validLine(overrides: Partial<ImportPreviewLine> = {}): ImportPreviewLine {
+	return buildImportPreviewLine({ line: 2, description: 'PADARIA', ...overrides });
 }
 
-function invalidRow(line: number, reason = 'Valor inválido'): ImportRow {
-	return buildRow({ line, value: null, reason });
+function invalidLine(line: number, reason = 'Valor inválido.'): ImportPreviewLine {
+	return buildImportPreviewLine({ line, error: reason });
 }
 
-function balanceRow(line: number): ImportRow {
-	return buildRow({ line, description: 'SALDO ANTERIOR', value: 1500, isBalance: true });
+function balanceLine(line: number): ImportPreviewLine {
+	return validLine({ line, description: 'SALDO ANTERIOR', value: 1500, looksLikeBalance: true });
 }
 
-/** Rows: 0 valid, 1 balance, 2 invalid, 3 valid. */
-function mixedPreview() {
-	return new ImportPreview([
-		buildRow({ line: 2 }),
-		balanceRow(3),
-		invalidRow(4),
-		buildRow({ line: 5, description: null, value: 100 }),
-	]);
+/** Lines: 0 valid, 1 balance, 2 invalid, 3 valid. */
+function mixedLines(overrides: Record<number, Partial<ImportPreviewLine>> = {}): ImportPreviewLine[] {
+	return [
+		validLine({ line: 2, ...overrides[0] }),
+		{ ...balanceLine(3), ...overrides[1] },
+		{ ...invalidLine(4), ...overrides[2] },
+		validLine({ line: 5, description: null, value: 100, ...overrides[3] }),
+	];
+}
+
+function previewOf(lines: ImportPreviewLine[]) {
+	return new ImportPreview(lines.map(toImportRow));
+}
+
+function mixedPreview(overrides: Record<number, Partial<ImportPreviewLine>> = {}) {
+	return previewOf(mixedLines(overrides));
 }
 
 function selectedIndexes(preview: ImportPreview) {
@@ -43,6 +45,8 @@ function selectedIndexes(preview: ImportPreview) {
 		.filter((entry) => entry.selected)
 		.map((entry) => entry.index);
 }
+
+const PADARIA = { transactionId: 't1', description: 'Padaria' };
 
 describe('ImportPreview', () => {
 	describe('initial state', () => {
@@ -86,6 +90,11 @@ describe('ImportPreview', () => {
 			expect(selectedIndexes(preview)).toEqual([3]);
 			preview.setSelected(0, true);
 			expect(selectedIndexes(preview)).toEqual([0, 3]);
+		});
+
+		it('should count the valid rows', () => {
+			expect(mixedPreview().validCount()).toBe(3);
+			expect(previewOf([invalidLine(2)]).validCount()).toBe(0);
 		});
 	});
 
@@ -159,9 +168,7 @@ describe('ImportPreview', () => {
 		});
 
 		it('should leave out the rows with a duplicate warning', () => {
-			const preview = mixedPreview();
-			preview.setAccount(CORRENTE_ID);
-			preview.applyDuplicates({ duplicates: [{ index: 0, transactionId: 't1', description: 'Padaria' }] });
+			const preview = mixedPreview({ 0: { duplicateOf: PADARIA } });
 			preview.setAllEligible(true);
 			expect(selectedIndexes(preview)).toEqual([3]);
 		});
@@ -173,106 +180,6 @@ describe('ImportPreview', () => {
 			expect(preview.toggleAll()).toEqual({ checked: false, indeterminate: true });
 			preview.setSelected(3, false);
 			expect(preview.toggleAll()).toEqual({ checked: false, indeterminate: false });
-		});
-	});
-
-	describe('duplicates check', () => {
-		it('should check the valid rows, in order, with account, date and value', () => {
-			const preview = mixedPreview();
-			preview.setAccount(CORRENTE_ID);
-			expect(preview.checkItems()).toEqual([
-				{ accountId: CORRENTE_ID, date: '2026-11-05T00:00:00.000Z', value: -42.9 },
-				{ accountId: CORRENTE_ID, date: '2026-11-05T00:00:00.000Z', value: 1500 },
-				{ accountId: CORRENTE_ID, date: '2026-11-05T00:00:00.000Z', value: 100 },
-			]);
-		});
-
-		it('should send the day written in the file, whatever the time zone', () => {
-			const preview = new ImportPreview([buildRow({ date: '2026-01-01' })]);
-			preview.setAccount(CORRENTE_ID);
-			expect(preview.checkItems()[0].date).toBe('2026-01-01T00:00:00.000Z');
-		});
-
-		it('should have nothing to check without an account or without valid rows', () => {
-			expect(mixedPreview().checkItems()).toEqual([]);
-			const preview = new ImportPreview([invalidRow(2)]);
-			preview.setAccount(CORRENTE_ID);
-			expect(preview.checkItems()).toEqual([]);
-			expect(preview.validCount()).toBe(0);
-		});
-
-		it('should count the valid rows', () => {
-			expect(mixedPreview().validCount()).toBe(3);
-		});
-
-		it('should unselect the rows pointed, mapping the index to the valid rows sent', () => {
-			const preview = mixedPreview();
-			preview.setAccount(CORRENTE_ID);
-			// Sent: rows 0, 1 and 3 of the file; position 2 is the row 3.
-			preview.applyDuplicates({ duplicates: [{ index: 2, transactionId: 't1', description: 'Padaria' }] });
-			expect(selectedIndexes(preview)).toEqual([0]);
-			expect(preview.entries()[3].warnings).toEqual(['Possível duplicada de: Padaria']);
-		});
-
-		it('should say when the matching transaction has no description', () => {
-			const preview = mixedPreview();
-			preview.setAccount(CORRENTE_ID);
-			preview.applyDuplicates({ duplicates: [{ index: 0, transactionId: 't1', description: null }] });
-			expect(preview.entries()[0].warnings).toEqual(['Possível duplicada de uma transação sem descrição']);
-		});
-
-		it('should unselect a pointed row the person selected after the previous check', () => {
-			const preview = mixedPreview();
-			preview.setAccount(CORRENTE_ID);
-			preview.applyDuplicates({ duplicates: [{ index: 0, transactionId: 't1', description: 'Padaria' }] });
-			preview.setSelected(0, true);
-			preview.applyDuplicates({ duplicates: [{ index: 0, transactionId: 't1', description: 'Padaria' }] });
-			expect(selectedIndexes(preview)).toEqual([3]);
-		});
-
-		it('should select again the rows the previous check unselected and the new one no longer points', () => {
-			const preview = mixedPreview();
-			preview.setAccount(CORRENTE_ID);
-			preview.applyDuplicates({ duplicates: [{ index: 0, transactionId: 't1', description: 'Padaria' }] });
-			expect(selectedIndexes(preview)).toEqual([3]);
-			preview.setAccount(POUPANCA_ID);
-			preview.applyDuplicates({ duplicates: [] });
-			expect(selectedIndexes(preview)).toEqual([0, 3]);
-			expect(preview.entries()[0].warnings).toEqual([]);
-		});
-
-		it('should not select a balance line again when the check stops pointing it', () => {
-			const preview = mixedPreview();
-			preview.setAccount(CORRENTE_ID);
-			preview.setSelected(1, true);
-			preview.applyDuplicates({ duplicates: [{ index: 1, transactionId: 't1', description: null }] });
-			expect(selectedIndexes(preview)).toEqual([0, 3]);
-			preview.applyDuplicates({ duplicates: [] });
-			expect(selectedIndexes(preview)).toEqual([0, 3]);
-			expect(preview.entries()[1].warnings).toEqual(['Parece uma linha de saldo']);
-		});
-
-		it('should keep the choice of the person on the rows never pointed', () => {
-			const preview = mixedPreview();
-			preview.setAccount(CORRENTE_ID);
-			preview.setSelected(3, false);
-			preview.setSelected(1, true);
-			preview.applyDuplicates({ duplicates: [] });
-			expect(selectedIndexes(preview)).toEqual([0, 1]);
-		});
-
-		it('should keep the duplicate warning together with the balance one', () => {
-			const preview = mixedPreview();
-			preview.setAccount(CORRENTE_ID);
-			preview.applyDuplicates({ duplicates: [{ index: 1, transactionId: 't1', description: 'Saldo' }] });
-			expect(preview.entries()[1].warnings).toEqual(['Parece uma linha de saldo', 'Possível duplicada de: Saldo']);
-		});
-
-		it('should ignore an index outside the rows sent', () => {
-			const preview = mixedPreview();
-			preview.setAccount(CORRENTE_ID);
-			preview.applyDuplicates({ duplicates: [{ index: 9, transactionId: 't1', description: 'x' }] });
-			expect(selectedIndexes(preview)).toEqual([0, 3]);
 		});
 	});
 
@@ -334,12 +241,12 @@ describe('ImportPreview', () => {
 		});
 
 		it('should add the totals in cents, without floating point error', () => {
-			const preview = new ImportPreview([
-				buildRow({ value: 0.1 }),
-				buildRow({ value: 0.2 }),
-				buildRow({ value: -0.1 }),
-				buildRow({ value: -0.2 }),
-				buildRow({ value: -1.15 }),
+			const preview = previewOf([
+				validLine({ line: 1, value: 0.1 }),
+				validLine({ line: 2, value: 0.2 }),
+				validLine({ line: 3, value: -0.1 }),
+				validLine({ line: 4, value: -0.2 }),
+				validLine({ line: 5, value: -1.15 }),
 			]);
 			expect(preview.summary()).toEqual({ count: 5, income: 0.3, expense: 1.45 });
 		});
@@ -430,13 +337,226 @@ describe('ImportPreview', () => {
 		});
 
 		it('should keep the duplicate warning when an error is cleared', () => {
-			const preview = readyPreview();
-			preview.applyDuplicates({ duplicates: [{ index: 0, transactionId: 't1', description: 'Padaria' }] });
+			const preview = mixedPreview({ 0: { duplicateOf: PADARIA } });
+			preview.setAccount(CORRENTE_ID);
+			preview.setDefaultCategory(MERCADO_ID);
 			preview.setSelected(0, true);
 			preview.applyBatchErrors({ 'items[0]': ['Erro.'] });
 			expect(preview.entries()[0].warnings).toEqual(['Possível duplicada de: Padaria', 'Erro.']);
 			preview.setCategory(0, TRANSPORTE_ID);
 			expect(preview.entries()[0].warnings).toEqual(['Possível duplicada de: Padaria']);
+		});
+	});
+
+	describe('created from the lines of the API', () => {
+		const padaria = { transactionId: 't1', description: 'Padaria' };
+
+		/** Lines 1 valid, 2 balance, 3 invalid, 4 valid with a possible duplicate, 5 valid with one without description. */
+		function apiLines(): ImportPreviewLine[] {
+			return [
+				buildImportPreviewLine({ line: 1 }),
+				buildImportPreviewLine({ line: 2, looksLikeBalance: true }),
+				buildImportPreviewLine({ line: 3, error: 'Linha incompleta.' }),
+				buildImportPreviewLine({ line: 4, duplicateOf: padaria }),
+				buildImportPreviewLine({ line: 5, duplicateOf: { transactionId: 't2', description: null } }),
+			];
+		}
+
+		function apiPreview() {
+			return new ImportPreview(apiLines().map(toImportRow));
+		}
+
+		it('should start the invalid, balance and possible duplicate rows unselected', () => {
+			expect(selectedIndexes(apiPreview())).toEqual([0]);
+		});
+
+		it('should warn about the balance and the duplicate, with and without description', () => {
+			expect(
+				apiPreview()
+					.entries()
+					.map((entry) => entry.warnings),
+			).toEqual([
+				[],
+				['Parece uma linha de saldo'],
+				[],
+				['Possível duplicada de: Padaria'],
+				['Possível duplicada de uma transação sem descrição'],
+			]);
+		});
+
+		it('should show the reason of the invalid row and no warning on it', () => {
+			const entry = apiPreview().entries()[2];
+			expect(entry.row.reason).toBe('Linha incompleta.');
+			expect(entry.warnings).toEqual([]);
+			expect(entry.selected).toBe(false);
+		});
+
+		it('should count the duplicate rows as warnings', () => {
+			expect(apiPreview().counts()).toEqual({ all: 5, selected: 1, warning: 3, invalid: 1 });
+		});
+
+		it('should leave the rows with a warning out of the select all', () => {
+			const preview = apiPreview();
+			preview.setAllEligible(true);
+			expect(selectedIndexes(preview)).toEqual([0]);
+		});
+
+		it.each(['America/Sao_Paulo', 'Pacific/Kiritimati', 'Pacific/Pago_Pago', 'Asia/Tokyo', 'UTC'])(
+			'should send the day of the API in the time zone %s',
+			(zone) => {
+				vi.stubEnv('TZ', zone);
+				try {
+					expect(new Date(2026, 10, 5).getTimezoneOffset() === 0).toBe(zone === 'UTC');
+					const preview = apiPreview();
+					preview.setAccount(CORRENTE_ID);
+					preview.setDefaultCategory(MERCADO_ID);
+					expect(preview.batchItems()[0].date).toBe('2026-11-05T00:00:00.000Z');
+				} finally {
+					vi.unstubAllEnvs();
+				}
+			},
+		);
+	});
+
+	describe('read with the account', () => {
+		const padaria = { transactionId: 't1', description: 'Padaria' };
+
+		/** Lines 1 valid, 2 balance, 3 invalid, 4 valid. */
+		function plainLines(overrides: Record<number, Partial<ImportPreviewLine>> = {}): ImportPreviewLine[] {
+			return [
+				buildImportPreviewLine({ line: 1, ...overrides[1] }),
+				buildImportPreviewLine({ line: 2, looksLikeBalance: true, ...overrides[2] }),
+				buildImportPreviewLine({ line: 3, error: 'Linha incompleta.', ...overrides[3] }),
+				buildImportPreviewLine({ line: 4, description: null, value: 100, ...overrides[4] }),
+			];
+		}
+
+		function apiPreview() {
+			const preview = new ImportPreview(plainLines().map(toImportRow));
+			preview.setAccount(CORRENTE_ID);
+			return preview;
+		}
+
+		it('should say the lines are the same', () => {
+			expect(apiPreview().applyAccountRead(plainLines())).toBe(true);
+		});
+
+		it('should unselect and warn the lines pointed, matching them by the line number', () => {
+			const preview = apiPreview();
+			// The line numbers are 1, 2, 3 and 4 and the positions among the valid rows are 0, 1 and 2: line 4 is position 2.
+			preview.applyAccountRead(plainLines({ 4: { duplicateOf: padaria } }));
+			expect(selectedIndexes(preview)).toEqual([0]);
+			expect(preview.entries()[3].warnings).toEqual(['Possível duplicada de: Padaria']);
+			expect(preview.entries()[0].warnings).toEqual([]);
+		});
+
+		it('should say when the transaction has no description', () => {
+			const preview = apiPreview();
+			preview.applyAccountRead(plainLines({ 1: { duplicateOf: { transactionId: 't1', description: null } } }));
+			expect(preview.entries()[0].warnings).toEqual(['Possível duplicada de uma transação sem descrição']);
+		});
+
+		it('should keep the selection and the categories of the rows', () => {
+			const preview = apiPreview();
+			preview.setDefaultCategory(MERCADO_ID);
+			preview.setSelected(0, false);
+			preview.setSelected(1, true);
+			preview.setCategory(3, TRANSPORTE_ID);
+			preview.applyAccountRead(plainLines());
+			expect(selectedIndexes(preview)).toEqual([1, 3]);
+			expect(preview.entries().map((entry) => entry.categoryId)).toEqual([
+				MERCADO_ID,
+				MERCADO_ID,
+				MERCADO_ID,
+				TRANSPORTE_ID,
+			]);
+		});
+
+		it('should unselect a pointed row the person selected after the previous read', () => {
+			const preview = apiPreview();
+			preview.applyAccountRead(plainLines({ 1: { duplicateOf: padaria } }));
+			preview.setSelected(0, true);
+			preview.applyAccountRead(plainLines({ 1: { duplicateOf: padaria } }));
+			expect(selectedIndexes(preview)).toEqual([3]);
+		});
+
+		it('should select again the rows the previous read unselected and the new one no longer points', () => {
+			const preview = apiPreview();
+			preview.applyAccountRead(plainLines({ 1: { duplicateOf: padaria } }));
+			expect(selectedIndexes(preview)).toEqual([3]);
+			preview.setAccount(POUPANCA_ID);
+			preview.applyAccountRead(plainLines());
+			expect(selectedIndexes(preview)).toEqual([0, 3]);
+			expect(preview.entries()[0].warnings).toEqual([]);
+		});
+
+		it('should select again a row pointed when the preview was created', () => {
+			const preview = new ImportPreview(plainLines({ 1: { duplicateOf: padaria } }).map(toImportRow));
+			expect(selectedIndexes(preview)).toEqual([3]);
+			preview.applyAccountRead(plainLines());
+			expect(selectedIndexes(preview)).toEqual([0, 3]);
+		});
+
+		it('should not select a balance line again when the read stops pointing it', () => {
+			const preview = apiPreview();
+			preview.setSelected(1, true);
+			preview.applyAccountRead(plainLines({ 2: { duplicateOf: padaria } }));
+			expect(selectedIndexes(preview)).toEqual([0, 3]);
+			preview.applyAccountRead(plainLines());
+			expect(selectedIndexes(preview)).toEqual([0, 3]);
+			expect(preview.entries()[1].warnings).toEqual(['Parece uma linha de saldo']);
+		});
+
+		it('should keep the choice of the person on the rows never pointed', () => {
+			const preview = apiPreview();
+			preview.setSelected(3, false);
+			preview.setSelected(1, true);
+			preview.applyAccountRead(plainLines());
+			expect(selectedIndexes(preview)).toEqual([0, 1]);
+		});
+
+		it('should keep the duplicate warning together with the balance one', () => {
+			const preview = apiPreview();
+			preview.applyAccountRead(plainLines({ 2: { duplicateOf: { transactionId: 't1', description: 'Saldo' } } }));
+			expect(preview.entries()[1].warnings).toEqual(['Parece uma linha de saldo', 'Possível duplicada de: Saldo']);
+		});
+
+		it('should ignore the duplicate of an invalid line', () => {
+			const preview = apiPreview();
+			preview.applyAccountRead(plainLines({ 3: { duplicateOf: padaria } }));
+			expect(preview.entries()[2].warnings).toEqual([]);
+			expect(preview.counts().warning).toBe(1);
+		});
+
+		it('should match nothing and say so when the lines are not the same', () => {
+			const preview = apiPreview();
+			preview.setSelected(0, false);
+			const changed: ImportPreviewLine[][] = [
+				plainLines().slice(0, 3),
+				[...plainLines(), buildImportPreviewLine({ line: 5 })],
+				plainLines({ 4: { line: 6, duplicateOf: padaria } }),
+				plainLines({ 1: { value: -43 } }),
+				plainLines({ 1: { date: '2026-11-06T00:00:00' } }),
+				plainLines({ 1: { description: 'OUTRA' } }),
+				plainLines({ 4: { error: 'Valor inválido.', value: null, date: null } }),
+			];
+			for (const lines of changed) {
+				expect(preview.applyAccountRead(lines)).toBe(false);
+			}
+			expect(selectedIndexes(preview)).toEqual([3]);
+			expect(preview.counts().warning).toBe(1);
+		});
+
+		it('should match the lines by their numbers, not by their position', () => {
+			const rows = [
+				buildImportPreviewLine({ line: 4 }),
+				buildImportPreviewLine({ line: 9, error: 'Linha incompleta.' }),
+				buildImportPreviewLine({ line: 12 }),
+			];
+			const preview = new ImportPreview(rows.map(toImportRow));
+			preview.applyAccountRead([rows[0], rows[1], { ...rows[2], duplicateOf: padaria }]);
+			expect(preview.entries()[2].warnings).toEqual(['Possível duplicada de: Padaria']);
+			expect(selectedIndexes(preview)).toEqual([0]);
 		});
 	});
 });
