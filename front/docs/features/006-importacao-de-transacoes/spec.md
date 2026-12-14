@@ -195,3 +195,32 @@ Uma página só, de cima para baixo: o arquivo e o campo "Layout", com "Salvar c
 - Mostrar o texto de uma linha inválida que não está no início do arquivo.
 - Continuam fora: outros formatos e codificações, colunas de débito e crédito, valores com D/C ou sinal no fim e descrição montada com várias colunas.
 - Mudanças no back: a página usa só o que a API oferece.
+
+## Alteração de 2026-12-14: Importação no menu lateral
+
+A importação deixa de ser uma página dentro de Transações e passa a ter o seu próprio item, "Importação", no menu lateral. O endereço acompanha o menu: `/import`, e `/import/layouts` para a página de layouts. Os endereços antigos continuam funcionando, porque a pessoa pode tê-los salvo. O botão "Importar" da página de transações continua, como atalho. A importação perde o "Cancelar", que levava de volta a Transações: sai-se dela pelo menu, como de qualquer seção.
+
+Esta alteração substitui `/transactions/import` por `/import` no cenário 1 e no FR-001 e `/transactions/import/layouts` por `/import/layouts` no cenário 23, e o FR-040 inteiro pelos FR-047 e FR-048. Ela tira o "Cancelar" do cenário 12, do FR-023 (inclusive a última frase, "\"Cancelar\" volta a `/transactions`") e, em "Fluxo e estados" da alteração de 2026-12-13, do cabeçalho (FR-050). O resto continua valendo.
+
+### Cenários
+
+24. **Abrir pelo menu**: de qualquer página, a pessoa escolhe "Importação" no menu, entre "Transações" e "Categorias". A importação abre em `/import`, com "Importação" marcado no menu e "Transações" não.
+25. **Layouts**: "Layouts", no cabeçalho da importação, abre `/import/layouts`, ainda com "Importação" marcado; a ação "Importar" volta a `/import`.
+26. **Atalho**: na página de transações, "Importar" abre `/import`, com "Importação" marcado.
+27. **Endereço salvo**: `/transactions/import` abre `/import`, e `/transactions/import/layouts?page=2` abre `/import/layouts?page=2`, já na página 2 da lista.
+
+**Casos-limite**
+- Escolher "Importação" no menu com a importação aberta não a reabre nem descarta o arquivo escolhido.
+- Sair da importação pelo menu com um arquivo escolhido continua pedindo confirmação (FR-023 e FR-044). Recusado o descarte, a importação continua aberta, com o mesmo endereço e "Importação" marcado.
+- Depois de importar, a página continua indo para `/transactions?accountId=<conta>` (cenário 9).
+
+### Requisitos
+
+- **FR-047**: O menu lateral DEVE ter o item "Importação", com um ícone de envio de arquivo, entre "Transações" e "Categorias", que abre a importação. O item DEVE ficar marcado como página atual na importação e na página de layouts, e "Transações" não.
+- **FR-048**: A importação DEVE ficar em `/import`, carregada só quando aberta, e a página "Layouts de importação" em `/import/layouts`. "Layouts", no cabeçalho da importação, DEVE abrir a página de layouts; a ação "Importar" dela, o link da lista vazia (FR-041) e o botão "Importar" da página de transações (FR-001) DEVEM abrir `/import`.
+- **FR-049**: Os endereços antigos, `/transactions/import` e `/transactions/import/layouts`, DEVEM abrir os novos, mantendo os parâmetros do endereço (como a página e o tamanho da lista de layouts), com o endereço novo na barra do navegador e sem deixar o antigo no histórico: "Voltar" leva à página de antes dele.
+- **FR-050**: A importação NÃO DEVE ter "Cancelar". No cabeçalho ficam "Layouts" e, com a prévia, "Importar N transações".
+
+### Critérios de sucesso
+
+- **SC-010**: A partir de qualquer página, a importação abre com um clique no menu.

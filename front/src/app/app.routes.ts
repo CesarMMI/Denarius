@@ -6,10 +6,15 @@ export const routes: Routes = [
 		pathMatch: 'full',
 		redirectTo: 'transactions',
 	},
-	// Before `transactions`, which would otherwise take the path as its own.
+	{
+		path: 'import',
+		loadChildren: () => import('./transaction-import/transaction-import.routes').then((m) => m.transactionImportRoutes),
+	},
+	// The import's old address, which may be saved, before `transactions` takes it. Relative, so the rest of the path
+	// (`/layouts`) and the query (the page of the list) carry over: an absolute redirect drops the query.
 	{
 		path: 'transactions/import',
-		loadChildren: () => import('./transaction-import/transaction-import.routes').then((m) => m.transactionImportRoutes),
+		redirectTo: 'import',
 	},
 	{
 		path: 'transactions',

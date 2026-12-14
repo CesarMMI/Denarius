@@ -12,7 +12,7 @@ Identidade visual e padrões de interface do front. Vale para toda feature; a sp
 
 ## Layout
 
-- Menu lateral fixo, com o ícone e o nome "Denarius" no topo. Itens: **Relatórios** (`insights`), **Transações** (`receipt_long`), **Categorias** (`sell`), **Contas** (`account_balance_wallet`). O item da página aberta fica marcado.
+- Menu lateral fixo, com o ícone e o nome "Denarius" no topo. Itens: **Relatórios** (`insights`), **Transações** (`receipt_long`), **Importação** (`upload_file`), **Categorias** (`sell`), **Contas** (`account_balance_wallet`). O item da seção aberta fica marcado, também nas subpáginas dela (como os layouts, na Importação), e é anunciado aos leitores de tela como a página atual.
 - Cada página abre com um cabeçalho (`shared/page-header`): título em destaque e as ações da página à direita.
 - Conteúdo em cards de cantos arredondados, com espaçamento consistente; títulos de bloco dentro do card.
 - Tabelas Material; só as linhas rolam, e o cabeçalho, os filtros e o paginador ficam à vista.

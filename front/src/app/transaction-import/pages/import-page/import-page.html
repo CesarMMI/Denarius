@@ -1,6 +1,5 @@
 <app-page-header text="Importar transações">
-	<a matButton routerLink="/transactions/import/layouts">Layouts</a>
-	<button matButton [disabled]="importing()" (click)="cancel()">Cancelar</button>
+	<a matButton routerLink="/import/layouts">Layouts</a>
 	@if (preview()) {
 		<button matButton="filled" [disabled]="!canImport()" (click)="confirmImport()">
 			@if (importing()) {

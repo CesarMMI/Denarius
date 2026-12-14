@@ -16,8 +16,8 @@ describe('Sidenav', () => {
 			imports: [Sidenav],
 			providers: [
 				provideRouter([
-					{ path: 'transactions/import', component: Blank },
-					{ path: 'transactions/import/layouts', component: Blank },
+					{ path: 'import', component: Blank },
+					{ path: 'import/layouts', component: Blank },
 					{ path: 'transactions', component: Blank },
 					{ path: 'categories', component: Blank },
 				]),
@@ -33,26 +33,47 @@ describe('Sidenav', () => {
 		expect(component).toBeTruthy();
 	});
 
-	function activeLinks() {
-		return Array.from(
-			(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('a.mdc-list-item--activated'),
-		).map((link) => link.textContent?.trim());
+	function links() {
+		return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a[mat-list-item]'));
 	}
 
-	it('should mark "Transações" on the transactions page, on the import page and on the layouts page', async () => {
+	function activeLinks() {
+		return links()
+			.filter((link) => link.classList.contains('mdc-list-item--activated'))
+			.map((link) => link.textContent?.trim());
+	}
+
+	it('should list the sections in order, with "Importação" after "Transações"', () => {
+		expect(links().map((link) => link.textContent?.trim())).toEqual([
+			'insights Relatórios',
+			'receipt_long Transações',
+			'upload_file Importação',
+			'sell Categorias',
+			'account_balance_wallet Contas',
+		]);
+		expect(links().map((link) => link.getAttribute('href'))).toEqual([
+			'/reports',
+			'/transactions',
+			'/import',
+			'/categories',
+			'/accounts',
+		]);
+	});
+
+	it('should mark "Importação" on the import page and on the layouts page, and "Transações" only on its page', async () => {
 		const router = TestBed.inject(Router);
 
 		await router.navigateByUrl('/transactions');
 		await fixture.whenStable();
 		expect(activeLinks()).toEqual(['receipt_long Transações']);
 
-		await router.navigateByUrl('/transactions/import');
+		await router.navigateByUrl('/import');
 		await fixture.whenStable();
-		expect(activeLinks()).toEqual(['receipt_long Transações']);
+		expect(activeLinks()).toEqual(['upload_file Importação']);
 
-		await router.navigateByUrl('/transactions/import/layouts');
+		await router.navigateByUrl('/import/layouts');
 		await fixture.whenStable();
-		expect(activeLinks()).toEqual(['receipt_long Transações']);
+		expect(activeLinks()).toEqual(['upload_file Importação']);
 
 		await router.navigateByUrl('/categories');
 		await fixture.whenStable();

@@ -298,10 +298,6 @@ export class ImportPage {
 		return formatNumber(value, this.locale, '1.0-0');
 	}
 
-	protected cancel() {
-		this.router.navigateByUrl('/transactions');
-	}
-
 	/** Asks to confirm, with the account and the totals, and only then sends the batch. */
 	protected confirmImport() {
 		const preview = this.preview();

@@ -150,7 +150,7 @@ describe('LayoutsPage', () => {
 
 			expect(element.querySelector('app-page-header h1')?.textContent?.trim()).toBe('Layouts de importação');
 			expect(link?.textContent).toContain('Importar');
-			expect(link?.getAttribute('href')).toBe('/transactions/import');
+			expect(link?.getAttribute('href')).toBe('/import');
 		});
 
 		it('should not offer to create a layout', () => {
@@ -197,7 +197,7 @@ describe('LayoutsPage', () => {
 			await load([]);
 
 			expect(noDataRow()?.textContent?.trim()).toBe('Nenhum layout salvo. Crie um ao importar um arquivo.');
-			expect(noDataRow()?.querySelector('a')?.getAttribute('href')).toBe('/transactions/import');
+			expect(noDataRow()?.querySelector('a')?.getAttribute('href')).toBe('/import');
 		});
 
 		it('should show a spinner while it loads', () => {

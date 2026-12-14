@@ -320,3 +320,65 @@ Cada lote termina com a suíte e o lint verdes (`docker compose run --rm --no-de
   - Em 2026-12-13, o usuário aceitou o SC-005 pelo build de produção, em que todas as medições ficam dentro da meta. O filtro acima de 100 ms só no `ng serve` de desenvolvimento não pede otimização neste ciclo.
 - **Teste de uso**: o `end-user` usou um extrato em Windows-1252, sem cabeçalho, com linhas de saldo, uma linha incompleta e aspas, com duas contas e uma categoria próprias; o arquivo foi carregado na página pelo agente principal. Ele definiu a leitura com "Nova definição", salvou o layout, trocou a conta (as possíveis duplicadas da outra conta apareceram e saíram), alterou e descartou a definição, importou 10 transações, editou, excluiu e restaurou o layout e, com o extrato do mês seguinte, importou só as 2 linhas novas em 4 ações (SC-008), com as já importadas desmarcadas como possíveis duplicadas. O agente principal conferiu a recusa acima de 5 MB sem leitura na API. Um defeito voltou ao lote 7: os campos empilhados do `layout-dialog` e do `reading-form` não tinham espaço entre as linhas, e o erro de um campo cobria o rótulo do seguinte (testes "should space the stacked fields so an error does not cover the next label" e "should space the rows of fields so an error does not cover the next label"). As demais observações seguem a spec: a leitura nova descarta os ajustes (FR-031), a regra do FR-017 remarca a linha que a pessoa tinha desmarcado depois de a conta trocar e voltar, os nomes repetidos são permitidos, a exclusão não pede confirmação (FR-043), a coluna escolhida para outro papel sai dele (FR-028), "Salvar como layout" fica desabilitado sem arquivo (FR-035) e a definição fecha depois de salvar (interpretação do lote 9). Os cenários 15 (cabeçalho e linhas a ignorar), 18 (dica do padrão vazio) e a recusa da API do cenário 22 ficaram só nos testes da página.
 - **Revisão final**: o `reviewer` aprovou, sem achados CRITICAL ou HIGH, depois de comparar os `it(...)` de `import-preview.spec.ts`, `import-preview-table.spec.ts`, `import-page.spec.ts` e `leave-import.guard.spec.ts` com os de `e0e7b55` e de conferir por amostragem os testes do back da tabela da T052. Ficaram dois LOW: o `@for (preview of [current]; track preview)` (`pages/import-page/import-page.html:136`) recria a tabela a cada prévia nova, como pretendido (de volta à primeira página), e o Angular avisa NG0956 no console de desenvolvimento; e o último anúncio da importação ("Importando as transações…") continua na região do `LiveAnnouncer` depois de sair da página, como na entrega anterior. Suíte final: 67 arquivos e 1119 testes, lint limpo e build sem erro nem aviso de budget.
+
+## Alteração de 2026-12-14: Importação no menu lateral
+
+**Spec**: [spec.md](./spec.md), "Alteração de 2026-12-14" (FR-047 a FR-050, SC-010). Feature pequena: só o front, sem mudar contrato, dados nem segurança.
+
+### Conferência com as regras
+
+- Organização (F1): nenhuma pasta nova. Mudam a rota em `app.routes.ts`, os itens do menu em `core/components/sidenav/sidenav.ts:14` e os links de `transaction-import/` e de `transactions-page.html:18`; nenhuma feature passa a importar outra.
+- Rotas (F2): `/transactions/import` passa a `/import`, e o caminho antigo redireciona para o novo, com o resto do caminho (`/layouts`) e os parâmetros (FR-049).
+- Contrato (IV e F2) e banco (F3): nada muda.
+- Material (F4): o item usa o `mat-nav-list` do menu, como os outros, com o ícone `upload_file`, o mesmo do botão "Importar" da página de transações.
+- Performance: a importação continua carregada sob demanda (`loadChildren`), e o redirecionamento não carrega nenhum chunk.
+- Segurança: nada muda.
+
+### Mudanças
+
+- `app.routes.ts`: a rota da importação passa a `import`; no lugar dela, antes de `transactions`, `transactions/import` vira um redirecionamento relativo (`redirectTo: 'import'`, por prefixo).
+- `sidenav.ts`: o item "Importação" (`/import`, `upload_file`) depois de "Transações". O `routerLinkActive` de hoje marca o item em `/import` e em `/import/layouts`, e "Transações" deixa de acender ali porque o caminho não começa mais por `/transactions`.
+- Links para os endereços novos: `import-page.html:2` (`/import/layouts`), `layouts-page.html:5`, `layouts-table.html:75` e `transactions-page.html:18` (`/import`).
+- Sai o "Cancelar": o botão em `import-page.html:3` e o `cancel()` em `import-page.ts:301` (FR-050).
+- Não mudam: a ida para `/transactions?accountId=` depois de importar e o `leaveImportGuard`.
+
+### Decisões
+
+- **Redirecionamento relativo, e não absoluto**: no Angular, um `redirectTo` absoluto (`'/import'`) descarta os parâmetros do endereço que ele não repete (`createQueryParams` do `ApplyRedirects`, em `@angular/router`), e o relativo os mantém, como a página e o tamanho da lista de layouts (FR-049). Um só redirecionamento por prefixo cobre `/transactions/import` e `/transactions/import/layouts`, porque o resto do caminho é mantido. O teste confere os parâmetros, para pegar uma troca futura pelo absoluto.
+- **A pasta continua `transaction-import/`**: o nome descreve o assunto, e renomeá-la mexeria em dezenas de arquivos sem mudar comportamento.
+- **Testes que mudam de expectativa**: o teste do menu em `sidenav.spec.ts` ("Transações" marcado na importação e nos layouts), o da rota em `transaction-import.routes.spec.ts` e os `href` de `/transactions/import` em `transactions-page.spec.ts`, `import-page.spec.ts`, `layouts-page.spec.ts` e `layouts-table.spec.ts` passam à marcação e aos endereços novos, porque a spec trocou o FR-040 pelos FR-047 e FR-048. Nenhum perde asserção: o do menu continua conferindo as três páginas e "Categorias", e o da rota, a carga sob demanda e a posição antes de `transactions`, agora do redirecionamento.
+- **Testes do "Cancelar"**: o FR-050 tirou o comportamento, por decisão do usuário. Em `import-page.spec.ts`, "should go to the transactions on \"Cancelar\"" vira o teste do cabeçalho sem "Cancelar" (FR-050), e a linha `button('Cancelar')!.disabled` sai de "should lock the page, and show a spinner on the button, while the import is sent", que continua conferindo as outras travas do FR-019.
+- **Histórico**: o roteador só grava o endereço final de um redirecionamento, e, ao abrir o app por um endereço salvo, substitui a entrada do navegador (a navegação inicial usa `replaceUrl`). O teste confere o "Voltar" numa navegação dentro do app, com `provideLocationMocks`; a abertura por um endereço salvo fica para o teste de uso.
+
+### Testes previstos
+
+| Arquivo | Cobre |
+| --- | --- |
+| `sidenav.spec.ts` | os itens na ordem, com "Importação" e o ícone `upload_file` depois de "Transações"; "Importação" marcado em `/import` e em `/import/layouts`, e "Transações" só em `/transactions` (FR-047, SC-010) |
+| `transaction-import.routes.spec.ts` | `/import` carregada sob demanda (FR-048); com as rotas do app, `/transactions/import` abre `/import`, e `/transactions/import/layouts?page=2&pageSize=25` abre `/import/layouts?page=2&pageSize=25`, sem o endereço antigo no histórico (FR-049) |
+| `transactions-page.spec.ts`, `import-page.spec.ts`, `layouts-page.spec.ts`, `layouts-table.spec.ts` | os links com os endereços novos (FR-048) |
+| `import-page.spec.ts` | o cabeçalho só com "Layouts" e, com a prévia, "Importar N transações" (FR-050) |
+
+### Tarefas
+
+- [X] T060 Teste: `sidenav.spec.ts` (FR-047, SC-010) e `transaction-import.routes.spec.ts` (FR-048, FR-049)
+- [X] T061 Implementar: o item do menu em `sidenav.ts` e as rotas em `app.routes.ts`
+- [X] T062 Teste: os links novos em `transactions-page.spec.ts`, `import-page.spec.ts`, `layouts-page.spec.ts` e `layouts-table.spec.ts` (FR-048) e o cabeçalho sem "Cancelar" em `import-page.spec.ts` (FR-050)
+- [X] T063 Implementar: os `routerLink` dos quatro templates e a saída do "Cancelar"
+- [X] T064 Suíte, lint e build verdes, sem erro de budget
+- [X] T065 Atualizar `docs/design.md`, "Layout": o item "Importação" (`upload_file`) no menu e a marcação por seção (o item fica marcado também nas subpáginas, como os layouts) (obrigatória)
+
+### Execução
+
+- **Histórico (FR-049)**: o teste confere o histórico pelo `urlChanges` do `SpyLocation` (`provideLocationMocks`), que lista cada endereço gravado: só o endereço novo aparece. Ele não usa o "Voltar", que precisaria da escuta de `popstate` que só a navegação inicial do app liga.
+- **`app.spec.ts`, fora do previsto**: ele também lista os itens do menu e passou a ter "Importação" ("should link every page from the side menu").
+- **`aria-current` no menu**: o teste novo "should mark only the import link on the import page and on the layouts page" (`app.spec.ts`) mostrou que, de `/import` para `/import/layouts`, o item continuava marcado na tela mas perdia o `aria-current="page"`. O `routerLinkActive` remove o atributo a cada navegação quando não tem o `ariaCurrentWhenActive`, e o `MatListItem` só o põe de volta quando o item muda de estado. O mesmo acontecia em qualquer página quando só os parâmetros do endereço mudam, como na paginação ("should keep the link marked as the current page when only the parameters of the address change"). A correção é o `ariaCurrentWhenActive="page"` em `sidenav.html`, e com ela o item da seção aberta é anunciado como a página atual também nas subpáginas, como o FR-047 pede.
+- **Suíte final**: 67 arquivos e 1126 testes, lint limpo e build sem erro nem aviso de budget (bundle inicial de 659 kB).
+- **Teste de uso**: com o ambiente completo no ar e sem criar dados, o `end-user` confirmou os cenários 24 a 27:
+  - o item entre "Transações" e "Categorias", marcado na importação e nos layouts, com "Transações" desmarcado;
+  - o cabeçalho sem "Cancelar" e o atalho da página de transações;
+  - o endereço antigo aberto pela barra virando `/import`, com o "Voltar" levando de volta a `/reports`;
+  - "Importação" escolhido estando na importação sem mudar nada.
+
+  Com um arquivo carregado na página pelo agente principal, ele recusou o descarte ao escolher "Transações" (a importação continuou com o arquivo e "Importação" marcado) e aceitou ao escolher "Contas". O `?page=2` de `/transactions/import/layouts?page=2` sumiu porque havia só 3 layouts, e a lista volta à primeira página como em `/import/layouts?page=2` aberto direto; o agente principal conferiu que `/transactions/import/layouts?pageSize=25` chega a `/import/layouts?pageSize=25`. As demais observações não são desta mudança: o diálogo de descarte só com a pergunta segue o `design.md`, o realce em "Transações" depois de recusar é o foco voltando ao item clicado, e as páginas aparecem vazias por um instante enquanto carregam.
+- **Revisão final**: o `reviewer` aprovou, sem achados, depois de conferir a suíte, o build, os testes alterados (nenhum perdeu asserção do que continua valendo), as referências ao endereço antigo e o `docs/design.md`.

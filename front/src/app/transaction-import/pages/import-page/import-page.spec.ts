@@ -2027,7 +2027,6 @@ describe('ImportPage', () => {
 
 			expect(importButton('Importar 2 transações').disabled).toBe(true);
 			expect(importButton('Importar 2 transações').querySelector('mat-progress-spinner')).not.toBeNull();
-			expect(button('Cancelar')!.disabled).toBe(true);
 			expect(button('Escolher arquivo')!.disabled).toBe(true);
 			expect(checkbox(3).disabled).toBe(true);
 			for (const label of ['Layout', 'Separador', 'Coluna da data', 'Conta', 'Categoria padrão']) {
@@ -2260,14 +2259,22 @@ describe('ImportPage', () => {
 			expect(unload()).toBe(false);
 		});
 
-		it('should go to the transactions on "Cancelar"', async () => {
+		it('should have no "Cancelar": only "Layouts" in the header, and "Importar N transações" with a preview', async () => {
+			const headerActions = () =>
+				Array.from(element.querySelectorAll('app-page-header a, app-page-header button')).map((action) =>
+					action.textContent?.trim(),
+				);
 			create();
-			await load();
-			const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+			await load(undefined, undefined, [nubank, itau]);
 
-			button('Cancelar')!.click();
+			expect(headerActions()).toEqual(['Layouts']);
 
-			expect(navigateByUrl).toHaveBeenCalledWith('/transactions');
+			await chooseFile();
+			choose('Layout', 'Nubank');
+			flushLines(expectRead());
+			await fixture.whenStable();
+
+			expect(headerActions()).toEqual(['Layouts', 'Importar 2 transações']);
 		});
 
 		it('should have "Layouts" in the header, leading to the layouts page', async () => {
@@ -2277,7 +2284,7 @@ describe('ImportPage', () => {
 			const link = element.querySelector<HTMLAnchorElement>('app-page-header a');
 
 			expect(link?.textContent?.trim()).toBe('Layouts');
-			expect(link?.getAttribute('href')).toBe('/transactions/import/layouts');
+			expect(link?.getAttribute('href')).toBe('/import/layouts');
 		});
 	});
 });

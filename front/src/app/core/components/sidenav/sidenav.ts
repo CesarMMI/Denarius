@@ -14,6 +14,7 @@ export class Sidenav {
 	protected readonly links = [
 		{ route: '/reports', label: 'Relatórios', icon: 'insights' },
 		{ route: '/transactions', label: 'Transações', icon: 'receipt_long' },
+		{ route: '/import', label: 'Importação', icon: 'upload_file' },
 		{ route: '/categories', label: 'Categorias', icon: 'sell' },
 		{ route: '/accounts', label: 'Contas', icon: 'account_balance_wallet' },
 	];

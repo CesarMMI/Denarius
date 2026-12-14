@@ -606,7 +606,7 @@ describe('TransactionsPage', () => {
 		});
 
 		it('should offer "Importar", linking to the import page, before "Nova transação"', () => {
-			const link = element.querySelector<HTMLAnchorElement>('app-page-header a[href="/transactions/import"]')!;
+			const link = element.querySelector<HTMLAnchorElement>('app-page-header a[href="/import"]')!;
 
 			expect(link.textContent).toContain('Importar');
 			expect(link.querySelector('mat-icon')?.textContent).toBe('upload_file');
