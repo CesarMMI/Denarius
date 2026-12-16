@@ -199,6 +199,12 @@ describe('ImportPage', () => {
 		return field(label).querySelector('.mat-mdc-select-value-text')?.textContent?.trim() ?? '';
 	}
 
+	/** The fields of "Arquivo" get a value the page changed only after a microtask: that is how `ngModel` writes it. */
+	async function fieldsWritten() {
+		await Promise.resolve();
+		fixture.detectChanges();
+	}
+
 	/** Opens the select of the field and clicks the option, without a harness: a harness waits for the requests. */
 	function choose(label: string, option: string) {
 		field(label).querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
@@ -252,6 +258,44 @@ describe('ImportPage', () => {
 
 	function definitionOpen() {
 		return element.querySelector('mat-expansion-panel')?.classList.contains('mat-expanded') ?? false;
+	}
+
+	/** The name of a step, at the top. */
+	function stepName(name: string) {
+		return Array.from(element.querySelectorAll<HTMLElement>('mat-step-header')).find(
+			(candidate) => candidate.querySelector('.mat-step-label')?.textContent?.trim() === name,
+		)!;
+	}
+
+	function openStepName() {
+		return element.querySelector('mat-step-header[aria-selected="true"] .mat-step-label')?.textContent?.trim();
+	}
+
+	/** The content of a step, open or not. */
+	function stepContent(name: string) {
+		return element.querySelector<HTMLElement>(`#${stepName(name).getAttribute('aria-controls')}`)!;
+	}
+
+	/** A button of the step that is open: "Avançar" and "Voltar" are in two steps each. */
+	function stepButton(label: string) {
+		return Array.from(stepContent(openStepName()!).querySelectorAll('button')).find((candidate) =>
+			candidate.textContent?.includes(label),
+		)!;
+	}
+
+	function advance() {
+		stepButton('Avançar').click();
+		fixture.detectChanges();
+	}
+
+	function back() {
+		stepButton('Voltar').click();
+		fixture.detectChanges();
+	}
+
+	function goByName(name: string) {
+		stepName(name).click();
+		fixture.detectChanges();
 	}
 
 	/** Loads the lists, chooses the statement and "Nova definição" and answers the read: a preview with no account. */
@@ -601,12 +645,13 @@ describe('ImportPage', () => {
 	});
 
 	describe('choosing a layout', () => {
-		it('should say there is no definition to read with while the Layout field is empty, with the start of the file', async () => {
+		it('should ask for the layout, and read nothing, while the Layout field is empty', async () => {
 			create();
 			await load(undefined, undefined, [nubank]);
 			await chooseFile();
+			advance();
 
-			expect(text()).toContain('Escolha um layout ou "Nova definição" para ler o arquivo.');
+			expect(field('Layout').textContent).toContain('Informe o layout.');
 			expect(element.querySelector('ol[aria-label="Início do arquivo"]')).not.toBeNull();
 			expect(element.querySelector('app-reading-form')).toBeNull();
 			expectNoRead();
@@ -670,6 +715,7 @@ describe('ImportPage', () => {
 			await load(undefined, undefined, [nubank]);
 			choose('Layout', 'Nubank');
 			expectNoRead();
+			await fieldsWritten();
 			expect(fieldValue('Conta')).toBe('Conta corrente');
 
 			await chooseFile();
@@ -919,7 +965,7 @@ describe('ImportPage', () => {
 			typeNumber('Linhas a ignorar', '101');
 
 			expect(element.querySelector('app-import-preview-table')).toBeNull();
-			expect(text()).toContain('Corrija a definição de leitura para ver a prévia.');
+			expect(text()).toContain('Corrija a definição de leitura para continuar.');
 			expect(text()).toContain('Informe de 0 a 100 linhas.');
 			await vi.advanceTimersByTimeAsync(1000);
 			expectNoRead();
@@ -937,7 +983,7 @@ describe('ImportPage', () => {
 			expect(sent(read).reading).toEqual(buildImportReading());
 			flushLines(read);
 			fixture.detectChanges();
-			expect(text()).not.toContain('Corrija a definição de leitura para ver a prévia.');
+			expect(text()).not.toContain('Corrija a definição de leitura para continuar.');
 			expect(element.querySelector('app-import-preview-table')).not.toBeNull();
 		});
 
@@ -1396,6 +1442,28 @@ describe('ImportPage', () => {
 				await fixture.whenStable();
 			});
 
+			it('should say what differs, between the definition, the account and the category', async () => {
+				await readWithNubank();
+				useClock();
+				const unsaved = () => element.querySelector('.unsaved')?.textContent?.trim();
+
+				choose('Conta', 'Poupança');
+				flushLines(expectRead());
+				expect(unsaved()).toBe('Alterações não salvas: conta');
+
+				choose('Categoria padrão', 'Salário');
+				expect(unsaved()).toBe('Alterações não salvas: conta e categoria');
+
+				await changeDefinition();
+				expect(unsaved()).toBe('Alterações não salvas: definição, conta e categoria');
+
+				choose('Categoria padrão', 'Mercado');
+				choose('Conta', 'Conta corrente');
+				flushLines(expectRead());
+				fixture.detectChanges();
+				expect(unsaved()).toBe('Alterações não salvas: definição');
+			});
+
 			it('should take a default account or category that is not in the lists as empty', async () => {
 				create();
 				await load(undefined, undefined, [antigo]);
@@ -1660,7 +1728,7 @@ describe('ImportPage', () => {
 				expect(sent(read).reading).toEqual(nubank.reading);
 				expect(sent(read).accountId).toBe(CORRENTE_ID);
 				flushLines(read);
-				fixture.detectChanges();
+				await fieldsWritten();
 				expect(fieldValue('Conta')).toBe('Conta corrente');
 				expect(fieldValue('Categoria padrão')).toBe('Mercado');
 				expect(text()).not.toContain(UNSAVED);
@@ -1695,6 +1763,7 @@ describe('ImportPage', () => {
 				fixture.detectChanges();
 
 				expectNoRead();
+				await fieldsWritten();
 				expect(fieldValue('Categoria padrão')).toBe('Mercado');
 				expect(text()).not.toContain(UNSAVED);
 			});
@@ -1712,6 +1781,7 @@ describe('ImportPage', () => {
 
 				button('Descartar alterações')!.click();
 				fixture.detectChanges();
+				await fieldsWritten();
 
 				expect(fieldValue('Conta')).toBe('');
 				expect(fieldValue('Categoria padrão')).toBe('');
@@ -1819,24 +1889,72 @@ describe('ImportPage', () => {
 		});
 
 		describe('announcements and privacy', () => {
-			it('should announce the read of the file, its end and its failure to screen readers', async () => {
+			function announced() {
+				return announcer.announce.mock.calls.map(([message]) => message);
+			}
+
+			it('should announce the state of the read in "Leitura": on opening it, at its end and at its failure', async () => {
 				create();
 				await load(undefined, undefined, [nubank]);
 				await chooseFile();
-				choose('Layout', 'Nova definição');
+				choose('Layout', 'Nubank');
 				const read = expectRead();
-				expect(announcer.announce).toHaveBeenCalledWith('Lendo o arquivo…');
+				expect(announced()).toEqual([]);
+
+				advance();
+				TestBed.tick();
+				expect(announced()).toEqual(['Lendo o arquivo…']);
 
 				flushLines(read);
 				TestBed.tick();
-				expect(announcer.announce).toHaveBeenCalledWith('Leitura concluída.');
+				expect(announced()).toEqual(['Lendo o arquivo…', '3 linhas lidas.']);
 
-				choose('Layout', 'Nubank');
+				useClock();
+				toggleInvert();
+				await vi.advanceTimersByTimeAsync(500);
 				const again = expectRead();
-				expect(announcer.announce.mock.calls.filter(([message]) => message === 'Lendo o arquivo…')).toHaveLength(2);
 				again.flush(null, { status: 500, statusText: 'Server Error' });
 				TestBed.tick();
-				expect(announcer.announce).toHaveBeenCalledWith('Não foi possível ler o arquivo.');
+				expect(announced()).toEqual([
+					'Lendo o arquivo…',
+					'3 linhas lidas.',
+					'Lendo o arquivo…',
+					'Não foi possível ler o arquivo.',
+				]);
+			});
+
+			it('should announce that the definition is invalid, and the message of the API when it refuses the read', async () => {
+				await readWithNubank();
+				advance();
+				useClock();
+				TestBed.tick();
+				announcer.announce.mockClear();
+
+				typeNumber('Linhas a ignorar', '101');
+				TestBed.tick();
+				expect(announced()).toEqual(['Corrija a definição de leitura para continuar.']);
+
+				typeNumber('Linhas a ignorar', '3');
+				await vi.advanceTimersByTimeAsync(500);
+				expectRead().flush({ detail: 'O arquivo não tem transações.' }, { status: 400, statusText: 'Bad Request' });
+				TestBed.tick();
+				expect(announced().at(-1)).toBe('O arquivo não tem transações.');
+			});
+
+			it('should announce the state again on opening "Leitura", and nothing of the read in the other steps', async () => {
+				await readWithNubank();
+				expect(announced()).toEqual([]);
+				advance();
+				TestBed.tick();
+				expect(announced()).toEqual(['3 linhas lidas.']);
+
+				advance();
+				TestBed.tick();
+				expect(announced()).toEqual(['3 linhas lidas.']);
+
+				back();
+				TestBed.tick();
+				expect(announced()).toEqual(['3 linhas lidas.', '3 linhas lidas.']);
 			});
 
 			it('should not announce the read as the reading of a file when it only checks the account', async () => {
@@ -1898,8 +2016,11 @@ describe('ImportPage', () => {
 			return httpTesting.expectOne((req) => req.method === 'POST' && req.url === 'transactions/batch');
 		}
 
-		it('should import a statement with four actions: the file, the layout, the import and the confirmation', async () => {
+		it('should import a statement with six actions: the file, the layout, "Avançar" twice, the import and the confirmation', async () => {
 			await readWithNubank();
+			advance();
+			advance();
+			expect(openStepName()).toBe('Conferência');
 
 			expect(importButton('Importar 2 transações').disabled).toBe(false);
 			startImport().flush({ created: 2 });
@@ -2034,6 +2155,26 @@ describe('ImportPage', () => {
 			}
 			expect(field('Linhas a ignorar').querySelector('input')!.disabled).toBe(true);
 			request.flush({ created: 2 });
+		});
+
+		it('should stay in "Conferência" while the import is sent, and let the person go back once it is refused', async () => {
+			await readWithNubank();
+			advance();
+			advance();
+
+			const request = startImport();
+			expect(stepButton('Voltar').disabled).toBe(true);
+			for (const name of ['Arquivo', 'Leitura']) {
+				goByName(name);
+				expect(openStepName()).toBe('Conferência');
+			}
+
+			request.flush({ detail: 'Muito grande.' }, { status: 413, statusText: 'Payload Too Large' });
+			fixture.detectChanges();
+			flushLines(expectRead());
+			await fixture.whenStable();
+			back();
+			expect(openStepName()).toBe('Leitura');
 		});
 
 		it('should say what was imported and go to the transactions of the account', async () => {
@@ -2203,6 +2344,552 @@ describe('ImportPage', () => {
 		});
 	});
 
+	describe('steps', () => {
+		const MISSING = ['Escolha um arquivo.', 'Informe o layout.', 'Informe a conta.', 'Informe a categoria padrão.'];
+
+		function actions(name: string) {
+			return Array.from(stepContent(name).querySelectorAll('.step-actions button')).map((action) =>
+				action.textContent?.trim(),
+			);
+		}
+
+		it('should show the progress of the lists in place of the steps', async () => {
+			create();
+			TestBed.tick();
+			expect(element.querySelector('mat-stepper')).toBeNull();
+
+			await load();
+			expect(element.querySelector('mat-stepper')).not.toBeNull();
+		});
+
+		it('should go through "Arquivo", "Leitura" and "Conferência", starting in "Arquivo", with the others closed', async () => {
+			create();
+			await load();
+
+			const names = Array.from(element.querySelectorAll('mat-step-header .mat-step-label'));
+			expect(names.map((name) => name.textContent?.trim())).toEqual(['Arquivo', 'Leitura', 'Conferência']);
+			expect(openStepName()).toBe('Arquivo');
+			expect(stepContent('Arquivo').hasAttribute('inert')).toBe(false);
+			expect(stepContent('Leitura').hasAttribute('inert')).toBe(true);
+			expect(stepContent('Conferência').hasAttribute('inert')).toBe(true);
+		});
+
+		it('should have in each step only what belongs to it, with its actions', async () => {
+			await readWithNubank();
+
+			const file = stepContent('Arquivo');
+			expect(file.contains(fileInput())).toBe(true);
+			for (const label of ['Layout', 'Conta', 'Categoria padrão']) expect(file.contains(field(label))).toBe(true);
+			expect(actions('Arquivo')).toEqual(['Avançar']);
+
+			const reading = stepContent('Leitura');
+			for (const selector of ['app-file-start', 'app-reading-form']) {
+				expect(reading.contains(element.querySelector(selector))).toBe(true);
+			}
+			expect(reading.contains(button('Salvar como layout')!)).toBe(true);
+			expect(actions('Leitura')).toEqual(['Voltar', 'Avançar']);
+
+			const review = stepContent('Conferência');
+			expect(review.contains(element.querySelector('app-import-preview-table'))).toBe(true);
+			expect(review.textContent).toContain('extrato.txt · Conta Conta corrente');
+			expect(actions('Conferência')).toEqual(['Voltar', 'Importar 2 transações']);
+		});
+
+		it('should name the account in use next to the preview', async () => {
+			await readWithNubank();
+			choose('Conta', 'Poupança');
+			flushLines(expectRead());
+			await fixture.whenStable();
+
+			expect(stepContent('Conferência').textContent).toContain('extrato.txt · Conta Poupança');
+		});
+
+		describe('leaving "Arquivo"', () => {
+			it.each<[string, () => void]>([
+				['"Avançar"', () => advance()],
+				['the name of the next step', () => goByName('Leitura')],
+				['the name of the last step', () => goByName('Conferência')],
+			])('should stay and say what is missing on each field, by %s', async (_, leave) => {
+				create();
+				await load(undefined, undefined, [nubank, itau]);
+				for (const message of MISSING) expect(text()).not.toContain(message);
+
+				leave();
+
+				expect(openStepName()).toBe('Arquivo');
+				expect(stepContent('Arquivo').textContent).toContain('Escolha um arquivo.');
+				expect(field('Layout').textContent).toContain('Informe o layout.');
+				expect(field('Conta').textContent).toContain('Informe a conta.');
+				expect(field('Categoria padrão').textContent).toContain('Informe a categoria padrão.');
+			});
+
+			it('should say only what is still missing, and go on once nothing is', async () => {
+				create();
+				await load(undefined, undefined, [itau]);
+				await chooseFile();
+				choose('Layout', 'Itaú');
+				flushLines(expectRead());
+				await fixture.whenStable();
+				advance();
+
+				expect(openStepName()).toBe('Arquivo');
+				expect(MISSING.filter((message) => text().includes(message))).toEqual([
+					'Informe a conta.',
+					'Informe a categoria padrão.',
+				]);
+
+				choose('Conta', 'Conta corrente');
+				flushLines(expectRead());
+				choose('Categoria padrão', 'Mercado');
+				await fixture.whenStable();
+				expect(MISSING.filter((message) => text().includes(message))).toEqual([]);
+
+				advance();
+				expect(openStepName()).toBe('Leitura');
+			});
+
+			it('should show the refusal of the file, and not that it is missing, when it was refused', async () => {
+				create();
+				await load(undefined, undefined, [nubank]);
+				const big = fileOf('x', 'enorme.txt');
+				Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 });
+				Object.defineProperty(fileInput(), 'files', { configurable: true, value: [big] });
+				fileInput().dispatchEvent(new Event('change'));
+				choose('Layout', 'Nubank');
+				advance();
+
+				expect(openStepName()).toBe('Arquivo');
+				expect(text()).toContain('O arquivo passa de 5 MB.');
+				expect(text()).not.toContain('Escolha um arquivo.');
+			});
+
+			it('should open "Leitura" while the file is still being read', async () => {
+				create();
+				await load(undefined, undefined, [nubank]);
+				await chooseFile();
+				choose('Layout', 'Nubank');
+				const read = expectRead();
+				advance();
+
+				expect(openStepName()).toBe('Leitura');
+				expect(stepButton('Avançar').disabled).toBe(true);
+
+				flushLines(read);
+				await fixture.whenStable();
+				expect(stepButton('Avançar').disabled).toBe(false);
+			});
+		});
+
+		describe('leaving "Leitura"', () => {
+			beforeEach(async () => {
+				await readWithNubank();
+				advance();
+				vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			});
+
+			it('should wait for the read of the definition: during the pause and the request, and until it works', async () => {
+				expect(stepButton('Avançar').disabled).toBe(false);
+
+				toggleInvert();
+				expect(stepButton('Avançar').disabled).toBe(true);
+				goByName('Conferência');
+				expect(openStepName()).toBe('Leitura');
+
+				await vi.advanceTimersByTimeAsync(500);
+				const read = expectRead();
+				fixture.detectChanges();
+				expect(stepButton('Avançar').disabled).toBe(true);
+
+				flushLines(read);
+				fixture.detectChanges();
+				expect(stepButton('Avançar').disabled).toBe(false);
+				advance();
+				expect(openStepName()).toBe('Conferência');
+			});
+
+			it('should not go on with an invalid definition', async () => {
+				typeNumber('Linhas a ignorar', '101');
+
+				expect(stepButton('Avançar').disabled).toBe(true);
+				goByName('Conferência');
+				expect(openStepName()).toBe('Leitura');
+			});
+
+			it.each([
+				[400, { detail: 'O arquivo não tem transações.' }],
+				[500, null],
+			])('should not go on when the read answers %i, but go back to choose another file', async (status, body) => {
+				toggleInvert();
+				await vi.advanceTimersByTimeAsync(500);
+				expectRead().flush(body, { status, statusText: 'Error' });
+				fixture.detectChanges();
+
+				expect(stepButton('Avançar').disabled).toBe(true);
+				goByName('Conferência');
+				expect(openStepName()).toBe('Leitura');
+
+				back();
+				expect(openStepName()).toBe('Arquivo');
+			});
+
+			it('should go on with no valid line, so the reasons can be seen', async () => {
+				toggleInvert();
+				await vi.advanceTimersByTimeAsync(500);
+				flushLines(expectRead(), [buildImportPreviewLine({ line: 1, error: 'Valor inválido.' })]);
+				fixture.detectChanges();
+				advance();
+
+				expect(openStepName()).toBe('Conferência');
+				expect(stepContent('Conferência').textContent).toContain('Nenhuma linha válida para importar.');
+			});
+		});
+
+		describe('by their names', () => {
+			it('should not open "Conferência" before "Leitura" was opened with the file and the layout', async () => {
+				await readWithNubank();
+
+				goByName('Conferência');
+				expect(openStepName()).toBe('Arquivo');
+
+				goByName('Leitura');
+				expect(openStepName()).toBe('Leitura');
+				goByName('Arquivo');
+				goByName('Conferência');
+				expect(openStepName()).toBe('Conferência');
+			});
+
+			it.each<[string, () => Promise<void>]>([
+				['the same file', () => chooseFile()],
+				['another layout', async () => choose('Layout', 'Itaú')],
+				['"Nova definição"', async () => choose('Layout', 'Nova definição')],
+			])('should ask to go through "Leitura" again after choosing %s', async (_, chooseAgain) => {
+				await readWithNubank();
+				advance();
+				back();
+
+				await chooseAgain();
+				flushLines(expectRead());
+				await fixture.whenStable();
+				goByName('Conferência');
+				expect(openStepName()).toBe('Arquivo');
+
+				advance();
+				advance();
+				expect(openStepName()).toBe('Conferência');
+			});
+
+			it('should still open "Conferência" after the account changes or the layout is saved', async () => {
+				await readWithNubank();
+				advance();
+				back();
+				choose('Conta', 'Poupança');
+				flushLines(expectRead());
+				const saved = { ...nubank, defaultAccountId: POUPANCA_ID };
+				dialog.open.mockReturnValue({ afterClosed: () => of(undefined) });
+				button('Salvar alterações')!.click();
+				(dialog.open.mock.calls.at(-1)![1].data as LayoutDialogData).save(saved).subscribe();
+				httpTesting.expectOne((req) => req.method === 'PUT').flush(saved);
+				expectList('layouts').flush(page([saved, itau]));
+				await fixture.whenStable();
+
+				goByName('Conferência');
+				expect(openStepName()).toBe('Conferência');
+			});
+		});
+
+		it('should go back and forth with no request and nothing lost', async () => {
+			await readWithNubank();
+			advance();
+			element.querySelector<HTMLElement>('mat-expansion-panel-header')!.click();
+			advance();
+			checkbox(2).click();
+			fixture.detectChanges();
+			const filter = Array.from(element.querySelectorAll('mat-button-toggle')).find((toggle) =>
+				toggle.textContent?.includes('Com aviso'),
+			)!;
+			filter.querySelector('button')!.click();
+			fixture.detectChanges();
+
+			back();
+			expect(openStepName()).toBe('Leitura');
+			expect(definitionOpen()).toBe(true);
+			back();
+			expect(openStepName()).toBe('Arquivo');
+			expect(text()).toContain('extrato.txt');
+			expect([fieldValue('Layout'), fieldValue('Conta'), fieldValue('Categoria padrão')]).toEqual([
+				'Nubank',
+				'Conta corrente',
+				'Mercado',
+			]);
+			advance();
+			advance();
+
+			expectNoRead();
+			expect(definitionOpen()).toBe(true);
+			expect(filter.classList).toContain('mat-button-toggle-checked');
+			expect(button('Importar 1 transação')).toBeDefined();
+		});
+
+		it('should keep "Leitura" concluded, and the marks, when the account changes', async () => {
+			await readWithNubank();
+			advance();
+			advance();
+			checkbox(2).click();
+			fixture.detectChanges();
+			goByName('Arquivo');
+
+			choose('Conta', 'Poupança');
+			const read = expectRead();
+			goByName('Conferência');
+			expect(openStepName()).toBe('Conferência');
+			expect(stepContent('Conferência').textContent).toContain('Verificando possíveis duplicadas…');
+
+			flushLines(read);
+			await fixture.whenStable();
+			expect(checkbox(2).checked).toBe(false);
+		});
+
+		it('should go back to "Arquivo", with the message on the fields, when discarding empties the account and the category', async () => {
+			create();
+			await load(undefined, undefined, [itau]);
+			await chooseFile();
+			choose('Layout', 'Itaú');
+			flushLines(expectRead());
+			choose('Conta', 'Poupança');
+			flushLines(expectRead());
+			choose('Categoria padrão', 'Salário');
+			await fixture.whenStable();
+			advance();
+			expect(openStepName()).toBe('Leitura');
+
+			button('Descartar alterações')!.click();
+			await fixture.whenStable();
+
+			expect(openStepName()).toBe('Arquivo');
+			expect(field('Conta').textContent).toContain('Informe a conta.');
+			expect(field('Categoria padrão').textContent).toContain('Informe a categoria padrão.');
+		});
+
+		it('should stay in "Leitura" when discarding brings back the account of the layout', async () => {
+			await readWithNubank();
+			choose('Conta', 'Poupança');
+			flushLines(expectRead());
+			advance();
+
+			button('Descartar alterações')!.click();
+			fixture.detectChanges();
+			flushLines(expectRead());
+			await fixture.whenStable();
+
+			expect(openStepName()).toBe('Leitura');
+		});
+
+		it('should come back to the same step, with everything chosen, after the lists fail and load again', async () => {
+			await readWithNubank();
+			advance();
+			dialog.open.mockReturnValue({ afterClosed: () => of(undefined) });
+			button('Salvar como layout')!.click();
+			(dialog.open.mock.calls.at(-1)![1].data as LayoutDialogData).save(nubank).subscribe();
+			httpTesting.expectOne((req) => req.method === 'POST' && req.url === 'imports/layouts').flush(nubank);
+			expectList('layouts').flush(null, { status: 500, statusText: 'Server Error' });
+			await fixture.whenStable();
+			expect(element.querySelector('mat-stepper')).toBeNull();
+
+			button('Tentar de novo')!.click();
+			await load(undefined, undefined, [nubank]);
+
+			expect(openStepName()).toBe('Leitura');
+			expect(text()).toContain('extrato.txt');
+			advance();
+			expect(openStepName()).toBe('Conferência');
+			expect(button('Importar 2 transações')!.disabled).toBe(false);
+		});
+	});
+
+	describe('the state of the read', () => {
+		function state() {
+			return stepContent('Leitura').querySelector('.reading-state')?.textContent?.trim();
+		}
+
+		function lines(count: number, invalid: number) {
+			return Array.from({ length: count }, (_, index) =>
+				buildImportPreviewLine({ line: index + 1, ...(index < invalid ? { error: 'Valor inválido.' } : {}) }),
+			);
+		}
+
+		function useClock() {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		}
+
+		it.each([
+			[1, 0, '1 linha lida.'],
+			[1, 1, '1 linha lida, 1 inválida.'],
+			[3, 0, '3 linhas lidas.'],
+			[3, 1, '3 linhas lidas, 1 inválida.'],
+			[3, 2, '3 linhas lidas, 2 inválidas.'],
+			[2000, 1200, '2.000 linhas lidas, 1.200 inválidas.'],
+		])('should sum up a read of %i lines, %i of them invalid, as "%s"', async (count, invalid, summary) => {
+			create();
+			await load(undefined, undefined, [nubank]);
+			await chooseFile();
+			choose('Layout', 'Nubank');
+			flushLines(expectRead(), lines(count, invalid));
+			await fixture.whenStable();
+
+			expect(state()).toBe(summary);
+		});
+
+		it('should keep the summary during the pause, and then say it is reading until the new one arrives', async () => {
+			await readWithNubank();
+			useClock();
+
+			toggleInvert();
+			expect(state()).toBe('3 linhas lidas.');
+
+			await vi.advanceTimersByTimeAsync(500);
+			const read = expectRead();
+			fixture.detectChanges();
+			expect(state()).toBe('Lendo o arquivo…');
+			expect(stepContent('Leitura').querySelector('[aria-label="Lendo o arquivo"]')).not.toBeNull();
+
+			flushLines(read, lines(3, 3));
+			fixture.detectChanges();
+			expect(state()).toBe('3 linhas lidas, 3 inválidas.');
+			expect(stepContent('Leitura').querySelector('[aria-label="Lendo o arquivo"]')).toBeNull();
+		});
+
+		it('should ask to correct an invalid definition, and say it is reading once it is valid, even during the pause', async () => {
+			await readWithNubank();
+			useClock();
+
+			typeNumber('Linhas a ignorar', '101');
+			expect(state()).toBe('Corrija a definição de leitura para continuar.');
+
+			typeNumber('Linhas a ignorar', '0');
+			expect(state()).toBe('Lendo o arquivo…');
+			await vi.advanceTimersByTimeAsync(500);
+			flushLines(expectRead());
+			fixture.detectChanges();
+			expect(state()).toBe('3 linhas lidas.');
+		});
+
+		it('should show the message of the API when it refuses the read', async () => {
+			create();
+			await load(undefined, undefined, [nubank]);
+			await chooseFile();
+			choose('Layout', 'Nubank');
+			expectRead().flush({ detail: 'O arquivo não tem transações.' }, { status: 400, statusText: 'Bad Request' });
+			await fixture.whenStable();
+
+			expect(state()).toBe('O arquivo não tem transações.');
+		});
+
+		it('should offer "Tentar de novo" when the read fails', async () => {
+			create();
+			await load(undefined, undefined, [nubank]);
+			await chooseFile();
+			choose('Layout', 'Nubank');
+			expectRead().flush(null, { status: 500, statusText: 'Server Error' });
+			await fixture.whenStable();
+			expect(state()).toContain('Não foi possível ler o arquivo.');
+
+			button('Tentar de novo')!.click();
+			flushLines(expectRead());
+			await fixture.whenStable();
+			expect(state()).toBe('3 linhas lidas.');
+		});
+
+		it('should not change while the read is only for the account', async () => {
+			await readWithNubank();
+			choose('Conta', 'Poupança');
+			const read = expectRead();
+
+			expect(state()).toBe('3 linhas lidas.');
+			read.flush(null, { status: 500, statusText: 'Server Error' });
+			await fixture.whenStable();
+			expect(state()).toBe('3 linhas lidas.');
+		});
+
+		it('should not be in "Arquivo", even when the read already started', async () => {
+			create();
+			await load(undefined, undefined, [nubank]);
+			await chooseFile();
+			choose('Layout', 'Nubank');
+			const read = expectRead();
+
+			expect(stepContent('Arquivo').textContent).not.toContain('Lendo o arquivo…');
+			flushLines(read);
+			await fixture.whenStable();
+		});
+	});
+
+	describe('the adjustments of "Conferência"', () => {
+		const WARNING = 'Mudar o arquivo, o layout ou a definição descarta os ajustes da Conferência.';
+
+		function stepsWithWarning() {
+			return ['Arquivo', 'Leitura', 'Conferência'].filter((name) => stepContent(name).textContent?.includes(WARNING));
+		}
+
+		it('should warn in "Arquivo" and "Leitura" that a new read drops them, once there is one', async () => {
+			await readWithNubank();
+			expect(stepsWithWarning()).toEqual([]);
+
+			checkbox(2).click();
+			fixture.detectChanges();
+			expect(stepsWithWarning()).toEqual(['Arquivo', 'Leitura']);
+		});
+
+		it('should keep the warning when only the account changes, and drop it with the read that drops them', async () => {
+			await readWithNubank();
+			checkbox(2).click();
+			choose('Conta', 'Poupança');
+			flushLines(expectRead());
+			await fixture.whenStable();
+			expect(stepsWithWarning()).toEqual(['Arquivo', 'Leitura']);
+
+			choose('Layout', 'Itaú');
+			flushLines(expectRead());
+			await fixture.whenStable();
+			expect(stepsWithWarning()).toEqual([]);
+		});
+	});
+
+	describe('the steps for the keyboard and screen readers', () => {
+		it('should move the focus to the name of the step that opens', async () => {
+			await readWithNubank();
+
+			stepButton('Avançar').focus();
+			advance();
+			expect(document.activeElement).toBe(stepName('Leitura'));
+
+			stepButton('Voltar').focus();
+			back();
+			expect(document.activeElement).toBe(stepName('Arquivo'));
+		});
+
+		it('should name the state of a concluded step in Portuguese', async () => {
+			await readWithNubank();
+			advance();
+
+			expect(stepName('Arquivo').textContent).toContain('Editável');
+		});
+
+		it('should show "Conferência" as unavailable again when another file asks to go through "Leitura"', async () => {
+			await readWithNubank();
+			advance();
+			advance();
+			goByName('Arquivo');
+			expect(stepName('Conferência').getAttribute('aria-disabled')).toBeNull();
+
+			await chooseFile();
+			flushLines(expectRead());
+			await fixture.whenStable();
+
+			expect(stepName('Conferência').getAttribute('aria-disabled')).toBe('true');
+			expect(stepName('Conferência').textContent).not.toContain('Editável');
+		});
+	});
+
 	describe('leaving', () => {
 		function unload() {
 			const event = new Event('beforeunload', { cancelable: true });
@@ -2259,7 +2946,7 @@ describe('ImportPage', () => {
 			expect(unload()).toBe(false);
 		});
 
-		it('should have no "Cancelar": only "Layouts" in the header, and "Importar N transações" with a preview', async () => {
+		it('should have no "Cancelar": only "Layouts" in the header, with or without a preview', async () => {
 			const headerActions = () =>
 				Array.from(element.querySelectorAll('app-page-header a, app-page-header button')).map((action) =>
 					action.textContent?.trim(),
@@ -2274,7 +2961,9 @@ describe('ImportPage', () => {
 			flushLines(expectRead());
 			await fixture.whenStable();
 
-			expect(headerActions()).toEqual(['Layouts', 'Importar 2 transações']);
+			expect(element.querySelector('app-import-preview-table')).not.toBeNull();
+			expect(headerActions()).toEqual(['Layouts']);
+			expect(button('Cancelar')).toBeUndefined();
 		});
 
 		it('should have "Layouts" in the header, leading to the layouts page', async () => {

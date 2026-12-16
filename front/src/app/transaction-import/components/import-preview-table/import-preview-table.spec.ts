@@ -449,6 +449,19 @@ describe('ImportPreviewTable', () => {
 		});
 	});
 
+	describe('scrolling', () => {
+		it('should keep the filter, the total and the paginator out of the block of the rows, which is the one that scrolls', async () => {
+			await render([entry(0)]);
+			const scrolling = element.querySelector('.rows')!;
+
+			expect(scrolling.querySelector('table')).not.toBeNull();
+			for (const fixed of ['mat-button-toggle-group', '.selected-total', 'app-list-paginator']) {
+				expect(element.querySelector(fixed)).not.toBeNull();
+				expect(scrolling.querySelector(fixed)).toBeNull();
+			}
+		});
+	});
+
 	describe('paging', () => {
 		const many = (count: number) => Array.from({ length: count }, (_, index) => entry(index));
 

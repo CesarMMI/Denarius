@@ -39,8 +39,8 @@ html {
 	);
 	@include mat.dialog-overrides(
 		(
-    		container-color: var(--mat-sys-surface-container-low),
-  		)
+			container-color: var(--mat-sys-surface-container-low),
+		)
 	);
 	@include mat.form-field-overrides(
 		(
@@ -62,6 +62,11 @@ html {
 			container-width: min(300px, 20%),
 			container-shape: 0,
 			container-background-color: var(--mat-sys-surface-container-low),
+		)
+	);
+	@include mat.stepper-overrides(
+		(
+			container-color: transparent,
 		)
 	);
 	@include mat.table-overrides(
@@ -104,5 +109,21 @@ a {
 	[align='end'] {
 		text-align: end;
 		white-space: nowrap;
+	}
+}
+
+// Lets a stepper shrink to the page it is in, so a step can scroll its content and keep its name and actions in view.
+// These blocks are internal to Material: if they are renamed, the whole page scrolls instead.
+.mat-stepper-horizontal {
+	.mat-horizontal-stepper-header-container {
+		flex: none;
+	}
+
+	.mat-horizontal-stepper-wrapper,
+	.mat-horizontal-content-container,
+	.mat-horizontal-stepper-content-current {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
 	}
 }
