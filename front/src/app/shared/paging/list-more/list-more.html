@@ -1,0 +1,12 @@
+@if (list().loadingMore()) {
+	<div class="status">
+		<mat-progress-spinner mode="indeterminate" diameter="24" [attr.aria-label]="'Carregando mais ' + itemsName()" />
+	</div>
+}
+@if (list().moreError()) {
+	<div class="status">
+		<p>Não foi possível carregar mais {{ itemsName() }}.</p>
+		<button matButton (click)="list().retryMore()">Tentar de novo</button>
+	</div>
+}
+<div #sentinel class="sentinel"></div>

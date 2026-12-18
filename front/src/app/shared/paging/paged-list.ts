@@ -19,3 +19,5 @@ export const DEFAULT_PAGE_SIZE = 10;
 export const MAX_PAGE_SIZE = 100;
 /** The largest page number the API accepts. */
 export const MAX_PAGE = 2147483647;
+/** How many items an infinite list asks for at a time. */
+export const BATCH_SIZE = 50;

@@ -1,0 +1,20 @@
+:host {
+	display: block;
+}
+
+.status {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 16px;
+	color: var(--mat-sys-on-surface-variant);
+
+	p {
+		margin: 0;
+	}
+}
+
+.sentinel {
+	height: 1px;
+}

@@ -235,12 +235,12 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, nos modelos da skill `w
 
 #### Lote 1: peças comuns (`shared/paging/`)
 
-- [ ] T007 Testes: `infinite-list.spec.ts` (FR-014 a FR-020, SC-005, SC-006) e o fake do `IntersectionObserver`
-- [ ] T008 Implementar: `shared/paging/infinite-list.ts`
-- [ ] T009 [P] Testes: `list-selection.spec.ts` (FR-023 a FR-026, SC-007). Implementar: `shared/paging/list-selection.ts`
-- [ ] T010 [P] Testes: `list-more.spec.ts` (FR-014 a FR-017). Implementar: `shared/paging/list-more/`
-- [ ] T011 [P] Testes: `list-counter.spec.ts` (FR-021). Implementar: `shared/paging/list-counter/`
-- [ ] T012 Suíte, lint e build verdes
+- [X] T007 Testes: `infinite-list.spec.ts` (FR-014 a FR-020, SC-005, SC-006) e o fake do `IntersectionObserver`
+- [X] T008 Implementar: `shared/paging/infinite-list.ts`
+- [X] T009 [P] Testes: `list-selection.spec.ts` (FR-023 a FR-026, SC-007). Implementar: `shared/paging/list-selection.ts`
+- [X] T010 [P] Testes: `list-more.spec.ts` (FR-014 a FR-017). Implementar: `shared/paging/list-more/`
+- [X] T011 [P] Testes: `list-counter.spec.ts` (FR-021). Implementar: `shared/paging/list-counter/`
+- [X] T012 Suíte, lint e build verdes
 
 #### Lote 2: categorias
 
