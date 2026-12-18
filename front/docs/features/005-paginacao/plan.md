@@ -111,3 +111,158 @@ De dentro de `front/`, pelo compose: `npx ng test --watch=false`, `npm run lint`
   - `npm run lint` e `prettier --check` passaram.
   - `npm run build`: Initial total de 634,49 kB, sem aviso de budget; `transactions-page` de 45,32 kB, `accounts-page` de 16,39 kB e `categories-page` de 15,15 kB.
   - Conferência à mão com a API no ar, feita pelo usuário em 2026-11-19: paginador fixo em 1366×768, página e tamanho no endereço, "Voltar", `?page=99`, item do menu na página 2 e uma consulta por troca na aba Rede, tudo ok.
+
+## Alteração de 2026-12-18: rolagem infinita, seleção e ordenação por coluna
+
+**Spec**: FR-014 a FR-031 e SC-005 a SC-008 (e as notas de adoção: FR-026 e SC-012 da [001](../001-categorias/spec.md), FR-035 e SC-010 da [002](../002-transacoes/spec.md), FR-019 e SC-010 da [004](../004-contas/spec.md)) · **Back**: ordenação por conta ([002, alteração de 2026-12-18](../../../../back/docs/features/002-transacoes/plan.md)), commit `19886e8`, contrato 3.1.0
+
+Este plano entrega as peças comuns e as três adoções: as listas mudam juntas, e um plano só evita repetir as mesmas tarefas em três arquivos. Os planos da 001, da 002 e da 004 apontam para cá.
+
+### Conferência com as regras
+
+- **Organização (F1)**: as peças comuns ficam em `shared/paging/`, ao lado das da 005. A consulta de uma página continua no service de cada feature, que passa a devolver um `Observable` para a peça comum (`fetch`). As tabelas continuam de apresentação: recebem a lista e a seleção, leem os signals delas e chamam os métodos delas, sem HTTP.
+- **Contrato (F2 e IV)**: só o que o back já oferece: `page`, `pageSize`, `orderBy` e `asc` (contrato comum da 005 do back) e `orderBy=accountName` (transações 3.1.0, já entregue em `19886e8`). `PagedList<T>` não muda.
+- **Rotas (F2)**: nenhuma rota nova ou renomeada. `page` e `pageSize` deixam de valer nas três páginas: um endereço salvo com eles abre a lista do início e os perde (FR-020). Os demais parâmetros (`categoryId`, `accountId`, `month`) continuam valendo.
+- **Banco (F3)**: nenhuma migration; a ordenação por conta não tem migration no back.
+- **Material (F4)**: `MatSort` e `mat-sort-header` (com `matSortDisableClear` e `start`), `MatCheckbox` (com `indeterminate`), `sticky` do `matHeaderRowDef`, `MatProgressSpinner`, `MatButton` e `MatTooltip`. O código próprio é o que o Material não tem: o estado da rolagem infinita e da seleção, e o aviso de fim das linhas por `IntersectionObserver`.
+- **Segurança (II)**: nenhum `innerHTML` nem `bypassSecurityTrust*`. Os textos dos nomes acessíveis vêm de interpolação.
+- **Performance (III)**:
+  - lotes de 50 e recarga em páginas de 100, o máximo da API (SC-005 e SC-006);
+  - a seleção é só estado local, sem consulta (SC-007);
+  - SC-008 medido à mão com 1.000 linhas;
+  - `MatSortModule` e `MatCheckboxModule` só nos chunks das três rotas, e o `MatPaginatorModule` sai deles;
+  - budgets de estilo por componente respeitados.
+- **Dependência nova**: nenhuma.
+
+### Mudanças
+
+- **`shared/paging/infinite-list.ts`**: `infiniteList({ query, fetch, onReloaded })`, chamada no contexto de injeção da página. `query` lê os filtros e a ordem; `fetch(query, page)` é a consulta do service. Ela devolve:
+  - os signals `items`, `total` (o da última resposta, mantido numa recarga), `firstLoading`, `error` (da primeira carga ou da recarga), `loadingMore`, `moreError` e `done`;
+  - os métodos `loadMore()`, `retryMore()` e `reload()`.
+
+  O comportamento:
+  - Ela pede os lotes com `pageSize=50` (FR-014). A lista termina quando um lote chega com menos de 50 itens ou quando os itens alcançam o `total`.
+  - Um item que já está carregado não entra de novo (FR-019).
+  - `reload()` pede as páginas 1 a ⌈K/100⌉ com `pageSize=100`, em paralelo. Como 100 é múltiplo de 50, elas trazem pelo menos os K itens carregados (FR-018 e SC-006). Uma falha de qualquer página vira o `error` da lista. No sucesso, `onReloaded(items)` avisa a seleção.
+  - Uma mudança de `query`, uma recarga e um lote seguinte saem por um só fluxo com `switchMap`. Assim, a resposta de uma versão anterior é descartada (a requisição é cancelada), e nenhum lote seguinte sai durante uma carga ou recarga (FR-015). A mudança de `query` volta ao primeiro lote numa consulta (FR-017).
+  - `moreError` bloqueia `loadMore()` até `retryMore()` ou `reload()` (FR-016).
+  - Ao ser criada, ela tira `page` e `pageSize` do endereço com `replaceUrl`, mantendo os outros parâmetros (FR-020).
+  - Ela substitui `httpResource`, `urlPaging` e `reloadWhenIdle` nas três páginas. O `reload()` não se perde durante uma carga, porque entra no mesmo fluxo.
+- **`shared/paging/list-selection.ts`**: `listSelection(resetOn)`, um `linkedSignal` que volta ao vazio quando `resetOn` (filtros e ordem) muda, na mesma atualização (FR-025). O estado tem dois modos:
+  - `some`, com os ids marcados;
+  - `all`, com os ids desmarcados.
+
+  O que ela oferece:
+  - `isSelected(id)`, `toggle(id)` e `count(total)`;
+  - `header(loadedIds, total)`, que devolve `checked`, `indeterminate` e o rótulo do próximo clique (FR-023);
+  - `toggleAll(loadedIds, total)`, com a regra do FR-023;
+  - `keep(ids)`, que a recarga chama: no modo `some`, mantém só os ids que voltaram; no `all`, tira das exceções os que sumiram (FR-024 e FR-025).
+
+  No modo `all`, as linhas que chegam depois ficam marcadas sem que nada as registre (FR-024).
+- **`shared/paging/list-more/`**: o componente `app-list-more`, posto depois da tabela, dentro da área que rola. Ele recebe a lista, o elemento que rola e o nome dos itens ("transações"). Ele tem:
+  - um elemento sentinela observado por `IntersectionObserver` (raiz na área que rola, com margem), que chama `loadMore()` quando está à vista e a lista pode carregar mais. Isso vale também quando a janela é alta ou cresce (FR-014);
+  - o indicador do lote seguinte (FR-015);
+  - "Não foi possível carregar mais <itens>." e "Tentar de novo" (FR-016);
+  - a volta da rolagem ao topo quando a `query` muda (FR-017).
+- **`shared/paging/list-counter/`**: o componente `app-list-counter`, com `total`, `selected` e os nomes no singular e no plural. Ele mostra "120 transações · 3 selecionadas" ou "1 transação" e some quando não há total (FR-021).
+- **`shared/paging/testing/fake-intersection-observer.ts`**: o jsdom não tem `IntersectionObserver`. O fake permite dizer nos testes se o sentinela está à vista.
+- **Services** (`categories.service.ts`, `accounts.service.ts`, `transactions.service.ts`): `list(filters, sort, page)` passa a fazer a consulta e a devolver `Observable<PagedList<T>>`, em vez da requisição para `httpResource`; os parâmetros não mudam.
+- **Tabelas** (`categories-table`, `accounts-table`, `transactions-table`):
+  - a coluna `select` vem primeiro, com o checkbox do cabeçalho (estado, nome acessível e dica do FR-023) e o de cada linha, com o nome da spec de cada lista;
+  - `matSort`, com `matSortDisableClear` e o `sort` como `model`. Cada coluna ordenável tem `mat-sort-header="<campo da API>"`, `start="desc"` nas de número e data e `sortActionDescription="Ordenar por <coluna>"` (FR-027 e FR-028). Em transações, "Categoria" usa `categoryName` e "Conta" usa `accountName`;
+  - o cabeçalho fica fixo (`sticky: true`), com o fundo da tabela, como em `reports/components/transactions-list/transactions-list.scss` (FR-030);
+  - os estados de carregando, vazio e erro continuam na linha `*matNoDataRow`.
+- **Páginas** (`categories-page`, `accounts-page`, `transactions-page`):
+  - saem o botão de filtros e `filtersVisible`, e os filtros ficam sempre no card (FR-029);
+  - sai o `app-sort-menu`;
+  - saem `httpResource`, `urlPaging`, `reloadWhenIdle` e `app-list-paginator`;
+  - entram `infiniteList`, `listSelection`, `app-list-more` e `app-list-counter`;
+  - `reload()` e o salvamento chamam o `reload()` da lista.
+- **`shared/sort-menu/`**: sai, junto com o `sort-menu.spec.ts`, porque nenhuma página o usa mais.
+- **`docs/design.md`**: em "Layout", as listas com rolagem infinita (lotes, contador, cabeçalho fixo, ordenação por coluna e seleção), com o paginador restrito aos layouts e à prévia da importação; os filtros sempre à vista.
+
+### Decisões
+
+- **Estado próprio com `switchMap` em vez de `httpResource`**: o `httpResource` guarda uma resposta por vez. Juntar lotes, recarregar K itens e descartar respostas antigas pede um fluxo que cancele o anterior. A consulta continua vindo do service (F1).
+- **Recarga em páginas de 100**: com lotes de 50, as páginas de 100 cobrem os lotes carregados com metade das consultas (SC-006). Pode vir até um lote a mais, sem dano.
+- **`IntersectionObserver` com um sentinela, em vez de ouvir a rolagem**: o navegador avisa só quando o fim das linhas entra na área, inclusive numa janela alta ou depois de crescer, sem cálculo a cada rolagem.
+- **`listSelection` com `linkedSignal`**: limpa a seleção na mesma atualização em que os filtros mudam, como a volta à página 1 do `urlPaging`.
+- **Seleção por modo (`some`/`all`) e exceções**: "todas" vale para as linhas não carregadas sem buscar os ids delas (SC-007).
+- **A coluna de seleção em cada tabela, e não num componente comum**: a `mat-table` só aceita colunas declaradas no próprio template sem código extra; são cerca de 15 linhas por tabela.
+- **Um plano para as peças e as três adoções**, diferente da 005 original: as adoções são iguais e saem juntas.
+
+### Testes previstos
+
+Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, nos modelos da skill `write-front-tests`.
+
+- **`infinite-list.spec.ts`** (com um `fetch` falso, sem HTTP):
+  - primeiro lote com `pageSize=50`;
+  - `loadMore` pede o lote seguinte, e uma segunda chamada durante a carga não pede de novo;
+  - fim por lote curto e por total alcançado;
+  - item repetido não entra;
+  - erro do lote, que mantém os itens, bloqueia `loadMore` e é resolvido por `retryMore`;
+  - mudança de `query` numa só consulta, descartando a resposta anterior;
+  - `reload` com K=150 em duas consultas de 100, mantendo os itens à vista até chegar, e erro de uma delas virando erro da lista;
+  - `loadMore` ignorado durante a recarga;
+  - total da última resposta;
+  - `page` e `pageSize` retirados do endereço com `replaceUrl`, sem perder `categoryId`.
+- **`list-selection.spec.ts`**: os cenários 7 a 11 (estados e rótulos do cabeçalho), o modo `all` com uma desmarcada, `keep` nos dois modos e o reset ao mudar `resetOn`.
+- **`list-more.spec.ts`**: o sentinela à vista chama `loadMore`, e de novo depois de um lote se continuar à vista; o indicador; o erro com "Tentar de novo"; nada pedido com o erro à vista; a rolagem no topo ao mudar a `query`.
+- **`list-counter.spec.ts`**: plural, singular, "· 1 selecionada" e oculto sem total.
+- **Services**: a consulta com os parâmetros de hoje, agora pelo `HttpTestingController`, e `orderBy=accountName` nas transações.
+- **Tabelas**:
+  - os checkboxes (nomes acessíveis, estado, clique);
+  - os cabeçalhos ordenáveis (`aria-sort`, a primeira direção por coluna, a inversão, nenhum terceiro estado, as colunas não ordenáveis, `sortActionDescription`);
+  - o cabeçalho `sticky`.
+- **Páginas**:
+  - abrir com 50 por lote;
+  - um filtro ou um cabeçalho volta ao primeiro lote numa consulta e limpa a seleção (o "Mês" das contas também);
+  - salvar e excluir recarregam K itens e mantêm a seleção;
+  - os filtros à vista sem botão;
+  - o contador;
+  - o endereço sem `page` e `pageSize`.
+
+  Os testes de comportamentos que a spec tirou dessas três páginas (botão de filtros, menu de ordenação, paginador, `page` e `pageSize`) dão lugar aos do comportamento novo, e nenhum teste de comportamento que continua valendo é removido nem enfraquecido.
+
+### Riscos
+
+- **Muitas linhas**: sem virtualização, a tabela cresce a cada lote. O SC-008 mede 1.000 linhas, e acima disso não há meta. Se a medição falhar, a virtualização vira uma mudança própria.
+- **Layout no jsdom**: o cabeçalho fixo, a rolagem e o sentinela à vista não são medidos pelo jsdom. Eles são conferidos no teste de uso e à mão, em 1366×768.
+- **Barra de "Restaurando" e cabeçalho fixo**: os dois ficam no topo da área que rola. A barra fica por cima, com `z-index`, e cobre a borda superior do cabeçalho enquanto aparece.
+- **Testes das páginas**: a troca do `httpResource` pelo fluxo próprio muda a forma de esperar as respostas nos specs das três páginas, que são grandes (de 500 a 1.200 linhas). Por isso, cada adoção é um lote.
+
+### Tarefas
+
+#### Lote 1: peças comuns (`shared/paging/`)
+
+- [ ] T007 Testes: `infinite-list.spec.ts` (FR-014 a FR-020, SC-005, SC-006) e o fake do `IntersectionObserver`
+- [ ] T008 Implementar: `shared/paging/infinite-list.ts`
+- [ ] T009 [P] Testes: `list-selection.spec.ts` (FR-023 a FR-026, SC-007). Implementar: `shared/paging/list-selection.ts`
+- [ ] T010 [P] Testes: `list-more.spec.ts` (FR-014 a FR-017). Implementar: `shared/paging/list-more/`
+- [ ] T011 [P] Testes: `list-counter.spec.ts` (FR-021). Implementar: `shared/paging/list-counter/`
+- [ ] T012 Suíte, lint e build verdes
+
+#### Lote 2: categorias
+
+- [ ] T013 Testes: `categories.service.spec.ts`, `categories-table.spec.ts` e `categories-page.spec.ts` (FR-022, FR-027 a FR-030 da 005; FR-026 e SC-012 da 001)
+- [ ] T014 Implementar: o service, a tabela e a página de categorias
+- [ ] T015 Suíte, lint e build verdes
+
+#### Lote 3: contas
+
+- [ ] T016 Testes: `accounts.service.spec.ts`, `accounts-table.spec.ts` e `accounts-page.spec.ts`, com o "Mês" como filtro (FR-019 e SC-010 da 004)
+- [ ] T017 Implementar: o service, a tabela e a página de contas
+- [ ] T018 Suíte, lint e build verdes
+
+#### Lote 4: transações
+
+- [ ] T019 Testes: `transactions.service.spec.ts` (com `orderBy=accountName`), `transactions-table.spec.ts` e `transactions-page.spec.ts`, com os parâmetros do endereço mantidos e as listas completas de categorias e contas buscadas só ao abrir e em "Recarregar" (FR-035 e SC-010 da 002)
+- [ ] T020 Implementar: o service, a tabela e a página de transações
+- [ ] T021 Remover `shared/sort-menu/`, já sem uso, e o seu spec
+- [ ] T022 Suíte, lint e build verdes
+
+#### Depois dos lotes (agente principal)
+
+- [ ] T023 Atualizar `docs/design.md` (obrigatória): as listas com rolagem infinita, a seleção, a ordenação por coluna, o cabeçalho fixo, o contador e os filtros à vista; o paginador só nos layouts e na prévia da importação
+- [ ] T024 Verificação: suíte, lint e build pelo compose; SC-008 medido à mão com 1.000 transações (criadas pelo lote da API); o cabeçalho fixo e a janela alta em 1366×768 e numa janela maior
+- [ ] T025 Teste de uso com o agente `end-user` (cenários 1 a 12) e revisão final

@@ -127,3 +127,7 @@ Entrega o FR-025 e o SC-011 da spec. Encerra a exceção à F1 de `transactions/
 
 - **TDD**: os specs de `shared/categories/` e `shared/accounts/` foram criados primeiro, e a suíte falhou por compilação (os services não existiam). Os testes de `listAll` saíram dos specs dos services de `categories/` e `accounts/` iguais aos de antes.
 - **T008**: `ng test` passou com 579 testes em 49 arquivos (eram 580; saiu o do `reload()`). `npm run lint` e `npm run build` passaram. O bundle inicial ficou igual ao da `main` (655,18 kB), e os chunks lazy de categorias, contas e transações cresceram cerca de 0,7 kB cada, o custo do módulo compartilhado. Nenhum arquivo de uma feature importa de outra.
+
+## Alteração de 2026-12-18: rolagem infinita, seleção e ordenação por coluna
+
+Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-rolagem-infinita-seleção-e-ordenação-por-coluna), que reúne as peças comuns e as adoções das três listas.

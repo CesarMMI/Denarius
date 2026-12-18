@@ -25,6 +25,8 @@ info:
     com a mesma ordem alfabética e os mesmos desempates da ordenação por nome da categoria. É uma mudança compatível: o valor
     entra no fim do enum, então os valores que já existiam (inclusive na forma numérica, 0 a 3) mantêm o significado e só o
     número 4 deixa de responder 400. Ordem padrão, demais parâmetros, formato e erros não mudam.
+    O OpenAPI gerado pela API passa a descrever o orderBy como string, com os nomes deste enum, como este contrato
+    já fazia; a query continua aceitando os nomes e os números.
   version: "3.1.0"
 paths:
   /api/transactions:

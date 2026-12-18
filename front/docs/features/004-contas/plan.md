@@ -152,3 +152,7 @@ Entrega o FR-018 e o SC-009 da spec. Encerra a exceção à F1 de 2026-11-11. É
 - [X] T018 Implementar: `shared/accounts/`; tirar `listAll()` e os testes dele do `AccountsService`; trocar os imports em `accounts/` e `transactions/`; apagar `accounts/types/account.ts` e `accounts/testing/account-fixture.ts`.
 - [X] T019 Verificação: suíte, lint e build pelo compose; nenhum import de `accounts/` fora de `accounts/` (junto com o T008 da 001).
 - [X] T020 Atualizar `../002-transacoes/contracts/transactions-ui.md` (junto com o T009 da 001); `docs/design.md` não muda.
+
+## Alteração de 2026-12-18: rolagem infinita, seleção e ordenação por coluna
+
+Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-rolagem-infinita-seleção-e-ordenação-por-coluna), que reúne as peças comuns e as adoções das três listas.

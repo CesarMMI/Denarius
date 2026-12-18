@@ -70,3 +70,7 @@ Entrega o FR-033, o FR-034 e o SC-009 da spec com as peças genéricas da [005](
 
   Implementar: a página. Depende de T001 a T004 da 005, do T001 da 001 e do T013 da 004.
 - [X] T004 Atualizar `contracts/transactions-ui.md`.
+
+## Alteração de 2026-12-18: rolagem infinita, seleção e ordenação por coluna
+
+Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-rolagem-infinita-seleção-e-ordenação-por-coluna), que reúne as peças comuns e as adoções das três listas.
