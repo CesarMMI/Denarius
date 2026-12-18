@@ -17,17 +17,19 @@ mat-card {
 	}
 }
 
-// Only the rows scroll; the paginator stays under them.
+// Only the rows scroll; the counter stays under them. The sticky header takes the card's color so the rows don't show
+// through it.
 .rows {
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
+	--mat-table-background-color: var(--mat-sys-surface-container-low);
 }
 
-// Stays at the top of the scrolling rows, without pushing the table down.
+// Stays at the top of the scrolling rows, without pushing the table down, above the sticky header (z-index 100).
 mat-progress-bar {
 	position: sticky;
 	top: 0;
-	z-index: 1;
+	z-index: 101;
 	margin-bottom: calc(-1 * var(--mat-progress-bar-track-height, 4px));
 }

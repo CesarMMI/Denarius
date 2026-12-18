@@ -244,9 +244,9 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, nos modelos da skill `w
 
 #### Lote 2: categorias
 
-- [ ] T013 Testes: `categories.service.spec.ts`, `categories-table.spec.ts` e `categories-page.spec.ts` (FR-022, FR-027 a FR-030 da 005; FR-026 e SC-012 da 001)
-- [ ] T014 Implementar: o service, a tabela e a página de categorias
-- [ ] T015 Suíte, lint e build verdes
+- [X] T013 Testes: `categories.service.spec.ts`, `categories-table.spec.ts` e `categories-page.spec.ts` (FR-022, FR-027 a FR-030 da 005; FR-026 e SC-012 da 001)
+- [X] T014 Implementar: o service, a tabela e a página de categorias
+- [X] T015 Suíte, lint e build verdes
 
 #### Lote 3: contas
 

@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -10,12 +10,11 @@ import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { finalize, Observable, tap } from 'rxjs';
 import { PageHeader } from '../../../shared/page-header/page-header';
-import { ListPaginator } from '../../../shared/paging/list-paginator/list-paginator';
-import { PagedList } from '../../../shared/paging/paged-list';
-import { urlPaging } from '../../../shared/paging/url-paging';
-import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
+import { infiniteList } from '../../../shared/paging/infinite-list';
+import { ListCounter } from '../../../shared/paging/list-counter/list-counter';
+import { ListMore } from '../../../shared/paging/list-more/list-more';
+import { listSelection } from '../../../shared/paging/list-selection';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
-import { SortMenu, SortOption } from '../../../shared/sort-menu/sort-menu';
 import { CategoriesFilters } from '../../components/categories-filters/categories-filters';
 import { CategoriesTable } from '../../components/categories-table/categories-table';
 import { CategoryForm, CategoryFormData } from '../../components/category-form/category-form';
@@ -34,10 +33,10 @@ import { CategoryFilters } from '../../types/category-filters';
 		MatProgressBarModule,
 		MatTooltipModule,
 		PageHeader,
-		SortMenu,
 		CategoriesFilters,
 		CategoriesTable,
-		ListPaginator,
+		ListCounter,
+		ListMore,
 	],
 })
 export class CategoriesPage {
@@ -50,34 +49,22 @@ export class CategoriesPage {
 		{ name: '', withTransaction: '', month: null },
 		{ equal: shallowEqual },
 	);
-	protected readonly filtersVisible = signal<boolean>(false);
 
 	protected readonly sort = signal<Sort>({ active: 'name', direction: 'asc' }, { equal: shallowEqual });
-	protected readonly sortOptions: SortOption[] = [
-		{ active: 'name', direction: 'asc', label: 'Nome (A–Z)' },
-		{ active: 'name', direction: 'desc', label: 'Nome (Z–A)' },
-		{ active: 'transactionCount', direction: 'desc', label: 'Mais transações primeiro' },
-		{ active: 'transactionCount', direction: 'asc', label: 'Menos transações primeiro' },
-		{ active: 'balance', direction: 'desc', label: 'Maior saldo primeiro' },
-		{ active: 'balance', direction: 'asc', label: 'Menor saldo primeiro' },
-	];
 
-	/** The page in use, in the address; a change of the filters or of the sort goes back to the first one. */
-	protected readonly paging = urlPaging(() => [this.filters(), this.sort()]);
-	protected readonly categories = httpResource<PagedList<Category>>(() =>
-		this.categoriesService.list(this.filters(), this.sort(), this.paging.request()),
-	);
-	/** Reloads after a change the API accepted, even while the list is already loading. */
-	private readonly reloadCategories = reloadWhenIdle(this.categories);
+	/** The selected rows; a change of the filters or of the sort clears them. */
+	protected readonly selection = listSelection(() => [this.filters(), this.sort()]);
+	/** The categories in batches: a change of the filters or of the sort starts over, and a reload keeps what is loaded. */
+	protected readonly categories = infiniteList({
+		query: () => ({ filters: this.filters(), sort: this.sort() }),
+		fetch: ({ filters, sort }, page) => this.categoriesService.list(filters, sort, page),
+		onReloaded: (loaded) => this.selection.keep(loaded.map((category) => category.id)),
+	});
 
 	/** The ids of the categories being deleted, from the click until they leave the list or the API refuses. */
 	protected readonly deleting = signal<ReadonlySet<string>>(new Set());
 	/** How many undone deletions are being restored; they may overlap. */
 	protected readonly restoring = signal(0);
-
-	constructor() {
-		this.paging.watch(this.categories);
-	}
 
 	protected openForm(category?: Category) {
 		const data: CategoryFormData = {
@@ -98,7 +85,7 @@ export class CategoriesPage {
 		this.categoriesService.delete(id).subscribe({
 			// The id stays in `deleting`, so the row stays blocked until it leaves the list: ids are never reused.
 			next: () => {
-				this.reloadCategories();
+				this.categories.reload();
 				// The API has no undelete, so undoing creates the category again.
 				this.snackBar
 					.open('Categoria excluída.', 'Desfazer', { duration: 5000 })
@@ -125,7 +112,7 @@ export class CategoriesPage {
 			tap({
 				next: () => {
 					this.snackBar.open(message, undefined, { duration: 3000 });
-					this.reloadCategories();
+					this.categories.reload();
 				},
 				error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível salvar a categoria.'),
 			}),
