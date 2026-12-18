@@ -1,38 +1,41 @@
 ---
 name: scaffold-feature
-description: Use when adding a new feature/screen to the Denarius Angular front (e.g. Accounts, Budgets, Goals) that lists an API resource in a table with filters, sort and a create/edit dialog — the page + filters + table + form + service + types + routes + sidenav link set that `categories/` and `transactions/` follow. Also use when adding one of those pieces to an existing feature (e.g. "add filters to the X page", "add a form dialog for Y"), or when the user asks in Portuguese for "nova tela", "nova página", "CRUD de X no front", "listagem de X".
+description: Use when adding a new feature/screen to the Denarius Angular front (e.g. Accounts, Budgets, Goals) that lists an API resource in a table with filters, sort and a create/edit dialog — the page + filters + table + form + service + types + routes + sidenav link set that `categories/` and `transactions/` follow, with the infinite scroll, row selection, column sort and counter of `shared/paging/`. Also use when adding one of those pieces to an existing feature (e.g. "add filters to the X page", "add a form dialog for Y"), or when the user asks in Portuguese for "nova tela", "nova página", "CRUD de X no front", "listagem de X".
 ---
 
 # Scaffold Feature
 
 ## Overview
 
-The front is Angular 21 + Material 3, standalone, zoneless, tested with Vitest + jsdom. Every feature is a lazy-loaded folder with the same files, and `categories/` is the reference the user fixed and asked to replicate; `transactions/` is the same pattern plus a second resource (categories) feeding the table, filters and form. Copy their shape — don't invent a new one.
+The front is Angular 21 + Material 3, standalone, zoneless, tested with Vitest + jsdom. Every feature is a lazy-loaded folder with the same files, and `categories/` is the reference the user fixed and asked to replicate; `transactions/` is the same pattern plus other features' lists (categories, accounts) feeding the table, filters and form. Copy their shape — don't invent a new one.
 
-The user wants the front **as simple as possible** and **leaning on Angular Material**: Material components and `--mat-sys-*` tokens before any custom HTML/CSS/TS, desktop layout only (no responsive/mobile code), fewer files and less indirection. If something looks like it needs a custom component, look for the Material equivalent first (`*matNoDataRow`, `mat-menu`, `matTooltip`, `MatDialog`, `MatSnackBar`...).
+The lists load in batches of 50 as the rows scroll (infinite scroll, no paginator), with a checkbox column to select rows, sorting by the column headers, the filters always in view, a sticky header and a counter under the rows. The pieces are in `shared/paging/` (`infinite-list`, `list-selection`, `list-more`, `list-counter`); `front/docs/design.md` ("Listas com rolagem infinita") says how they look and behave, and `front/docs/features/005-paginacao/spec.md` has the rules. `mat-paginator` (`list-paginator`, `url-paging`) is only for the import layouts and preview: don't use it in a new list.
+
+The user wants the front **as simple as possible** and **leaning on Angular Material**: Material components and `--mat-sys-*` tokens before any custom HTML/CSS/TS, desktop layout only (no responsive/mobile code), fewer files and less indirection. If something looks like it needs a custom component, look for the Material equivalent first (`*matNoDataRow`, `matSort`, `mat-checkbox`, `matTooltip`, `MatDialog`, `MatSnackBar`...).
 
 Colors come only from `--mat-sys-*` tokens — never a hex value in a feature's SCSS — so they follow the app's palette in light and dark mode. The theme lives in `src/material.scss` (`mat.theme` plus the global `mat.*-overrides`) using `src/material-theme.scss`, which `ng generate @angular/material:theme-color` generated: regenerate it with the CLI rather than editing it. A look that should change for every table, card or button goes in those overrides, not in the feature.
 
 Read before starting (in `src/app/`):
-- `categories/pages/categories-page/*`, `categories/components/*/*`, `categories/services/categories.service.ts`, `categories/types/*`, `categories/testing/category-fixture.ts`, `categories/categories.routes.ts`
+- `categories/pages/categories-page/*`, `categories/components/*/*`, `categories/services/categories.service.ts`, `categories/types/*`, `categories/categories.routes.ts`, and `shared/categories/*` (the `Category` type, its fixture and the full list other features use)
 - `transactions/` counterparts when the feature shows data from another feature (lookups by id, selects fed by another list)
-- `app.routes.ts`, `app.ts` (sidenav links), `shared/` (`page-header`, `sort-menu`, `mat-chip-color`, `date/components/month-field`, `date/utils/date-utils`)
+- `app.routes.ts`, `app.ts` (sidenav links), `shared/` (`page-header`, `paging/`, `shallow-equal`, `mat-chip-color`, `date/components/month-field`, `date/utils/date-utils`)
 
 ## Before Starting
 
 1. **Get the API contract first — it can block everything else.** If the user gave the contract in the request (e.g. the backend lives on another branch), use it as is. Otherwise open `../back/src/Denarius.WebAPI/Controllers/{Feature}Controller.cs` and `../back/src/Denarius.Application/IO/{Feature}/*.cs` (Output, Create/Update inputs, List input, `*OrderField` enum): they give the fields, the list query params, the sort fields and the error behavior.
    - **Never edit `back/`** in a front task — the user reverted that once.
+   - The list must be paginated, with `page`/`pageSize` and a `{ items, total }` answer (`back/docs/api.md`, "Paginação"): the infinite list needs both.
    - If the endpoint or a needed param doesn't exist and no contract was given, stop before writing any front code. Tell the user what's missing, say what the existing API already covers, and propose a contract (routes, fields, list params, sort fields) for them to build with the backend's own `scaffold-entity` / `add-use-case` skills, run from `back/`.
 2. **Propose, then confirm** with the user, deriving defaults from the contract:
    - table columns (and which are money, counts, dates)
-   - filters (one per list query param; a `dateRef` param becomes the shared month field)
-   - sort options (one pair per `*OrderField` value, labelled by what comes first) and the default sort — by name A–Z when there is a name
+   - filters (one per list query param; a `dateRef` param becomes the shared month field), always in view
+   - sortable columns (one per `*OrderField` value; a column the API can't sort gets no sort header) and the default sort — by name A–Z when there is a name; numbers and dates start from the largest
    - form fields and validation (max lengths come from the backend validation/EF config)
    - delete rules (e.g. `canDelete` disables the button with a tooltip explaining why) and whether undo makes sense
    - sidenav label (pt-BR) and Material Symbols icon; the new link goes last
    
    When something doesn't fit the pattern (a computed column, a month that identifies the record rather than filters it, data only partly in the API), say so in the proposal instead of forcing it into the template.
-3. All user-facing text is **pt-BR** (mind gender agreement: "Categoria criada." / "Transação salva." / "Orçamento criado."); code, identifiers and comments are English.
+3. All user-facing text is **pt-BR** (mind gender agreement: "Categoria criada." / "Transação salva." / "Orçamento criado."; "120 categorias · 3 selecionadas"); code, identifiers and comments are English.
 
 ## Files
 
@@ -50,6 +53,8 @@ src/app/{plural}/
 ├── components/{plural}-table/               class {Plural}Table       app-{plural}-table
 └── components/{singular}-form/              class {Entity}Form        app-{singular}-form
 ```
+
+Once another feature uses the entity, its type, fixture and full list move to `shared/{plural}/` (`{singular}.ts`, `{singular}-fixture.ts`, `{singular}-list.service.ts`), as `shared/categories/` and `shared/accounts/` did; `transactions/` keeps its own.
 
 Each component folder has `.ts`, `.html`, `.scss`, `.spec.ts`. Classes have no `Component` suffix; use `templateUrl`/`styleUrl` (not inline). Formatting is Prettier (tabs, single quotes, width 120) — run it rather than hand-format.
 
@@ -81,21 +86,29 @@ export const accountTypes = Object.keys(accountTypeLabels) as AccountType[];
 
 ### service
 
-`providedIn: 'root'`, relative URLs (`'{plural}'`, `` `{plural}/${id}` ``) that `appSettingsInterceptor` resolves against `apiUrl`. `list()` does **not** call HTTP — it returns `{ url, params }` for the page's `httpResource`, skipping empty filters so the API applies its defaults. Month → `dateRef` via `DateUtils.toDateKey`; sort → `orderBy` (the API's camelCase field) + `asc`. `create`/`update`/`delete` return `HttpClient` observables. Copy `categories.service.ts`.
+`providedIn: 'root'`, relative URLs (`'{plural}'`, `` `{plural}/${id}` ``) that `appSettingsInterceptor` resolves against `apiUrl`. `list(filters = {}, sort?, page?)` returns `Observable<PagedList<{Entity}>>` from `HttpClient.get`, with `HttpParams` that skip empty filters so the API applies its defaults: month → `dateRef` via `DateUtils.toDateKey`; sort → `orderBy` (`sort.active`, which is the API's camelCase field) + `asc`; page → `page` + `pageSize`, which the page's infinite list passes. `create`/`update`/`delete` return `HttpClient` observables. Copy `categories.service.ts`.
+
+A full list that other features use in their selects (every item, by name) goes in `shared/{plural}/{singular}-list.service.ts`, going through the pages with `fetchAllPages` (`shared/categories/category-list.service.ts`).
 
 ### page
 
 Copy `categories-page.*`. The pieces:
-- `filters = signal<{Entity}Filters>({...every key at its empty value})`, `filtersVisible = signal(false)`
-- `sort = signal<Sort>(default)`, `sortOptions: SortOption[]` — labels like `'Nome (A–Z)'`, `'Maior saldo primeiro'`
-- `{plural} = httpResource<{Entity}[]>(() => this.service.list(this.filters(), this.sort()))` — the resource reloads by itself when filters or sort change
-- `openForm(entity?)` opens `MatDialog` with the form and, on a result, calls `save(create|update, message)`
-- `delete(entity)` deletes, reloads, and offers **Desfazer** in the snackbar, which re-creates it (the API has no undelete)
-- `save()` shows the success snackbar (3000 ms) and reloads; `showError()` shows `error.error?.detail ?? fallback` (5000 ms, `'Fechar'`) — the API's ProblemDetails `detail` is already pt-BR
-- template: `<app-page-header text>` projecting reload, show/hide filters, `<app-sort-menu>`, and the `matButton="filled"` "Nova X" button; then `@if (filtersVisible())` a `mat-card.filters` with the filters; then `mat-card.table` with the table
-- scss: identical to `categories-page.scss` (the table card scrolls inside the page)
+- `filters = signal<{Entity}Filters>({...every key at its empty value}, { equal: shallowEqual })` and `sort = signal<Sort>(default, { equal: shallowEqual })`, so only a real change reloads
+- `selection = listSelection(() => [this.filters(), this.sort()])`: a change of either clears it (every filter counts, a month included)
+- `{plural} = infiniteList({ query: () => ({ filters: this.filters(), sort: this.sort() }), fetch: ({ filters, sort }, page) => this.service.list(filters, sort, page), onReloaded: (loaded) => this.selection.keep(loaded.map((x) => x.id)) })`. It asks for 50 at a time, starts over at the top when the query changes, and `reload()` brings back what was loaded (in pages of 100) without moving the scroll. It also drops the old `page`/`pageSize` from the URL. Don't keep list state by hand.
+- `openForm(entity?)` opens `MatDialog` with the form and a `{Entity}FormData` of `{ entity, save: (input) => this.save(create | update, message) }`: the form calls `save` and closes only once it succeeds, so a refusal leaves it open
+- `delete(entity)`: a `deleting = signal<ReadonlySet<string>>` of ids guards a second click and disables the row's actions until it leaves the list. On success it reloads and offers **Desfazer** in the snackbar, which re-creates the item (the API has no undelete) while `restoring` shows a progress bar
+- `save()` returns the request: on success the snackbar (3000 ms) and a reload; on refusal `showError()` with `error.error?.detail ?? fallback` (5000 ms, `'Fechar'`) — the API's ProblemDetails `detail` is already pt-BR
+- template:
+  - `<app-page-header text>` projecting reload (`{plural}.reload()`) and the `matButton="filled"` "Nova X" button;
+  - a `mat-card.filters` with the filters, always shown, with no show/hide button;
+  - a `mat-card.table` holding `div.rows #rows` (the scroll area) and, under it, `<app-list-counter [total]="{plural}.total()" [selected]="selection.count({plural}.total())" singular plural>`. The scroll area holds the restoring `mat-progress-bar`, the table, and `<app-list-more [list]="{plural}" [scroller]="rows" itemsName>`, which asks for the next batch near the end and shows the spinner or "Tentar de novo".
+- scss: identical to `categories-page.scss`:
+  - only `.rows` scrolls, and the counter stays under it;
+  - the sticky header takes the card's color;
+  - the restoring bar sits above the header.
 
-If the feature needs another feature's list (like transactions needs categories), add a second `httpResource` from that feature's service, pass it to the table as a `Resource`, and pass a `computed` plain array (`hasValue() ? value() : []`) to filters and form.
+If the feature needs another feature's list (like transactions needs categories and accounts), add an `rxResource({ stream: () => this.{x}ListService.listAll() })` from the shared full-list service. It loads on open and on "Recarregar", not with every batch. Pass it to the table as a `Resource`, and pass a `computed` plain array (`hasValue() ? value() : []`) to the filters and the form. **`value()` throws while the resource is in error**, so always guard with `hasValue()`.
 
 ### filters
 
@@ -103,11 +116,53 @@ Signal Forms over a `model`: `filters = model.required<{Entity}Filters>()`, `for
 
 ### table
 
-`{plural} = input.required<Resource<{Entity}[] | undefined>>()`, `edit`/`delete` outputs, `columns` array, and `rows = computed(() => r.hasValue() ? r.value() : [])` — **`value()` throws while the resource is in error**, so always guard with `hasValue()` (keep the resource in a local variable so the type guard narrows). Template: `mat-table` with one `matColumnDef` per column; numbers and money `align="end"` on both `th` and `td`; money `currency: 'BRL'` with `[class.negative]="x < 0"` (global class — there is no `.positive`); API dates `date: 'shortDate' : 'UTC'`; a category (the only thing with a color) as `<mat-chip [appMatChipColor]>`, other values as plain text. Rows in `matCellDef` are untyped, so indexing a `Record` with them fails strict template checking (TS7053) — look labels up in a small method (`typeLabel(account)`). Then an `actions` column with `matIconButton` + `matTooltip` for Editar/Excluir; and a `*matNoDataRow` showing a spinner while loading, "Não foi possível carregar os/as X." on error, "Nenhum(a) X encontrado(a)." when empty. A delete that the API would refuse (`canDelete`) uses `[disabled]` + `disabledInteractive` + a tooltip saying why, guarding the click.
+**Inputs, outputs and state:**
+- `list = input.required<{Plural}TableList>()`: an interface with the `items`, `total`, `firstLoading` and `error` signals, which is what the table reads of the page's `InfiniteList`;
+- `selection = input.required<ListSelection>()`, `sort = model.required<Sort>()` and `deleting = input<ReadonlySet<string>>(new Set())`;
+- `edit`/`delete` outputs;
+- `columns` starting with `'select'`;
+- `loadedIds = computed(...)`, `header = computed(() => this.selection().header(this.loadedIds(), this.list().total()))`, `toggleAll()` and a `trackById`.
+
+Provide `MAT_CHECKBOX_DEFAULT_OPTIONS` with `{ clickAction: 'noop' }`: the checkboxes only show what the selection says, bound with `[checked]` and `(click)`, never `(change)`, or they drift from it.
+
+**The table element:** `mat-table matSort matSortDisableClear` with `[dataSource]="list().items()"`, `[trackBy]`, `[matSortActive]="sort().active"`, `[matSortDirection]="sort().direction"` and `(matSortChange)="sort.set($event)"`. The header row is `*matHeaderRowDef="columns; sticky: true"`.
+
+**The `select` column:**
+- the header checkbox gets `[aria-label]` and `[matTooltip]` from `header().label`, plus `[checked]`, `[indeterminate]`, `[disabled]` and `(click)="toggleAll()"`;
+- each row's checkbox is named `'Selecionar ' + name`, with `[checked]="selection().isSelected(id)"` and `(click)="selection().toggle(id)"`.
+
+**The other columns:**
+- Sortable columns get `mat-sort-header="{apiField}"` and `sortActionDescription="Ordenar por {Coluna}"`, with `start="desc"` on numbers and dates.
+- Numbers and money are `align="end"` on both `th` and `td`.
+- Money is `currency: 'BRL'` with `[class.negative]="x < 0"`, a global class; there is no `.positive`.
+- API dates are `date: 'shortDate' : 'UTC'`.
+- A category, the only thing with a color, is a `<mat-chip [appMatChipColor]>`; other values are plain text.
+- Rows in `matCellDef` are untyped, so indexing a `Record` with them fails strict template checking (TS7053). Look labels up in a small method (`typeLabel(account)`).
+
+**Actions and the no-data row:**
+- An `actions` column has `matIconButton` + `matTooltip` for Editar/Excluir, disabled while the row is in `deleting()`, with a spinner in "Excluir".
+- A delete that the API would refuse (`canDelete`) uses `[disabled]` + `disabledInteractive` + a tooltip saying why, guarding the click.
+- A `*matNoDataRow` shows a spinner while `list().firstLoading()`, "Não foi possível carregar os/as X." while `list().error()`, and "Nenhum(a) X encontrado(a)." otherwise.
+
+**scss:** give the row checkboxes `td.mat-column-select mat-checkbox { content-visibility: auto; contain-intrinsic-size: auto 32px; }`. With hundreds of rows loaded, this keeps the header click under 100 ms (SC-008 of `005-paginacao`).
 
 ### form
 
-A `MatDialog` component with **Reactive Forms** (not Signal Forms — keep it like the existing forms): `data = inject(MAT_DIALOG_DATA)` (the entity, or `undefined` to create; a `{Entity}FormData` interface only when it needs more, like `TransactionFormData`), `dialogRef: MatDialogRef<{Entity}Form, {Entity}Input>`, a `FormGroup` of `nonNullable` controls prefilled from the entity, and `submit()` that closes with the `{Entity}Input` only when valid. Template: `mat-dialog-title` "Nova X"/"Editar X", `<form id="{singular}-form">` inside `mat-dialog-content`, `mat-error` per validated field, a `{len}/{max}` `mat-hint` on text with a max length (plus `Validators.maxLength`), and `mat-dialog-actions` with "Cancelar" (`mat-dialog-close`) and a `matButton="filled" type="submit" form="{singular}-form"` "Salvar". scss: `form { display: flex; flex-direction: column; width: 400px; }`. Money is typed as text so it takes a decimal comma, like `transaction-form.ts`: `matTextPrefix` "R$", a `Validators.pattern` with up to two decimals, prefilled with `toFixed(2).replace('.', ',')`, parsed back with `replace(',', '.')`.
+A `MatDialog` component with **Reactive Forms** (not Signal Forms — keep it like the existing forms):
+- `data = inject<{Entity}FormData>(MAT_DIALOG_DATA)` holds the entity (or `undefined` to create) and the `save` callback.
+- `dialogRef: MatDialogRef<{Entity}Form, {Entity}Input>`.
+- A `FormGroup` of `nonNullable` controls, prefilled from the entity.
+- `submit()` calls `data.save(input)` only when the form is valid, and closes with the input once the request succeeds.
+
+Template:
+- `mat-dialog-title` "Nova X"/"Editar X", and `<form id="{singular}-form">` inside `mat-dialog-content`;
+- a `mat-error` per validated field;
+- a `{len}/{max}` `mat-hint` on text with a max length, plus `Validators.maxLength`;
+- `mat-dialog-actions` with "Cancelar" (`mat-dialog-close`) and a `matButton="filled" type="submit" form="{singular}-form"` "Salvar".
+
+scss: `form { display: flex; flex-direction: column; width: 400px; }`.
+
+Money is typed as text so it takes a decimal comma, like `transaction-form.ts`: `matTextPrefix` "R$", a `Validators.pattern` with up to two decimals, prefilled with `toFixed(2).replace('.', ',')`, parsed back with `replace(',', '.')`.
 
 ### wiring
 
@@ -117,7 +172,7 @@ A `MatDialog` component with **Reactive Forms** (not Signal Forms — keep it li
 
 ## Testing
 
-Write a spec for every file above, modeled on the matching `categories/` or `transactions/` spec. Use the **write-front-tests** skill for them — it has the setup for each kind of spec, what each should cover, and the pitfalls that hang or break tests silently (resources in error, debounced filters, harnesses with a pending `httpResource`).
+Write a spec for every file above, modeled on the matching `categories/` or `transactions/` spec. Use the **write-front-tests** skill for them. It has the setup for each kind of spec, what each should cover, and the pitfalls that hang or break tests silently: resources in error, debounced filters, `whenStable()` with a pending request, and the stubbed `IntersectionObserver`.
 
 ## Verify
 
@@ -128,28 +183,30 @@ docker compose run --rm --no-deps web npx ng test --watch=false
 docker compose run --rm --no-deps web npm run lint
 docker compose run --rm --no-deps web npm run build
 ```
-The build warns at 700 kB initial (it's ~630 kB). A lazy feature shouldn't move the initial total; if it does, something was imported eagerly — find it before touching the budget.
+The build warns at 700 kB initial (it's ~660 kB). A lazy feature shouldn't move the initial total; if it does, something was imported eagerly — find it before touching the budget.
 
 ## Checklist
 
 | File | Notes |
 |---|---|
-| `types/{singular}.ts` | `{Entity}` + `{Entity}Input = Pick<...>` |
+| `types/{singular}.ts` | `{Entity}` + `{Entity}Input = Pick<...>`; in `shared/{plural}/` once another feature uses it |
 | `types/{singular}-filters.ts` | all optional, empty means not applied |
-| `services/{plural}.service.ts` + spec | `list()` returns `{ url, params }` |
+| `services/{plural}.service.ts` + spec | `list(filters, sort, page)` returns `Observable<PagedList<T>>` |
 | `testing/{singular}-fixture.ts` | `build{Entity}(overrides)` |
 | `components/{plural}-filters/*` | Signal Forms, debounce text, clear buttons |
-| `components/{plural}-table/*` | `Resource` input, `hasValue()` guard, no-data row |
-| `components/{singular}-form/*` | dialog, Reactive Forms, closes with the input |
-| `pages/{plural}-page/*` | `httpResource`, header actions, snackbars, undo |
+| `components/{plural}-table/*` | `list`/`selection`/`sort` inputs, `select` column, `matSort`, sticky header, no-data row |
+| `components/{singular}-form/*` | dialog, Reactive Forms, saves through `data.save` and closes once it succeeds |
+| `pages/{plural}-page/*` | `infiniteList`, `listSelection`, `app-list-more`, `app-list-counter`, snackbars, undo |
 | `{plural}.routes.ts` | lazy page |
 | `app.routes.ts`, `app.ts`, `app.spec.ts` | lazy route + sidenav link (last) + its test |
 
 ## Common Mistakes
 
 - Editing `back/` to make the front work — propose the API change and wait.
-- Reading `resource.value()` without `hasValue()` — it throws when the request fails, and the page breaks instead of showing the error row.
-- Subscribing to `list()` in the page or keeping list state by hand — the `httpResource` driven by `filters()`/`sort()` already reloads.
+- Keeping list state by hand, or subscribing to `list()` in the page: `infiniteList` already loads the batches, starts over on a new query and reloads.
+- A `mat-paginator`, a sort menu, or filters behind a show/hide button in a new list: the rows scroll, the column headers sort and the filters stay in view.
+- Selection checkboxes with `(change)`, or without `clickAction: 'noop'`: the checkbox drifts from the selection.
+- Reading another feature's `resource.value()` without `hasValue()` — it throws when the request fails, and the page breaks instead of showing the error.
 - Building custom cards, lists, empty states or CSS where a Material component or `--mat-sys-*` token exists; adding responsive/mobile styles.
 - Sending empty filters to the API (`name=`) — skip them in `list()`.
 - Writing UI text in English or with the wrong gender; inventing an error message when the API's `detail` is available.

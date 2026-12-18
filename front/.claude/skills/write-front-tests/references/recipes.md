@@ -5,7 +5,8 @@ Skeletons distilled from the existing specs. `{Entity}`/`{plural}` are placehold
 ## Contents
 - [Service with HttpClient](#service-with-httpclient)
 - [Service with an httpResource](#service-with-an-httpresource)
-- [Table taking a Resource](#table-taking-a-resource)
+- [Table of a list page](#table-of-a-list-page)
+- [Infinite list and selection](#infinite-list-and-selection)
 - [Component or directive through a Host](#component-or-directive-through-a-host)
 - [Filters](#filters)
 - [Dialog form](#dialog-form)
@@ -31,12 +32,19 @@ describe('{Plural}Service', () => {
 	afterEach(() => httpTesting.verify());
 
 	describe('list', () => {
-		it('should target the {plural} endpoint without params by default', () => {
-			const { url, params } = service.list();
-			expect(url).toBe(baseUrl);
-			expect(params.keys()).toEqual([]);
+		/** Asks for a page of the list and returns the request the service sent. */
+		function ask(...args: Parameters<{Plural}Service['list']>) {
+			service.list(...args).subscribe();
+			return httpTesting.expectOne((req) => req.method === 'GET' && req.url === baseUrl);
+		}
+
+		it('should GET the {plural} endpoint without params by default', () => {
+			const req = ask();
+			expect(req.request.params.keys()).toEqual([]);
+			req.flush({ items: [], total: 0 });
 		});
-		// empty filters skipped; sort → 'orderBy=x&asc=false'; every filter together → exact params.toString()
+		// the page the API sent passes through; empty filters skipped; sort → 'orderBy=x&asc=false';
+		// page → 'page=2&pageSize=50'; every filter together → exact params.toString()
 	});
 
 	it('create should POST the input', () => {
@@ -54,7 +62,7 @@ describe('{Plural}Service', () => {
 
 ## Service with an httpResource
 
-Model: `categories/services/colors.service.spec.ts`. The resource issues its request on `TestBed.tick()`; after flushing, settle with `TestBed.inject(ApplicationRef).whenStable()`.
+Model: `shared/colors/colors.service.spec.ts`. The resource issues its request on `TestBed.tick()`; after flushing, settle with `TestBed.inject(ApplicationRef).whenStable()`.
 
 ```ts
 beforeEach(() => {
@@ -73,9 +81,11 @@ async function respond(body: string[] | 'error') {
 // reload: service.reload(); TestBed.tick(); await respond(...)
 ```
 
-## Table taking a Resource
+## Table of a list page
 
-Model: `categories/components/categories-table/categories-table.spec.ts` (two resources: `transactions-table.spec.ts`).
+Model: `categories/components/categories-table/categories-table.spec.ts` (with another feature's list as a `Resource`: `transactions-table.spec.ts`).
+
+The table reads the page's infinite list; here it is plain signals, and the selection is a real one.
 
 ```ts
 registerLocaleData(localePt);
@@ -83,14 +93,24 @@ registerLocaleData(localePt);
 describe('{Plural}Table', () => {
 	let fixture: ComponentFixture<{Plural}Table>;
 	let element: HTMLElement;
-	let items: WritableSignal<ResourceSnapshot<{Entity}[] | undefined>>;
+	let selection: ListSelection;
+	/** What the table reads of the list of the page; the list is a longer one, of which these are the loaded rows. */
+	let list: {
+		items: WritableSignal<{Entity}[]>;
+		total: WritableSignal<number>;
+		firstLoading: WritableSignal<boolean>;
+		error: WritableSignal<boolean>;
+	};
 
 	beforeEach(async () => {
-		TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }, provideRouter([])] });
-		items = signal({ status: 'resolved', value: [a, b, c] });
+		TestBed.configureTestingModule({ providers: [provideLocale(), provideRouter([])] });
+		selection = TestBed.runInInjectionContext(() => listSelection(() => 0));
+		list = { items: signal([a, b, c]), total: signal(23), firstLoading: signal(false), error: signal(false) };
 		fixture = TestBed.createComponent({Plural}Table);
 		element = fixture.nativeElement;
-		fixture.componentRef.setInput('{plural}', resourceFromSnapshots(items));
+		fixture.componentRef.setInput('list', list);
+		fixture.componentRef.setInput('selection', selection);
+		fixture.componentRef.setInput('sort', { active: 'name', direction: 'asc' });
 		await fixture.whenStable();
 	});
 
@@ -103,17 +123,21 @@ describe('{Plural}Table', () => {
 	function rowButton(row: number, label: 'Editar' | 'Excluir') {
 		return element.querySelectorAll<HTMLButtonElement>(`tr[mat-row] button[aria-label="${label}"]`)[row];
 	}
+	function headerCheckbox() {
+		return element.querySelector<HTMLInputElement>('th input[type="checkbox"]')!;
+	}
 
-	it('should show a spinner while loading', async () => {
-		items.set({ status: 'loading', value: undefined });
+	it('should show a spinner while the first batch loads', async () => {
+		list.items.set([]);
+		list.firstLoading.set(true);
 		await fixture.whenStable();
 		expect(element.querySelector('td[colspan] mat-progress-spinner')).not.toBeNull();
 	});
 
 	it('should say when the {plural} fail to load', async () => {
-		items.set({ status: 'error', error: new Error('Server Error') });
+		list.items.set([]);
+		list.error.set(true);
 		await fixture.whenStable();
-		expect(column('name')).toEqual([]);
 		expect(noDataRow()).toBe('Não foi possível carregar as ...');
 	});
 
@@ -123,6 +147,22 @@ describe('{Plural}Table', () => {
 		rowButton(2, 'Editar').click();
 		expect(edit).toHaveBeenCalledWith(c);
 	});
+
+	it('should select the loaded rows from the header', async () => {
+		headerCheckbox().click();
+		await fixture.whenStable();
+		expect(selection.count(23)).toBe(3);
+		expect(headerCheckbox().indeterminate).toBe(true);
+		expect(headerCheckbox().getAttribute('aria-label')).toBe('Selecionar todas as 23');
+	});
+
+	it('should sort by the column clicked', async () => {
+		Array.from(element.querySelectorAll<HTMLElement>('th.mat-sort-header'))
+			.find((th) => th.textContent?.trim() === 'Saldo')!
+			.click();
+		await fixture.whenStable();
+		expect(fixture.componentInstance.sort()).toEqual({ active: 'balance', direction: 'desc' });
+	});
 });
 ```
 
@@ -130,27 +170,50 @@ Chip colors: `fixture.debugElement.queryAll(By.directive(MatChipColor)).map((chi
 
 ## Component or directive through a Host
 
-Models: `shared/sort-menu/sort-menu.spec.ts`, `shared/date/components/month-field/month-field.spec.ts`, `shared/mat-chip-color/mat-chip-color.spec.ts`, `shared/page-header/page-header.spec.ts`.
+Models: `shared/paging/list-more/list-more.spec.ts`, `shared/date/components/month-field/month-field.spec.ts`, `shared/mat-chip-color/mat-chip-color.spec.ts`, `shared/page-header/page-header.spec.ts`.
 
 A `Host` binds the component as a parent would, so two-way `model`s, attribute inputs and content projection are tested for real; assert on the host's signals.
 
 ```ts
 @Component({
-	imports: [SortMenu],
-	template: `<app-sort-menu [options]="options" [(sort)]="sort" />`,
+	imports: [ListMore],
+	template: `<div #scroller class="rows">
+		<app-list-more [list]="list" [scroller]="scroller" itemsName="transações" />
+	</div>`,
 })
 class Host {
-	readonly options: SortOption[] = [/* ... */];
-	readonly sort = signal<Sort>({ active: 'name', direction: 'asc' });
-}
-
-/** The menu opens in an overlay, outside the host. */
-function items() {
-	return Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel [mat-menu-item]'));
+	readonly list = new FakeList(); // the signals and methods `ListMore` reads, with `vi.fn()` for `loadMore`/`retryMore`
 }
 ```
 
+Things in an overlay (menu items, select panels) are outside the host: query `document`.
+
 Spy on a Material child through its instance: `vi.spyOn(fixture.debugElement.query(By.directive(MatDatepicker)).componentInstance, 'open').mockImplementation(() => undefined)`.
+
+## Infinite list and selection
+
+Models: `shared/paging/infinite-list.spec.ts`, `shared/paging/list-selection.spec.ts`.
+
+`infiniteList` runs in a component (it reads the router and an injection context): a `Host` owns it, and its `fetch` returns a `Subject` per call, which the test answers.
+
+```ts
+@Component({ template: '' })
+class Host {
+	readonly filter = signal('a');
+	readonly calls: { query: string; request: PageRequest; answer: Subject<PagedList<Thing>> }[] = [];
+	readonly list = infiniteList<Thing, string>({
+		query: () => this.filter(),
+		fetch: (query, request) => {
+			const answer = new Subject<PagedList<Thing>>();
+			this.calls.push({ query, request, answer });
+			return answer;
+		},
+	});
+}
+// open: navigate, createComponent(Host), TestBed.tick(); answer: calls[i].answer.next({ items, total }) (+ complete())
+```
+
+`listSelection` only needs an injection context: `TestBed.runInInjectionContext(() => listSelection(() => filter()))`. To test labels in the app's locale, `TestBed.resetTestingModule()` first, then `configureTestingModule({ providers: [provideLocale()] })` and create it again.
 
 ## Filters
 
@@ -214,13 +277,18 @@ Models: `categories/components/category-form/category-form.spec.ts`, `transactio
 
 ```ts
 let close: ReturnType<typeof vi.fn>;
+let saveRequest: ReturnType<typeof vi.fn>;
+let dialogRef: { close: typeof close; disableClose: boolean };
 
-async function render(data: {Entity} | undefined) {
+/** The form saves through `save` of its data and closes only once it succeeds. */
+async function render(entity: {Entity} | undefined) {
 	close = vi.fn();
+	saveRequest = vi.fn(() => of({}));
+	dialogRef = { close, disableClose: false };
 	TestBed.configureTestingModule({
 		providers: [
-			{ provide: MatDialogRef, useValue: { close } },
-			{ provide: MAT_DIALOG_DATA, useValue: data },
+			{ provide: MatDialogRef, useValue: dialogRef },
+			{ provide: MAT_DIALOG_DATA, useValue: { {singular}: entity, save: saveRequest } },
 		],
 	});
 	fixture = TestBed.createComponent({Entity}Form);
@@ -245,11 +313,14 @@ describe('creating', () => {
 	beforeEach(() => render(undefined));
 	it('should not save without a name', async () => {
 		await save();
+		expect(saveRequest).not.toHaveBeenCalled();
 		expect(close).not.toHaveBeenCalled();
 		expect(element.querySelector('mat-error')?.textContent).toBe('Informe um nome');
 	});
 });
-// editing: render(entity) in the test or a beforeEach; title 'Editar ...'; prefilled; close called with the exact input
+// editing: render(entity) in the test or a beforeEach; title 'Editar ...'; prefilled; save called with the exact input
+// saving: make saveRequest return a Subject; close only after it answers; actions blocked and dialogRef.disableClose
+// while waiting; on an error the form stays open with what was typed
 // cancel: click button[mat-dialog-close]; expect(close).toHaveBeenCalledOnce(); expect(close.mock.calls[0][0]).toBeFalsy()
 ```
 
@@ -263,16 +334,19 @@ Models: `categories/pages/categories-page/categories-page.spec.ts`, `transaction
 registerLocaleData(localePt);
 
 let dialog: { open: ReturnType<typeof vi.fn> };
+// The form saves through the `save` of its data: the fake dialog calls it, as the form would.
 let snackBar: { open: ReturnType<typeof vi.fn> };
 let snackBarAction: Subject<void>;
 
 beforeEach(() => {
+	vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+	FakeIntersectionObserver.reset();
 	dialog = { open: vi.fn() };
 	snackBarAction = new Subject<void>();
 	snackBar = { open: vi.fn().mockReturnValue({ onAction: () => snackBarAction }) };
 	TestBed.configureTestingModule({
 		providers: [
-			{ provide: LOCALE_ID, useValue: 'pt-BR' },
+			provideLocale(),
 			provideRouter([]),
 			provideHttpClient(),
 			provideHttpClientTesting(),
@@ -285,19 +359,48 @@ beforeEach(() => {
 	element = fixture.nativeElement;
 });
 
-afterEach(() => httpTesting.verify());
+afterEach(() => {
+	httpTesting.verify();
+	vi.unstubAllGlobals();
+	FakeIntersectionObserver.reset();
+});
 
-function expectList(): TestRequest {
+/** The requests for the list that are still wanted: a reload or a new query cancels the one before it. */
+function listRequests(): TestRequest[] {
 	TestBed.tick();
-	return httpTesting.expectOne((req) => req.method === 'GET' && req.url === baseUrl);
+	return httpTesting.match((req) => req.method === 'GET' && req.url === baseUrl).filter((req) => !req.cancelled);
+}
+function expectList(): TestRequest {
+	const requests = listRequests();
+	expect(requests).toHaveLength(1);
+	return requests[0];
 }
 function expectNoListRequest() {
-	TestBed.tick();
-	httpTesting.expectNone((req) => req.method === 'GET' && req.url === baseUrl);
+	expect(listRequests()).toHaveLength(0);
+}
+/** What a request asked for. */
+function asked(req: TestRequest) {
+	return req.request.params.toString();
+}
+/** A page of the list; the total counts every page. */
+function page(items: {Entity}[], total = items.length): PagedList<{Entity}> {
+	return { items, total };
 }
 async function flushList(items: {Entity}[]) {
-	expectList().flush(items);
+	expectList().flush(page(items));
 	await fixture.whenStable();
+}
+/** Lets the observer notify (it does after the current task). */
+function settle() {
+	return new Promise((resolve) => setTimeout(resolve));
+}
+/** Clicks the header of a column; sorting changes the query, so nothing waits for the new rows here. */
+function sortBy(label: string) {
+	Array.from(element.querySelectorAll<HTMLElement>('th.mat-sort-header')).find((th) => th.textContent?.trim() === label)!.click();
+}
+/** What the counter says under the table. */
+function counter() {
+	return element.querySelector('app-list-counter')?.textContent?.trim();
 }
 function headerButton(label: string) {
 	return element.querySelector<HTMLButtonElement>(`app-page-header button[aria-label="${label}"]`);
@@ -305,23 +408,38 @@ function headerButton(label: string) {
 function filters(): {Plural}Filters | undefined {
 	return fixture.debugElement.query(By.directive({Plural}Filters))?.componentInstance;
 }
-function dialogReturns(result: unknown) {
-	dialog.open.mockReturnValue({ afterClosed: () => of(result) });
+function dialogReturns(input: unknown) {
+	dialog.open.mockImplementation((_form: unknown, config: { data: { save: (input: unknown) => Observable<unknown> } }) => {
+		// A refusal leaves the form open, and the page shows the error.
+		if (input) config.data.save(input).subscribe({ error: () => undefined });
+		return { afterClosed: () => of(input) };
+	});
 }
 
 it('should show a spinner while loading', () => {
 	const req = expectList();
 	fixture.detectChanges(); // not whenStable(): it would wait for the pending request
 	expect(element.querySelector('mat-progress-spinner')).not.toBeNull();
-	req.flush([]);
+	req.flush(page([]));
 });
 
-it('should reload with the filters chosen', async () => {
+it('should reload from the first batch with the filters chosen', async () => {
 	await flushList([a, b]);
-	headerButton('Exibir filtros')!.click();
-	await fixture.whenStable();
 	filters()!.filters.set({ name: 'mer', month: new Date(2026, 8, 1) }); // not a harness: it would hang
-	expect(expectList().request.params.toString()).toBe('name=mer&dateRef=2026-09-01&orderBy=name&asc=true');
+	expect(asked(expectList())).toBe('name=mer&dateRef=2026-09-01&orderBy=name&asc=true&page=1&pageSize=50');
+});
+
+it('should ask for the next 50 once the end of the rows is in view', async () => {
+	expectList().flush(page(items(50), 120));
+	await fixture.whenStable();
+	FakeIntersectionObserver.setVisible(true);
+	await settle();
+	const req = expectList();
+	expect(asked(req)).toBe('orderBy=name&asc=true&page=2&pageSize=50');
+	FakeIntersectionObserver.setVisible(false); // or the batch after it is asked at once
+	req.flush(page(items(50, 50), 120));
+	await fixture.whenStable();
+	expect(counter()).toBe('120 ...');
 });
 
 it('should show the API error detail and not reload when saving fails', () => {
@@ -332,7 +450,9 @@ it('should show the API error detail and not reload when saving fails', () => {
 	expectNoListRequest();
 });
 // undo: after the DELETE and its reload, snackBarAction.next(), then expect the POST that recreates it
-// sort: click 'app-sort-menu button', await whenStable(), click the item in document '.mat-mdc-menu-panel [mat-menu-item]'
+// sort: sortBy('Saldo'); expect(asked(expectList())).toBe('orderBy=balance&asc=false&page=1&pageSize=50')
+// reload: headerButton('Recarregar')!.click(); listRequests() asks for what is loaded in pages of 100
+// selection: click 'th input[type="checkbox"]' or the row's 'input[aria-label="Selecionar ..."]', await whenStable(), check counter()
 ```
 
 ## App shell / router

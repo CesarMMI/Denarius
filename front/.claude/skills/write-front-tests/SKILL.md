@@ -1,6 +1,6 @@
 ---
 name: write-front-tests
-description: Use when writing, fixing or extending unit tests (`*.spec.ts`) in the Denarius Angular front — services, pages, tables, filters, dialog forms, shared components/directives, utils — or when a front test hangs, flakes or fails in a confusing way (`ResourceValueError`, `whenStable()` never resolving, a select or filter change not reaching the model). Also use when the user asks in Portuguese for "testes do front", "cobrir X com testes", "escrever o spec de Y", "teste travando".
+description: Use when writing, fixing or extending unit tests (`*.spec.ts`) in the Denarius Angular front — services, pages, tables, filters, dialog forms, shared components/directives, utils, the infinite lists and their selection — or when a front test hangs, flakes or fails in a confusing way (`ResourceValueError`, `whenStable()` never resolving, a select or filter change not reaching the model, the next batch never asked). Also use when the user asks in Portuguese for "testes do front", "cobrir X com testes", "escrever o spec de Y", "teste travando".
 ---
 
 # Write Front Tests
@@ -15,12 +15,13 @@ Every spec sits next to its file and has a model in the codebase — find the cl
 |---|---|---|
 | Pure function / static class | plain `describe`, `it.each` for tables of cases | `shared/date/utils/date-utils.spec.ts` |
 | Service with `HttpClient` | `HttpTestingController`, `verify()` after each | `categories/services/categories.service.spec.ts` |
-| Service with an `httpResource` | `TestBed.tick()` then `expectOne`, settle with `ApplicationRef.whenStable()` | `categories/services/colors.service.spec.ts` |
-| Table taking a `Resource` | `resourceFromSnapshots(signal(...))`, no HTTP | `categories/components/categories-table/categories-table.spec.ts` |
-| Component with `model`/inputs, directive | a `Host` component binding it | `shared/sort-menu`, `shared/date/components/month-field`, `shared/mat-chip-color` specs |
+| Service with an `httpResource` | `TestBed.tick()` then `expectOne`, settle with `ApplicationRef.whenStable()` | `shared/colors/colors.service.spec.ts` |
+| Table of a list page | the page's list as plain signals (`items`, `total`, `firstLoading`, `error`) and a `listSelection` made in `TestBed.runInInjectionContext`, no HTTP; another feature's list as `resourceFromSnapshots(signal(...))` | `categories/components/categories-table/categories-table.spec.ts`, `transactions/components/transactions-table/transactions-table.spec.ts` |
+| Infinite list, selection | a `Host` whose `fetch` returns `Subject`s the test answers; `listSelection` in `TestBed.runInInjectionContext` | `shared/paging/infinite-list.spec.ts`, `shared/paging/list-selection.spec.ts` |
+| Component with `model`/inputs, directive | a `Host` component binding it | `shared/paging/list-more`, `shared/date/components/month-field`, `shared/mat-chip-color` specs |
 | Filters (Signal Forms + Material fields) | `Host` with `[(filters)]` + component harnesses | `transactions/components/transactions-filters/transactions-filters.spec.ts` |
-| Dialog form | fake `MatDialogRef` + `MAT_DIALOG_DATA` in a `render()` helper | `transactions/components/transaction-form/transaction-form.spec.ts` |
-| Page | real `HttpTestingController`, fake `MatDialog` and `MatSnackBar` | `categories/pages/categories-page/categories-page.spec.ts`, `transactions/pages/transactions-page/transactions-page.spec.ts` |
+| Dialog form | fake `MatDialogRef` + `MAT_DIALOG_DATA` with a `save` spy in a `render()` helper | `transactions/components/transaction-form/transaction-form.spec.ts` |
+| Page | real `HttpTestingController`, fake `MatDialog` and `MatSnackBar`, `FakeIntersectionObserver` stubbed | `categories/pages/categories-page/categories-page.spec.ts`, `transactions/pages/transactions-page/transactions-page.spec.ts` |
 | App shell / router | `provideRouter` with blank components | `app.spec.ts` |
 | Real routes (redirects, lazy pages) | `provideRouter(routes)` + a side-effect import of each page the navigation loads | `app.routes.spec.ts` |
 
@@ -32,15 +33,16 @@ Read `references/recipes.md` for the skeleton of each kind before writing one fr
 - **Names say the behavior**, in English: `should list the categories in the API order`, `should say when the categories fail to load`, `should only offer "%s" while the filter is set, and empty it`. Group with `describe('loading' | 'filters' | 'saving' | 'deleting' | 'creating' | 'editing')`.
 - **UI strings are asserted exactly** in pt-BR (`'Nenhuma categoria encontrada.'`, `'Categoria criada.'`), so a typo or wrong gender fails.
 - **Data comes from fixtures**: `buildCategory({ id: 'mercado', name: 'Mercado', ... })` from the feature's `testing/` folder, with readable ids. Create the fixture file when a feature lacks one.
-- **Small helpers inside the `describe`**: `column(name)`, `noDataRow()`, `rowButton(row, 'Editar' | 'Excluir')`, `headerButton(label)`, `expectList()`, `flushList(items)`, `dialogReturns(result)`, `render(data)`. Reuse the names the existing specs use.
+- **Small helpers inside the `describe`**: `column(name)`, `noDataRow()`, `rowButton(row, 'Editar' | 'Excluir')`, `headerButton(label)`, `listRequests()`, `expectList()`, `asked(req)`, `page(items, total)`, `flushList(items)`, `sortBy(label)`, `headerCheckbox()`, `rowCheckbox(name)`, `counter()`, `settle()`, `dialogReturns(result)`, `render(data)`. Reuse the names the existing specs use.
 - Specs that render money or dates call `registerLocaleData(localePt)` at the top and provide `{ provide: LOCALE_ID, useValue: 'pt-BR' }`.
 - Keep a test to one behavior and assert its outcome; don't snapshot whole templates or assert Material internals.
 
 ## Settling the app (zoneless)
 
 - After changing an input, a signal or clicking: `await fixture.whenStable()`.
-- `httpResource` requests and effects only run after `TestBed.tick()`. Put it inside an `expectList()` helper so every `expectOne` is preceded by a tick, and pair it with an `expectNoListRequest()` that ticks and asserts no reload.
-- **`whenStable()` waits for pending `httpResource` requests.** To see a loading state, flush nothing and call `fixture.detectChanges()` instead; flush the request at the end so `verify()` passes.
+- The list's requests (an `infiniteList` or an `httpResource`) and effects only run after `TestBed.tick()`. Put it inside a `listRequests()` helper so every check is preceded by a tick, with `expectList()` (exactly one) and `expectNoListRequest()` (none) on top of it. A new query or a reload cancels the request before it, so `listRequests()` keeps only the ones still wanted: `httpTesting.match(...).filter((req) => !req.cancelled)`.
+- **`whenStable()` waits for pending HTTP requests.** To see a loading state, flush nothing and call `fixture.detectChanges()` instead; flush the request at the end so `verify()` passes.
+- **The next batch is asked when the end of the rows comes into view**, and jsdom has no `IntersectionObserver`. Stub it in `beforeEach` (`vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver); FakeIntersectionObserver.reset();`) and undo it in `afterEach` (`vi.unstubAllGlobals()`). Then `FakeIntersectionObserver.setVisible(true)`, `await settle()` (a `setTimeout`: the observer notifies after the current task) and `expectList()`. Put it back to `false` before flushing, or the next batch is asked at once.
 - Timers are real: for a 300 ms debounce, `await new Promise((r) => setTimeout(r, 300))`.
 - Things rendered in an overlay (menu items, select panels, dialogs) are outside the fixture — query `document`, or use a harness.
 
@@ -49,20 +51,34 @@ Read `references/recipes.md` for the skeleton of each kind before writing one fr
 Each of these cost an investigation; the last one hangs the test without an error.
 
 - **`Resource.value()` throws `ResourceValueError` while the resource is in error.** Components read it only after `hasValue()`; always cover the error state so a missing guard fails a test.
-- **Tables take a `Resource`: don't use HTTP for them.** `resourceFromSnapshots(signal<ResourceSnapshot<T[] | undefined>>({ status: 'resolved', value: [...] }))` and switch with `.set({ status: 'loading' | 'error' | 'resolved', ... })`.
+- **Tables don't load anything: don't use HTTP or an `infiniteList` for them.** Give them the page's list as plain signals and switch with `list.firstLoading.set(true)`, `list.error.set(true)`, `list.items.set([...])`. Another feature's list is a `Resource`: `resourceFromSnapshots(signal<ResourceSnapshot<T[] | undefined>>({ status: 'resolved', value: [...] }))`, switched with `.set({ status: 'loading' | 'error' | 'resolved', ... })`.
+- **The selection checkboxes use `clickAction: 'noop'`**: they show what the selection says. Click the `input` (`th input[type="checkbox"]`, `` `tr[mat-row] input[aria-label="Selecionar ${name}"]` ``), then `await fixture.whenStable()` before asserting `checked`/`indeterminate` and the counter.
 - **`mat-select` bound with `[formField]` goes through its ControlValueAccessor**: `triggerEventHandler('valueChange')` does not change the form. Use `MatSelectHarness.clickOptions({ text })`. For `MonthField`, `By.directive(MonthField)` then `componentInstance.value.set(new Date(...))`.
 - **Debounced text filters** (`debounce(path.x!, 300)`) update the model only after the pause, or at once on blur (`markAsTouched` flushes). Test both: `MatInputHarness.setValue` + 300 ms; `setValue` + `.blur()`.
 - **`expectOne`/`expectNone` with a string compare it with the URL *with* its query string.** For a request with params (the lists always send `orderBy`/`asc`, the reports `month`), use a predicate on `req.url`, or `expectNone` never fails. And call `expectNone` before awaiting stability: after `await fixture.whenStable()`, a pending reload hangs the test and the assertion never runs.
 - **Navigating the real routes loads the lazy pages inside the test.** With `provideRouter(routes)`, `navigateByUrl` runs each `loadChildren`/`loadComponent`, and the first load of a page brings Material and forms (Chart.js for `/reports`) into the worker within the test's 5 s timeout: the test passes alone and times out now and then under the full suite. Import each page the navigation reaches for its side effect (`import './transactions/pages/transactions-page/transactions-page';`), with a comment saying why, so the cost moves to the import phase. Don't raise the timeout.
-- **In page specs, never drive an action through a harness when it triggers an `httpResource` request**: the harness's `whenStable()` waits on the request and hangs forever. Change filters through the filters component's `model` (`filters()!.filters.set({...})`), then `TestBed.tick()` and `expectOne`.
+- **In page specs, never drive an action through a harness when it triggers a list request**: the harness's `whenStable()` waits on the request and hangs forever. Change filters through the filters component's `model` (`filters()!.filters.set({...})`) and sort by clicking the column's `th.mat-sort-header` (`sortBy('Saldo')`), then `expectList()`.
 
 ## What to cover
 
-- **Service**: `list()` params — default, empty filters skipped, sort as `orderBy`/`asc`, all filters together (exact `params.toString()`); each mutation's method, URL, body and response.
-- **Table**: rows in API order; formatted money/dates (pt-BR) and `.negative` only below zero; loading spinner, error text, empty text; `edit`/`delete` emit the right row; disabled actions and their tooltip (`injector.get(MatTooltip).message`).
+- **Service**: `list()` params — default, empty filters skipped, sort as `orderBy`/`asc`, `page`/`pageSize`, all filters together (exact `params.toString()`); the page the API sent passes through; each mutation's method, URL, body and response.
+- **Table**:
+  - rows in the order loaded; formatted money/dates (pt-BR) and `.negative` only below zero;
+  - spinner while `firstLoading`, error text, empty text;
+  - `edit`/`delete` emit the right row; disabled actions and their tooltip (`injector.get(MatTooltip).message`), and the actions of a row being deleted;
+  - the `select` column: the name of each row's checkbox, and the header's label, `checked`, `indeterminate` and `disabled` for each state;
+  - sorting: which columns have a sort header, the arrow and `aria-sort` of the active one, the direction a click starts with, and the `sort` model updated.
 - **Filters**: each field updates the model; text after the pause and on blur; each clear button appears only while set and empties only its filter (`it.each`); clearing a select doesn't open it.
-- **Form**: title for new/edit; prefilled values; invalid input doesn't `close` and shows the `mat-error`; valid submit closes with exactly the API input (conversions like sign, decimal comma, UTC dates, blank → `null`); cancel closes without a result.
-- **Page**: first request with the default sort; spinner, rows, error + **Recarregar**; filters hidden/shown and reloading with exact params; sort menu reloading; create/update/cancel; API `detail` vs. fallback message on errors, without reloading; delete + **Desfazer** recreating; query params the page reads.
+- **Form**: title for new/edit; prefilled values; invalid input doesn't `close` and shows the `mat-error`; valid submit calls `save` with exactly the API input (conversions like sign, decimal comma, UTC dates, blank → `null`) and closes only once it succeeds; while saving, the actions are blocked; a refusal keeps the form open with what was typed; cancel closes without a result.
+- **Page**:
+  - the first request (`page=1&pageSize=50` with the default sort); spinner, rows, error + **Recarregar**;
+  - the next batch once the end is in view, none after the last, and "Tentar de novo" after a failure;
+  - filters always in view, and a filter or a column header reloading from the first batch with exact params;
+  - a reload or a save asking for what is loaded, in pages of 100, keeping the rows;
+  - the counter;
+  - the selection: rows, the header's three clicks, cleared by a filter or the sort, kept by a reload;
+  - create/update/cancel; API `detail` vs. fallback message on errors, without reloading; delete + **Desfazer** recreating;
+  - query params the page reads, with `page`/`pageSize` leaving the URL.
 
 ## Run
 
@@ -77,7 +93,8 @@ docker compose run --rm --no-deps web npx prettier --write <changed specs>
 
 ## Common Mistakes
 
-- `await fixture.whenStable()` with an `httpResource` request pending → the test hangs until Vitest's timeout. Use `detectChanges()` for loading states and `TestBed.tick()` + `expectOne` before awaiting.
+- `await fixture.whenStable()` with a list request pending → the test hangs until Vitest's timeout. Use `detectChanges()` for loading states and `expectList()` (which ticks) before awaiting.
+- A page or `app-list-more` spec without the `FakeIntersectionObserver` stub → `IntersectionObserver is not defined`; forgetting `setVisible(false)` before flushing a batch → the next one is asked at once and `verify()` fails.
 - Using a harness in a page spec for an action that reloads the list → same hang.
 - Forgetting `TestBed.tick()` before `expectOne` → "Expected one matching request, found none".
 - Triggering `valueChange` on a `mat-select` and wondering why the model didn't change.
