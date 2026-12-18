@@ -28,6 +28,7 @@ internal class ListTransactionsUseCase(ITransactionRepository transactionReposit
                 TransactionOrderField.Description => TransactionSortField.Description,
                 TransactionOrderField.Value => TransactionSortField.Value,
                 TransactionOrderField.CategoryName => TransactionSortField.CategoryName,
+                TransactionOrderField.AccountName => TransactionSortField.AccountName,
                 _ => TransactionSortField.Date
             },
             Ascending = input.Ascending

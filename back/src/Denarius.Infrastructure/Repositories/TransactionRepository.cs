@@ -1,6 +1,7 @@
 using Denarius.Domain.Entities;
 using Denarius.Domain.Repositories;
 using Denarius.Infrastructure.Persistence;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Denarius.Infrastructure.Repositories;
@@ -54,7 +55,10 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
             transactions = transactions.Where(t => t.AccountId == accountId);
 
         if (query.SortBy == TransactionSortField.CategoryName)
-            return await ListOrderedByCategoryNameAsync(transactions, query.Ascending, page);
+            return await ListOrderedByNameAsync(transactions, Context.Set<Category>().Select(c => new Named { Id = c.Id, Name = c.Name }), t => t.CategoryId, query.Ascending, page);
+
+        if (query.SortBy == TransactionSortField.AccountName)
+            return await ListOrderedByNameAsync(transactions, Context.Set<Account>().Select(a => new Named { Id = a.Id, Name = a.Name }), t => t.AccountId, query.Ascending, page);
 
         var ordered = query.SortBy switch
         {
@@ -77,13 +81,25 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
             ? transactions.OrderBy(t => t.Description != null).ThenBy(t => EF.Functions.Collate(t.Description!, DenariusDbContext.PortugueseCollation))
             : transactions.OrderByDescending(t => t.Description != null).ThenByDescending(t => EF.Functions.Collate(t.Description!, DenariusDbContext.PortugueseCollation));
 
-    private async Task<PagedResult<Transaction>> ListOrderedByCategoryNameAsync(IQueryable<Transaction> transactions, bool ascending, Page page)
+    private sealed class Named
     {
-        var withCategoryName = transactions.Join(Context.Set<Category>(), t => t.CategoryId, c => c.Id, (t, c) => new { Transaction = t, CategoryName = c.Name });
+        public Guid Id { get; init; }
+        public string Name { get; init; } = "";
+    }
+
+    /// <summary>Orders by the name of the related entity (category or account), joining it only for this order.</summary>
+    private static async Task<PagedResult<Transaction>> ListOrderedByNameAsync(
+        IQueryable<Transaction> transactions,
+        IQueryable<Named> related,
+        Expression<Func<Transaction, Guid>> foreignKey,
+        bool ascending,
+        Page page)
+    {
+        var withName = transactions.Join(related, foreignKey, r => r.Id, (t, r) => new { Transaction = t, r.Name });
 
         // Ties fall back to the most recent, then to the id.
-        return await withCategoryName
-            .OrderBy(x => EF.Functions.Collate(x.CategoryName, DenariusDbContext.PortugueseCollation), ascending)
+        return await withName
+            .OrderBy(x => EF.Functions.Collate(x.Name, DenariusDbContext.PortugueseCollation), ascending)
             .ThenByDescending(x => x.Transaction.Date)
             .ThenByDescending(x => x.Transaction.CreatedAt)
             .ThenById(x => x.Transaction.Id)

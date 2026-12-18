@@ -596,6 +596,154 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         Assert.Equal(["C", "B", "A"], descriptions);
     }
 
+    [Theory]
+    [InlineData(true, new[] { "C", "B", "A" })]
+    [InlineData(false, new[] { "A", "B", "C" })]
+    public async Task ListAsync_OrderByAccountName_OrdersByTheAccountNameInThePortugueseAlphabeticalOrder(bool ascending, string[] expected)
+    {
+        var category = await AddCategoryAsync();
+        var bank = await AddAccountAsync("Nubank");
+        var wallet = await AddAccountAsync("carteira");
+        var water = await AddAccountAsync("Água Viva");
+        await AddAsync(category, bank, ("A", Utc(2026, 8, 1), -10m));
+        await AddAsync(category, wallet, ("B", Utc(2026, 8, 2), -10m));
+        await AddAsync(category, water, ("C", Utc(2026, 8, 3), -10m));
+
+        var descriptions = await ListDescriptionsAsync(new TransactionListQuery { SortBy = TransactionSortField.AccountName, Ascending = ascending });
+
+        Assert.Equal(expected, descriptions);
+    }
+
+    [Theory]
+    [InlineData(true, new[] { "C", "B", "A" })]
+    [InlineData(false, new[] { "A", "B", "C" })]
+    public async Task ListAsync_OrderByAccountName_UsesTheCurrentNameOfTheAccount(bool ascending, string[] expected)
+    {
+        var category = await AddCategoryAsync();
+        var renamed = await AddAccountAsync("Zebra");
+        var apple = await AddAccountAsync("Maçã");
+        var water = await AddAccountAsync("Água");
+        await AddAsync(category, renamed, ("C", Utc(2026, 3, 1), -10m));
+        await AddAsync(category, apple, ("A", Utc(2026, 3, 2), -10m));
+        await AddAsync(category, water, ("B", Utc(2026, 3, 3), -10m));
+        await using (var context = fixture.CreateContext())
+            await context.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "Accounts" SET "Name" = 'Abacaxi' WHERE "Id" = {renamed.Id}""");
+
+        var descriptions = await ListDescriptionsAsync(new TransactionListQuery { SortBy = TransactionSortField.AccountName, Ascending = ascending });
+
+        Assert.Equal(expected, descriptions);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ListAsync_OrderByAccountNameWithTheSameAccount_OrdersTheTiesByMostRecentDateThenCreation(bool ascending)
+    {
+        var category = await AddCategoryAsync();
+        await AddAsync(category,
+            ("B", Utc(2026, 3, 1), -10m),
+            ("C", Utc(2026, 3, 2), -10m),
+            ("A", Utc(2026, 3, 2), -10m));
+
+        var descriptions = await ListDescriptionsAsync(new TransactionListQuery { SortBy = TransactionSortField.AccountName, Ascending = ascending });
+
+        Assert.Equal(["A", "C", "B"], descriptions);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ListAsync_OrderByAccountNameWithAccountsOfTheSameName_OrdersTheTiesByMostRecentDateThenCreation(bool ascending)
+    {
+        var category = await AddCategoryAsync();
+        var first = await AddAccountAsync("Carteira");
+        var second = await AddAccountAsync("Carteira");
+        await AddAsync(category, first, ("B", Utc(2026, 3, 1), -10m), ("D", Utc(2026, 3, 2), -10m));
+        await AddAsync(category, second, ("A", Utc(2026, 3, 2), -10m), ("C", Utc(2026, 3, 3), -10m));
+
+        var descriptions = await ListDescriptionsAsync(new TransactionListQuery { SortBy = TransactionSortField.AccountName, Ascending = ascending });
+
+        Assert.Equal(["C", "A", "D", "B"], descriptions);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ListAsync_OrderByAccountNameFilteredByAnAccount_FollowsTheTieBreakers(bool ascending)
+    {
+        var category = await AddCategoryAsync();
+        var wallet = await AddAccountAsync("Carteira");
+        var bank = await AddAccountAsync("Banco");
+        await AddAsync(category, wallet, ("B", Utc(2026, 3, 1), -10m), ("C", Utc(2026, 3, 3), -10m), ("A", Utc(2026, 3, 3), -10m));
+        await AddAsync(category, bank, ("X", Utc(2026, 3, 9), -10m));
+
+        var descriptions = await ListDescriptionsAsync(new TransactionListQuery { SortBy = TransactionSortField.AccountName, Ascending = ascending, AccountId = wallet.Id });
+
+        Assert.Equal(["A", "C", "B"], descriptions);
+    }
+
+    [Fact]
+    public async Task ListAsync_JoinsTheAccountsOnlyWhenOrderingByAccountName()
+    {
+        var category = await AddCategoryAsync();
+        await AddAsync(category, ("Mercado", Utc(2026, 3, 1), -10m));
+
+        async Task<string> CommandAsync(TransactionSortField sortBy)
+        {
+            var commands = new List<string>();
+            await using var context = fixture.CreateContext(commands.Add);
+            await new TransactionRepository(context).ListAsync(new TransactionListQuery { SortBy = sortBy }, AllItems);
+
+            // The count, then the page.
+            Assert.Equal(2, commands.Count);
+            return commands[1];
+        }
+
+        var byAccountName = await CommandAsync(TransactionSortField.AccountName);
+        var byCategoryName = await CommandAsync(TransactionSortField.CategoryName);
+        var byDescription = await CommandAsync(TransactionSortField.Description);
+        var byDate = await CommandAsync(TransactionSortField.Date);
+
+        Assert.Contains("JOIN \"Accounts\"", byAccountName);
+        Assert.Contains("COLLATE pt_br_icu", byAccountName);
+        Assert.DoesNotContain("Categories", byAccountName);
+        Assert.DoesNotContain("Accounts", byCategoryName);
+        Assert.DoesNotContain("Accounts", byDescription);
+        Assert.DoesNotContain("Accounts", byDate);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ListAsync_OrderByAccountNameWithFilters_TotalCountsOnlyTheMatchingTransactions(bool ascending)
+    {
+        var market = await AddCategoryAsync("Mercado");
+        var leisure = await AddCategoryAsync("Lazer");
+        var wallet = await AddAccountAsync("Carteira");
+        var bank = await AddAccountAsync("Banco");
+        await AddAsync(market, wallet, ("Feira 1", Utc(2026, 3, 1), -50m), ("Feira 2", Utc(2026, 3, 2), -50m), ("Feira 3", Utc(2026, 3, 3), -50m),
+            ("Feira 4", Utc(2026, 4, 1), -50m), ("Venda", Utc(2026, 3, 4), 50m));
+        await AddAsync(market, bank, ("Feira 6", Utc(2026, 3, 6), -50m));
+        await AddAsync(leisure, wallet, ("Feira 5", Utc(2026, 3, 5), -50m));
+        await using var context = fixture.CreateContext();
+        var query = new TransactionListQuery
+        {
+            Description = "feira",
+            From = Utc(2026, 3, 1),
+            To = Utc(2026, 4, 1),
+            Type = TransactionKind.Out,
+            CategoryId = market.Id,
+            AccountId = wallet.Id,
+            SortBy = TransactionSortField.AccountName,
+            Ascending = ascending
+        };
+
+        var page = await new TransactionRepository(context).ListAsync(query, new Page(2, 2));
+
+        Assert.Equal(["Feira 1"], page.Items.Select(t => t.Description));
+        Assert.Equal(3, page.Total);
+    }
+
     [Fact]
     public async Task ListAsync_JoinsTheCategoriesOnlyWhenOrderingByCategoryName()
     {

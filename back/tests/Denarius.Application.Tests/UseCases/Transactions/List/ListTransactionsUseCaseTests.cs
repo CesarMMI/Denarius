@@ -166,6 +166,8 @@ public class ListTransactionsUseCaseTests
     [InlineData(TransactionOrderField.Value, TransactionSortField.Value, false)]
     [InlineData(TransactionOrderField.CategoryName, TransactionSortField.CategoryName, true)]
     [InlineData(TransactionOrderField.CategoryName, TransactionSortField.CategoryName, false)]
+    [InlineData(TransactionOrderField.AccountName, TransactionSortField.AccountName, true)]
+    [InlineData(TransactionOrderField.AccountName, TransactionSortField.AccountName, false)]
     public async Task Execute_WithOrderBy_AsksForThatFieldAndDirection(TransactionOrderField orderBy, TransactionSortField expected, bool ascending)
     {
         await _useCase.Execute(new ListTransactionsInput(orderBy: orderBy, ascending: ascending));

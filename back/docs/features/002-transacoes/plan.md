@@ -142,14 +142,21 @@ As tarefas abaixo dependem das peças comuns da 005 (T002, T004, T006 e T009 de 
 
 #### Lote 1: ordenação por conta
 
-- [ ] T011 Teste: `TransactionRepositoryTests` (FR-024, SC-012, SC-013), como na tabela acima
-- [ ] T012 Implementar: `TransactionSortField.AccountName` e a junção em `TransactionRepository.ListAsync`
-- [ ] T013 Teste: `ListTransactionsUseCaseTests` (FR-024)
-- [ ] T014 Implementar: `TransactionOrderField.AccountName` e o `switch` do `ListTransactionsUseCase`
-- [ ] T015 Teste: `TransactionsControllerTests` e `OpenApiDocumentTests` (FR-025)
-- [ ] T016 Contrato: `contracts/transactions-api.yaml` 3.1.0 em todas as ocorrências da versão, com a adição na descrição das versões
-- [ ] T017 Suíte verde (`docker compose run --rm test`) e build sem avisos novos
+- [X] T011 Teste: `TransactionRepositoryTests` (FR-024, SC-012, SC-013), como na tabela acima
+- [X] T012 Implementar: `TransactionSortField.AccountName` e a junção em `TransactionRepository.ListAsync`
+- [X] T013 Teste: `ListTransactionsUseCaseTests` (FR-024)
+- [X] T014 Implementar: `TransactionOrderField.AccountName` e o `switch` do `ListTransactionsUseCase`
+- [X] T015 Teste: `TransactionsControllerTests` e `OpenApiDocumentTests` (FR-025)
+- [X] T016 Contrato: `contracts/transactions-api.yaml` 3.1.0 em todas as ocorrências da versão, com a adição na descrição das versões
+- [X] T017 Suíte verde (`docker compose run --rm test`) e build sem avisos novos
 
 #### Depois do lote (agente principal)
 
-- [ ] T018 Atualizar os documentos vivos (obrigatória): em `docs/dominio/transacao.md`, a ordenação por nome da conta na listagem (ordem alfabética e desempates); o `docs/api.md` não muda, porque nenhuma convenção nova entra
+- [X] T018 Atualizar os documentos vivos (obrigatória): em `docs/dominio/transacao.md`, a ordenação por nome da conta na listagem (ordem alfabética e desempates); o `docs/api.md` não muda, porque nenhuma convenção nova entra
+
+### Execução
+
+- **TDD**: com o esqueleto dos dois enums no lugar (sem ele a solução não compila), os testes do repositório falharam por asserção (12 casos, e o de SQL sem `JOIN "Accounts"`) e os do caso de uso pelo `switch`; os do controller já nasceram verdes, e o vermelho do T015 foi o de OpenAPI. Os testes de empate total e de páginas usam `Enum.GetValues` e incluíram `AccountName` sozinhos.
+- **Fora do previsto**: o OpenAPI gerado descrevia o `orderBy` como `integer`, sem os nomes; para o teste do T015, o `TransactionOrderField` ganhou o conversor de string com os nomes em camelCase, como o `TransactionType`. O binding da query não muda (`4` e `AccountName` continuam aceitos, testado).
+- **Repositório**: `ListOrderedByCategoryNameAsync` virou `ListOrderedByNameAsync`, uma junção com uma projeção privada `Named { Id, Name }` de categorias ou de contas.
+- **Suíte**: 1.200 testes (Domain 341, Application 276, Infrastructure 312, WebAPI 271), 0 falhas, build sem avisos. O `docker compose run --rm test` não monta a imagem neste ambiente de agente (o `docker build` não alcança o NuGet); a suíte rodou numa imagem equivalente com o proxy, com os mesmos volumes e variáveis do serviço `test`.

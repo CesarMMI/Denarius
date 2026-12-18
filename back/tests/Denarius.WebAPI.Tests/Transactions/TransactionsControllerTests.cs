@@ -305,6 +305,31 @@ public class TransactionsControllerTests
         Assert.True(captured.Ascending);
     }
 
+    [Theory]
+    [InlineData("accountName", TransactionOrderField.AccountName)]
+    [InlineData("AccountName", TransactionOrderField.AccountName)]
+    [InlineData("4", TransactionOrderField.AccountName)]
+    [InlineData("3", TransactionOrderField.CategoryName)]
+    [InlineData("categoryName", TransactionOrderField.CategoryName)]
+    [InlineData("0", TransactionOrderField.Date)]
+    [InlineData("1", TransactionOrderField.Description)]
+    [InlineData("2", TransactionOrderField.Value)]
+    public async Task List_OrderByValue_ReachesTheUseCaseAsThatField(string orderBy, TransactionOrderField expected)
+    {
+        ListTransactionsInput? captured = null;
+        using var host = await CreateHostAsync(list: input =>
+        {
+            captured = input;
+            return Paged();
+        });
+        var client = host.GetTestClient();
+
+        var response = await client.GetAsync($"/api/transactions?orderBy={orderBy}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(expected, captured!.OrderBy);
+    }
+
     [Fact]
     public async Task List_DefaultQueryParameters_OrdersByDateDescendingWithNoFilters()
     {

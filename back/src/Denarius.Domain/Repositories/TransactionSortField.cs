@@ -5,5 +5,6 @@ public enum TransactionSortField
     Date,
     Description,
     Value,
-    CategoryName
+    CategoryName,
+    AccountName
 }

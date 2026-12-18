@@ -81,3 +81,10 @@ A página de transações usa a lista de contas e, até aqui, tirava essas peça
 
 - **FR-018**: As páginas de contas e de transações DEVEM manter o comportamento, os textos e as consultas à API que têm hoje.
 - **SC-009**: A suíte que já existe passa sem nenhum teste removido ou enfraquecido, e nenhum arquivo de `transactions/` importa de `accounts/`.
+
+## Alteração de 2026-12-18: rolagem infinita, seleção e ordenação por coluna
+
+A lista de contas adota o padrão de listas da [005](../005-paginacao/spec.md) (alteração de 2026-12-18). Esta alteração substitui a paginação (FR-016), o "começar ocultos" do FR-005, o menu de ordenação (FR-006 e "Escolher de novo a ordenação em uso" do FR-008), os nomes "Exibir filtros"/"Ocultar filtros" e "Ordenar: …" do FR-015 e o "mudar de página, de tamanho" do SC-008, que passa a valer para carregar um lote. A ordenação das transações por conta, que estava em "Fora de escopo", passa a existir na lista de transações ([002](../002-transacoes/spec.md), FR-035). O mês e os filtros continuam os mesmos.
+
+- **FR-019**: A lista de contas DEVE seguir a rolagem infinita, a seleção, a ordenação por coluna, os filtros à vista, o cabeçalho fixo e o contador da [005](../005-paginacao/spec.md) (FR-014 a FR-030). As colunas ordenáveis são "Nome" (o padrão, de A a Z), "Saldo atual", "Saldo no fim do mês" e "Movimento do mês"; o contador conta "contas" ("1 conta"); e o checkbox de cada linha se chama "Selecionar <nome>". O "Mês" conta como filtro: mudá-lo volta ao topo e limpa a seleção.
+- **SC-010**: Abrir a página de contas traz da API no máximo 50 contas, qualquer que seja a quantidade.

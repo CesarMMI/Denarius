@@ -96,3 +96,10 @@ A página de transações usa a lista de categorias e, até aqui, tirava essas p
 
 - **FR-025**: As páginas de categorias e de transações DEVEM manter o comportamento, os textos e as consultas à API que têm hoje.
 - **SC-011**: A suíte que já existe passa sem nenhum teste removido ou enfraquecido, exceto o do pedido de recarregar a paleta, que sai junto com ele (aprovado pelo usuário em 2026-11-29), e nenhum arquivo de `transactions/` importa de `categories/`.
+
+## Alteração de 2026-12-18: rolagem infinita, seleção e ordenação por coluna
+
+A lista de categorias adota o padrão de listas da [005](../005-paginacao/spec.md) (alteração de 2026-12-18). Esta alteração substitui a paginação (FR-024 e SC-010), o botão de filtros (FR-015 e "os filtros começam ocultos" no cenário 9), o menu de ordenação (FR-019, o cenário 9 e o "Ordenar: …" do FR-020) e o "Exibir filtros"/"Ocultar filtros" do FR-020. Os filtros, o mês e as ordens que a API oferece continuam os mesmos.
+
+- **FR-026**: A lista de categorias DEVE seguir a rolagem infinita, a seleção, a ordenação por coluna, os filtros à vista, o cabeçalho fixo e o contador da [005](../005-paginacao/spec.md) (FR-014 a FR-030). As colunas ordenáveis são "Nome" (o padrão, de A a Z), "Transações" e "Saldo"; o contador conta "categorias" ("1 categoria"); e o checkbox de cada linha se chama "Selecionar <nome>".
+- **SC-012**: Abrir a página de categorias traz da API no máximo 50 categorias, qualquer que seja a quantidade.

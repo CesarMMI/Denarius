@@ -69,4 +69,20 @@ public class OpenApiDocumentTests
         Assert.Contains("application/json", content.Select(c => c.Key));
         Assert.Equal("#/components/schemas/ImportLayoutInput", content["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
     }
+
+    [Fact]
+    public async Task ListTransactions_OffersTheAccountNameAmongTheOrderings()
+    {
+        var document = await GetDocumentAsync();
+
+        var parameters = document["paths"]!["/api/transactions"]!["get"]!["parameters"]!.AsArray();
+        var orderBy = parameters.Single(p => p!["name"]!.GetValue<string>() == "orderBy")!;
+        var schema = orderBy["schema"]!;
+        var reference = schema["$ref"]?.GetValue<string>();
+        if (reference is not null)
+            schema = document["components"]!["schemas"]![reference.Split('/').Last()]!;
+
+        var values = schema["enum"]!.AsArray().Select(v => v!.ToString()).ToList();
+        Assert.Contains("accountName", values, StringComparer.OrdinalIgnoreCase);
+    }
 }
