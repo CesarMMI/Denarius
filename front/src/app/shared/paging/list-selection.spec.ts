@@ -190,7 +190,12 @@ describe('listSelection', () => {
 		});
 
 		it('should be disabled without rows', () => {
-			expect(selection.header([], 0)).toMatchObject({ checked: false, indeterminate: false, disabled: true });
+			expect(selection.header([], 0)).toEqual({
+				checked: false,
+				indeterminate: false,
+				disabled: true,
+				label: 'Selecionar todas',
+			});
 		});
 	});
 

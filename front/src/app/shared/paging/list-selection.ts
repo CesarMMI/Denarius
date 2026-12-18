@@ -77,11 +77,13 @@ export function listSelection(resetOn: () => unknown): ListSelection {
 				indeterminate: next !== 'none' && selected > 0,
 				disabled: loadedIds.length === 0,
 				label:
-					next === 'none'
-						? 'Desmarcar todas'
-						: next === 'list'
-							? `Selecionar todas as ${formatNumber(total, locale)}`
-							: `Selecionar as ${formatNumber(loadedIds.length, locale)} carregadas`,
+					loadedIds.length === 0
+						? 'Selecionar todas'
+						: next === 'none'
+							? 'Desmarcar todas'
+							: next === 'list'
+								? `Selecionar todas as ${formatNumber(total, locale)}`
+								: `Selecionar as ${formatNumber(loadedIds.length, locale)} carregadas`,
 			};
 		},
 		toggleAll: (loadedIds, total) => {

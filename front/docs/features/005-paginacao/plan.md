@@ -265,7 +265,7 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, nos modelos da skill `w
 
 - [X] T023 Atualizar `docs/design.md` (obrigatória): as listas com rolagem infinita, a seleção, a ordenação por coluna, o cabeçalho fixo, o contador e os filtros à vista; o paginador só nos layouts e na prévia da importação
 - [X] T024 Verificação: suíte, lint e build pelo compose; SC-008 medido à mão com 1.000 transações (criadas pelo lote da API); o cabeçalho fixo e a janela alta em 1366×768 e numa janela maior
-- [ ] T025 Teste de uso com o agente `end-user` (cenários 1 a 12) e revisão final
+- [X] T025 Teste de uso com o agente `end-user` (cenários 1 a 12) e revisão final
 
 ### Execução
 
@@ -283,3 +283,8 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, nos modelos da skill `w
   - O agente `end-user` precisa do navegador do app desktop, que a sessão na nuvem não tem. Por isso o agente principal fez o teste num passo separado, com o Chromium, guiado só pelo que a tela mostra (papéis e textos).
   - Passaram os cenários 1 a 12 e os casos-limite da lista vazia, do clique fora do checkbox e do "Mês" das contas.
   - Uma transação criada acima das linhas à vista não tira essas linhas da tela: o navegador ajusta a rolagem em uma linha.
+- **Revisão final:** o `reviewer` aprovou a entrega, sem achados CRITICAL nem HIGH. Os três achados LOW foram corrigidos:
+  - o checkbox do cabeçalho de uma lista sem linhas passou a se chamar "Selecionar todas", com teste em `list-selection.spec.ts` visto falhando antes;
+  - as asserções sobre `app-sort-menu` nos specs das páginas passaram a conferir que nenhum botão abre menu;
+  - a T025 foi marcada.
+- **Pendente, fora desta entrega:** o achado MEDIUM. As skills `scaffold-feature` e `write-front-tests` ainda descrevem o padrão antigo das listas.

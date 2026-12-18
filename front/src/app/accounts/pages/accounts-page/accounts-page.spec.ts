@@ -275,7 +275,7 @@ describe('AccountsPage', () => {
 			await flushList([corrente]);
 
 			expect(element.querySelector('app-list-paginator, mat-paginator')).toBeNull();
-			expect(element.querySelector('app-sort-menu')).toBeNull();
+			expect(element.querySelector('[aria-haspopup="menu"]')).toBeNull();
 			expect(headerButton('Exibir filtros')).toBeNull();
 			expect(headerButton('Ocultar filtros')).toBeNull();
 		});
