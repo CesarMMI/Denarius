@@ -100,3 +100,56 @@ As tarefas abaixo dependem das peças comuns da 005 (T002, T004, T006 e T009 de 
 - **Desempate pelo id:** o teste de empate total grava uma transação por vez, do maior id para o menor, porque com um lote o EF já as insere na ordem da chave e o teste passava sem `ThenById`. Com a mudança, a mutação sem `ThenById` faz os casos de empate falharem.
 - **Testes de SQL:** `ListAsync_RunsTheFiltersAndTheOrderingInTheDatabase` e `ListAsync_JoinsTheCategoriesOnlyWhenOrderingByCategoryName` passaram a ver dois comandos, a contagem e a página. As asserções de antes valem para o comando da página, e a contagem também não leva o texto buscado.
 - **T009 (SC-011):** num PostgreSQL descartável (Docker, porta 5499, sem tocar em `back/.data`), com as migrations aplicadas pelo serviço `migrate` e 50 categorias (5 sem transações), 20 contas e 10.000 transações espalhadas pelos 12 meses de 2026. API em `Release` no host. Mediana de 20 requisições, depois de 5 de aquecimento. A primeira página de 10, sem filtros e na ordem padrão, respondeu em 4,6 ms de mediana (máximo de 8,0 ms), contra 31,1 ms da lista inteira da versão anterior (`fb50e15`). A meta de 200 ms está cumprida.
+
+## Alteração de 2026-12-18: ordenação por conta
+
+**Spec**: cenário 12, FR-024, FR-025, SC-012, SC-013 · **Contrato**: [contracts/transactions-api.yaml](./contracts/transactions-api.yaml) (3.1.0) · **Motivo**: a tabela de transações do front ordena a coluna "Conta" pelo cabeçalho ([front 005](../../../../front/docs/features/005-paginacao/spec.md))
+
+### Conferência com as regras
+
+- Camadas (B1): o valor novo entra nos dois enums (`TransactionSortField` no `Domain`, `TransactionOrderField` no `Application`), o caso de uso só o traduz, e a junção com as contas fica no `TransactionRepository`. O controller não muda.
+- Compatibilidade da API (B2): **aditiva**. `orderBy` passa a aceitar `accountName`. O valor entra no fim dos enums, então os valores antigos, inclusive na forma numérica, mantêm o significado, e só o número novo (`4`) deixa de responder 400 (FR-025). Ordem padrão, formato, demais parâmetros e erros não mudam. Contrato 3.1.0.
+- Migrations (B3): nenhuma. A coluna `AccountId` já tem índice, e a collation `pt_br_icu` já existe.
+- Segurança (II): nenhum parâmetro novo; o valor é validado pelo binding do enum, e o nome da collation é constante. O FR-021 (nada de descrição ou busca em log) continua valendo.
+- Performance (III): sem meta própria (FR-024 e SC-011), como a ordem por categoria. Ordenação, contagem e página no banco, com a junção só quando a ordem é por conta (como a de categoria, `TransactionRepository.cs:80`).
+- Dependência nova: nenhuma.
+
+### Mudanças
+
+- **Domínio**: `TransactionSortField.AccountName`, no fim (`TransactionSortField.cs`).
+- **Infraestrutura**: `TransactionRepository.ListAsync` (`TransactionRepository.cs:29`; o desvio da ordem por categoria está em `:56`) desvia também a ordem por conta para uma consulta com junção. A de categoria (`ListOrderedByCategoryNameAsync`, `:80`) passa a receber o nome a ordenar, para as duas ordens compartilharem os desempates (data e criação decrescentes, depois o id).
+- **Aplicação**: `TransactionOrderField.AccountName`, no fim, e o `switch` do `ListTransactionsUseCase` (`ListTransactionsUseCase.cs:26`).
+- **API**: `contracts/transactions-api.yaml` 3.1.0: `accountName` no enum `TransactionOrderField` e a descrição do `orderBy` com a conta junto da categoria.
+
+### Decisões
+
+- **Uma consulta com junção para as duas ordens por nome**, e não um segundo método copiado: os desempates e a regra de collation ficam num lugar só, e o teste de SQL cobre as duas junções.
+- **Valor no fim dos enums**: mantém os números dos valores atuais (FR-025). Os dois enums continuam com a mesma ordem.
+
+### Testes previstos
+
+| Camada | Testes |
+| --- | --- |
+| Infrastructure | `TransactionRepositoryTests`: ordem do cenário 12 nas duas direções (FR-024); nome atual da conta depois de renomeá-la; desempates nas transações da mesma conta e de contas com o mesmo nome; filtrada por uma conta, a ordem por conta é a dos desempates; junção com `"Accounts"` e `COLLATE pt_br_icu` só quando a ordem é por conta (e a de categorias continua só na ordem por categoria); `AccountName` nas theories de empate total pelo id e de páginas que somam a lista inteira (SC-012); total com filtros combinados (conta, categoria, mês, tipo e busca) na ordem por conta (SC-012). Os testes atuais de ordenação ficam como estão (SC-013) |
+| Application | `ListTransactionsUseCaseTests`: `AccountName` → `TransactionSortField.AccountName`, nas duas direções |
+| WebAPI | `TransactionsControllerTests`: `orderBy=accountName` (e `AccountName`) chega ao caso de uso; `orderBy=4` chega como `AccountName` e `orderBy=3` continua `CategoryName` (FR-025); `orderBy=99` continua 400. `OpenApiDocumentTests`: o `orderBy` da lista de transações oferece `accountName` |
+
+### Riscos
+
+- **Front antes do back**: um front que peça `orderBy=accountName` a um back sem esta alteração recebe 400. O front só passa a usar o valor depois desta entrega (princípio IV).
+
+### Tarefas
+
+#### Lote 1: ordenação por conta
+
+- [ ] T011 Teste: `TransactionRepositoryTests` (FR-024, SC-012, SC-013), como na tabela acima
+- [ ] T012 Implementar: `TransactionSortField.AccountName` e a junção em `TransactionRepository.ListAsync`
+- [ ] T013 Teste: `ListTransactionsUseCaseTests` (FR-024)
+- [ ] T014 Implementar: `TransactionOrderField.AccountName` e o `switch` do `ListTransactionsUseCase`
+- [ ] T015 Teste: `TransactionsControllerTests` e `OpenApiDocumentTests` (FR-025)
+- [ ] T016 Contrato: `contracts/transactions-api.yaml` 3.1.0 em todas as ocorrências da versão, com a adição na descrição das versões
+- [ ] T017 Suíte verde (`docker compose run --rm test`) e build sem avisos novos
+
+#### Depois do lote (agente principal)
+
+- [ ] T018 Atualizar os documentos vivos (obrigatória): em `docs/dominio/transacao.md`, a ordenação por nome da conta na listagem (ordem alfabética e desempates); o `docs/api.md` não muda, porque nenhuma convenção nova entra
