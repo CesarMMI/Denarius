@@ -1,6 +1,11 @@
+import { registerLocaleData } from '@angular/common';
+import localePt from '@angular/common/locales/pt';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideLocale } from '../../core/providers/locale.providers';
 import { listSelection, ListSelection } from './list-selection';
+
+registerLocaleData(localePt);
 
 /** `count` ids, `r0`, `r1`... */
 function rows(count: number, from = 0) {
@@ -251,6 +256,21 @@ describe('listSelection', () => {
 			filter.set('a');
 
 			expect(selection.isSelected('r1')).toBe(true);
+		});
+	});
+
+	describe('in the locale of the app', () => {
+		beforeEach(() => {
+			TestBed.resetTestingModule();
+			TestBed.configureTestingModule({ providers: [provideLocale()] });
+			selection = TestBed.runInInjectionContext(() => listSelection(() => filter()));
+		});
+
+		it('should write the numbers of the header as the counter does', () => {
+			expect(selection.header(rows(1000), 1200).label).toBe('Selecionar as 1.000 carregadas');
+
+			selection.toggleAll(rows(1000), 1200);
+			expect(selection.header(rows(1000), 1200).label).toBe('Selecionar todas as 1.200');
 		});
 	});
 });

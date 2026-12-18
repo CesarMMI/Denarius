@@ -1,4 +1,5 @@
-import { computed, linkedSignal } from '@angular/core';
+import { formatNumber } from '@angular/common';
+import { computed, inject, LOCALE_ID, linkedSignal } from '@angular/core';
 import { shallowEqual } from '../shallow-equal/shallow-equal';
 
 /** What the checkbox of the header shows and what its next click does. */
@@ -39,6 +40,7 @@ const NOTHING: State = { mode: 'some', ids: new Set() };
  * back to empty, in the same update. Must be called in an injection context.
  */
 export function listSelection(resetOn: () => unknown): ListSelection {
+	const locale = inject(LOCALE_ID);
 	const reset = computed(resetOn, { equal: shallowEqual });
 	const state = linkedSignal<unknown, State>({ source: reset, computation: () => NOTHING });
 
@@ -78,8 +80,8 @@ export function listSelection(resetOn: () => unknown): ListSelection {
 					next === 'none'
 						? 'Desmarcar todas'
 						: next === 'list'
-							? `Selecionar todas as ${total}`
-							: `Selecionar as ${loadedIds.length} carregadas`,
+							? `Selecionar todas as ${formatNumber(total, locale)}`
+							: `Selecionar as ${formatNumber(loadedIds.length, locale)} carregadas`,
 			};
 		},
 		toggleAll: (loadedIds, total) => {

@@ -8,3 +8,10 @@
 	justify-content: flex-end;
 	gap: 1rem;
 }
+
+// A click on the header checkbox changes every row's checkbox; the browser skips styling and animating the ones off
+// screen, which keeps the click fast with many rows loaded (SC-008 of the 005 feature).
+td.mat-column-select mat-checkbox {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 32px;
+}

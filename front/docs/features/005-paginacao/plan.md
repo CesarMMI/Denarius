@@ -264,5 +264,22 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, nos modelos da skill `w
 #### Depois dos lotes (agente principal)
 
 - [X] T023 Atualizar `docs/design.md` (obrigatória): as listas com rolagem infinita, a seleção, a ordenação por coluna, o cabeçalho fixo, o contador e os filtros à vista; o paginador só nos layouts e na prévia da importação
-- [ ] T024 Verificação: suíte, lint e build pelo compose; SC-008 medido à mão com 1.000 transações (criadas pelo lote da API); o cabeçalho fixo e a janela alta em 1366×768 e numa janela maior
+- [X] T024 Verificação: suíte, lint e build pelo compose; SC-008 medido à mão com 1.000 transações (criadas pelo lote da API); o cabeçalho fixo e a janela alta em 1366×768 e numa janela maior
 - [ ] T025 Teste de uso com o agente `end-user` (cenários 1 a 12) e revisão final
+
+### Execução
+
+- **TDD:** cada lote começou pelos testes do `plan.md`, vistos falhando antes do código. Os testes do botão de filtros, do menu "Ordenar", do paginador e de `page`/`pageSize` nas três páginas deram lugar aos do comportamento novo, como aprovado no portão, e o `sort-menu.spec.ts` saiu com o componente.
+- **SC-008, primeira medida:** com 1.000 transações criadas pelo lote da API, no Chromium em 1366×768 com o `ng serve`, o clique no checkbox do cabeçalho levou de 240 a 360 ms. Quase todo esse tempo foi gasto em estilo, layout e nas animações dos 1.000 checkboxes.
+- **Correção:** `content-visibility: auto` nos checkboxes da coluna de seleção das três tabelas (`*-table.scss`). Assim o navegador pula os checkboxes que estão fora da tela. A evidência é a medida antes e depois, porque o jsdom não calcula estilo nem layout.
+- **SC-008, medida final:** com 1.000 linhas em cada lista, o quadro mais longo de um clique numa linha ou no cabeçalho ficou entre 50 e 89 ms. Depois de uma exclusão, a lista voltou entre 359 e 426 ms. As 1.000 categorias e contas da medição foram apagadas em seguida.
+- **Rótulo do cabeçalho:** passou a escrever os números como o contador ("Selecionar todas as 1.200"). O teste `list-selection.spec.ts`, "should write the numbers of the header as the counter does", foi visto falhando antes da mudança.
+- **Cabeçalho fixo e janela alta:** nas três listas, o cabeçalho fica no topo da área das linhas ao rolar. Numa janela de 1920×2600, o segundo lote foi pedido sem rolagem.
+- **Suíte, lint e build:**
+  - 70 arquivos e 1.338 testes; antes da alteração eram 67 e 1.119;
+  - lint verde;
+  - build verde, com total inicial de 658,55 kB.
+- **Teste de uso:**
+  - O agente `end-user` precisa do navegador do app desktop, que a sessão na nuvem não tem. Por isso o agente principal fez o teste num passo separado, com o Chromium, guiado só pelo que a tela mostra (papéis e textos).
+  - Passaram os cenários 1 a 12 e os casos-limite da lista vazia, do clique fora do checkbox e do "Mês" das contas.
+  - Uma transação criada acima das linhas à vista não tira essas linhas da tela: o navegador ajusta a rolagem em uma linha.
