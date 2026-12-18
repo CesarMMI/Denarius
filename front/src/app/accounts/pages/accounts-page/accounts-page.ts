@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -11,12 +11,11 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { finalize, Observable, tap } from 'rxjs';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { PageHeader } from '../../../shared/page-header/page-header';
-import { ListPaginator } from '../../../shared/paging/list-paginator/list-paginator';
-import { PagedList } from '../../../shared/paging/paged-list';
-import { urlPaging } from '../../../shared/paging/url-paging';
-import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
+import { infiniteList } from '../../../shared/paging/infinite-list';
+import { ListCounter } from '../../../shared/paging/list-counter/list-counter';
+import { ListMore } from '../../../shared/paging/list-more/list-more';
+import { listSelection } from '../../../shared/paging/list-selection';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
-import { SortMenu, SortOption } from '../../../shared/sort-menu/sort-menu';
 import { AccountForm, AccountFormData } from '../../components/account-form/account-form';
 import { AccountsFilters } from '../../components/accounts-filters/accounts-filters';
 import { AccountsTable } from '../../components/accounts-table/accounts-table';
@@ -35,10 +34,10 @@ import { AccountFilters } from '../../types/account-filters';
 		MatProgressBarModule,
 		MatTooltipModule,
 		PageHeader,
-		SortMenu,
 		AccountsFilters,
 		AccountsTable,
-		ListPaginator,
+		ListCounter,
+		ListMore,
 	],
 })
 export class AccountsPage {
@@ -47,43 +46,30 @@ export class AccountsPage {
 	private readonly snackBar = inject(MatSnackBar);
 
 	/**
-	 * The filters and the sort only notify, and reload the list, when their content changes. The month is always set,
-	 * starting at the API's current month, so the balances on screen and the month in the field always agree.
+	 * The filters (the month among them) and the sort only notify, and reload the list, when their content changes. The
+	 * month is always set, starting at the API's current month, so the balances on screen and the month in the field
+	 * always agree.
 	 */
 	protected readonly filters = signal<AccountFilters>(
 		{ name: '', withTransaction: '', balanceSign: '', month: DateUtils.currentMonth() },
 		{ equal: shallowEqual },
 	);
-	protected readonly filtersVisible = signal<boolean>(false);
 
 	protected readonly sort = signal<Sort>({ active: 'name', direction: 'asc' }, { equal: shallowEqual });
-	protected readonly sortOptions: SortOption[] = [
-		{ active: 'name', direction: 'asc', label: 'Nome (A–Z)' },
-		{ active: 'name', direction: 'desc', label: 'Nome (Z–A)' },
-		{ active: 'currentBalance', direction: 'desc', label: 'Maior saldo atual primeiro' },
-		{ active: 'currentBalance', direction: 'asc', label: 'Menor saldo atual primeiro' },
-		{ active: 'balance', direction: 'desc', label: 'Maior saldo no fim do mês primeiro' },
-		{ active: 'balance', direction: 'asc', label: 'Menor saldo no fim do mês primeiro' },
-		{ active: 'monthBalance', direction: 'desc', label: 'Maior movimento do mês primeiro' },
-		{ active: 'monthBalance', direction: 'asc', label: 'Menor movimento do mês primeiro' },
-	];
 
-	/** The page in use, in the address; a change of the filters, of the month or of the sort goes back to the first one. */
-	protected readonly paging = urlPaging(() => [this.filters(), this.sort()]);
-	protected readonly accounts = httpResource<PagedList<Account>>(() =>
-		this.accountsService.list(this.filters(), this.sort(), this.paging.request()),
-	);
-	/** Reloads after a change the API accepted, even while the list is already loading. */
-	private readonly reloadAccounts = reloadWhenIdle(this.accounts);
+	/** The selected rows; a change of the filters (the month included) or of the sort clears them. */
+	protected readonly selection = listSelection(() => [this.filters(), this.sort()]);
+	/** The accounts in batches: a change of the filters, of the month or of the sort starts over, and a reload keeps what is loaded. */
+	protected readonly accounts = infiniteList({
+		query: () => ({ filters: this.filters(), sort: this.sort() }),
+		fetch: ({ filters, sort }, page) => this.accountsService.list(filters, sort, page),
+		onReloaded: (loaded) => this.selection.keep(loaded.map((account) => account.id)),
+	});
 
 	/** The ids of the accounts being deleted, from the click until they leave the list or the API refuses. */
 	protected readonly deleting = signal<ReadonlySet<string>>(new Set());
 	/** How many undone deletions are being restored; they may overlap. */
 	protected readonly restoring = signal(0);
-
-	constructor() {
-		this.paging.watch(this.accounts);
-	}
 
 	protected openForm(account?: Account) {
 		const data: AccountFormData = {
@@ -104,7 +90,7 @@ export class AccountsPage {
 		this.accountsService.delete(id).subscribe({
 			// The id stays in `deleting`, so the row stays blocked until it leaves the list: ids are never reused.
 			next: () => {
-				this.reloadAccounts();
+				this.accounts.reload();
 				// The API has no undelete, so undoing creates the account again.
 				this.snackBar
 					.open('Conta excluída.', 'Desfazer', { duration: 5000 })
@@ -131,7 +117,7 @@ export class AccountsPage {
 			tap({
 				next: () => {
 					this.snackBar.open(message, undefined, { duration: 3000 });
-					this.reloadAccounts();
+					this.accounts.reload();
 				},
 				error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível salvar a conta.'),
 			}),

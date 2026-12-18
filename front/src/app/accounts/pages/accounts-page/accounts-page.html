@@ -2,45 +2,36 @@
 	<button matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="accounts.reload()">
 		<mat-icon>refresh</mat-icon>
 	</button>
-	<button
-		matIconButton
-		[attr.aria-label]="filtersVisible() ? 'Ocultar filtros' : 'Exibir filtros'"
-		[matTooltip]="filtersVisible() ? 'Ocultar filtros' : 'Exibir filtros'"
-		(click)="filtersVisible.set(!filtersVisible())"
-	>
-		@if (filtersVisible()) {
-			<mat-icon>filter_alt_off</mat-icon>
-		} @else {
-			<mat-icon>filter_alt</mat-icon>
-		}
-	</button>
-	<app-sort-menu [options]="sortOptions" [(sort)]="sort" />
 	<button matButton="filled" (click)="openForm()">
 		<mat-icon>add</mat-icon>
 		<span>Nova conta</span>
 	</button>
 </app-page-header>
 
-@if (filtersVisible()) {
-	<mat-card class="filters">
-		<app-accounts-filters [(filters)]="filters" />
-	</mat-card>
-}
+<mat-card class="filters">
+	<app-accounts-filters [(filters)]="filters" />
+</mat-card>
 
 <mat-card class="table">
-	<div class="rows">
+	<div class="rows" #rows>
 		@if (restoring()) {
 			<mat-progress-bar mode="indeterminate" aria-label="Restaurando a conta" />
 		}
 		<app-accounts-table
-			[accounts]="accounts"
+			[list]="accounts"
+			[selection]="selection"
+			[(sort)]="sort"
 			[month]="filters().month!"
 			[deleting]="deleting()"
 			(edit)="openForm($event)"
 			(delete)="delete($event)"
 		/>
+		<app-list-more [list]="accounts" [scroller]="rows" itemsName="contas" />
 	</div>
-	@if (paging.total()) {
-		<app-list-paginator [request]="paging.request()" [total]="paging.total()" (page)="paging.change($event)" />
-	}
+	<app-list-counter
+		[total]="accounts.total()"
+		[selected]="selection.count(accounts.total())"
+		singular="conta"
+		plural="contas"
+	/>
 </mat-card>

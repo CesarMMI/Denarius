@@ -2,7 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Sort } from '@angular/material/sort';
 import { DateUtils } from '../../shared/date/utils/date-utils';
-import { PageRequest } from '../../shared/paging/paged-list';
+import { Observable } from 'rxjs';
+import { PagedList, PageRequest } from '../../shared/paging/paged-list';
 import { Account, AccountInput } from '../../shared/accounts/account';
 import { AccountFilters } from '../types/account-filters';
 
@@ -12,8 +13,8 @@ import { AccountFilters } from '../types/account-filters';
 export class AccountsService {
 	private readonly httpClient = inject(HttpClient);
 
-	/** A request for an `httpResource` of a page of the list, sorted by the API field in `sort.active`. */
-	list(filters: AccountFilters = {}, sort?: Sort, page?: PageRequest) {
+	/** A page of the list, sorted by the API field in `sort.active`. */
+	list(filters: AccountFilters = {}, sort?: Sort, page?: PageRequest): Observable<PagedList<Account>> {
 		let params = new HttpParams();
 		if (filters.name) params = params.set('name', filters.name);
 		if (typeof filters.withTransaction === 'boolean') params = params.set('withTransaction', filters.withTransaction);
@@ -21,7 +22,7 @@ export class AccountsService {
 		if (filters.month) params = params.set('dateRef', DateUtils.toDateKey(filters.month));
 		if (sort?.direction) params = params.set('orderBy', sort.active).set('asc', sort.direction === 'asc');
 		if (page) params = params.set('page', page.page).set('pageSize', page.pageSize);
-		return { url: 'accounts', params };
+		return this.httpClient.get<PagedList<Account>>('accounts', { params });
 	}
 
 	create(account: AccountInput) {

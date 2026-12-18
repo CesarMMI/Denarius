@@ -250,9 +250,9 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, nos modelos da skill `w
 
 #### Lote 3: contas
 
-- [ ] T016 Testes: `accounts.service.spec.ts`, `accounts-table.spec.ts` e `accounts-page.spec.ts`, com o "Mês" como filtro (FR-019 e SC-010 da 004)
-- [ ] T017 Implementar: o service, a tabela e a página de contas
-- [ ] T018 Suíte, lint e build verdes
+- [X] T016 Testes: `accounts.service.spec.ts`, `accounts-table.spec.ts` e `accounts-page.spec.ts`, com o "Mês" como filtro (FR-019 e SC-010 da 004)
+- [X] T017 Implementar: o service, a tabela e a página de contas
+- [X] T018 Suíte, lint e build verdes
 
 #### Lote 4: transações
 

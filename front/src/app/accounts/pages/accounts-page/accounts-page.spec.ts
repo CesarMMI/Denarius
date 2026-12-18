@@ -13,11 +13,13 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, Subject, of } from 'rxjs';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { MonthField } from '../../../shared/date/components/month-field/month-field';
-import { AccountForm } from '../../components/account-form/account-form';
+import { FakeIntersectionObserver } from '../../../shared/paging/testing/fake-intersection-observer';
 import { AccountsFilters } from '../../components/accounts-filters/accounts-filters';
+import { AccountForm } from '../../components/account-form/account-form';
 import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { Account } from '../../../shared/accounts/account';
+import { AccountFilters } from '../../types/account-filters';
 import { AccountsPage } from './accounts-page';
 
 registerLocaleData(localePt);
@@ -37,6 +39,8 @@ describe('AccountsPage', () => {
 	let snackBarAction: Subject<void>;
 
 	beforeEach(() => {
+		vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+		FakeIntersectionObserver.reset();
 		dialog = { open: vi.fn() };
 		snackBarAction = new Subject<void>();
 		snackBar = { open: vi.fn().mockReturnValue({ onAction: () => snackBarAction }) };
@@ -57,11 +61,27 @@ describe('AccountsPage', () => {
 		element = fixture.nativeElement;
 	});
 
-	afterEach(() => httpTesting.verify());
+	afterEach(() => {
+		httpTesting.verify();
+		vi.unstubAllGlobals();
+		FakeIntersectionObserver.reset();
+	});
+
+	/** The requests for the list that are still wanted: a reload or a new query cancels the one before it. */
+	function listRequests(): TestRequest[] {
+		TestBed.tick();
+		return httpTesting.match((req) => req.method === 'GET' && req.url === baseUrl).filter((req) => !req.cancelled);
+	}
 
 	function expectList(): TestRequest {
-		TestBed.tick();
-		return httpTesting.expectOne((req) => req.method === 'GET' && req.url === baseUrl);
+		const requests = listRequests();
+		expect(requests).toHaveLength(1);
+		return requests[0];
+	}
+
+	/** What a request asked for. */
+	function asked(req: TestRequest) {
+		return req.request.params.toString();
 	}
 
 	/** A page of the list; the total counts every page. */
@@ -74,11 +94,6 @@ describe('AccountsPage', () => {
 		await fixture.whenStable();
 	}
 
-	function expectNoListRequest() {
-		TestBed.tick();
-		httpTesting.expectNone((req) => req.method === 'GET' && req.url === baseUrl);
-	}
-
 	function column(name: string) {
 		return Array.from(element.querySelectorAll(`tr[mat-row] .mat-column-${name}`)).map((cell) =>
 			cell.textContent?.trim(),
@@ -89,12 +104,45 @@ describe('AccountsPage', () => {
 		return element.querySelector('td[colspan]')?.textContent?.trim();
 	}
 
+	function spinner() {
+		return element.querySelector('mat-progress-spinner');
+	}
+
 	function button(text: string) {
 		return Array.from(element.querySelectorAll('button')).find((b) => b.textContent?.trim().endsWith(text))!;
 	}
 
 	function headerButton(label: string) {
 		return element.querySelector<HTMLButtonElement>(`app-page-header button[aria-label="${label}"]`);
+	}
+
+	/** Clicks the header of a column; sorting changes the query, so nothing waits for the new rows here. */
+	function sortBy(label: string) {
+		Array.from(element.querySelectorAll<HTMLElement>('th.mat-sort-header'))
+			.find((th) => th.textContent?.trim() === label)!
+			.click();
+	}
+
+	function headerCheckbox() {
+		return element.querySelector<HTMLInputElement>('th input[type="checkbox"]')!;
+	}
+
+	function rowCheckbox(name: string) {
+		return element.querySelector<HTMLInputElement>(`tr[mat-row] input[aria-label="Selecionar ${name}"]`)!;
+	}
+
+	function rowCheckboxes() {
+		return Array.from(element.querySelectorAll<HTMLInputElement>('tr[mat-row] input[type="checkbox"]'));
+	}
+
+	/** What the counter says under the table. */
+	function counter() {
+		return element.querySelector('app-list-counter')?.textContent?.trim();
+	}
+
+	/** Lets the observer notify (it does after the current task). */
+	function settle() {
+		return new Promise((resolve) => setTimeout(resolve));
 	}
 
 	function rowButton(row: number, label: 'Editar' | 'Excluir') {
@@ -114,6 +162,11 @@ describe('AccountsPage', () => {
 		datepicker.monthSelected.emit(month);
 	}
 
+	/** Changes some of the filters, keeping the others (the month is always set). */
+	function setFilters(change: AccountFilters) {
+		filters()!.filters.update((chosen) => ({ ...chosen, ...change }));
+	}
+
 	function tooltip(target: HTMLElement) {
 		return fixture.debugElement
 			.queryAll(By.directive(MatTooltip))
@@ -121,15 +174,8 @@ describe('AccountsPage', () => {
 			.injector.get(MatTooltip).message;
 	}
 
-	/** The menu opens in an overlay, outside the page. */
-	async function openSortMenu() {
-		element.querySelector<HTMLButtonElement>('app-sort-menu button')!.click();
-		await fixture.whenStable();
-		return Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel [mat-menu-item]'));
-	}
-
-	async function sortBy(label: string) {
-		(await openSortMenu()).find((item) => item.textContent?.includes(label))!.click();
+	function expectNoListRequest() {
+		expect(listRequests()).toHaveLength(0);
 	}
 
 	function failWithoutResponse(req: TestRequest) {
@@ -148,10 +194,16 @@ describe('AccountsPage', () => {
 	}
 
 	describe('loading', () => {
-		it('should request the accounts of the current month, sorted by name, when opened', () => {
-			expect(expectList().request.params.toString()).toBe(
-				`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=10`,
-			);
+		it('should request the first 50 accounts of the current month, sorted by name, when opened', () => {
+			expect(asked(expectList())).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=50`);
+		});
+
+		it('should show a spinner while loading', () => {
+			const req = expectList();
+			fixture.detectChanges();
+
+			expect(spinner()).not.toBeNull();
+			req.flush(page([]));
 		});
 
 		it('should be titled "Contas"', async () => {
@@ -166,6 +218,7 @@ describe('AccountsPage', () => {
 			await flushList([corrente, carteira, poupanca]);
 
 			expect(column('name')).toEqual(['Conta corrente', 'Carteira', 'Poupança']);
+			expect(spinner()).toBeNull();
 		});
 
 		it('should show an error and reload from the header', async () => {
@@ -179,25 +232,68 @@ describe('AccountsPage', () => {
 
 			expect(column('name')).toEqual(['Conta corrente']);
 		});
+
+		it('should keep the rows, without a spinner, while reloading from the header', async () => {
+			await flushList([corrente, carteira]);
+
+			headerButton('Recarregar')!.click();
+			const req = expectList();
+			fixture.detectChanges();
+
+			// Two rows are loaded, so the reload asks for them in one page of 100 (FR-018, SC-006).
+			expect(asked(req)).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=100`);
+			expect(column('name')).toEqual(['Conta corrente', 'Carteira']);
+			expect(spinner()).toBeNull();
+
+			req.flush(page([corrente, carteira, poupanca]));
+			await fixture.whenStable();
+			expect(column('name')).toEqual(['Conta corrente', 'Carteira', 'Poupança']);
+		});
+
+		it('should show the error, as the first load does, when a reload fails (FR-018)', async () => {
+			await flushList([corrente, carteira]);
+
+			headerButton('Recarregar')!.click();
+			expectList().flush(null, { status: 500, statusText: 'Server Error' });
+			await fixture.whenStable();
+
+			expect(column('name')).toEqual([]);
+			expect(noDataRow()).toBe('Não foi possível carregar as contas.');
+		});
+
+		it('should say nothing in the counter while the first batch loads or when the list fails', async () => {
+			const req = expectList();
+			fixture.detectChanges();
+			expect(counter()).toBe('');
+
+			req.flush(null, { status: 500, statusText: 'Server Error' });
+			await fixture.whenStable();
+			expect(counter()).toBe('');
+		});
+
+		it('should have no paginator, no sort menu and no button of the filters (FR-020, FR-027, FR-029)', async () => {
+			await flushList([corrente]);
+
+			expect(element.querySelector('app-list-paginator, mat-paginator')).toBeNull();
+			expect(element.querySelector('app-sort-menu')).toBeNull();
+			expect(headerButton('Exibir filtros')).toBeNull();
+			expect(headerButton('Ocultar filtros')).toBeNull();
+		});
 	});
 
 	describe('month', () => {
-		beforeEach(async () => {
-			await flushList([corrente, carteira]);
-			headerButton('Exibir filtros')!.click();
-			await fixture.whenStable();
-		});
+		beforeEach(() => flushList([corrente, carteira]));
 
-		it('should be in the filters card, with the current month', () => {
+		it('should be in the filters card, always in view, with the current month', () => {
 			expect(element.querySelector('mat-card.filters app-accounts-filters app-month-field')).not.toBeNull();
 			expect(monthField().value()).toEqual(DateUtils.currentMonth());
 		});
 
-		it('should reload with the balances of the month picked, and link the movement to it', async () => {
+		it('should reload from the first batch with the balances of the month picked, and link the movement to it', async () => {
 			pickMonth(new Date(2026, 8, 1));
 
 			const req = expectList();
-			expect(req.request.params.get('dateRef')).toBe('2026-09-01');
+			expect(asked(req)).toBe('dateRef=2026-09-01&orderBy=name&asc=true&page=1&pageSize=50');
 			req.flush(page([corrente, carteira]));
 			await fixture.whenStable();
 
@@ -216,72 +312,37 @@ describe('AccountsPage', () => {
 	describe('filters', () => {
 		beforeEach(() => flushList([corrente, carteira]));
 
-		it('should be hidden until shown from the header', async () => {
-			expect(filters()).toBeUndefined();
-			expect(tooltip(headerButton('Exibir filtros')!)).toBe('Exibir filtros');
-
-			headerButton('Exibir filtros')!.click();
-			await fixture.whenStable();
+		it('should always be in view, without a button to show or hide them (FR-029)', () => {
 			expect(filters()).toBeDefined();
-
-			headerButton('Ocultar filtros')!.click();
-			await fixture.whenStable();
-			expect(filters()).toBeUndefined();
+			expect(element.querySelector('mat-card.filters app-accounts-filters')).not.toBeNull();
 		});
 
-		it('should reload with the filters chosen, keeping the month', async () => {
-			headerButton('Exibir filtros')!.click();
-			await fixture.whenStable();
+		it('should reload from the first batch with the filters chosen, keeping the month', () => {
+			setFilters({ name: 'corr', withTransaction: true, balanceSign: 'negative' });
 
-			filters()!.filters.update((chosen) => ({
-				...chosen,
-				name: 'corr',
-				withTransaction: true,
-				balanceSign: 'negative',
-			}));
-
-			expect(expectList().request.params.toString()).toBe(
-				`name=corr&withTransaction=true&balanceSign=negative&dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=10`,
+			expect(asked(expectList())).toBe(
+				`name=corr&withTransaction=true&balanceSign=negative&dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=50`,
 			);
 		});
 	});
 
-	describe('sort', () => {
+	describe('sorting', () => {
 		beforeEach(() => flushList([corrente, carteira]));
 
-		it('should offer the name and each of the three balances, both ways', async () => {
-			expect(headerButton('Ordenar: Nome (A–Z)')).not.toBeNull();
+		it('should invert the direction of the column in use (FR-027)', () => {
+			sortBy('Nome');
 
-			const labels = (await openSortMenu()).map((item) => item.textContent?.trim());
-			expect(labels.map((label) => label?.replace(/^check\s*/, ''))).toEqual([
-				'Nome (A–Z)',
-				'Nome (Z–A)',
-				'Maior saldo atual primeiro',
-				'Menor saldo atual primeiro',
-				'Maior saldo no fim do mês primeiro',
-				'Menor saldo no fim do mês primeiro',
-				'Maior movimento do mês primeiro',
-				'Menor movimento do mês primeiro',
-			]);
+			expect(asked(expectList())).toBe(`dateRef=${currentMonth}&orderBy=name&asc=false&page=1&pageSize=50`);
 		});
 
 		it.each([
-			['Maior saldo atual primeiro', 'currentBalance', false],
-			['Menor saldo no fim do mês primeiro', 'balance', true],
-			['Maior movimento do mês primeiro', 'monthBalance', false],
-			['Nome (Z–A)', 'name', false],
-		])('should reload sorted by "%s"', async (label, orderBy, asc) => {
-			await sortBy(label);
+			['Saldo atual', 'currentBalance'],
+			['Saldo no fim do mês', 'balance'],
+			['Movimento do mês', 'monthBalance'],
+		])('should reload from the first batch sorted by "%s", from the largest to the smallest', (label, orderBy) => {
+			sortBy(label);
 
-			const params = expectList().request.params;
-			expect(params.get('orderBy')).toBe(orderBy);
-			expect(params.get('asc')).toBe(String(asc));
-		});
-
-		it('should not reload when the sort in use is chosen again', async () => {
-			await sortBy('Nome (A–Z)');
-
-			expectNoListRequest();
+			expect(asked(expectList())).toBe(`dateRef=${currentMonth}&orderBy=${orderBy}&asc=false&page=1&pageSize=50`);
 		});
 	});
 
@@ -289,32 +350,37 @@ describe('AccountsPage', () => {
 		beforeEach(() => flushList([corrente, carteira]));
 
 		it('should create an account from the form and reload', async () => {
-			dialogReturns({ name: 'Poupança', color: '#123456' });
+			dialogReturns({ name: 'Pets', color: '#123456' });
 			button('Nova conta').click();
 
-			expect(dialog.open).toHaveBeenCalledWith(AccountForm, { data: { account: undefined, save: expect.any(Function) } });
+			expect(dialog.open).toHaveBeenCalledWith(AccountForm, {
+				data: { account: undefined, save: expect.any(Function) },
+			});
 			const req = httpTesting.expectOne(baseUrl);
 			expect(req.request.method).toBe('POST');
-			expect(req.request.body).toEqual({ name: 'Poupança', color: '#123456' });
-			req.flush(poupanca, { status: 201, statusText: 'Created' });
+			expect(req.request.body).toEqual({ name: 'Pets', color: '#123456' });
+			req.flush(buildAccount({ id: 'pets', name: 'Pets' }), { status: 201, statusText: 'Created' });
 
 			expect(snackBar.open).toHaveBeenCalledWith('Conta criada.', undefined, { duration: 3000 });
-			await flushList([corrente, carteira, poupanca]);
-			expect(column('name')).toContain('Poupança');
+			const reload = expectList();
+			expect(asked(reload)).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=100`);
+			reload.flush(page([corrente, carteira, buildAccount({ id: 'pets', name: 'Pets' })]));
+			await fixture.whenStable();
+			expect(column('name')).toContain('Pets');
 		});
 
 		it('should update the account edited and reload', async () => {
-			dialogReturns({ name: 'Conta do banco', color: corrente.color });
+			dialogReturns({ name: 'Feira', color: corrente.color });
 			rowButton(0, 'Editar').click();
 
 			expect(dialog.open).toHaveBeenCalledWith(AccountForm, { data: { account: corrente, save: expect.any(Function) } });
 			const req = httpTesting.expectOne(`${baseUrl}/${corrente.id}`);
 			expect(req.request.method).toBe('PUT');
-			expect(req.request.body).toEqual({ name: 'Conta do banco', color: corrente.color });
-			req.flush({ ...corrente, name: 'Conta do banco' });
+			expect(req.request.body).toEqual({ name: 'Feira', color: corrente.color });
+			req.flush({ ...corrente, name: 'Feira' });
 
 			expect(snackBar.open).toHaveBeenCalledWith('Conta salva.', undefined, { duration: 3000 });
-			await flushList([{ ...corrente, name: 'Conta do banco' }, carteira]);
+			await flushList([{ ...corrente, name: 'Feira' }, carteira]);
 		});
 
 		it('should do nothing when the form is cancelled', () => {
@@ -332,7 +398,10 @@ describe('AccountsPage', () => {
 
 			httpTesting
 				.expectOne(baseUrl)
-				.flush({ status: 400, detail: 'O nome da conta não pode ser vazio.' }, { status: 400, statusText: 'Bad Request' });
+				.flush(
+					{ status: 400, title: 'Bad Request', detail: 'O nome da conta não pode ser vazio.' },
+					{ status: 400, statusText: 'Bad Request' },
+				);
 
 			expect(snackBar.open).toHaveBeenCalledWith('O nome da conta não pode ser vazio.', 'Fechar', { duration: 5000 });
 			expectNoListRequest();
@@ -351,32 +420,29 @@ describe('AccountsPage', () => {
 	describe('deleting', () => {
 		beforeEach(() => flushList([corrente, carteira]));
 
-		function deleteCarteira() {
+		function deleteEducacao() {
 			rowButton(1, 'Excluir').click();
 			const req = httpTesting.expectOne(`${baseUrl}/${carteira.id}`);
 			expect(req.request.method).toBe('DELETE');
 			return req;
 		}
 
-		function progressBar() {
-			return element.querySelector('mat-card.table mat-progress-bar');
-		}
-
 		it('should delete the account, reload and offer to undo', async () => {
-			deleteCarteira().flush(null, { status: 204, statusText: 'No Content' });
+			deleteEducacao().flush(null, { status: 204, statusText: 'No Content' });
 
 			expect(snackBar.open).toHaveBeenCalledWith('Conta excluída.', 'Desfazer', { duration: 5000 });
-			await flushList([corrente]);
+			const reload = expectList();
+			expect(asked(reload)).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=100`);
+			reload.flush(page([corrente]));
+			await fixture.whenStable();
 			expect(column('name')).toEqual(['Conta corrente']);
 		});
 
-		it('should create the account again, showing the progress, when the deletion is undone', async () => {
-			deleteCarteira().flush(null, { status: 204, statusText: 'No Content' });
+		it('should create the account again when the deletion is undone', async () => {
+			deleteEducacao().flush(null, { status: 204, statusText: 'No Content' });
 			await flushList([corrente]);
 
 			snackBarAction.next();
-			fixture.detectChanges();
-			expect(progressBar()!.getAttribute('aria-label')).toBe('Restaurando a conta');
 
 			const req = httpTesting.expectOne(baseUrl);
 			expect(req.request.method).toBe('POST');
@@ -385,14 +451,18 @@ describe('AccountsPage', () => {
 
 			expect(snackBar.open).toHaveBeenCalledWith('Conta restaurada.', undefined, { duration: 3000 });
 			await flushList([corrente, { ...carteira, id: 'carteira-2' }]);
-			expect(progressBar()).toBeNull();
 		});
 
 		it('should show why the API refuses to delete an account with transactions', () => {
-			deleteCarteira().flush(
-				{ status: 400, detail: 'Não é possível excluir uma conta que possui transações associadas.' },
-				{ status: 400, statusText: 'Bad Request' },
-			);
+			// The list is stale: the account gained transactions after it loaded.
+			rowButton(1, 'Excluir').click();
+
+			httpTesting
+				.expectOne(`${baseUrl}/${carteira.id}`)
+				.flush(
+					{ status: 400, detail: 'Não é possível excluir uma conta que possui transações associadas.' },
+					{ status: 400, statusText: 'Bad Request' },
+				);
 
 			expect(snackBar.open).toHaveBeenCalledWith(
 				'Não é possível excluir uma conta que possui transações associadas.',
@@ -403,39 +473,480 @@ describe('AccountsPage', () => {
 		});
 
 		it('should show a fallback message when deleting fails without a detail', () => {
-			failWithoutResponse(deleteCarteira());
+			failWithoutResponse(deleteEducacao());
 
-			expect(snackBar.open).toHaveBeenCalledWith('Não foi possível excluir a conta.', 'Fechar', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Não foi possível excluir a conta.', 'Fechar', {
+				duration: 5000,
+			});
 			expectNoListRequest();
 		});
+
+		describe('when undoing fails', () => {
+			async function undoDeletion() {
+				deleteEducacao().flush(null, { status: 204, statusText: 'No Content' });
+				await flushList([corrente]);
+				snackBar.open.mockClear();
+
+				snackBarAction.next();
+
+				const req = httpTesting.expectOne(baseUrl);
+				expect(req.request.method).toBe('POST');
+				return req;
+			}
+
+			it('should show the API error detail and not reload', async () => {
+				(await undoDeletion()).flush(
+					{ status: 500, title: 'Internal Server Error', detail: 'Ocorreu um erro inesperado.' },
+					{ status: 500, statusText: 'Internal Server Error' },
+				);
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Ocorreu um erro inesperado.', 'Fechar', {
+					duration: 5000,
+				});
+				expectNoListRequest();
+			});
+
+			it('should show a fallback message on a network error and not reload', async () => {
+				failWithoutResponse(await undoDeletion());
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Não foi possível salvar a conta.', 'Fechar', {
+					duration: 5000,
+				});
+				expectNoListRequest();
+			});
+		});
+	});
+
+	describe('deleting, while in progress', () => {
+		const pets = buildAccount({ id: 'pets', name: 'Pets', canDelete: true });
+		const noContent = { status: 204, statusText: 'No Content' };
+
+		beforeEach(() => flushList([corrente, carteira, pets]));
+
+		function deleteRequests(id: string): TestRequest[] {
+			TestBed.tick();
+			return httpTesting.match((req) => req.method === 'DELETE' && req.url === `${baseUrl}/${id}`);
+		}
+
+		function rowSpinner(row: number) {
+			return rowButton(row, 'Excluir').querySelector('mat-progress-spinner');
+		}
+
+		function isDisabled(button: HTMLButtonElement) {
+			return button.getAttribute('aria-disabled') === 'true';
+		}
+
+		function progressBar() {
+			return element.querySelector('mat-card.table mat-progress-bar');
+		}
 
 		it('should not send another DELETE when "Excluir" is clicked again before the response', async () => {
 			rowButton(1, 'Excluir').click();
 			fixture.detectChanges();
 			rowButton(1, 'Excluir').click();
 
-			TestBed.tick();
-			const requests = httpTesting.match((req) => req.method === 'DELETE');
+			const requests = deleteRequests(carteira.id);
 			expect(requests).toHaveLength(1);
 
-			requests[0].flush(null, { status: 204, statusText: 'No Content' });
-			await flushList([corrente]);
+			requests[0].flush(null, noContent);
+			await flushList([corrente, pets]);
+		});
+
+		it('should not send another DELETE after the deletion is accepted and before the list reloads', async () => {
+			rowButton(1, 'Excluir').click();
+			deleteRequests(carteira.id)[0].flush(null, noContent);
+			const reload = expectList();
+			fixture.detectChanges();
+
+			rowButton(1, 'Excluir').click();
+
+			expect(deleteRequests(carteira.id)).toHaveLength(0);
+			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Conta excluída.', 'Desfazer', { duration: 5000 });
+			reload.flush(page([corrente, pets]));
+			await fixture.whenStable();
+			expect(column('name')).toEqual(['Conta corrente', 'Pets']);
+		});
+
+		it('should disable "Excluir" and show a spinner in the row while it is being deleted', async () => {
+			rowButton(1, 'Excluir').click();
+			const request = deleteRequests(carteira.id)[0];
+			fixture.detectChanges();
+
+			expect(isDisabled(rowButton(1, 'Excluir'))).toBe(true);
+			expect(rowSpinner(1)).not.toBeNull();
+
+			request.flush(null, noContent);
+			await flushList([corrente, pets]);
+		});
+
+		it('should keep "Excluir" of the other rows enabled, without a spinner, while a row is being deleted', async () => {
+			rowButton(1, 'Excluir').click();
+			const carteiraRequest = deleteRequests(carteira.id)[0];
+			fixture.detectChanges();
+
+			expect(isDisabled(rowButton(2, 'Excluir'))).toBe(false);
+			expect(rowSpinner(2)).toBeNull();
+
+			rowButton(2, 'Excluir').click();
+			const petsRequests = deleteRequests(pets.id);
+			expect(petsRequests).toHaveLength(1);
+
+			carteiraRequest.flush(null, noContent);
+			petsRequests[0].flush({ status: 400, detail: 'Recusada.' }, { status: 400, statusText: 'Bad Request' });
+			await flushList([corrente, pets]);
+		});
+
+		it('should enable "Excluir" again when the deletion is refused', async () => {
+			rowButton(1, 'Excluir').click();
+			deleteRequests(carteira.id)[0].flush(
+				{ status: 400, detail: 'Não é possível excluir uma conta que possui transações associadas.' },
+				{ status: 400, statusText: 'Bad Request' },
+			);
+			await fixture.whenStable();
+
+			expect(isDisabled(rowButton(1, 'Excluir'))).toBe(false);
+			expect(rowSpinner(1)).toBeNull();
+
+			rowButton(1, 'Excluir').click();
+			const again = deleteRequests(carteira.id);
+			expect(again).toHaveLength(1);
+			again[0].flush(null, noContent);
+			await flushList([corrente, pets]);
+		});
+
+		it('should disable "Editar" while the row is being deleted', async () => {
+			dialogReturns(undefined);
+			rowButton(1, 'Excluir').click();
+			const request = deleteRequests(carteira.id)[0];
+			fixture.detectChanges();
+
+			expect(isDisabled(rowButton(1, 'Editar'))).toBe(true);
+			rowButton(1, 'Editar').click();
+			expect(dialog.open).not.toHaveBeenCalled();
+
+			request.flush(null, noContent);
+			const reload = expectList();
+			fixture.detectChanges();
+
+			expect(isDisabled(rowButton(1, 'Editar'))).toBe(true);
+			rowButton(1, 'Editar').click();
+			expect(dialog.open).not.toHaveBeenCalled();
+			expect(isDisabled(rowButton(2, 'Editar'))).toBe(false);
+
+			reload.flush(page([corrente, pets]));
+			await fixture.whenStable();
+		});
+
+		describe('restoring', () => {
+			async function undoDeletion() {
+				rowButton(1, 'Excluir').click();
+				deleteRequests(carteira.id)[0].flush(null, noContent);
+				await flushList([corrente, pets]);
+				expect(progressBar()).toBeNull();
+
+				snackBarAction.next();
+				return httpTesting.expectOne((req) => req.method === 'POST' && req.url === baseUrl);
+			}
+
+			it('should show that the restoration is in progress', async () => {
+				const request = await undoDeletion();
+				fixture.detectChanges();
+
+				expect(progressBar()).not.toBeNull();
+				expect(progressBar()!.getAttribute('aria-label')).toBe('Restaurando a conta');
+
+				request.flush({ ...carteira, id: 'carteira-2' }, { status: 201, statusText: 'Created' });
+				await flushList([corrente, { ...carteira, id: 'carteira-2' }, pets]);
+			});
+
+			it('should hide the progress once the restoration is accepted', async () => {
+				const request = await undoDeletion();
+
+				request.flush({ ...carteira, id: 'carteira-2' }, { status: 201, statusText: 'Created' });
+				const reload = expectList();
+				fixture.detectChanges();
+				expect(progressBar()).toBeNull();
+
+				reload.flush(page([corrente, { ...carteira, id: 'carteira-2' }, pets]));
+				await fixture.whenStable();
+				expect(column('name')).toEqual(['Conta corrente', 'Carteira', 'Pets']);
+			});
+
+			it('should hide the progress once the restoration is refused', async () => {
+				const request = await undoDeletion();
+
+				request.flush({ status: 500, detail: 'Ocorreu um erro inesperado.' }, { status: 500, statusText: 'Error' });
+				await fixture.whenStable();
+
+				expect(progressBar()).toBeNull();
+				expectNoListRequest();
+			});
+		});
+
+		describe('when the list is already loading', () => {
+			it('should replace the reload under way when another deletion is accepted', async () => {
+				rowButton(1, 'Excluir').click();
+				deleteRequests(carteira.id)[0].flush(null, noContent);
+				const firstReload = expectList();
+
+				rowButton(2, 'Excluir').click();
+				deleteRequests(pets.id)[0].flush(null, noContent);
+
+				// The first answer would come from before the API saw Pets go, so it is dropped.
+				const secondReload = expectList();
+				fixture.detectChanges();
+
+				expect(firstReload.cancelled).toBe(true);
+				expect(secondReload).not.toBe(firstReload);
+				expect(column('name')).toEqual(['Conta corrente', 'Carteira', 'Pets']);
+				expect(isDisabled(rowButton(1, 'Excluir'))).toBe(true);
+				rowButton(1, 'Excluir').click();
+				expect(deleteRequests(carteira.id)).toHaveLength(0);
+
+				secondReload.flush(page([corrente]));
+				await fixture.whenStable();
+				expect(column('name')).toEqual(['Conta corrente']);
+				expectNoListRequest();
+			});
+
+			it('should ask for the first batch once when a deletion is accepted while the filters load the list', async () => {
+				rowButton(1, 'Excluir').click();
+				const request = deleteRequests(carteira.id)[0];
+				setFilters({ name: 'e' });
+				const filtered = expectList();
+				expect(filtered.request.params.get('name')).toBe('e');
+
+				request.flush(null, noContent);
+				await settle();
+				const reload = expectList();
+				expect(filtered.cancelled).toBe(true);
+				expect(asked(reload)).toBe(`name=e&dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=50`);
+
+				reload.flush(page([pets]));
+				await fixture.whenStable();
+				expect(column('name')).toEqual(['Pets']);
+				expectNoListRequest();
+			});
 		});
 	});
 
-	describe('paging', () => {
-		function paginator() {
-			return element.querySelector('app-list-paginator');
+	describe('the end of the rows', () => {
+		/** `count` accounts, `c0`, `c1`... */
+		function accounts(count: number, from = 0) {
+			return Array.from({ length: count }, (_, i) => buildAccount({ id: `c${from + i}`, name: `Conta ${from + i}` }));
 		}
 
-		function rangeLabel() {
-			return paginator()?.querySelector('.mat-mdc-paginator-range-label')?.textContent?.trim();
-		}
+		beforeEach(async () => {
+			expectList().flush(page(accounts(50), 120));
+			await fixture.whenStable();
+		});
 
-		function asked(req: TestRequest) {
-			return { page: req.request.params.get('page'), pageSize: req.request.params.get('pageSize') };
-		}
+		it('should show the 50 first rows and the total of the list (scenario 1)', () => {
+			expect(column('name')).toHaveLength(50);
+			expect(counter()).toBe('120 contas');
+			expectNoListRequest();
+		});
 
+		it('should ask for the next 50 once the end of the rows is in view, and add them (scenario 2)', async () => {
+			FakeIntersectionObserver.setVisible(true);
+			await settle();
+
+			const req = expectList();
+			expect(asked(req)).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=2&pageSize=50`);
+			FakeIntersectionObserver.setVisible(false);
+			req.flush(page(accounts(50, 50), 120));
+			await fixture.whenStable();
+
+			expect(column('name')).toHaveLength(100);
+			expectNoListRequest();
+		});
+
+		it('should stop asking after the last row', async () => {
+			FakeIntersectionObserver.setVisible(true);
+			await settle();
+			expectList().flush(page(accounts(50, 50), 120));
+			await settle();
+			expectList().flush(page(accounts(20, 100), 120));
+			await settle();
+
+			expect(column('name')).toHaveLength(120);
+			expectNoListRequest();
+		});
+
+		it('should keep the rows and offer to try again when the next batch fails (scenario 3)', async () => {
+			FakeIntersectionObserver.setVisible(true);
+			await settle();
+			expectList().flush(null, { status: 500, statusText: 'Server Error' });
+			await settle();
+			fixture.detectChanges();
+
+			expect(column('name')).toHaveLength(50);
+			expect(element.textContent).toContain('Não foi possível carregar mais contas.');
+			expectNoListRequest();
+
+			button('Tentar de novo').click();
+			const retry = expectList();
+			expect(asked(retry)).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=2&pageSize=50`);
+			FakeIntersectionObserver.setVisible(false);
+			retry.flush(page(accounts(50, 50), 120));
+			await fixture.whenStable();
+			expect(column('name')).toHaveLength(100);
+		});
+
+		it('should reload as many rows as are loaded, in pages of 100, when saving (scenario 5)', async () => {
+			FakeIntersectionObserver.setVisible(true);
+			await settle();
+			FakeIntersectionObserver.setVisible(false);
+			expectList().flush(page(accounts(50, 50), 120));
+			await fixture.whenStable();
+
+			headerButton('Recarregar')!.click();
+			const reload = listRequests();
+
+			expect(reload.map(asked)).toEqual([`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=100`]);
+			reload[0].flush(page(accounts(100), 120));
+			await fixture.whenStable();
+			expect(column('name')).toHaveLength(100);
+			expect(counter()).toBe('120 contas');
+		});
+	});
+
+	describe('the counter', () => {
+		it('should say how many accounts the list has, in the singular too (FR-021)', async () => {
+			await flushList([corrente, carteira]);
+			expect(counter()).toBe('2 contas');
+
+			headerButton('Recarregar')!.click();
+			expectList().flush(page([corrente]));
+			await fixture.whenStable();
+			expect(counter()).toBe('1 conta');
+		});
+
+		it('should keep the total while a reload loads', async () => {
+			await flushList([corrente, carteira]);
+
+			headerButton('Recarregar')!.click();
+			const reload = expectList();
+			fixture.detectChanges();
+
+			expect(counter()).toBe('2 contas');
+			reload.flush(page([corrente, carteira]));
+		});
+	});
+
+	describe('selecting', () => {
+		beforeEach(() => flushList([corrente, carteira, poupanca]));
+
+		it('should select a row with its checkbox, named after the account, and count it (scenario 7)', async () => {
+			rowCheckbox('Carteira').click();
+			await fixture.whenStable();
+
+			expect(rowCheckbox('Carteira').checked).toBe(true);
+			expect(counter()).toBe('3 contas · 1 selecionada');
+			expect(headerCheckbox().indeterminate).toBe(true);
+			expectNoListRequest();
+		});
+
+		it('should select the loaded rows, then all of the list, then none, without asking the API (scenarios 8 to 10)', async () => {
+			headerButton('Recarregar')!.click();
+			expectList().flush(page([corrente, carteira, poupanca], 60));
+			await fixture.whenStable();
+
+			headerCheckbox().click();
+			await fixture.whenStable();
+			expect(counter()).toBe('60 contas · 3 selecionadas');
+			expect(headerCheckbox().indeterminate).toBe(true);
+
+			headerCheckbox().click();
+			await fixture.whenStable();
+			expect(counter()).toBe('60 contas · 60 selecionadas');
+			expect(headerCheckbox().checked).toBe(true);
+
+			headerCheckbox().click();
+			await fixture.whenStable();
+			expect(counter()).toBe('60 contas');
+			expectNoListRequest();
+		});
+
+		it('should select the whole list at once when it is all loaded (scenario 11)', async () => {
+			expect(headerCheckbox().getAttribute('aria-label')).toBe('Selecionar todas as 3');
+
+			headerCheckbox().click();
+			await fixture.whenStable();
+
+			expect(counter()).toBe('3 contas · 3 selecionadas');
+			expect(headerCheckbox().checked).toBe(true);
+		});
+
+		it('should clear the selection when a filter changes (FR-025)', async () => {
+			rowCheckbox('Conta corrente').click();
+			await fixture.whenStable();
+
+			setFilters({ name: 'corr' });
+			expectList().flush(page([corrente]));
+			await fixture.whenStable();
+
+			expect(counter()).toBe('1 conta');
+			expect(rowCheckbox('Conta corrente').checked).toBe(false);
+		});
+
+		it('should clear the selection when the sort changes (FR-025)', async () => {
+			rowCheckbox('Conta corrente').click();
+			await fixture.whenStable();
+
+			sortBy('Saldo atual');
+			expectList().flush(page([poupanca, carteira, corrente]));
+			await fixture.whenStable();
+
+			expect(counter()).toBe('3 contas');
+			expect(rowCheckboxes().every((box) => !box.checked)).toBe(true);
+		});
+
+		it('should clear the selection when the month changes (FR-019)', async () => {
+			rowCheckbox('Conta corrente').click();
+			await fixture.whenStable();
+			expect(counter()).toBe('3 contas · 1 selecionada');
+
+			pickMonth(new Date(2026, 8, 1));
+			const req = expectList();
+			expect(asked(req)).toBe('dateRef=2026-09-01&orderBy=name&asc=true&page=1&pageSize=50');
+			req.flush(page([corrente, carteira, poupanca]));
+			await fixture.whenStable();
+
+			expect(counter()).toBe('3 contas');
+			expect(rowCheckboxes().every((box) => !box.checked)).toBe(true);
+		});
+
+		it('should keep the selected rows that come back when the list reloads, and drop the others (FR-025)', async () => {
+			rowCheckbox('Conta corrente').click();
+			rowCheckbox('Carteira').click();
+			await fixture.whenStable();
+
+			headerButton('Recarregar')!.click();
+			expectList().flush(page([corrente, poupanca]));
+			await fixture.whenStable();
+
+			expect(counter()).toBe('2 contas · 1 selecionada');
+			expect(rowCheckbox('Conta corrente').checked).toBe(true);
+			expect(rowCheckbox('Poupança').checked).toBe(false);
+		});
+
+		it('should keep the selection after deleting another account', async () => {
+			rowCheckbox('Conta corrente').click();
+			await fixture.whenStable();
+
+			rowButton(1, 'Excluir').click();
+			httpTesting.expectOne(`${baseUrl}/${carteira.id}`).flush(null, { status: 204, statusText: 'No Content' });
+			expectList().flush(page([corrente, poupanca]));
+			await fixture.whenStable();
+
+			expect(counter()).toBe('2 contas · 1 selecionada');
+			expect(rowCheckbox('Conta corrente').checked).toBe(true);
+		});
+	});
+
+	describe('the address', () => {
+		/** Opens the page again at an address, as a saved link does. */
 		async function openAt(address: string) {
 			fixture.destroy();
 			await TestBed.inject(Router).navigateByUrl(address);
@@ -443,64 +954,17 @@ describe('AccountsPage', () => {
 			element = fixture.nativeElement;
 		}
 
-		async function address() {
-			TestBed.tick();
-			await new Promise((resolve) => setTimeout(resolve));
-			return TestBed.inject(Router).url;
-		}
+		it('should open at the start and drop `page` and `pageSize` from the address (scenario 12)', async () => {
+			await openAt('/?page=3&pageSize=25');
 
-		it('should ask for the first page of 10', () => {
 			const req = expectList();
-			expect(asked(req)).toEqual({ page: '1', pageSize: '10' });
+			expect(asked(req)).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=50`);
 			req.flush(page([corrente]));
-		});
+			await settle();
+			TestBed.tick();
+			await settle();
 
-		it('should ask for the next page once, and put it in the address', async () => {
-			expectList().flush(page([corrente, carteira], 60));
-			await fixture.whenStable();
-			expect(rangeLabel()).toBe('1 – 10 de 60');
-
-			paginator()!.querySelector<HTMLButtonElement>('button[aria-label="Próxima página"]')!.click();
-
-			const req = expectList();
-			expect(asked(req)).toEqual({ page: '2', pageSize: '10' });
-			expect(await address()).toBe('/?page=2');
-			req.flush(page([poupanca], 60));
-		});
-
-		it('should open at the page and size of the address', async () => {
-			await openAt('/?page=3&pageSize=25');
-
-			expect(asked(expectList())).toEqual({ page: '3', pageSize: '25' });
-		});
-
-		it('should go back to the first page in a single request when the month changes', async () => {
-			await openAt('/?page=3&pageSize=25');
-			expectList().flush(page([corrente], 60));
-			headerButton('Exibir filtros')!.click();
-			await fixture.whenStable();
-
-			filters()!.filters.update((value) => ({ ...value, month: new Date(2026, 8, 1) }));
-
-			const req = expectList();
-			expect(req.request.params.toString()).toBe('dateRef=2026-09-01&orderBy=name&asc=true&page=1&pageSize=25');
-			req.flush(page([corrente], 60));
-		});
-
-		it('should go back to the first page in a single request when the sort changes', async () => {
-			await openAt('/?page=3');
-			expectList().flush(page([corrente], 60));
-			await fixture.whenStable();
-
-			await sortBy('Maior saldo atual primeiro');
-
-			expect(asked(expectList())).toEqual({ page: '1', pageSize: '10' });
-		});
-
-		it('should hide the paginator when there is no account', async () => {
-			await flushList([]);
-
-			expect(paginator()).toBeNull();
+			expect(TestBed.inject(Router).url).toBe('/');
 		});
 	});
 });
