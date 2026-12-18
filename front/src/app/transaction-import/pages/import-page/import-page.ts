@@ -3,6 +3,7 @@ import { formatCurrency, formatNumber } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, effect, inject, LOCALE_ID, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -13,6 +14,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatStepperIntl, MatStepperModule } from '@angular/material/stepper';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, Observable, of, Subject, takeUntil, tap } from 'rxjs';
 import { AccountListService } from '../../../shared/accounts/account-list.service';
@@ -23,6 +25,7 @@ import { FileStart } from '../../components/file-start/file-start';
 import { ImportPreviewTable } from '../../components/import-preview-table/import-preview-table';
 import { LayoutDialog, LayoutDialogData } from '../../components/layout-dialog/layout-dialog';
 import { ReadingForm } from '../../components/reading-form/reading-form';
+import { PtBrStepperIntl } from '../../injectables/pt-br-stepper-intl';
 import { fileStart, FileStartLine } from '../../reading/file-start';
 import { toImportRow } from '../../reading/preview-rows';
 import {
@@ -47,6 +50,10 @@ const NEW_DEFINITION = 'new';
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 /** From the last change of the definition until the file is read with it (FR-031). */
 const PAUSE_MS = 500;
+/** The places of the steps "Arquivo", "Leitura" and "Conferência" in the stepper. */
+const FILE_STEP = 0;
+const READING_STEP = 1;
+const REVIEW_STEP = 2;
 
 /**
  * Why the file is read: a new file or layout (`new`) or a changed definition (`definition`) bring a new preview, and
@@ -69,6 +76,13 @@ interface ReadFailure {
 	retry: boolean;
 }
 
+/** How the read of the file is, as "Leitura" says it. */
+interface ReadState {
+	text: string;
+	busy?: boolean;
+	retry?: boolean;
+}
+
 /** The preview on screen with what it was read with. */
 interface ShownPreview {
 	preview: ImportPreview;
@@ -83,6 +97,7 @@ interface ShownPreview {
 	host: { '(window:beforeunload)': 'warnBeforeUnload($event)' },
 	imports: [
 		FileStart,
+		FormsModule,
 		ImportPreviewTable,
 		MatButtonModule,
 		MatCardModule,
@@ -92,10 +107,12 @@ interface ShownPreview {
 		MatProgressBarModule,
 		MatProgressSpinnerModule,
 		MatSelectModule,
+		MatStepperModule,
 		PageHeader,
 		ReadingForm,
 		RouterLink,
 	],
+	providers: [{ provide: MatStepperIntl, useClass: PtBrStepperIntl }],
 })
 export class ImportPage {
 	private readonly accountListService = inject(AccountListService);
@@ -133,16 +150,20 @@ export class ImportPage {
 		const layout = this.selectedLayout();
 		return !!layout && !sameReading(this.draft(), readingToDraft(layout.reading));
 	});
-	/** The screen differs from the layout chosen in the definition, the account or the category, by the values (FR-036). */
-	protected readonly unsaved = computed(() => {
+	/** What differs between the screen and the layout chosen, by the values (FR-036, FR-057). */
+	private readonly differences = computed(() => {
 		const layout = this.selectedLayout();
-		return (
-			!!layout &&
-			(this.definitionUnsaved() ||
-				this.accountId() !== this.known(layout.defaultAccountId, this.accountList()) ||
-				this.categoryId() !== this.known(layout.defaultCategoryId, this.categoryList()))
-		);
+		const parts: string[] = [];
+		if (!layout) return parts;
+		if (this.definitionUnsaved()) parts.push('definição');
+		if (this.accountId() !== this.known(layout.defaultAccountId, this.accountList())) parts.push('conta');
+		if (this.categoryId() !== this.known(layout.defaultCategoryId, this.categoryList())) parts.push('categoria');
+		return parts;
 	});
+	protected readonly unsaved = computed(() => this.differences().length > 0);
+	protected readonly unsavedText = computed(
+		() => `Alterações não salvas: ${new Intl.ListFormat(this.locale).format(this.differences())}`,
+	);
 
 	/** What the layout chosen does not give, so the person knows why the field is empty (FR-030). */
 	protected readonly accountHint = computed(() => {
@@ -218,6 +239,45 @@ export class ImportPage {
 		return failure?.kind === 'account' ? failure : null;
 	});
 
+	/** The step that is open. It lives here, so it outlasts the stepper when the lists fail and load again. */
+	protected readonly step = signal(FILE_STEP);
+	protected readonly reviewing = computed(() => this.step() === REVIEW_STEP);
+	/** Whether "Leitura" was opened with the file and the layout in use: "Conferência" waits for it (FR-053). */
+	private readonly readingSeen = signal(false);
+	protected readonly fileStepDone = computed(
+		() => !!this.file() && !!this.layoutChoice() && !!this.accountId() && !!this.categoryId(),
+	);
+	/** The preview is the read of the definition on screen; the read for the account does not undo it (FR-052). */
+	protected readonly readingDone = computed(
+		() => !!this.shown() && !this.stale() && !this.reading() && !this.fileFailure(),
+	);
+	/**
+	 * The one line of "Leitura" that says how the read is (FR-055). During the pause the previous one stays, and with
+	 * none to keep it already says it is reading.
+	 */
+	protected readonly readState = computed<ReadState | null>(() => {
+		if (this.invalidDefinition()) return { text: 'Corrija a definição de leitura para continuar.' };
+		const failure = this.fileFailure();
+		if (failure) return { text: failure.message, retry: failure.retry };
+		const preview = this.preview();
+		if (this.reading() || (this.pending() && !preview)) return { text: 'Lendo o arquivo…', busy: true };
+		if (!preview) return null;
+		const { all, invalid } = preview.counts();
+		const lines = all === 1 ? '1 linha lida' : `${this.quantity(all)} linhas lidas`;
+		if (invalid === 0) return { text: `${lines}.` };
+		return { text: `${lines}, ${invalid === 1 ? '1 inválida' : `${this.quantity(invalid)} inválidas`}.` };
+	});
+	/** What screen readers hear about the read: its state, only while "Leitura" is open (FR-060). */
+	private readonly readAnnouncement = computed(() =>
+		this.step() === READING_STEP ? (this.readState()?.text ?? null) : null,
+	);
+	/** The person marked rows or gave them categories, which a new read drops out of sight (FR-058). */
+	protected readonly adjusted = computed(() => !!this.preview()?.adjusted());
+	protected readonly readingStepDone = computed(() => this.readingSeen() && this.readingDone());
+	protected readonly accountName = computed(
+		() => this.accountList().find(({ id }) => id === this.accountId())?.name ?? '',
+	);
+
 	/** True from the confirmation until the API answers: nothing can change meanwhile (FR-019). */
 	protected readonly importing = signal(false);
 	/** Set once the API registered the batch, so leaving the page no longer asks to discard it (FR-023). */
@@ -263,20 +323,10 @@ export class ImportPage {
 		return this.checkFailure() ? 'failed' : 'done';
 	});
 
-	/** The progress of the read of the file, for screen readers; the read for the account has its own status (FR-045). */
-	private readonly readStatus = computed(() => {
-		const request = this.request();
-		if (!request || request.kind === 'account') return null;
-		if (this.busy()) return 'reading';
-		return this.fileFailure() ? 'failed' : 'done';
-	});
-
 	constructor() {
 		effect(() => {
-			const status = this.readStatus();
-			if (status === 'reading') this.announcer.announce('Lendo o arquivo…');
-			else if (status === 'done') this.announcer.announce('Leitura concluída.');
-			else if (status === 'failed') this.announcer.announce('Não foi possível ler o arquivo.');
+			const text = this.readAnnouncement();
+			if (text) this.announcer.announce(text);
 		});
 		// The progress of the check is a message for screen readers too (FR-024).
 		effect(() => {
@@ -288,6 +338,11 @@ export class ImportPage {
 		inject(DestroyRef).onDestroy(() => this.clearPause());
 	}
 
+	protected openStep(step: number) {
+		this.step.set(step);
+		if (step === READING_STEP) this.readingSeen.set(true);
+	}
+
 	/** Closing or reloading the tab with a preview on screen asks the browser to warn first (FR-023). */
 	protected warnBeforeUnload(event: BeforeUnloadEvent) {
 		if (this.hasPendingImport()) event.preventDefault();
@@ -296,10 +351,6 @@ export class ImportPage {
 	/** A quantity as the app writes numbers: "2.000". */
 	private quantity(value: number) {
 		return formatNumber(value, this.locale, '1.0-0');
-	}
-
-	protected cancel() {
-		this.router.navigateByUrl('/transactions');
 	}
 
 	/** Asks to confirm, with the account and the totals, and only then sends the batch. */
@@ -364,6 +415,7 @@ export class ImportPage {
 		input.value = '';
 		if (!chosen) return;
 		const choice = ++this.choices;
+		this.readingSeen.set(false);
 		this.clearPause();
 		this.discardRead();
 		this.fileName.set(chosen.name);
@@ -397,6 +449,7 @@ export class ImportPage {
 
 	/** Takes the definition, the account and the category of the layout, or the initial definition, and reads (FR-030). */
 	protected chooseLayout(choice: string) {
+		this.readingSeen.set(false);
 		this.clearPause();
 		this.layoutChoice.set(choice);
 		if (choice === NEW_DEFINITION) {
@@ -529,6 +582,8 @@ export class ImportPage {
 			this.preview()?.setDefaultCategory(categoryId);
 		}
 		if (this.file()) this.settleDefinition(accountChanged);
+		// A field the layout leaves empty is filled in "Arquivo" (FR-054).
+		if (accountId === null || categoryId === null) this.step.set(FILE_STEP);
 	}
 
 	/** The account changed: a read in progress is asked again with it, and a preview with a valid line is read with it (FR-032). */

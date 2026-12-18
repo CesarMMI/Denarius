@@ -127,6 +127,44 @@ describe('ImportPreview', () => {
 		});
 	});
 
+	describe('adjustments of the person', () => {
+		it('should start with none', () => {
+			expect(mixedPreview().adjusted()).toBe(false);
+		});
+
+		it.each<[string, (preview: ImportPreview) => void]>([
+			['a row is unmarked', (preview) => preview.setSelected(0, false)],
+			['a row is marked', (preview) => preview.setSelected(1, true)],
+			['every row is unmarked', (preview) => preview.setAllEligible(false)],
+			['the category of a row changes', (preview) => preview.setCategory(0, MERCADO_ID)],
+		])('should have one once %s', (_, adjust) => {
+			const preview = mixedPreview();
+			adjust(preview);
+			expect(preview.adjusted()).toBe(true);
+		});
+
+		it('should not count the attempt to mark an invalid row', () => {
+			const preview = mixedPreview();
+			preview.setSelected(2, true);
+			expect(preview.adjusted()).toBe(false);
+		});
+
+		it('should not count the default category, the account or the possible duplicates of the account', () => {
+			const preview = mixedPreview();
+			preview.setDefaultCategory(MERCADO_ID);
+			preview.setAccount(CORRENTE_ID);
+			preview.applyAccountRead(mixedLines({ 0: { duplicateOf: PADARIA } }));
+			expect(preview.adjusted()).toBe(false);
+		});
+
+		it('should keep them through the read with the account', () => {
+			const preview = mixedPreview();
+			preview.setCategory(0, MERCADO_ID);
+			preview.applyAccountRead(mixedLines());
+			expect(preview.adjusted()).toBe(true);
+		});
+	});
+
 	describe('counts and filter', () => {
 		it('should count all, selected, warning and invalid rows', () => {
 			expect(mixedPreview().counts()).toEqual({ all: 4, selected: 2, warning: 1, invalid: 1 });

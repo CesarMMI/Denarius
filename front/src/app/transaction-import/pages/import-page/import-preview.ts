@@ -56,6 +56,9 @@ export class ImportPreview {
 	private readonly duplicateNotes = signal<(string | null)[]>([]);
 	/** The reasons the API gave for each row when it refused the batch. */
 	private readonly apiErrors = signal<string[][]>([]);
+	private readonly touched = signal(false);
+	/** Whether the person marked or unmarked a row, or gave one a category: a new preview drops that (FR-058). */
+	readonly adjusted = this.touched.asReadonly();
 
 	constructor(readonly rows: ImportRow[]) {
 		this.selected.set(rows.map((row) => isValid(row) && !row.isBalance && !row.duplicateOf));
@@ -123,11 +126,13 @@ export class ImportPreview {
 
 	setSelected(index: number, checked: boolean) {
 		if (!isValid(this.rows[index])) return;
+		this.touched.set(true);
 		this.selected.update((selected) => selected.map((value, i) => (i === index ? checked : value)));
 	}
 
 	/** Selects or unselects the valid rows without a warning; the others keep their state. */
 	setAllEligible(checked: boolean) {
+		this.touched.set(true);
 		const eligible = new Set(
 			this.entries()
 				.filter((entry) => isValid(entry.row) && entry.warnings.length === 0)
@@ -138,6 +143,7 @@ export class ImportPreview {
 
 	/** Gives the row its own category; the reasons the API gave for it no longer apply. */
 	setCategory(index: number, categoryId: string | null) {
+		this.touched.set(true);
 		this.ownCategories.update((own) => own.map((value, i) => (i === index ? categoryId : value)));
 		this.apiErrors.update((errors) => errors.map((reasons, i) => (i === index ? [] : reasons)));
 	}

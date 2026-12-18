@@ -4,7 +4,14 @@
 </mat-toolbar>
 <mat-nav-list>
 	@for (link of links; track link.route) {
-		<a mat-list-item [routerLink]="link.route" routerLinkActive #active="routerLinkActive" [activated]="active.isActive">
+		<a
+			mat-list-item
+			[routerLink]="link.route"
+			routerLinkActive
+			ariaCurrentWhenActive="page"
+			#active="routerLinkActive"
+			[activated]="active.isActive"
+		>
 			<mat-icon matListItemIcon>{{ link.icon }}</mat-icon>
 			{{ link.label }}
 		</a>

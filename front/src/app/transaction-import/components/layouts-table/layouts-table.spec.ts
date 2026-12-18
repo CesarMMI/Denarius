@@ -187,7 +187,7 @@ describe('LayoutsTable', () => {
 			await fixture.whenStable();
 
 			expect(noDataRow()?.textContent?.trim()).toBe('Nenhum layout salvo. Crie um ao importar um arquivo.');
-			expect(noDataRow()?.querySelector('a')?.getAttribute('href')).toBe('/transactions/import');
+			expect(noDataRow()?.querySelector('a')?.getAttribute('href')).toBe('/import');
 		});
 	});
 });

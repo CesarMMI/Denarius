@@ -320,3 +320,154 @@ Cada lote termina com a suíte e o lint verdes (`docker compose run --rm --no-de
   - Em 2026-12-13, o usuário aceitou o SC-005 pelo build de produção, em que todas as medições ficam dentro da meta. O filtro acima de 100 ms só no `ng serve` de desenvolvimento não pede otimização neste ciclo.
 - **Teste de uso**: o `end-user` usou um extrato em Windows-1252, sem cabeçalho, com linhas de saldo, uma linha incompleta e aspas, com duas contas e uma categoria próprias; o arquivo foi carregado na página pelo agente principal. Ele definiu a leitura com "Nova definição", salvou o layout, trocou a conta (as possíveis duplicadas da outra conta apareceram e saíram), alterou e descartou a definição, importou 10 transações, editou, excluiu e restaurou o layout e, com o extrato do mês seguinte, importou só as 2 linhas novas em 4 ações (SC-008), com as já importadas desmarcadas como possíveis duplicadas. O agente principal conferiu a recusa acima de 5 MB sem leitura na API. Um defeito voltou ao lote 7: os campos empilhados do `layout-dialog` e do `reading-form` não tinham espaço entre as linhas, e o erro de um campo cobria o rótulo do seguinte (testes "should space the stacked fields so an error does not cover the next label" e "should space the rows of fields so an error does not cover the next label"). As demais observações seguem a spec: a leitura nova descarta os ajustes (FR-031), a regra do FR-017 remarca a linha que a pessoa tinha desmarcado depois de a conta trocar e voltar, os nomes repetidos são permitidos, a exclusão não pede confirmação (FR-043), a coluna escolhida para outro papel sai dele (FR-028), "Salvar como layout" fica desabilitado sem arquivo (FR-035) e a definição fecha depois de salvar (interpretação do lote 9). Os cenários 15 (cabeçalho e linhas a ignorar), 18 (dica do padrão vazio) e a recusa da API do cenário 22 ficaram só nos testes da página.
 - **Revisão final**: o `reviewer` aprovou, sem achados CRITICAL ou HIGH, depois de comparar os `it(...)` de `import-preview.spec.ts`, `import-preview-table.spec.ts`, `import-page.spec.ts` e `leave-import.guard.spec.ts` com os de `e0e7b55` e de conferir por amostragem os testes do back da tabela da T052. Ficaram dois LOW: o `@for (preview of [current]; track preview)` (`pages/import-page/import-page.html:136`) recria a tabela a cada prévia nova, como pretendido (de volta à primeira página), e o Angular avisa NG0956 no console de desenvolvimento; e o último anúncio da importação ("Importando as transações…") continua na região do `LiveAnnouncer` depois de sair da página, como na entrega anterior. Suíte final: 67 arquivos e 1119 testes, lint limpo e build sem erro nem aviso de budget.
+
+## Alteração de 2026-12-14: Importação no menu lateral
+
+**Spec**: [spec.md](./spec.md), "Alteração de 2026-12-14" (FR-047 a FR-050, SC-010). Feature pequena: só o front, sem mudar contrato, dados nem segurança.
+
+### Conferência com as regras
+
+- Organização (F1): nenhuma pasta nova. Mudam a rota em `app.routes.ts`, os itens do menu em `core/components/sidenav/sidenav.ts:14` e os links de `transaction-import/` e de `transactions-page.html:18`; nenhuma feature passa a importar outra.
+- Rotas (F2): `/transactions/import` passa a `/import`, e o caminho antigo redireciona para o novo, com o resto do caminho (`/layouts`) e os parâmetros (FR-049).
+- Contrato (IV e F2) e banco (F3): nada muda.
+- Material (F4): o item usa o `mat-nav-list` do menu, como os outros, com o ícone `upload_file`, o mesmo do botão "Importar" da página de transações.
+- Performance: a importação continua carregada sob demanda (`loadChildren`), e o redirecionamento não carrega nenhum chunk.
+- Segurança: nada muda.
+
+### Mudanças
+
+- `app.routes.ts`: a rota da importação passa a `import`; no lugar dela, antes de `transactions`, `transactions/import` vira um redirecionamento relativo (`redirectTo: 'import'`, por prefixo).
+- `sidenav.ts`: o item "Importação" (`/import`, `upload_file`) depois de "Transações". O `routerLinkActive` de hoje marca o item em `/import` e em `/import/layouts`, e "Transações" deixa de acender ali porque o caminho não começa mais por `/transactions`.
+- Links para os endereços novos: `import-page.html:2` (`/import/layouts`), `layouts-page.html:5`, `layouts-table.html:75` e `transactions-page.html:18` (`/import`).
+- Sai o "Cancelar": o botão em `import-page.html:3` e o `cancel()` em `import-page.ts:301` (FR-050).
+- Não mudam: a ida para `/transactions?accountId=` depois de importar e o `leaveImportGuard`.
+
+### Decisões
+
+- **Redirecionamento relativo, e não absoluto**: no Angular, um `redirectTo` absoluto (`'/import'`) descarta os parâmetros do endereço que ele não repete (`createQueryParams` do `ApplyRedirects`, em `@angular/router`), e o relativo os mantém, como a página e o tamanho da lista de layouts (FR-049). Um só redirecionamento por prefixo cobre `/transactions/import` e `/transactions/import/layouts`, porque o resto do caminho é mantido. O teste confere os parâmetros, para pegar uma troca futura pelo absoluto.
+- **A pasta continua `transaction-import/`**: o nome descreve o assunto, e renomeá-la mexeria em dezenas de arquivos sem mudar comportamento.
+- **Testes que mudam de expectativa**: o teste do menu em `sidenav.spec.ts` ("Transações" marcado na importação e nos layouts), o da rota em `transaction-import.routes.spec.ts` e os `href` de `/transactions/import` em `transactions-page.spec.ts`, `import-page.spec.ts`, `layouts-page.spec.ts` e `layouts-table.spec.ts` passam à marcação e aos endereços novos, porque a spec trocou o FR-040 pelos FR-047 e FR-048. Nenhum perde asserção: o do menu continua conferindo as três páginas e "Categorias", e o da rota, a carga sob demanda e a posição antes de `transactions`, agora do redirecionamento.
+- **Testes do "Cancelar"**: o FR-050 tirou o comportamento, por decisão do usuário. Em `import-page.spec.ts`, "should go to the transactions on \"Cancelar\"" vira o teste do cabeçalho sem "Cancelar" (FR-050), e a linha `button('Cancelar')!.disabled` sai de "should lock the page, and show a spinner on the button, while the import is sent", que continua conferindo as outras travas do FR-019.
+- **Histórico**: o roteador só grava o endereço final de um redirecionamento, e, ao abrir o app por um endereço salvo, substitui a entrada do navegador (a navegação inicial usa `replaceUrl`). O teste confere o "Voltar" numa navegação dentro do app, com `provideLocationMocks`; a abertura por um endereço salvo fica para o teste de uso.
+
+### Testes previstos
+
+| Arquivo | Cobre |
+| --- | --- |
+| `sidenav.spec.ts` | os itens na ordem, com "Importação" e o ícone `upload_file` depois de "Transações"; "Importação" marcado em `/import` e em `/import/layouts`, e "Transações" só em `/transactions` (FR-047, SC-010) |
+| `transaction-import.routes.spec.ts` | `/import` carregada sob demanda (FR-048); com as rotas do app, `/transactions/import` abre `/import`, e `/transactions/import/layouts?page=2&pageSize=25` abre `/import/layouts?page=2&pageSize=25`, sem o endereço antigo no histórico (FR-049) |
+| `transactions-page.spec.ts`, `import-page.spec.ts`, `layouts-page.spec.ts`, `layouts-table.spec.ts` | os links com os endereços novos (FR-048) |
+| `import-page.spec.ts` | o cabeçalho só com "Layouts" e, com a prévia, "Importar N transações" (FR-050) |
+
+### Tarefas
+
+- [X] T060 Teste: `sidenav.spec.ts` (FR-047, SC-010) e `transaction-import.routes.spec.ts` (FR-048, FR-049)
+- [X] T061 Implementar: o item do menu em `sidenav.ts` e as rotas em `app.routes.ts`
+- [X] T062 Teste: os links novos em `transactions-page.spec.ts`, `import-page.spec.ts`, `layouts-page.spec.ts` e `layouts-table.spec.ts` (FR-048) e o cabeçalho sem "Cancelar" em `import-page.spec.ts` (FR-050)
+- [X] T063 Implementar: os `routerLink` dos quatro templates e a saída do "Cancelar"
+- [X] T064 Suíte, lint e build verdes, sem erro de budget
+- [X] T065 Atualizar `docs/design.md`, "Layout": o item "Importação" (`upload_file`) no menu e a marcação por seção (o item fica marcado também nas subpáginas, como os layouts) (obrigatória)
+
+### Execução
+
+- **Histórico (FR-049)**: o teste confere o histórico pelo `urlChanges` do `SpyLocation` (`provideLocationMocks`), que lista cada endereço gravado: só o endereço novo aparece. Ele não usa o "Voltar", que precisaria da escuta de `popstate` que só a navegação inicial do app liga.
+- **`app.spec.ts`, fora do previsto**: ele também lista os itens do menu e passou a ter "Importação" ("should link every page from the side menu").
+- **`aria-current` no menu**: o teste novo "should mark only the import link on the import page and on the layouts page" (`app.spec.ts`) mostrou que, de `/import` para `/import/layouts`, o item continuava marcado na tela mas perdia o `aria-current="page"`. O `routerLinkActive` remove o atributo a cada navegação quando não tem o `ariaCurrentWhenActive`, e o `MatListItem` só o põe de volta quando o item muda de estado. O mesmo acontecia em qualquer página quando só os parâmetros do endereço mudam, como na paginação ("should keep the link marked as the current page when only the parameters of the address change"). A correção é o `ariaCurrentWhenActive="page"` em `sidenav.html`, e com ela o item da seção aberta é anunciado como a página atual também nas subpáginas, como o FR-047 pede.
+- **Suíte final**: 67 arquivos e 1126 testes, lint limpo e build sem erro nem aviso de budget (bundle inicial de 659 kB).
+- **Teste de uso**: com o ambiente completo no ar e sem criar dados, o `end-user` confirmou os cenários 24 a 27:
+  - o item entre "Transações" e "Categorias", marcado na importação e nos layouts, com "Transações" desmarcado;
+  - o cabeçalho sem "Cancelar" e o atalho da página de transações;
+  - o endereço antigo aberto pela barra virando `/import`, com o "Voltar" levando de volta a `/reports`;
+  - "Importação" escolhido estando na importação sem mudar nada.
+
+  Com um arquivo carregado na página pelo agente principal, ele recusou o descarte ao escolher "Transações" (a importação continuou com o arquivo e "Importação" marcado) e aceitou ao escolher "Contas". O `?page=2` de `/transactions/import/layouts?page=2` sumiu porque havia só 3 layouts, e a lista volta à primeira página como em `/import/layouts?page=2` aberto direto; o agente principal conferiu que `/transactions/import/layouts?pageSize=25` chega a `/import/layouts?pageSize=25`. As demais observações não são desta mudança: o diálogo de descarte só com a pergunta segue o `design.md`, o realce em "Transações" depois de recusar é o foco voltando ao item clicado, e as páginas aparecem vazias por um instante enquanto carregam.
+- **Revisão final**: o `reviewer` aprovou, sem achados, depois de conferir a suíte, o build, os testes alterados (nenhum perdeu asserção do que continua valendo), as referências ao endereço antigo e o `docs/design.md`.
+
+## Alteração de 2026-12-15: importação em passos
+
+**Spec**: [spec.md](./spec.md), "Alteração de 2026-12-15" (cenários 28 a 34, FR-051 a FR-060, SC-011 e SC-012). Feature pequena: uma tela do front, sem mudar contrato, dados nem segurança.
+
+### Conferência com as regras
+
+- Organização (F1): tudo fica em `transaction-import/`, menos os estilos do `MatStepper` em `src/material.scss`, onde já estão os dos outros componentes do Material. A única pasta nova é `transaction-import/injectables/`, como a de `shared/paging/injectables/`.
+- Contrato (IV e F2), rotas (F2) e banco (F3): nada muda.
+- Material (F4): `MatStepper` horizontal e linear, com `matStepperNext` e `matStepperPrevious`. A ordem dos passos, o foco no passo aberto, o `inert` dos fechados e o erro nos campos ao tentar sair do passo são do próprio componente. Código próprio: o que diz se cada passo está concluído, os textos em português e os estilos que deixam rolar só o conteúdo.
+- Segurança (II): o nome do arquivo e o da conta, na Conferência, aparecem por interpolação. O arquivo continua só na memória da página.
+- Performance (III): o `MatStepper` entra no chunk da importação, carregado sob demanda. O conteúdo dos três passos fica no DOM, e a prévia continua com até 100 linhas por vez. Nenhuma leitura muda (SC-012).
+- Dependência nova: nenhuma; o `MatStepper` é do Angular Material.
+
+### Mudanças
+
+- **`pages/import-page/import-page.html`**: no lugar dos cards empilhados, um `mat-card` com o `mat-stepper` (`linear`, `[(selectedIndex)]` num signal da página) e três `mat-step`, com o conteúdo do FR-051:
+  - **Arquivo**: o arquivo e os três campos, que passam de `[value]` a `[ngModel]` com `required` e ganham o `mat-error`; "Avançar" sempre habilitado;
+  - **Leitura**: o `app-file-start`, o painel da definição e as ações do layout; embaixo, "Voltar", o estado da leitura e "Avançar";
+  - **Conferência**: "extrato.txt · Conta Nubank", os avisos da verificação e a `app-import-preview-table`; embaixo, "Voltar" e "Importar N transações", que sai do cabeçalho.
+- **`pages/import-page/import-page.ts`**:
+  - o passo aberto, num signal que sobrevive à troca dos passos pelo erro das listas, e o "Leitura já aberta", que volta a falso em `chooseFile` e `chooseLayout` (FR-053);
+  - `completed` do Arquivo (arquivo, layout, conta e categoria) e da Leitura (já aberta, prévia na tela, sem pausa, leitura nem falha, fora as da conta) (FR-052), e `editable` falso enquanto importa (FR-056);
+  - o estado da leitura num só `computed` (FR-055), usado na tela e no anúncio, no lugar do `readStatus` (`import-page.ts:267`), e só com a Leitura aberta (FR-060);
+  - o que difere do layout, separado em definição, conta e categoria, de onde saem o `unsaved` de hoje e o texto do FR-057;
+  - `discardChanges` volta ao Arquivo se a conta ou a categoria ficar vazia (FR-054).
+- **`pages/import-page/import-preview.ts`**: um signal que diz se a pessoa marcou, desmarcou ou trocou a categoria de alguma linha (FR-058). Uma prévia nova começa sem ajustes.
+- **`components/import-preview-table`**: as linhas num contêiner próprio que rola, como o `.rows` das listas (`transactions-page.scss:22`); o filtro, o total e o paginador ficam fora dele.
+- **`injectables/pt-br-stepper-intl.ts`** (novo): os textos do `MatStepperIntl` ("Concluído", "Editável" e "Opcional"), dado nos `providers` da página, como o `PtBrPaginatorIntl` em `list-paginator.ts:20`.
+- **`src/material.scss`**: o fundo transparente do stepper e a altura dos contêineres internos dele, para rolar só o conteúdo do passo (FR-059).
+- **`docs/design.md`**: o passo a passo como padrão e, em "Configuração salva editada na tela", o texto que diz o que difere e as ações junto da configuração, e não mais do campo que a escolhe.
+
+### Decisões
+
+- **Stepper linear com `completed` calculado, e não `stepControl`**: a conclusão da Leitura depende da leitura na API, e não de um formulário. Com `completed` ligado a um `computed`, o `next()` e o clique no alto seguem a mesma regra (`_anyControlsInvalidOrPending`, em `@angular/cdk/stepper`).
+- **"Avançar" habilitado no Arquivo e desabilitado na Leitura**: no Arquivo falta preencher campos, e o padrão do projeto é mostrar o erro no campo (`docs/design.md`, "Diálogos"). Ao tentar sair de um passo, o `MatStep` já faz os campos inválidos dele mostrarem o erro. Na Leitura, o que falta é uma resposta ou uma correção, e o estado ao lado do botão diz qual.
+- **`[ngModel]` com `required` nos três campos**: o `MatSelect` só mostra erro com um controle de formulário. O `ngModel` só de ida mantém o valor nos signals da página, que o layout, o descarte e a lista recarregada também mudam. Descartei um `FormGroup`, que duplicaria esse estado. É o primeiro uso do `FormsModule` no projeto, que já vem no `@angular/forms`.
+- **As ações do passo ficam dentro do `mat-step`**: o `MatStepper` só leva o foco ao nome do passo aberto se o foco estava dentro dele.
+- **Estilos internos do stepper em `material.scss`**: os contêineres que precisam de altura são do Material e não recebem os estilos da página. O projeto não usa `::ng-deep`, e esse arquivo já tem regras para classes do Material (`.mat-toolbar h1`).
+- **O ícone de um passo concluído é o lápis**, o padrão do Material para um passo que pode ser aberto de novo.
+- **Testes que mudam de expectativa**, todos em `import-page.spec.ts`, porque a spec mudou o comportamento; nenhum sai:
+  - "should say there is no definition to read with while the Layout field is empty, with the start of the file": o aviso dá lugar a "Informe o layout." (FR-052);
+  - os dois que esperam "Corrija a definição de leitura para ver a prévia." passam ao texto do FR-055;
+  - "should announce the read of the file, its end and its failure to screen readers": os textos do FR-055, com a Leitura aberta (FR-060);
+  - "should import a statement with four actions: …": seis ações (SC-011);
+  - "should have no \"Cancelar\": only \"Layouts\" in the header, and \"Importar N transações\" with a preview": o cabeçalho só com "Layouts" (FR-056).
+
+### Testes previstos
+
+| Arquivo | Cobre |
+| --- | --- |
+| `import-preview.spec.ts` | os ajustes: marcar, desmarcar, a marcação geral e a categoria de uma linha contam; a categoria padrão, a conta e a leitura pela conta, não (FR-058) |
+| `import-preview-table.spec.ts` | o filtro, o total e o paginador fora do contêiner das linhas (FR-059) |
+| `pt-br-stepper-intl.spec.ts` | os três textos (FR-060) |
+| `import-page.spec.ts`, `describe('steps')` | os três passos na ordem, o primeiro aberto e o conteúdo de cada um (FR-051); cada campo que falta, por "Avançar" e pelo alto (FR-052); "Avançar" da Leitura durante a pausa, a leitura, a definição inválida, a recusa e a falha, e com nenhuma linha válida (FR-052); a Conferência fechada pelo alto até a Leitura ser aberta, de novo depois de escolher um arquivo ou um layout, e não depois de salvar (FR-053); ida e volta sem requisição e sem perder ajustes, filtro e página (FR-054, SC-012); o descarte que volta ao Arquivo e o mesmo passo depois do erro das listas (FR-054 e casos-limite) |
+| `import-page.spec.ts` | os textos do estado da leitura, com singular, plural e milhar (FR-055); as travas dos passos durante a importação (FR-056); o que difere do layout (FR-057); o aviso dos ajustes (FR-058); o foco, o `inert` e os anúncios (FR-060); "extrato.txt · Conta Nubank" (FR-051); as seis ações (SC-011) |
+
+A parte visual do FR-059 (o que rola e o que fica à vista, inclusive numa janela baixa) não tem como ser conferida no jsdom: fica para o painel de navegador (T075) e o teste de uso.
+
+### Riscos
+
+- **Estilos sobre classes internas do Material**: uma versão nova pode renomeá-las, e a página voltaria a rolar inteira, sem perder função. O comentário em `material.scss` diz o que depende delas.
+- **`ngModel` grava o valor no campo de forma assíncrona**: testes que leem o campo logo depois da escolha podem precisar esperar o `whenStable()`. Nenhuma asserção muda por isso.
+
+### Tarefas
+
+- [X] T066 [P] Teste: os ajustes em `import-preview.spec.ts` (FR-058), o contêiner das linhas em `import-preview-table.spec.ts` (FR-059) e `pt-br-stepper-intl.spec.ts` (FR-060)
+- [X] T067 Implementar: `import-preview.ts`, `import-preview-table` e `injectables/pt-br-stepper-intl.ts`
+- [X] T068 Teste: `import-page.spec.ts`, os passos: conteúdo, conclusão, campos que faltam, navegação e ida e volta (FR-051 a FR-054, SC-012), e os testes que mudam de expectativa
+- [X] T069 Implementar: o stepper na página, os campos com `mat-error` e o `completed` de cada passo
+- [X] T070 Teste: `import-page.spec.ts`, o estado da leitura e os anúncios (FR-055, FR-060), as travas da importação (FR-056), o que difere do layout (FR-057), o aviso dos ajustes (FR-058) e as seis ações (SC-011)
+- [X] T071 Implementar: o estado da leitura, os anúncios, o texto do que difere, o aviso e as travas
+- [X] T072 Implementar: os estilos em `material.scss` e `import-page.scss` (FR-059)
+- [X] T073 Suíte, lint e build verdes, sem erro de budget
+- [X] T074 Atualizar `docs/design.md` com o passo a passo e a configuração salva editada na tela (obrigatória)
+- [X] T075 Conferir no painel de navegador o FR-059, nos temas claro e escuro e numa janela baixa, e o foco e o teclado do FR-060
+
+### Execução
+
+- **Conferência marcada como concluída** (fora do previsto): por padrão, o `MatStep` dá por concluído um passo que já foi aberto, e a Conferência continuava com o lápis depois de outro arquivo a bloquear. O `completed` dela passou a exigir os dois passos anteriores concluídos ("should show \"Conferência\" as unavailable again when another file asks to go through \"Leitura\"").
+- **Testes que passaram já na T069**: as travas durante a importação e os textos em português vêm da configuração do stepper. Cada um foi visto falhando com a peça correspondente removida (`[editable]` e `[disabled]` do "Voltar"; o `provider` do `PtBrStepperIntl`).
+- **`ngModel` assíncrono**: quatro testes que leem o campo logo depois de a página mudar o valor ganharam uma espera (`fieldsWritten`), sem mudar asserção.
+- **SC-005**, no painel de navegador, com o `ng serve` de desenvolvimento, 2.000 linhas e o layout cuja conta tem 10.000 transações: a leitura termina em 116 a 314 ms (6 medições), e marcar uma linha leva de 13 a 34 ms. Trocar de passo não fez nenhuma requisição (SC-012) e levou 31 e 57 ms até o quadro seguinte.
+- **Suíte com o ambiente no ar**: "should keep the filter and go back to the first page when the file is read again" passou dos 5 s uma vez, com o `ng serve` rodando junto. Ele leva cerca de 3,5 s com ou sem esta mudança (medido nas duas versões), e a suíte passou inteira duas vezes com o `web` parado.
+- **`material.scss`**: o Prettier também acertou o recuo de duas linhas que já estavam fora do padrão.
+- **T075**, no painel de navegador: temas claro e escuro em 1440×900, e 1366×768 e 1280×560 no escuro (nesta última a página toda rola, com cinco linhas inteiras no bloco da tabela). Só com o teclado, do layout à Conferência e de volta ao Arquivo, o foco foi sempre ao nome do passo aberto.
+- **Teste de uso** (`end-user`, 2026-12-15): os cenários de uso funcionaram, com uma importação de 5 transações na conta de teste. Nenhum bug. "Avançar" bloqueado sem motivo ao mudar a definição é a pausa de 500 ms, em que o FR-055 mantém o texto anterior; depois dela, a tela mostra o estado novo. O resto são impressões sobre o que a spec decidiu (a rolagem só do conteúdo, o aviso que não cita a conta porque trocá-la mantém os ajustes) ou sobre o padrão do Material (o lápis do passo concluído, o fundo do nome do passo em foco).
+- **Revisão final** (`reviewer`, 2026-12-15): aprovada, com duas observações LOW e sem ação agora. As regras de `material.scss` valem para qualquer stepper horizontal futuro, e os selects com `[ngModel]` só de ida mostrariam um valor errado se a página um dia recusasse uma escolha.
+- **Suíte final**: 68 arquivos e 1182 testes, lint limpo e build sem erro nem aviso de budget (bundle inicial de 662,83 kB; a página de importação, sob demanda, 93,86 kB).

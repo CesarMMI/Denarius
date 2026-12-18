@@ -195,3 +195,95 @@ Uma página só, de cima para baixo: o arquivo e o campo "Layout", com "Salvar c
 - Mostrar o texto de uma linha inválida que não está no início do arquivo.
 - Continuam fora: outros formatos e codificações, colunas de débito e crédito, valores com D/C ou sinal no fim e descrição montada com várias colunas.
 - Mudanças no back: a página usa só o que a API oferece.
+
+## Alteração de 2026-12-14: Importação no menu lateral
+
+A importação deixa de ser uma página dentro de Transações e passa a ter o seu próprio item, "Importação", no menu lateral. O endereço acompanha o menu: `/import`, e `/import/layouts` para a página de layouts. Os endereços antigos continuam funcionando, porque a pessoa pode tê-los salvo. O botão "Importar" da página de transações continua, como atalho. A importação perde o "Cancelar", que levava de volta a Transações: sai-se dela pelo menu, como de qualquer seção.
+
+Esta alteração substitui `/transactions/import` por `/import` no cenário 1 e no FR-001 e `/transactions/import/layouts` por `/import/layouts` no cenário 23, e o FR-040 inteiro pelos FR-047 e FR-048. Ela tira o "Cancelar" do cenário 12, do FR-023 (inclusive a última frase, "\"Cancelar\" volta a `/transactions`") e, em "Fluxo e estados" da alteração de 2026-12-13, do cabeçalho (FR-050). O resto continua valendo.
+
+### Cenários
+
+24. **Abrir pelo menu**: de qualquer página, a pessoa escolhe "Importação" no menu, entre "Transações" e "Categorias". A importação abre em `/import`, com "Importação" marcado no menu e "Transações" não.
+25. **Layouts**: "Layouts", no cabeçalho da importação, abre `/import/layouts`, ainda com "Importação" marcado; a ação "Importar" volta a `/import`.
+26. **Atalho**: na página de transações, "Importar" abre `/import`, com "Importação" marcado.
+27. **Endereço salvo**: `/transactions/import` abre `/import`, e `/transactions/import/layouts?page=2` abre `/import/layouts?page=2`, já na página 2 da lista.
+
+**Casos-limite**
+- Escolher "Importação" no menu com a importação aberta não a reabre nem descarta o arquivo escolhido.
+- Sair da importação pelo menu com um arquivo escolhido continua pedindo confirmação (FR-023 e FR-044). Recusado o descarte, a importação continua aberta, com o mesmo endereço e "Importação" marcado.
+- Depois de importar, a página continua indo para `/transactions?accountId=<conta>` (cenário 9).
+
+### Requisitos
+
+- **FR-047**: O menu lateral DEVE ter o item "Importação", com um ícone de envio de arquivo, entre "Transações" e "Categorias", que abre a importação. O item DEVE ficar marcado como página atual na importação e na página de layouts, e "Transações" não.
+- **FR-048**: A importação DEVE ficar em `/import`, carregada só quando aberta, e a página "Layouts de importação" em `/import/layouts`. "Layouts", no cabeçalho da importação, DEVE abrir a página de layouts; a ação "Importar" dela, o link da lista vazia (FR-041) e o botão "Importar" da página de transações (FR-001) DEVEM abrir `/import`.
+- **FR-049**: Os endereços antigos, `/transactions/import` e `/transactions/import/layouts`, DEVEM abrir os novos, mantendo os parâmetros do endereço (como a página e o tamanho da lista de layouts), com o endereço novo na barra do navegador e sem deixar o antigo no histórico: "Voltar" leva à página de antes dele.
+- **FR-050**: A importação NÃO DEVE ter "Cancelar". No cabeçalho ficam "Layouts" e, com a prévia, "Importar N transações".
+
+### Critérios de sucesso
+
+- **SC-010**: A partir de qualquer página, a importação abre com um clique no menu.
+
+## Alteração de 2026-12-15: importação em passos
+
+A importação mostra tudo de uma vez, do arquivo à prévia, e fica poluída. Ela passa a ser um passo a passo com três passos, e só o passo aberto aparece: **Arquivo** (o arquivo, o layout, a conta e a categoria padrão), **Leitura** (o início do arquivo, a definição de leitura e as ações do layout) e **Conferência** (a prévia e a importação). O que cada campo faz, as leituras na API e as regras da prévia não mudam.
+
+Esta alteração substitui:
+
+- nos cenários 14, 15, 18, 19 e 20, só o lugar de cada coisa: a conta e a categoria ficam no Arquivo, a definição e "Alterações não salvas" na Leitura, e a prévia na Conferência; no 17, "\"Importar 297 transações\" e a confirmação bastam" (cenário 29); no 22, "no lugar da prévia" (cenário 31);
+- em "Fluxo e estados" da alteração de 2026-12-13, o primeiro parágrafo e os estados "Arquivo sem layout", "Definição mudada", "Definição inválida" e "Lendo o arquivo" (FR-051, FR-052 e FR-055);
+- no FR-027 e no FR-029, o momento em que a definição e o início do arquivo aparecem: com a Leitura aberta;
+- no FR-033, "no lugar da prévia": a recusa e a falha da leitura aparecem na Leitura (FR-055);
+- no FR-036, o texto "Alterações não salvas", que passa a dizer o que difere (FR-057);
+- no FR-045, o anúncio da leitura (FR-060);
+- no FR-050, a última frase: "Importar N transações" passa do cabeçalho da página à Conferência (FR-056);
+- o SC-008, pelo SC-011, e, no SC-005, "a prévia de um arquivo de 2.000 linhas (cerca de 100 KB) aparece" por "a leitura de um arquivo de 2.000 linhas (cerca de 100 KB) termina, com a prévia pronta na Conferência,".
+
+O resto continua valendo.
+
+### Cenários
+
+28. **Primeira importação**: sem layouts salvos, a importação abre no Arquivo, com o campo "Layout" em "Nova definição". A pessoa escolhe o `extrato.txt` do cenário 14 e "Avançar", sem a conta nem a categoria: o passo não muda, e os dois campos mostram "Informe a conta." e "Informe a categoria padrão.". Com a conta Nubank e a categoria Outros, "Avançar" abre a Leitura: o início do arquivo, a definição aberta e "300 linhas lidas.". "Avançar" abre a Conferência, com "extrato.txt · Conta Nubank", a prévia, "Voltar" e "Importar 299 transações" (a linha de saldo começa desmarcada).
+29. **Importação do mês**: a pessoa escolhe o arquivo e o layout "Nubank", que preenche a conta e a categoria. "Avançar" abre a Leitura, com a definição fechada e "300 linhas lidas, 3 inválidas."; "Avançar" abre a Conferência, e ela importa.
+30. **Ajustar a leitura**: na Leitura, a pessoa põe o valor na coluna 2. "Avançar" fica desabilitado até a leitura nova, e o resumo passa a "300 linhas lidas, 300 inválidas.". Com a coluna do valor vazia, o resumo dá lugar a "Corrija a definição de leitura para continuar.", e "Avançar" continua desabilitado.
+31. **Arquivo que a API recusa**: na Leitura, a mensagem da API ("O arquivo não tem transações.") aparece no lugar do resumo, e "Avançar" fica desabilitado até a definição ser corrigida ou, em "Voltar", outro arquivo ser escolhido.
+32. **Voltar sem perder nada**: na Conferência, com uma linha desmarcada, a pessoa volta ao Arquivo e troca a conta para Itaú. A página lê o arquivo de novo com a conta nova (cenário 20); de volta à Conferência, por "Avançar" ou pelo nome do passo no alto, a linha continua desmarcada, e o alto da prévia diz "extrato.txt · Conta Itaú".
+33. **Voltar com ajustes feitos**: com a categoria de uma linha trocada, o Arquivo e a Leitura mostram "Mudar o arquivo, o layout ou a definição descarta os ajustes da Conferência.". Sem nenhum ajuste, o aviso não aparece.
+34. **Pular pelo alto**: com o Arquivo completo, mas sem ter aberto a Leitura, escolher "Conferência" no alto não muda o passo. Depois de passar pela Leitura, os três passos podem ser abertos pelo alto, até a pessoa escolher de novo um arquivo ou um layout.
+
+**Casos-limite**
+- Descartar as alterações (FR-036) de um layout sem conta ou sem categoria padrão esvazia esse campo, e a importação volta ao Arquivo, com a mensagem do FR-052 no campo.
+- Uma falha ao recarregar os layouts depois de salvar um troca os passos pelo erro das listas (FR-026); "Tentar de novo" traz de volta o mesmo passo, com tudo o que estava escolhido.
+- O "Voltar" do navegador sai da importação, com a confirmação do FR-044, e não volta um passo.
+- Trocar de passo durante a pausa ou a leitura da definição não a interrompe: ela segue e vale ao terminar.
+
+### Requisitos
+
+- **FR-051**: A importação DEVE ser um passo a passo horizontal com "Arquivo", "Leitura" e "Conferência", nesta ordem, que começa no Arquivo e mostra só o conteúdo do passo aberto:
+  - **Arquivo**: a escolha do arquivo, com o nome ou a recusa dele, e os campos "Layout", "Conta" e "Categoria padrão", com as dicas do FR-030;
+  - **Leitura**: o início do arquivo (FR-029), a definição de leitura (FR-027 e FR-028), as ações do layout (FR-035 e FR-036) e o estado da leitura (FR-055);
+  - **Conferência**: o arquivo e a conta, só para leitura ("extrato.txt · Conta Nubank"), a prévia, com o filtro, o total e o andamento ou a falha da verificação das duplicadas (FR-032), e "Importar N transações".
+
+  Os estados das listas (carregando, falha e sem conta ou categoria cadastrada) aparecem no lugar dos passos.
+- **FR-052**: O Arquivo e a Leitura DEVEM ter "Avançar", e a Leitura e a Conferência, "Voltar". O Arquivo está concluído com um arquivo aceito, um layout ou "Nova definição", a conta e a categoria padrão. Tentar sair dele antes disso, por "Avançar" ou pelo alto, NÃO DEVE mudar de passo e DEVE mostrar o que falta no próprio campo: "Escolha um arquivo.", "Informe o layout.", "Informe a conta." e "Informe a categoria padrão.". A Leitura está concluída com a definição válida e a leitura dela terminada, sem falha, mesmo sem nenhuma linha válida (os motivos aparecem na Conferência); a leitura pela conta (FR-032) não a desfaz. Enquanto a Leitura não está concluída, o "Avançar" dela DEVE ficar desabilitado, com o motivo ao lado (FR-055).
+- **FR-053**: O nome de um passo, no alto, DEVE abri-lo quando todos os passos antes dele estão concluídos, e a Conferência só depois de a Leitura ter sido aberta com o arquivo e o layout em uso: escolher um arquivo, mesmo o já escolhido, um layout ou "Nova definição" pede passar por ela de novo; salvar um layout (FR-037), não. Um passo com outro não concluído antes dele NÃO DEVE abrir.
+- **FR-054**: Trocar de passo NÃO DEVE ler o arquivo nem mudar nada do que foi escolhido: o arquivo, o layout, a definição e o painel dela aberto ou fechado, a conta, a categoria, as marcações, as categorias das linhas, o filtro e a página da prévia. Se descartar as alterações do layout deixar a conta ou a categoria vazia, a importação DEVE voltar ao Arquivo.
+- **FR-055**: A Leitura DEVE mostrar, num só lugar, junto de "Avançar", o estado da leitura: "Lendo o arquivo…", com o indicador; "N linhas lidas." ("1 linha lida."), com ", M inválidas" (", 1 inválida") quando houver; "Corrija a definição de leitura para continuar.", com a definição inválida; ou a mensagem da recusa ou da falha (FR-033), com "Tentar de novo" na falha. Da mudança na definição até a leitura nova começar, o estado anterior continua, e, sem um anterior, aparece "Lendo o arquivo…". As quantidades contam todas as linhas de dados e seguem o formato pt-BR ("2.000 linhas lidas."). O Arquivo não mostra o estado da leitura, que já pode ter começado.
+- **FR-056**: O cabeçalho da página DEVE ter só "Layouts". "Importar N transações" DEVE ficar na Conferência, nas condições do FR-018. Enquanto a API responde à importação, "Voltar" e os nomes dos passos DEVEM ficar sem efeito (FR-019).
+- **FR-057**: "Alterações não salvas" (FR-036) DEVE dizer o que difere do layout, entre a definição, a conta e a categoria, como em "Alterações não salvas: conta" ou "Alterações não salvas: definição, conta e categoria", porque a conta e a categoria não estão à vista na Leitura.
+- **FR-058**: Depois que a pessoa marca ou desmarca uma linha ou troca a categoria de uma, o Arquivo e a Leitura DEVEM mostrar "Mudar o arquivo, o layout ou a definição descarta os ajustes da Conferência.", até uma leitura que os descarte. O aviso não pede resposta.
+- **FR-059**: As ações do passo ("Voltar", "Avançar" e "Importar N transações"), o estado da leitura e os nomes dos passos DEVEM ficar à vista: só o conteúdo do passo rola. Na Conferência, rolam só as linhas; o filtro, o total e o paginador também ficam à vista (`docs/design.md`, "Layout"). Numa janela baixa, em que não caibam cinco linhas, a página toda rola.
+- **FR-060**: Ao trocar de passo, o foco do teclado DEVE ir ao nome do passo aberto, e os textos que os leitores de tela anunciam sobre os passos DEVEM estar em português. O conteúdo dos passos fechados NÃO DEVE receber foco nem ser lido. Com a Leitura aberta, o texto do FR-055 DEVE ser anunciado ao abrir o passo e a cada mudança, no lugar dos anúncios de hoje ("Leitura concluída." e "Não foi possível ler o arquivo."); com outro passo aberto, o andamento da leitura não é anunciado.
+
+### Critérios de sucesso
+
+- **SC-011**: Com um layout salvo que tem conta e categoria padrão, importar um extrato leva seis ações: escolher o arquivo, escolher o layout, "Avançar", "Avançar", "Importar N transações" e confirmar.
+- **SC-012**: Trocar de passo não faz nenhuma requisição, e as contagens do SC-006 não mudam.
+
+### Fora de escopo
+
+- O passo no endereço da página, para voltar a ele pelo navegador ou por um link: o arquivo não fica guardado, e um link para a Leitura ou a Conferência não teria o que mostrar.
+- Mostrar linhas já interpretadas na Leitura: elas ficam na Conferência.
+- Telas estreitas, com os passos na vertical.
+- A página de layouts e o back.
