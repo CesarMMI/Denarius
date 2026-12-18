@@ -256,13 +256,13 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, nos modelos da skill `w
 
 #### Lote 4: transações
 
-- [ ] T019 Testes: `transactions.service.spec.ts` (com `orderBy=accountName`), `transactions-table.spec.ts` e `transactions-page.spec.ts`, com os parâmetros do endereço mantidos e as listas completas de categorias e contas buscadas só ao abrir e em "Recarregar" (FR-035 e SC-010 da 002)
-- [ ] T020 Implementar: o service, a tabela e a página de transações
-- [ ] T021 Remover `shared/sort-menu/`, já sem uso, e o seu spec
-- [ ] T022 Suíte, lint e build verdes
+- [X] T019 Testes: `transactions.service.spec.ts` (com `orderBy=accountName`), `transactions-table.spec.ts` e `transactions-page.spec.ts`, com os parâmetros do endereço mantidos e as listas completas de categorias e contas buscadas só ao abrir e em "Recarregar" (FR-035 e SC-010 da 002)
+- [X] T020 Implementar: o service, a tabela e a página de transações
+- [X] T021 Remover `shared/sort-menu/`, já sem uso, e o seu spec
+- [X] T022 Suíte, lint e build verdes
 
 #### Depois dos lotes (agente principal)
 
-- [ ] T023 Atualizar `docs/design.md` (obrigatória): as listas com rolagem infinita, a seleção, a ordenação por coluna, o cabeçalho fixo, o contador e os filtros à vista; o paginador só nos layouts e na prévia da importação
+- [X] T023 Atualizar `docs/design.md` (obrigatória): as listas com rolagem infinita, a seleção, a ordenação por coluna, o cabeçalho fixo, o contador e os filtros à vista; o paginador só nos layouts e na prévia da importação
 - [ ] T024 Verificação: suíte, lint e build pelo compose; SC-008 medido à mão com 1.000 transações (criadas pelo lote da API); o cabeçalho fixo e a janela alta em 1366×768 e numa janela maior
 - [ ] T025 Teste de uso com o agente `end-user` (cenários 1 a 12) e revisão final

@@ -31,28 +31,64 @@ describe('TransactionsService', () => {
 	afterEach(() => httpTesting.verify());
 
 	describe('list', () => {
-		it('should target the transactions endpoint without params by default', () => {
-			const { url, params } = service.list();
-			expect(url).toBe(baseUrl);
-			expect(params.keys()).toEqual([]);
+		/** Asks for a page of the list and returns the request the service sent. */
+		function ask(...args: Parameters<TransactionsService['list']>) {
+			service.list(...args).subscribe();
+			return httpTesting.expectOne((req) => req.method === 'GET' && req.url === baseUrl);
+		}
+
+		it('should GET the transactions endpoint without params by default', () => {
+			const req = ask();
+			expect(req.request.params.keys()).toEqual([]);
+			req.flush({ items: [], total: 0 });
+		});
+
+		it('should answer with the page the API sent', () => {
+			const transaction = buildTransaction();
+			let response: unknown;
+			service.list().subscribe((value) => (response = value));
+
+			httpTesting.expectOne(baseUrl).flush({ items: [transaction], total: 61 });
+
+			expect(response).toEqual({ items: [transaction], total: 61 });
 		});
 
 		it('should skip empty filters', () => {
-			const { params } = service.list({ description: '', type: '', categoryId: '', accountId: '', month: null });
-			expect(params.keys()).toEqual([]);
+			const req = ask({ description: '', type: '', categoryId: '', accountId: '', month: null });
+			expect(req.request.params.keys()).toEqual([]);
+			req.flush({ items: [], total: 0 });
 		});
 
 		it('should send the sort as orderBy and asc', () => {
-			expect(service.list({}, { active: 'value', direction: 'asc' }).params.toString()).toBe('orderBy=value&asc=true');
-			expect(service.list({}, { active: 'date', direction: 'desc' }).params.toString()).toBe('orderBy=date&asc=false');
+			let req = ask({}, { active: 'value', direction: 'asc' });
+			expect(req.request.params.toString()).toBe('orderBy=value&asc=true');
+			req.flush({ items: [], total: 0 });
+
+			req = ask({}, { active: 'date', direction: 'desc' });
+			expect(req.request.params.toString()).toBe('orderBy=date&asc=false');
+			req.flush({ items: [], total: 0 });
+		});
+
+		it.each(['date', 'description', 'categoryName', 'accountName', 'value'])('should send the sort by %s', (active) => {
+			const req = ask({}, { active, direction: 'asc' });
+			expect(req.request.params.toString()).toBe(`orderBy=${active}&asc=true`);
+			req.flush({ items: [], total: 0 });
 		});
 
 		it('should leave the order to the API when the sort has no direction', () => {
-			expect(service.list({}, { active: 'value', direction: '' }).params.keys()).toEqual([]);
+			const req = ask({}, { active: 'value', direction: '' });
+			expect(req.request.params.keys()).toEqual([]);
+			req.flush({ items: [], total: 0 });
+		});
+
+		it('should send the account filter as accountId', () => {
+			const req = ask({ accountId: CORRENTE_ID });
+			expect(req.request.params.toString()).toBe(`accountId=${CORRENTE_ID}`);
+			req.flush({ items: [], total: 0 });
 		});
 
 		it('should send every filter together, with the first day of the month as dateRef', () => {
-			const { params } = service.list(
+			const req = ask(
 				{
 					description: 'uber',
 					type: 'out',
@@ -62,20 +98,26 @@ describe('TransactionsService', () => {
 				},
 				{ active: 'date', direction: 'desc' },
 			);
-			expect(params.toString()).toBe(
+			expect(req.request.params.toString()).toBe(
 				`description=uber&type=out&categoryId=${TRANSPORTE_ID}&accountId=${CORRENTE_ID}&dateRef=2027-01-01&orderBy=date&asc=false`,
 			);
+			req.flush({ items: [], total: 0 });
 		});
-	});
 
-	it('should send the account filter as accountId', () => {
-		expect(service.list({ accountId: CORRENTE_ID }).params.toString()).toBe(`accountId=${CORRENTE_ID}`);
-	});
+		it('should ask for the page and its size', () => {
+			const req = ask({}, { active: 'date', direction: 'desc' }, { page: 3, pageSize: 25 });
+			expect(req.request.params.toString()).toBe('orderBy=date&asc=false&page=3&pageSize=25');
+			req.flush({ items: [], total: 0 });
+		});
 
-	it('should ask for the page and its size', () => {
-		expect(service.list({}, { active: 'date', direction: 'desc' }, { page: 3, pageSize: 25 }).params.toString()).toBe(
-			'orderBy=date&asc=false&page=3&pageSize=25',
-		);
+		it('should fail with the HTTP error when the API refuses', () => {
+			let failed = false;
+			service.list().subscribe({ error: () => (failed = true) });
+
+			httpTesting.expectOne(baseUrl).flush(null, { status: 500, statusText: 'Server Error' });
+
+			expect(failed).toBe(true);
+		});
 	});
 
 	it('create should POST the transaction', () => {

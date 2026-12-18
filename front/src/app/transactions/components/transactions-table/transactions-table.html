@@ -1,16 +1,53 @@
-<table mat-table [dataSource]="rows()">
+<table
+	mat-table
+	matSort
+	matSortDisableClear
+	[dataSource]="rows()"
+	[trackBy]="trackById"
+	[matSortActive]="sort().active"
+	[matSortDirection]="sort().direction"
+	(matSortChange)="sort.set($event)"
+>
+	<ng-container matColumnDef="select">
+		<th mat-header-cell *matHeaderCellDef>
+			<mat-checkbox
+				[aria-label]="header().label"
+				[matTooltip]="header().label"
+				[checked]="header().checked"
+				[indeterminate]="header().indeterminate"
+				[disabled]="header().disabled"
+				(click)="toggleAll()"
+			/>
+		</th>
+		<td mat-cell *matCellDef="let transaction">
+			<mat-checkbox
+				[aria-label]="
+					'Selecionar ' + (transaction.description || 'transação') + ' de ' + (transaction.date | date: 'shortDate' : 'UTC')
+				"
+				[checked]="selection().isSelected(transaction.id)"
+				(click)="selection().toggle(transaction.id)"
+			/>
+		</td>
+	</ng-container>
+
 	<ng-container matColumnDef="date">
-		<th mat-header-cell *matHeaderCellDef>Data</th>
+		<th mat-header-cell *matHeaderCellDef mat-sort-header="date" start="desc" sortActionDescription="Ordenar por Data">
+			Data
+		</th>
 		<td mat-cell *matCellDef="let transaction">{{ transaction.date | date: 'shortDate' : 'UTC' }}</td>
 	</ng-container>
 
 	<ng-container matColumnDef="description">
-		<th mat-header-cell *matHeaderCellDef>Descrição</th>
+		<th mat-header-cell *matHeaderCellDef mat-sort-header="description" sortActionDescription="Ordenar por Descrição">
+			Descrição
+		</th>
 		<td mat-cell *matCellDef="let transaction">{{ transaction.description }}</td>
 	</ng-container>
 
 	<ng-container matColumnDef="category">
-		<th mat-header-cell *matHeaderCellDef>Categoria</th>
+		<th mat-header-cell *matHeaderCellDef mat-sort-header="categoryName" sortActionDescription="Ordenar por Categoria">
+			Categoria
+		</th>
 		<td mat-cell *matCellDef="let transaction">
 			@let category = categoryById().get(transaction.categoryId);
 			@if (category) {
@@ -22,7 +59,9 @@
 	</ng-container>
 
 	<ng-container matColumnDef="account">
-		<th mat-header-cell *matHeaderCellDef>Conta</th>
+		<th mat-header-cell *matHeaderCellDef mat-sort-header="accountName" sortActionDescription="Ordenar por Conta">
+			Conta
+		</th>
 		<td mat-cell *matCellDef="let transaction">
 			@let account = accountById().get(transaction.accountId);
 			@if (account) {
@@ -34,7 +73,16 @@
 	</ng-container>
 
 	<ng-container matColumnDef="value">
-		<th mat-header-cell *matHeaderCellDef align="end">Valor</th>
+		<th
+			mat-header-cell
+			*matHeaderCellDef
+			mat-sort-header="value"
+			start="desc"
+			sortActionDescription="Ordenar por Valor"
+			align="end"
+		>
+			Valor
+		</th>
 		<td mat-cell *matCellDef="let transaction" align="end" [class.negative]="transaction.value < 0">
 			{{ transaction.value | currency: 'BRL' }}
 		</td>
@@ -74,13 +122,13 @@
 		</td>
 	</ng-container>
 
-	<tr mat-header-row *matHeaderRowDef="columns"></tr>
+	<tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
 	<tr mat-row *matRowDef="let row; columns: columns" [class.same-date]="sameDate().has(row)"></tr>
 	<tr class="mat-mdc-row" *matNoDataRow>
 		<td class="mat-mdc-cell mdc-data-table__cell" [attr.colspan]="columns.length">
-			@if (transactions().isLoading() || categories().isLoading() || accounts().isLoading()) {
+			@if (list().firstLoading() || categories().isLoading() || accounts().isLoading()) {
 				<mat-progress-spinner diameter="24" />
-			} @else if (transactions().error() || categories().error() || accounts().error()) {
+			} @else if (list().error() || categories().error() || accounts().error()) {
 				Não foi possível carregar as transações.
 			} @else {
 				Nenhuma transação encontrada.
