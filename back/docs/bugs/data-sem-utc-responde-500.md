@@ -21,7 +21,7 @@ Opções levadas ao portão; **o usuário escolheu a 2 (2026-12-19)**:
 
 ## Correção aplicada
 
-- `ValidateDate` devolve a data com `Kind=Utc`, sem mexer no dia e na hora. As três entradas recebem `DateTimeOffset`, e os casos de uso passam à entidade o dia e a hora escritos (`.DateTime`). Sem migration. Commit: pendente, a pedido do usuário.
+- `ValidateDate` devolve a data com `Kind=Utc`, sem mexer no dia e na hora. As três entradas recebem `DateTimeOffset`, e os casos de uso passam à entidade o dia e a hora escritos (`.DateTime`). Sem migration. Commit: `02d0056`.
 - Falhavam antes da correção (2026-12-19): `TransactionRepositoryTests.SaveChanges_DateWithoutUtcKind_SavesTheDayAndTimeAsWritten`, que dava o mesmo erro do Npgsql, e `TransactionTests.*_DateOfAnyKind_*`. Os testes `*_DateWithOffset_*` dos casos de uso e `TransactionsControllerTests.Create_DateWithOrWithoutOffset_PassesTheDayAndTimeAsWritten` nem compilavam, porque a data ainda era `DateTime`.
 - Documentos: `api.md` (convenções), `dominio/transacao.md`, `transactions-api.yaml` 3.2.0 e `transaction-batch-api.yaml` 1.1.0.
 
