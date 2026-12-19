@@ -16,7 +16,7 @@ internal class UpdateTransactionUseCase(ITransactionRepository transactionReposi
 
         await EnsureAccountExistsAsync(input.Input.AccountId);
 
-        transaction.Update(input.Input.Description, input.Input.Date, input.Input.Value, input.Input.CategoryId, input.Input.AccountId);
+        transaction.Update(input.Input.Description, input.Input.Date.DateTime, input.Input.Value, input.Input.CategoryId, input.Input.AccountId);
 
         await transactionRepository.UpdateAsync(transaction);
         await unitOfWork.SaveChangesAsync();

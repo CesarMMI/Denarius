@@ -9,7 +9,7 @@ O que o OpenAPI gerado não diz. Rotas, parâmetros, schemas e status de cada en
 - **Mês** é sempre `yyyy-MM` (`2026-09`), no tipo `YearMonth`. Um mês malformado é recusado na ligação do parâmetro, antes de qualquer caso de uso.
 - **Mês nas listagens** (`dateRef`, em `accounts`, `categories` e `transactions`): é uma data; só o ano e o mês dela valem. Em `accounts`, sem ele vale o mês atual (`America/Sao_Paulo`); nas outras, sem ele não há filtro de mês.
 - **Dinheiro** é decimal exato. Valores projetados e percentuais saem arredondados para duas casas.
-- **Datas de transação** são dias do calendário, sem fuso. O mês padrão dos relatórios e o "hoje" usam `America/Sao_Paulo`.
+- **Datas de transação** são dias do calendário, sem fuso. Na criação, na edição e nos lotes, vale o dia e a hora como escritos, e o fuso, se houver, é ignorado: `2026-01-01`, `2026-01-01T00:00:00`, `2026-01-01T00:00:00Z` e `2026-01-01T00:00:00-03:00` são todos o dia 1º. A data é gravada e devolvida em UTC (`Z`). O mês padrão dos relatórios e o "hoje" usam `America/Sao_Paulo`.
 - **Listas** paginadas e ordenadas seguem as seções [Paginação](#paginação) e [Ordenação](#ordenação); o OpenAPI diz quais listas são paginadas e por quais campos cada uma ordena.
 - **Cor** da categoria e da conta é `#RRGGBB` em maiúsculas, em qualquer endpoint que a devolva.
 - **Lotes** de transações: `POST api/transactions/batch` (registro) e `POST api/transactions/batch/duplicates` (verificação), com o corpo `{ "items": [...] }`, de 1 a 2.000 itens e no máximo 4 MB. As regras estão em [transação](dominio/transacao.md#lote).

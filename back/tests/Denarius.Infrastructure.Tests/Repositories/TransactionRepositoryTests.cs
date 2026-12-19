@@ -74,6 +74,21 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
     }
 
     [Theory]
+    [InlineData(DateTimeKind.Unspecified)]
+    [InlineData(DateTimeKind.Local)]
+    public async Task SaveChanges_DateWithoutUtcKind_SavesTheDayAndTimeAsWritten(DateTimeKind kind)
+    {
+        var category = await AddCategoryAsync();
+
+        await AddAsync(category, ("Padaria", new DateTime(2026, 1, 1, 15, 30, 0, kind), -12.50m));
+
+        await using var context = fixture.CreateContext();
+        var saved = await context.Transactions.AsNoTracking().SingleAsync();
+        Assert.Equal(Utc(2026, 1, 1, 15, 30), saved.Date);
+        Assert.Equal(DateTimeKind.Utc, saved.Date.Kind);
+    }
+
+    [Theory]
     [InlineData("farmacia sao", "Farmácia São João")]
     [InlineData("FARMÁCIA", "Farmácia São João")]
     [InlineData("são joão", "Farmácia São João")]

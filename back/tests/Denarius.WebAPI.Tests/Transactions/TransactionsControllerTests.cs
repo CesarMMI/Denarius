@@ -128,6 +128,28 @@ public class TransactionsControllerTests
         Assert.Equal(accountId, body.AccountId);
     }
 
+    [Theory]
+    [InlineData("2026-01-01", 0, 0)]
+    [InlineData("2026-01-01T15:30:00", 15, 30)]
+    [InlineData("2026-01-01T15:30:00Z", 15, 30)]
+    [InlineData("2026-01-01T15:30:00-03:00", 15, 30)]
+    [InlineData("2026-01-01T00:00:00+03:00", 0, 0)]
+    public async Task Create_DateWithOrWithoutOffset_PassesTheDayAndTimeAsWritten(string date, int hour, int minute)
+    {
+        CreateTransactionInput? received = null;
+        using var host = await CreateHostAsync(create: input =>
+        {
+            received = input;
+            return MakeOutput();
+        });
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions", new { description = "Mercado", date, value = 150.75m, categoryId = Guid.NewGuid(), accountId = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(new DateTime(2026, 1, 1, hour, minute, 0), received!.Date.DateTime);
+    }
+
     [Fact]
     public async Task Create_WithoutAccountId_PassesAnEmptyAccountToTheUseCaseAndReturnsItsError()
     {

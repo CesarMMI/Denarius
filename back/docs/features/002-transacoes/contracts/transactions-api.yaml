@@ -27,7 +27,11 @@ info:
     número 4 deixa de responder 400. Ordem padrão, demais parâmetros, formato e erros não mudam.
     O OpenAPI gerado pela API passa a descrever o orderBy como string, com os nomes deste enum, como este contrato
     já fazia; a query continua aceitando os nomes e os números.
-  version: "3.1.0"
+    A 3.2.0 (2026-12-19, back/docs/bugs/data-sem-utc-responde-500) aceita no POST e no PUT a data sem fuso
+    (`2026-01-01T00:00:00` ou só `2026-01-01`) e a data com um fuso diferente de `Z` (`-03:00`), que antes respondiam
+    500. Vale o dia e a hora como escritos, e o fuso é ignorado. É uma mudança compatível: só passa a aceitar o que
+    antes falhava, e a data com `Z` continua igual.
+  version: "3.2.0"
 paths:
   /api/transactions:
     get:
@@ -258,6 +262,9 @@ components:
         date:
           type: string
           format: date-time
+          description: >
+            O dia do calendário. Vale o dia e a hora como escritos, gravados em UTC; o fuso, se houver, é ignorado
+            (`2026-01-01T00:00:00-03:00` é o dia 1º). Aceita também a data sem fuso e só o dia (desde a 3.2.0).
         value:
           type: number
           format: decimal
@@ -288,6 +295,9 @@ components:
         date:
           type: string
           format: date-time
+          description: >
+            O dia do calendário. Vale o dia e a hora como escritos, gravados em UTC; o fuso, se houver, é ignorado
+            (`2026-01-01T00:00:00-03:00` é o dia 1º). Aceita também a data sem fuso e só o dia (desde a 3.2.0).
         value:
           type: number
           format: decimal

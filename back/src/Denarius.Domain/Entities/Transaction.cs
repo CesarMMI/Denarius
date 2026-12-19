@@ -62,12 +62,13 @@ public class Transaction : Entity
         return description;
     }
 
+    /// <summary>The date is a calendar day with no time zone: its day and time are kept as written, whatever the kind, and stored as UTC.</summary>
     public static DateTime ValidateDate(DateTime date)
     {
         if (date == default)
             throw new DomainException("A data da transação é obrigatória.");
 
-        return date;
+        return DateTime.SpecifyKind(date, DateTimeKind.Utc);
     }
 
     public static decimal ValidateValue(decimal value)

@@ -8,7 +8,7 @@ Uma movimentação de dinheiro: entrada (valor positivo) ou saída (valor negati
 | --- | --- |
 | `Id` | `Guid`, gerado na criação |
 | `Description` | Opcional. Sem espaços nas pontas; em branco vira nulo. No máximo 255 caracteres (`DescriptionMaxLength`) |
-| `Date` | Obrigatória. É o dia do calendário, sem deslocamento por fuso horário |
+| `Date` | Obrigatória. É o dia do calendário, sem deslocamento por fuso horário: o dia e a hora ficam como recebidos, em UTC, qualquer que seja o `Kind` (`ValidateDate`). Na API, o fuso da entrada é ignorado ([api.md](../api.md#convenções)) |
 | `Value` | Diferente de zero, com no máximo 2 casas decimais e módulo até 9.999.999.999.999,99 (`ValueMaxAbsolute`). O sinal define o tipo |
 | `CategoryId` | Obrigatório e de uma [categoria](categoria.md) existente |
 | `AccountId` | Obrigatório e de uma [conta](conta.md) existente. Mudá-lo move a transação para a outra conta |
@@ -28,7 +28,7 @@ Uma movimentação de dinheiro: entrada (valor positivo) ou saída (valor negati
 
 - **Registro em lote:** de 1 a 2.000 transações numa só operação, tudo ou nada. Cada item segue as regras da criação de uma transação. Se algum item for inválido, nada é gravado, e a resposta traz todos os itens inválidos, pela posição (`items[i]`, a partir de 0) e com os motivos, inclusive categoria ou conta inexistente. Registrado, o lote responde só com a quantidade criada.
 - **Ordem:** os itens contam como registrados um a um, na ordem do lote. Cada um recebe o horário de criação 1 µs depois do anterior (o construtor de `Transaction` com `createdAt`), e é isso que os mantém na ordem do lote nos desempates da listagem.
-- **Possível duplicada:** a verificação de um lote não grava nada. Um item coincide com uma transação registrada quando os dois têm a mesma conta, o mesmo dia do calendário (a hora não conta) e o mesmo valor, com o sinal, sem olhar descrição nem categoria.
+- **Possível duplicada:** a verificação de um lote não grava nada. Um item coincide com uma transação registrada quando os dois têm a mesma conta, o mesmo dia do calendário (o dia escrito; a hora e o fuso não contam) e o mesmo valor, com o sinal, sem olhar descrição nem categoria.
   - Cada transação registrada corresponde a no máximo um item: os itens são considerados na ordem do lote, e a registrada antes é associada primeiro.
   - Itens iguais entre si não são duplicadas uns dos outros.
   - Um item com conta inexistente ou com um valor que nenhuma transação pode ter não coincide e não é erro.

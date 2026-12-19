@@ -7,7 +7,10 @@ info:
     transações, todas ou nenhuma, e pode ser verificado antes, sem gravar nada, para apontar os itens que parecem já
     registrados. A API recebe os itens já estruturados e não recebe arquivos. As duas rotas são novas (aditivas) e
     não mudam as demais.
-  version: "1.0.0"
+    A 1.1.0 (2026-12-19, back/docs/bugs/data-sem-utc-responde-500) aceita no registro a data sem fuso e a data com um
+    fuso diferente de `Z`, que antes respondiam 500, e faz a verificação comparar o dia como escrito, sem converter o
+    fuso. É uma mudança compatível: a data com `Z` continua igual.
+  version: "1.1.0"
 paths:
   /api/transactions/batch:
     post:
@@ -118,7 +121,9 @@ components:
         date:
           type: string
           format: date-time
-          description: Obrigatória. Vale o dia do calendário, sem fuso.
+          description: >
+            Obrigatória. Vale o dia do calendário, sem fuso: o dia e a hora como escritos, gravados em UTC; o fuso, se
+            houver, é ignorado. Aceita também a data sem fuso e só o dia (desde a 1.1.0).
         value:
           type: number
           description: >
@@ -160,7 +165,7 @@ components:
         date:
           type: string
           format: date-time
-          description: Vale o dia do calendário; a hora é ignorada na comparação.
+          description: Vale o dia do calendário como escrito; a hora e o fuso são ignorados na comparação.
         value:
           type: number
           description: Comparado com o sinal.

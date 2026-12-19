@@ -33,7 +33,7 @@ internal class CreateTransactionBatchUseCase(ITransactionRepository transactionR
 
             try
             {
-                transactions.Add(new Transaction(item.Description, item.Date, item.Value, item.CategoryId, item.AccountId, start.AddTicks(i * TimeSpan.TicksPerMicrosecond)));
+                transactions.Add(new Transaction(item.Description, item.Date.DateTime, item.Value, item.CategoryId, item.AccountId, start.AddTicks(i * TimeSpan.TicksPerMicrosecond)));
             }
             catch (DomainException exception)
             {

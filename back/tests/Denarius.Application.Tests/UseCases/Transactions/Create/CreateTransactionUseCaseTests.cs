@@ -45,6 +45,20 @@ public class CreateTransactionUseCaseTests
     }
 
     [Fact]
+    public async Task Execute_DateWithOffset_RegistersTheDayAndTimeAsWrittenInUtc()
+    {
+        var category = ValidCategory;
+        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        var input = new CreateTransactionInput("Compras", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.FromHours(3)), 150.75m, category.Id, _account.Id);
+
+        var output = await _useCase.Execute(input);
+
+        Assert.Equal(new DateTime(2026, 1, 1), output.Date);
+        await _transactionRepository.Received(1).AddAsync(Arg.Is<Transaction>(t => t.Date == new DateTime(2026, 1, 1) && t.Date.Kind == DateTimeKind.Utc));
+        await _unitOfWork.Received(1).SaveChangesAsync();
+    }
+
+    [Fact]
     public async Task Execute_CategoryNotFound_ThrowsNotFoundExceptionAndDoesNotPersist()
     {
         var categoryId = Guid.NewGuid();

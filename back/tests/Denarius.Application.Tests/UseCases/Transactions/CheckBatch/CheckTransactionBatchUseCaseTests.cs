@@ -47,7 +47,7 @@ public class CheckTransactionBatchUseCaseTests
         return transaction;
     }
 
-    private CheckTransactionBatchItemInput Item(DateTime? date = null, decimal? value = -42.90m, Guid? account = null) =>
+    private CheckTransactionBatchItemInput Item(DateTimeOffset? date = null, decimal? value = -42.90m, Guid? account = null) =>
         new(account ?? _account, date ?? Day, value);
 
     private static CheckTransactionBatchInput Batch(params CheckTransactionBatchItemInput?[] items) => new(items);
@@ -129,6 +129,19 @@ public class CheckTransactionBatchUseCaseTests
         Assert.Equal([(0, registered.Id, "Mercado")], duplicates);
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(-3)]
+    public async Task Execute_DateWithOffset_ComparesTheDayAsWritten(int offsetHours)
+    {
+        var registered = Register("Mercado", Day, -42.90m);
+        var written = new DateTimeOffset(Day.Year, Day.Month, Day.Day, offsetHours > 0 ? 0 : 23, 0, 0, TimeSpan.FromHours(offsetHours));
+
+        var duplicates = await DuplicatesAsync(Batch(new CheckTransactionBatchItemInput(_account, written, -42.90m)));
+
+        Assert.Equal([(0, registered.Id, "Mercado")], duplicates);
+    }
+
     [Fact]
     public async Task Execute_AsksTheRepositoryOnceForTheDistinctAccountsAndValuesAndTheDaysOfTheBatch()
     {
@@ -151,7 +164,7 @@ public class CheckTransactionBatchUseCaseTests
     [Fact]
     public async Task Execute_OnTheLastRepresentableDay_DoesNotFail()
     {
-        var duplicates = await DuplicatesAsync(Batch(Item(DateTime.MaxValue)));
+        var duplicates = await DuplicatesAsync(Batch(Item(DateTimeOffset.MaxValue)));
 
         Assert.Empty(duplicates);
         Assert.Equal(DateOnly.MaxValue, Assert.Single(_asked).To);
@@ -166,7 +179,7 @@ public class CheckTransactionBatchUseCaseTests
             new CheckTransactionBatchItemInput(null, Day, -1m),
             new CheckTransactionBatchItemInput(Guid.Empty, Day, -1m),
             new CheckTransactionBatchItemInput(_account, null, -1m),
-            new CheckTransactionBatchItemInput(_account, default(DateTime), -1m),
+            new CheckTransactionBatchItemInput(_account, default(DateTimeOffset), -1m),
             new CheckTransactionBatchItemInput(_account, Day, null),
             new CheckTransactionBatchItemInput(null, null, null));
 

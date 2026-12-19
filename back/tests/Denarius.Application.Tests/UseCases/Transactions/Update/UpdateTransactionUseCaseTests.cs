@@ -47,6 +47,22 @@ public class UpdateTransactionUseCaseTests
     }
 
     [Fact]
+    public async Task Execute_DateWithOffset_UpdatesToTheDayAndTimeAsWrittenInUtc()
+    {
+        var category = ValidCategory;
+        var transaction = new Transaction("Compras", DateTime.UtcNow, 150.75m, category.Id, _account.Id);
+        _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
+        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        var input = new UpdateTransactionInput("Compras", new DateTimeOffset(2026, 1, 2, 22, 0, 0, TimeSpan.FromHours(-3)), 150.75m, category.Id, _account.Id);
+
+        var output = await _useCase.Execute((transaction.Id, input));
+
+        Assert.Equal(new DateTime(2026, 1, 2, 22, 0, 0), output.Date);
+        await _transactionRepository.Received(1).UpdateAsync(Arg.Is<Transaction>(t => t.Date == new DateTime(2026, 1, 2, 22, 0, 0) && t.Date.Kind == DateTimeKind.Utc));
+        await _unitOfWork.Received(1).SaveChangesAsync();
+    }
+
+    [Fact]
     public async Task Execute_TransactionNotFound_ThrowsNotFoundExceptionAndDoesNotPersist()
     {
         var id = Guid.NewGuid();

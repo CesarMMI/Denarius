@@ -38,7 +38,7 @@ internal class CheckTransactionBatchUseCase(ITransactionRepository transactionRe
             var messages = new List<string>();
             if (item.AccountId is null || item.AccountId == Guid.Empty)
                 messages.Add("A conta da transação é obrigatória.");
-            if (item.Date is null || item.Date == default(DateTime))
+            if (item.Date is null || item.Date.Value.DateTime == default)
                 messages.Add("A data da transação é obrigatória.");
             if (item.Value is null)
                 messages.Add("O valor da transação é obrigatório.");
@@ -46,8 +46,8 @@ internal class CheckTransactionBatchUseCase(ITransactionRepository transactionRe
             if (messages.Count > 0)
                 errors[TransactionBatch.ItemKey(i)] = [.. messages];
             else
-                // The calendar day, whatever the time and the kind of the date.
-                keys.Add(new TransactionDuplicateKey(item.AccountId!.Value, DateOnly.FromDateTime(item.Date!.Value), item.Value!.Value));
+                // The calendar day as written, whatever the time and the offset of the date.
+                keys.Add(new TransactionDuplicateKey(item.AccountId!.Value, DateOnly.FromDateTime(item.Date!.Value.DateTime), item.Value!.Value));
         }
 
         if (errors.Count > 0)

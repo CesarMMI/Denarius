@@ -58,6 +58,18 @@ public class TransactionTests
         Assert.Throws<DomainException>(() => new Transaction("Mercado", default, 150.75m, ValidCategoryId, ValidAccountId));
     }
 
+    [Theory]
+    [InlineData(DateTimeKind.Unspecified)]
+    [InlineData(DateTimeKind.Local)]
+    [InlineData(DateTimeKind.Utc)]
+    public void Constructor_DateOfAnyKind_KeepsTheDayAndTimeAsWrittenInUtc(DateTimeKind kind)
+    {
+        var transaction = new Transaction("Mercado", new DateTime(2026, 1, 1, 15, 30, 0, kind), 150.75m, ValidCategoryId, ValidAccountId);
+
+        Assert.Equal(new DateTime(2026, 1, 1, 15, 30, 0), transaction.Date);
+        Assert.Equal(DateTimeKind.Utc, transaction.Date.Kind);
+    }
+
     [Fact]
     public void Constructor_ZeroValue_ThrowsDomainException()
     {
@@ -140,6 +152,19 @@ public class TransactionTests
 
         Assert.Throws<DomainException>(() => transaction.Update("Mercado", ValidDate, 0m, ValidCategoryId, ValidAccountId));
         Assert.Equal(150.75m, transaction.Value);
+    }
+
+    [Theory]
+    [InlineData(DateTimeKind.Unspecified)]
+    [InlineData(DateTimeKind.Local)]
+    public void Update_DateOfAnyKind_KeepsTheDayAndTimeAsWrittenInUtc(DateTimeKind kind)
+    {
+        var transaction = new Transaction("Mercado", ValidDate, 150.75m, ValidCategoryId, ValidAccountId);
+
+        transaction.Update("Mercado", new DateTime(2026, 1, 2, 23, 59, 59, kind), 150.75m, transaction.CategoryId, transaction.AccountId);
+
+        Assert.Equal(new DateTime(2026, 1, 2, 23, 59, 59), transaction.Date);
+        Assert.Equal(DateTimeKind.Utc, transaction.Date.Kind);
     }
 
     [Theory]
@@ -270,6 +295,18 @@ public class TransactionTests
 
         Assert.Equal("A data da transação é obrigatória.", exception.Message);
         Assert.Equal(ValidDate, Transaction.ValidateDate(ValidDate));
+    }
+
+    [Theory]
+    [InlineData(DateTimeKind.Unspecified)]
+    [InlineData(DateTimeKind.Local)]
+    [InlineData(DateTimeKind.Utc)]
+    public void ValidateDate_DateOfAnyKind_ReturnsTheDayAndTimeAsWrittenInUtc(DateTimeKind kind)
+    {
+        var date = Transaction.ValidateDate(new DateTime(2026, 1, 1, 0, 0, 0, kind));
+
+        Assert.Equal(new DateTime(2026, 1, 1), date);
+        Assert.Equal(DateTimeKind.Utc, date.Kind);
     }
 
     [Theory]

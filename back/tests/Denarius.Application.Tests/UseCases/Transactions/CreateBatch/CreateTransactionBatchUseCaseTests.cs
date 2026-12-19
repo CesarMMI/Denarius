@@ -69,6 +69,19 @@ public class CreateTransactionBatchUseCaseTests
     }
 
     [Fact]
+    public async Task Execute_ItemDateWithOffset_RegistersTheDayAndTimeAsWrittenInUtc()
+    {
+        var input = Batch(new CreateTransactionInput("Padaria", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.FromHours(3)), -12.50m, _category, _account));
+
+        await _useCase.Execute(input);
+
+        var added = Assert.Single(_added);
+        Assert.Equal(new DateTime(2026, 1, 1), added.Date);
+        Assert.Equal(DateTimeKind.Utc, added.Date.Kind);
+        await _unitOfWork.Received(1).SaveChangesAsync();
+    }
+
+    [Fact]
     public async Task Execute_ValidItems_RegistersThemOneMicrosecondApartFromNowInTheBatchOrder()
     {
         var input = Batch(Item("primeiro"), Item("segundo"), Item("terceiro"));

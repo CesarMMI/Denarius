@@ -14,7 +14,7 @@ internal class CreateTransactionUseCase(ITransactionRepository transactionReposi
 
         await EnsureAccountExistsAsync(input.AccountId);
 
-        var transaction = new Transaction(input.Description, input.Date, input.Value, input.CategoryId, input.AccountId);
+        var transaction = new Transaction(input.Description, input.Date.DateTime, input.Value, input.CategoryId, input.AccountId);
 
         await transactionRepository.AddAsync(transaction);
         await unitOfWork.SaveChangesAsync();
