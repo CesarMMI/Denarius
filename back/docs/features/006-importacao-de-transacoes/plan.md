@@ -223,7 +223,7 @@ As seções de "Conferência com as regras" a "Riscos" são do lote de transaç�
 - **Regras de leitura numerosas:** são a maior parte dos testes, concentrados nos lotes 2 e 5.
 - **Visibilidade na `Transaction`:** as regras ficam públicas, mas o comportamento não muda, e os testes atuais continuam.
 - **`api.md` crescendo:** entram as rotas, o multipart e os erros da leitura. Se ele ficar longo demais, a divisão por assunto vai ao usuário na entrega.
-- **Skill `scaffold-entity` desatualizada** (`ArgumentException`): fora do escopo; a correção vai ao usuário como pendência.
+- **Skill `scaffold-entity` desatualizada** (`ArgumentException`): fora do escopo; a correção vai ao usuário como pendência. Resolvido em `be55fbf`, antes do commit da extensão.
 
 ## Tarefas
 
