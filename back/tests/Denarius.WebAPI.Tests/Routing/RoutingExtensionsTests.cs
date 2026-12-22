@@ -68,6 +68,7 @@ public class RoutingExtensionsTests
                 "api/transactions",
                 "api/transactions/{id}",
                 "api/transactions/batch",
+                "api/transactions/batch/delete",
                 "api/transactions/batch/duplicates"
             ],
             routes);

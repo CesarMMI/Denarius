@@ -8,6 +8,7 @@ using Denarius.Application.UseCases.Transactions.CheckBatch;
 using Denarius.Application.UseCases.Transactions.Create;
 using Denarius.Application.UseCases.Transactions.CreateBatch;
 using Denarius.Application.UseCases.Transactions.Delete;
+using Denarius.Application.UseCases.Transactions.DeleteBatch;
 using Denarius.Application.UseCases.Transactions.List;
 using Denarius.Application.UseCases.Transactions.Update;
 using Denarius.Domain.Entities;
@@ -42,7 +43,8 @@ public class TransactionsControllerTests
         Action<Guid>? delete = null,
         Func<ListTransactionsInput, PagedOutput<TransactionOutput>>? list = null,
         Func<CreateTransactionBatchInput, TransactionBatchOutput>? createBatch = null,
-        Func<CheckTransactionBatchInput, TransactionBatchDuplicatesOutput>? checkBatch = null)
+        Func<CheckTransactionBatchInput, TransactionBatchDuplicatesOutput>? checkBatch = null,
+        Func<DeleteTransactionBatchInput, TransactionBatchDeleteOutput>? deleteBatch = null)
     {
         var host = await new HostBuilder()
             .ConfigureWebHost(webHost =>
@@ -62,6 +64,8 @@ public class TransactionsControllerTests
                         createBatch ?? (_ => throw new InvalidOperationException("CreateBatch not configured for this test."))));
                     services.AddSingleton<ICheckTransactionBatchUseCase>(new FakeCheckTransactionBatchUseCase(
                         checkBatch ?? (_ => throw new InvalidOperationException("CheckBatch not configured for this test."))));
+                    services.AddSingleton<IDeleteTransactionBatchUseCase>(new FakeDeleteTransactionBatchUseCase(
+                        deleteBatch ?? (_ => throw new InvalidOperationException("DeleteBatch not configured for this test."))));
                     services.AddExceptionHandler<GlobalExceptionHandler>();
                     services.AddProblemDetails();
                     services.AddControllers(options => options.UseCamelCaseRoutes()).AddApplicationPart(typeof(TransactionsController).Assembly);
@@ -600,9 +604,147 @@ public class TransactionsControllerTests
         Assert.Equal(["O valor da transação é obrigatório."], (await ReadValidationProblemAsync(response)).Errors["items[0]"]);
     }
 
+    private static StringContent Json(string body) => new(body, System.Text.Encoding.UTF8, "application/json");
+
+    [Fact]
+    public async Task DeleteBatch_ValidBody_PassesTheIdsAsTextAndReturns200WithTheCount()
+    {
+        DeleteTransactionBatchInput? received = null;
+        var id = Guid.NewGuid();
+        using var host = await CreateHostAsync(deleteBatch: input =>
+        {
+            received = input;
+            return new TransactionBatchDeleteOutput(2);
+        });
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions/batch/delete", new { ids = new object?[] { id, "abc", null, id } });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("""{"deleted":2}""", await response.Content.ReadAsStringAsync());
+        Assert.Equal([id.ToString(), "abc", null, id.ToString()], received!.Ids!);
+    }
+
+    [Fact]
+    public async Task DeleteBatch_NothingDeleted_Returns200WithZero()
+    {
+        using var host = await CreateHostAsync(deleteBatch: _ => new TransactionBatchDeleteOutput(0));
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions/batch/delete", new { ids = new[] { Guid.NewGuid() } });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("""{"deleted":0}""", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task DeleteBatch_InvalidIds_Returns400WithTheErrorsByIdWithoutTheirText()
+    {
+        using var host = await CreateHostAsync(deleteBatch: _ => throw new BatchValidationException(new Dictionary<string, string[]>
+        {
+            ["ids[1]"] = ["O identificador é inválido."],
+            ["ids[2]"] = ["O identificador é obrigatório."]
+        }));
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions/batch/delete", new { ids = new object?[] { Guid.NewGuid(), "SEGREDO-123", null } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("SEGREDO-123", body);
+        var problem = await ReadValidationProblemAsync(response);
+        Assert.Equal("O lote tem itens inválidos.", problem.Detail);
+        Assert.Equal(["O identificador é inválido."], problem.Errors["ids[1]"]);
+        Assert.Equal(["O identificador é obrigatório."], problem.Errors["ids[2]"]);
+    }
+
+    [Fact]
+    public async Task DeleteBatch_EmptyOrOverTheLimit_Returns400()
+    {
+        using var host = await CreateHostAsync(deleteBatch: _ => throw new AppException("O lote deve ter de 1 a 2.000 identificadores."));
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions/batch/delete", new { ids = Array.Empty<string>() });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("O lote deve ter de 1 a 2.000 identificadores.", (await ReadProblemDetailsAsync(response)).Detail);
+    }
+
+    [Fact]
+    public async Task DeleteBatch_BodyWithoutIds_PassesANullListToTheUseCase()
+    {
+        DeleteTransactionBatchInput? received = null;
+        using var host = await CreateHostAsync(deleteBatch: input =>
+        {
+            received = input;
+            throw new AppException("O lote deve ter de 1 a 2.000 identificadores.");
+        });
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsync("/api/transactions/batch/delete", Json("{}"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(received!.Ids);
+        Assert.Equal("O lote deve ter de 1 a 2.000 identificadores.", (await ReadProblemDetailsAsync(response)).Detail);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("{\"ids\": [123]}")]
+    [InlineData("{\"ids\": [{\"id\": \"SEGREDO-123\"}]}")]
+    [InlineData("{\"ids\": [\"SEGREDO-123\"")]
+    public async Task DeleteBatch_AbsentNullWrongTypeOrMalformedBody_Returns400FromTheValidationWithoutRunningTheUseCase(string body)
+    {
+        using var host = await CreateHostAsync(deleteBatch: _ => throw new InvalidOperationException("The use case must not run."));
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsync("/api/transactions/batch/delete", Json(body));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.DoesNotContain("SEGREDO-123", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task DeleteBatch_UnexpectedError_Returns500WithTheGenericDetail()
+    {
+        using var host = await CreateHostAsync(deleteBatch: _ => throw new InvalidOperationException("stack trace secret"));
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions/batch/delete", new { ids = new[] { Guid.NewGuid() } });
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("stack trace secret", body);
+        Assert.Equal("Ocorreu um erro inesperado.", (await ReadProblemDetailsAsync(response)).Detail);
+    }
+
+    [Fact]
+    public async Task DeleteBatch_DoesNotChangeTheOtherRoutes()
+    {
+        var deleted = new List<Guid>();
+        using var host = await CreateHostAsync(
+            delete: deleted.Add,
+            createBatch: input => new TransactionBatchOutput(input.Items!.Count),
+            checkBatch: _ => new TransactionBatchDuplicatesOutput([]),
+            deleteBatch: _ => throw new InvalidOperationException("Only the new route may reach it."));
+        var client = host.GetTestClient();
+        var id = Guid.NewGuid();
+
+        var single = await client.DeleteAsync($"/api/transactions/{id}");
+        var created = await client.PostAsJsonAsync("/api/transactions/batch", new { items = new[] { BatchItem } });
+        var checkedBatch = await client.PostAsJsonAsync("/api/transactions/batch/duplicates", new { items = new object[] { new { accountId = Guid.NewGuid(), date = ValidDate, value = 1m } } });
+
+        Assert.Equal(HttpStatusCode.NoContent, single.StatusCode);
+        Assert.Equal([id], deleted);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, checkedBatch.StatusCode);
+    }
+
     [Theory]
     [InlineData("api/transactions/batch")]
     [InlineData("api/transactions/batch/duplicates")]
+    [InlineData("api/transactions/batch/delete")]
     public async Task BatchEndpoints_LimitTheRequestBodyTo4MB(string route)
     {
         using var host = await CreateHostAsync();
@@ -646,5 +788,10 @@ public class TransactionsControllerTests
     private sealed class FakeCheckTransactionBatchUseCase(Func<CheckTransactionBatchInput, TransactionBatchDuplicatesOutput> handler) : ICheckTransactionBatchUseCase
     {
         public Task<TransactionBatchDuplicatesOutput> Execute(CheckTransactionBatchInput input) => Task.FromResult(handler(input));
+    }
+
+    private sealed class FakeDeleteTransactionBatchUseCase(Func<DeleteTransactionBatchInput, TransactionBatchDeleteOutput> handler) : IDeleteTransactionBatchUseCase
+    {
+        public Task<TransactionBatchDeleteOutput> Execute(DeleteTransactionBatchInput input) => Task.FromResult(handler(input));
     }
 }

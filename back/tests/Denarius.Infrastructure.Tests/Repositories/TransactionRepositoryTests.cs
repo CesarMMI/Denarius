@@ -1135,4 +1135,133 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         await using var readContext = fixture.CreateContext();
         Assert.Equal(0, await readContext.Transactions.CountAsync());
     }
+
+    private async Task<List<Guid>> AddWithIdsAsync(Category category, Account account, int count)
+    {
+        var transactions = Enumerable.Range(0, count)
+            .Select(i => new Transaction($"item {i}", Utc(2026, 11, 5), -(i + 1), category.Id, account.Id))
+            .ToList();
+        await using var context = fixture.CreateContext();
+        context.Transactions.AddRange(transactions);
+        await context.SaveChangesAsync();
+
+        return transactions.Select(t => t.Id).ToList();
+    }
+
+    private async Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids)
+    {
+        await using var context = fixture.CreateContext();
+
+        return await new TransactionRepository(context).DeleteByIdsAsync(ids);
+    }
+
+    private async Task<List<Guid>> RemainingIdsAsync()
+    {
+        await using var context = fixture.CreateContext();
+
+        return await context.Transactions.Select(t => t.Id).ToListAsync();
+    }
+
+    [Fact]
+    public async Task DeleteByIdsAsync_DeletesOnlyTheIdsAskedAndKeepsTheOthers()
+    {
+        var category = await AddCategoryAsync();
+        var account = await AddAccountAsync();
+        var ids = await AddWithIdsAsync(category, account, 5);
+
+        var deleted = await DeleteByIdsAsync([ids[0], ids[2], ids[4]]);
+
+        Assert.Equal(3, deleted);
+        Assert.Equal(new[] { ids[1], ids[3] }.Order(), (await RemainingIdsAsync()).Order());
+    }
+
+    [Fact]
+    public async Task DeleteByIdsAsync_WithUnknownIdsAndIdsOfOtherEntities_CountsOnlyTheRowsDeleted()
+    {
+        var category = await AddCategoryAsync();
+        var account = await AddAccountAsync();
+        var ids = await AddWithIdsAsync(category, account, 3);
+
+        var deleted = await DeleteByIdsAsync([ids[1], Guid.NewGuid(), category.Id, account.Id]);
+
+        Assert.Equal(1, deleted);
+        Assert.Equal(new[] { ids[0], ids[2] }.Order(), (await RemainingIdsAsync()).Order());
+        await using var context = fixture.CreateContext();
+        Assert.Equal(1, await context.Categories.CountAsync());
+        Assert.Equal(1, await context.Accounts.CountAsync());
+    }
+
+    [Fact]
+    public async Task DeleteByIdsAsync_WithNoExistingId_ReturnsZeroAndDeletesNothing()
+    {
+        var category = await AddCategoryAsync();
+        var account = await AddAccountAsync();
+        var ids = await AddWithIdsAsync(category, account, 2);
+
+        var deleted = await DeleteByIdsAsync([Guid.NewGuid(), Guid.NewGuid()]);
+
+        Assert.Equal(0, deleted);
+        Assert.Equal(ids.Order(), (await RemainingIdsAsync()).Order());
+    }
+
+    [Fact]
+    public async Task DeleteByIdsAsync_RunsOneDeleteCommandWithTheIdsAsParameterAndNoSelectBefore()
+    {
+        var category = await AddCategoryAsync();
+        var account = await AddAccountAsync();
+        var ids = await AddWithIdsAsync(category, account, 3);
+        var commands = new List<string>();
+        await using var context = fixture.CreateContext(commands.Add);
+
+        var deleted = await new TransactionRepository(context).DeleteByIdsAsync([ids[0], ids[1]]);
+
+        Assert.Equal(2, deleted);
+        var command = Assert.Single(commands);
+        Assert.Contains("DELETE FROM", command);
+        Assert.DoesNotContain("SELECT", command);
+        Assert.Contains("ANY", command);
+        Assert.Empty(context.ChangeTracker.Entries());
+        foreach (var id in ids)
+            Assert.DoesNotContain(id.ToString(), command, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task DeleteByIdsAsync_TwoConcurrentRequestsWithCommonIdsInOppositeOrders_CountEachTransactionOnce()
+    {
+        var category = await AddCategoryAsync();
+        var account = await AddAccountAsync();
+
+        for (var round = 0; round < 5; round++)
+        {
+            var ids = await AddWithIdsAsync(category, account, 200);
+            var ascending = ids.Order().ToList();
+            var descending = ascending.AsEnumerable().Reverse().ToList();
+            await Task.Yield();
+
+            var results = await Task.WhenAll(
+                Task.Run(() => DeleteByIdsAsync(ascending)),
+                Task.Run(() => DeleteByIdsAsync(descending)));
+
+            Assert.Equal(ids.Count, results.Sum());
+            Assert.Empty(await RemainingIdsAsync());
+        }
+    }
+
+    [Fact]
+    public async Task DeleteByIdsAsync_DeletedTransactionsNoLongerAppearInTheListOrInTheDuplicateCheck()
+    {
+        var category = await AddCategoryAsync();
+        var account = await AddAccountAsync();
+        var ids = await AddWithIdsAsync(category, account, 3);
+        var kept = ids[2];
+
+        await DeleteByIdsAsync([ids[0], ids[1]]);
+
+        await using var context = fixture.CreateContext();
+        var repository = new TransactionRepository(context);
+        var listed = await repository.ListAsync(new TransactionListQuery(), AllItems);
+        Assert.Equal([kept], listed.Items.Select(t => t.Id));
+        var duplicates = await repository.ListForDuplicateCheckAsync([account.Id], new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 5), [-1m, -2m, -3m]);
+        Assert.Equal([kept], duplicates.Select(t => t.Id));
+    }
 }

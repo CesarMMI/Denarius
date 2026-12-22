@@ -4,6 +4,7 @@ using Denarius.Application.UseCases.Transactions.CheckBatch;
 using Denarius.Application.UseCases.Transactions.Create;
 using Denarius.Application.UseCases.Transactions.CreateBatch;
 using Denarius.Application.UseCases.Transactions.Delete;
+using Denarius.Application.UseCases.Transactions.DeleteBatch;
 using Denarius.Application.UseCases.Transactions.List;
 using Denarius.Application.UseCases.Transactions.Update;
 using Denarius.WebAPI.Listing;
@@ -19,7 +20,8 @@ public class TransactionsController(
     IDeleteTransactionUseCase deleteTransactionUseCase,
     IListTransactionsUseCase listTransactionsUseCase,
     ICreateTransactionBatchUseCase createTransactionBatchUseCase,
-    ICheckTransactionBatchUseCase checkTransactionBatchUseCase) : ControllerBase
+    ICheckTransactionBatchUseCase checkTransactionBatchUseCase,
+    IDeleteTransactionBatchUseCase deleteTransactionBatchUseCase) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedOutput<TransactionOutput>>> List(
@@ -60,6 +62,14 @@ public class TransactionsController(
     public async Task<ActionResult<TransactionBatchDuplicatesOutput>> CheckBatch([FromBody] CheckTransactionBatchInput input)
     {
         var output = await checkTransactionBatchUseCase.Execute(input);
+        return Ok(output);
+    }
+
+    [HttpPost("batch/delete")]
+    [RequestSizeLimit(BatchBodyLimit)]
+    public async Task<ActionResult<TransactionBatchDeleteOutput>> DeleteBatch([FromBody] DeleteTransactionBatchInput input)
+    {
+        var output = await deleteTransactionBatchUseCase.Execute(input);
         return Ok(output);
     }
 

@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Registrar, listar, editar e excluir transações financeiras, cada uma ligada a exatamente uma [categoria](../001-categorias/spec.md), e encontrar uma transação ou entender para onde foi o dinheiro filtrando e ordenando a lista. Entidade em [docs/dominio/transacao.md](../../dominio/transacao.md).
+Registrar, listar, editar e excluir transações financeiras (uma a uma ou várias de uma vez), cada uma ligada a exatamente uma [categoria](../001-categorias/spec.md), e encontrar uma transação ou entender para onde foi o dinheiro filtrando e ordenando a lista. Entidade em [docs/dominio/transacao.md](../../dominio/transacao.md).
 
 ## Cenários
 
@@ -19,6 +19,11 @@ Registrar, listar, editar e excluir transações financeiras, cada uma ligada a 
 11. **Dado** transações às 00:00 do dia 1 e às 23:59:59,999 do último dia de um mês, **quando** o usuário filtra esse mês, **então** as duas aparecem, e a primeira não aparece no mês anterior.
 12. **Dado** transações nas contas "Nubank", "carteira" e "Água Viva", **quando** o usuário ordena por nome da conta crescente, **então** a ordem é "Água Viva", "carteira", "Nubank" (alfabeto do português do Brasil, FR-024), e a decrescente é a inversa. Só o nome é comparado: as transações de uma mesma conta, ou de contas diferentes com o mesmo nome, seguem os desempates do FR-018; por isso, com a lista filtrada por uma conta (FR-013 da [004-contas](../004-contas/spec.md)), a ordem por conta é a dos desempates nas duas direções.
 13. Casos-limite: busca ou combinação sem resultado, ou com categoria inexistente, devolve lista vazia, e não erro; busca em branco equivale a "sem busca" e os espaços das pontas são ignorados; transação sem descrição nunca aparece numa busca por descrição; tipo ou campo de ordenação desconhecido, ou identificador de categoria malformado, é rejeitado com explicação, e não ignorado.
+14. **Dado** várias transações, **quando** o usuário exclui de uma vez algumas delas, escolhidas pelos identificadores, **então** todas as escolhidas deixam de aparecer na lista, as demais continuam, e ele fica sabendo quantas foram excluídas.
+15. **Dado que** uma das transações escolhidas já foi excluída (em outra aba, por exemplo) ou nunca existiu, **quando** o usuário exclui o grupo, **então** as que existem são excluídas, a ausente (ou um identificador de categoria, conta ou layout) é ignorada sem erro, e a quantidade informada conta só as excluídas de fato; o mesmo identificador repetido conta uma vez.
+16. **Dado** um pedido de exclusão em massa sem nenhuma transação, com mais de 2.000 identificadores (contando os repetidos), com a lista de identificadores ausente ou vazia, com um elemento nulo, vazio (só zeros) ou malformado, ou com o corpo acima do limite dos lotes, **quando** ele é enviado, **então** é rejeitado com explicação e nada é excluído; com vários identificadores inválidos, a explicação aponta cada um pela posição.
+17. **Dado que** nenhuma das transações escolhidas existe mais (o pedido foi repetido depois de uma resposta perdida, ou o grupo já foi excluído em outra aba), **quando** o usuário exclui o grupo, **então** a operação dá certo e informa zero excluídas.
+18. **Dado que** um grupo de transações registrado por uma importação foi excluído em massa, **quando** o usuário vê a lista, os saldos e os relatórios ou verifica de novo as possíveis duplicadas do mesmo arquivo, **então** tudo fica como se cada transação tivesse sido excluída uma a uma: elas não aparecem nem contam como possíveis duplicadas.
 
 ## Requisitos
 
@@ -45,11 +50,18 @@ Registrar, listar, editar e excluir transações financeiras, cada uma ligada a 
 - **FR-023**: O formato da resposta da lista muda de uma lista de transações para o envelope da paginação. A mudança é incompatível e sai sem versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-11-13; o caminho de migração é o consumidor passar a ler os itens do envelope. O contrato é republicado em `contracts/` (3.0.0).
 - **FR-024** (2026-12-18): O sistema DEVE permitir ordenar a lista também pelo nome da conta, crescente ou decrescente, com a mesma ordem alfabética e os mesmos desempates da ordenação por nome da categoria (FR-018). Como ela, a ordenação por nome da conta exige juntar as tabelas e não tem meta de tempo própria (FR-019).
 - **FR-025** (2026-12-18): A ordenação por nome da conta DEVE ser uma adição compatível: um valor novo entre os campos de ordenação aceitos, sem mudar os demais parâmetros, a ordem padrão, o formato da resposta nem os erros, salvo o próprio valor novo, que deixa de ser recusado. Os valores que já existiam, em qualquer forma que a API aceita, mantêm o significado. O contrato é republicado em `contracts/` (3.1.0).
+- **FR-026** (2026-12-20): O sistema DEVE permitir excluir de forma definitiva, numa única operação, de 1 a 2.000 transações escolhidas pelos identificadores, sem restrição baseada em outros dados (como o FR-011).
+- **FR-027** (2026-12-20): A exclusão em massa DEVE ser tudo ou nada: ou todas as transações existentes entre as escolhidas são excluídas, ou, numa falha, nenhuma é.
+- **FR-028** (2026-12-20): Na exclusão em massa, um identificador que não corresponde a nenhuma transação DEVE ser ignorado, sem erro e sem impedir a exclusão das demais (diferente do FR-012, que vale para a exclusão de uma transação), e um identificador repetido DEVE contar uma vez. A resposta DEVE informar quantas transações foram excluídas de fato, inclusive zero, que é sucesso. Repetir o mesmo pedido é seguro. Com exclusões simultâneas de transações em comum, cada transação conta em uma só resposta.
+- **FR-029** (2026-12-20): O sistema DEVE rejeitar, explicando o que está errado e sem excluir nada, um pedido de exclusão em massa sem identificadores, com mais de 2.000 identificadores enviados (os repetidos contam, como os itens do registro em lote), com um identificador vazio (só zeros) ou ausente, com um que não seja um identificador válido, ou acima do tamanho máximo de corpo dos lotes. Os identificadores inválidos são apontados todos, pela posição na lista (a partir de 0), no formato de erro do registro em lote; a chave e as mensagens exatas ficam no contrato.
+- **FR-030** (2026-12-20): A exclusão em massa DEVE ser uma adição compatível: uma operação nova, sem mudar as rotas, os formatos, os status nem os erros das que já existem. O contrato é republicado em `contracts/` (3.3.0).
+- **FR-031** (2026-12-20): Os identificadores pedidos e os dados das transações excluídas NÃO DEVEM ser registrados em log.
 
 ## Regras de negócio e erros
 
 - Campos, limites e o tipo pelo sinal do valor estão em [docs/dominio/transacao.md](../../dominio/transacao.md), inclusive a faixa e a escala do valor (corrigidas em [valor-sem-faixa-e-escala](../../bugs/valor-sem-faixa-e-escala/fix.md)).
 - Categoria inexistente na criação ou na edição, e transação inexistente na edição ou na exclusão, respondem "não encontrada". A exclusão nunca é bloqueada: nada depende de uma transação.
+- A exclusão em massa tem os mesmos efeitos de excluir cada transação, uma a uma: saldos, relatórios, lista e verificação de possíveis duplicadas deixam de contar as excluídas. Um identificador de outra coisa (categoria, conta, layout) é só um identificador sem transação: é ignorado e nunca exclui nada fora das transações.
 - "Mês" é sempre o mês do calendário inteiro, escolhido por qualquer data dentro dele, do início do mês (inclusive) ao início do seguinte (exclusive), com o mesmo significado do recorte das categorias. Uma transação às 23:59:59,999 do último dia é do mês dele; só uma com fração de segundo além disso muda de mês em relação ao comportamento anterior.
 - "Entradas" e "saídas" derivam do sinal do valor; não há tipo armazenado. A ordenação por valor usa o valor com sinal: a crescente põe a maior despesa primeiro.
 - A ordenação por categoria usa o nome atual dela, então renomear uma categoria muda a posição das suas transações. O mesmo vale para a ordenação por conta.
@@ -69,9 +81,15 @@ Registrar, listar, editar e excluir transações financeiras, cada uma ligada a 
 - **SC-011**: Com 10.000 transações, uma página de 10 sem filtros e na ordem padrão (data decrescente) responde em até 200 ms (mediana de 20 requisições, ambiente local de desenvolvimento). As outras ordens seguem o FR-019: a ordem por nome da categoria ou da conta não tem meta própria.
 - **SC-012**: Na ordenação por nome da conta, nas duas direções e com qualquer combinação de filtros, percorrer as páginas devolve, para os mesmos dados, cada transação que atende aos filtros exatamente uma vez, na ordem do cenário 12, com o mesmo total das outras ordens.
 - **SC-013**: Para o mesmo conjunto de transações, cada filtro e ordenação que já existiam devolvem o mesmo conteúdo, na mesma ordem, antes e depois da alteração de 2026-12-18 (como o SC-009).
+- **SC-014**: O usuário exclui até 2.000 transações com uma única ação, em vez de uma ação por transação.
+- **SC-015**: Com 10.000 transações, excluir 2.000 delas numa só operação responde em até 1 s (mediana de 5 execuções, ambiente local de desenvolvimento). A meta vale para qualquer pedido aceito, inclusive 2.000 identificadores inexistentes ou repetidos.
+- **SC-016**: Todos os pedidos do cenário 16 são rejeitados sem que nenhuma transação seja excluída, e em todos os dos cenários 15 e 17 a quantidade informada é igual à de transações que deixaram de existir.
+- **SC-018**: Depois de uma exclusão em massa, lista, saldos, relatórios e verificação de duplicadas dão o mesmo resultado que depois de excluir as mesmas transações uma a uma (cenário 18); com dois pedidos simultâneos de transações em comum, a soma das quantidades informadas é igual ao número de transações que deixaram de existir.
+- **SC-017**: Para as mesmas requisições, as rotas que já existiam (inclusive `DELETE` de uma transação, o registro em lote e a verificação de duplicadas) dão a mesma resposta antes e depois da alteração de 2026-12-20.
 
 ## Fora de escopo
 
+- Na exclusão em massa (2026-12-20): excluir pelo filtro da lista em vez de por identificadores, desfazer uma exclusão, e excluir em massa categorias, contas ou layouts de importação.
 - Paginação do relatório "transações do mês" ([003-relatorios](../003-relatorios/spec.md)), que continua devolvendo o mês inteiro.
 - Moeda (todos os valores estão numa única moeda implícita) e quem pode gerenciar as transações (uso single-tenant, como no resto da aplicação).
 

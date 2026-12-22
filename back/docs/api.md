@@ -12,7 +12,7 @@ O que o OpenAPI gerado não diz. Rotas, parâmetros, schemas e status de cada en
 - **Datas de transação** são dias do calendário, sem fuso. Na criação, na edição e nos lotes, vale o dia e a hora como escritos, e o fuso, se houver, é ignorado: `2026-01-01`, `2026-01-01T00:00:00`, `2026-01-01T00:00:00Z` e `2026-01-01T00:00:00-03:00` são todos o dia 1º. A data é gravada e devolvida em UTC (`Z`). O mês padrão dos relatórios e o "hoje" usam `America/Sao_Paulo`.
 - **Listas** paginadas e ordenadas seguem as seções [Paginação](#paginação) e [Ordenação](#ordenação); o OpenAPI diz quais listas são paginadas e por quais campos cada uma ordena.
 - **Cor** da categoria e da conta é `#RRGGBB` em maiúsculas, em qualquer endpoint que a devolva.
-- **Lotes** de transações: `POST api/transactions/batch` (registro) e `POST api/transactions/batch/duplicates` (verificação), com o corpo `{ "items": [...] }`, de 1 a 2.000 itens e no máximo 4 MB. As regras estão em [transação](dominio/transacao.md#lote).
+- **Lotes** de transações: `POST api/transactions/batch` (registro) e `POST api/transactions/batch/duplicates` (verificação), com o corpo `{ "items": [...] }`, e `POST api/transactions/batch/delete` (exclusão em massa), com o corpo `{ "ids": [...] }` e a resposta 200 `{ "deleted": n }`. Todos aceitam de 1 a 2.000 elementos (os repetidos contam) e no máximo 4 MB. As regras estão em [transação](dominio/transacao.md#lote).
 - **Importação:** os layouts em `api/imports/layouts` (listagem, consulta por id, criação, edição e exclusão, com o corpo JSON de até 64 KB) e a leitura de um arquivo em `POST api/imports/preview`. A leitura é `multipart/form-data`: uma parte `file` (exatamente um arquivo, de até 5 MB), uma parte `reading` com o JSON da parte de leitura de um layout e `accountId`, opcional; a requisição inteira tem até 6 MB. O `reading` de um layout salvo vai à leitura sem transformação, e os campos dele saem por posição crescente. As regras estão em [layout de importação](dominio/layout-de-importacao.md).
 
 ## Paginação
@@ -40,13 +40,14 @@ Vale para toda lista ordenável (feature [005-paginacao-e-ordenacao](features/00
 
 ## Erros
 
-O formato é `ProblemDetails` (`GlobalExceptionHandler`). Um lote com itens inválidos usa o `HttpValidationProblemDetails`, o mesmo formato da validação do MVC: um `ProblemDetails` com `errors`, cujas chaves são os itens (`items[i]`, a partir de 0) e cujos valores são os motivos.
+O formato é `ProblemDetails` (`GlobalExceptionHandler`). Um lote com itens inválidos usa o `HttpValidationProblemDetails`, o mesmo formato da validação do MVC: um `ProblemDetails` com `errors`, cujas chaves são as posições na lista (`items[i]` nos lotes de transações, `ids[i]` na exclusão em massa, a partir de 0) e cujos valores são os motivos.
 
 | Origem | Status | `detail` |
 | --- | --- | --- |
 | `NotFoundException` (conta, categoria, transação ou layout de importação inexistente) | 404 | a mensagem da exceção |
 | `DomainException` (regra de domínio violada) | 400 | a mensagem da exceção, em português |
 | `BatchValidationException` (lote com itens inválidos) | 400 | "O lote tem itens inválidos.", com `errors` por item |
+| Exclusão em massa sem `ids`, com a lista vazia ou com mais de 2.000 ids (`AppException`) | 400 | "O lote deve ter de 1 a 2.000 identificadores." |
 | `AppException` | 400 | a mensagem da exceção |
 | Leitura de um arquivo recusada: sem o arquivo, com mais de um, acima de 5 MB, não legível, com aspas sem fechamento, sem transações ou com mais de 2.000 (`AppException`) | 400 | o motivo, no máximo com o número da linha; nunca o conteúdo nem o nome do arquivo |
 | Formulário multipart malformado ou com um campo de texto acima de 64 KB, na leitura de um arquivo | 400 | "O formulário enviado é inválido." |
@@ -73,4 +74,5 @@ O formato é `ProblemDetails` (`GlobalExceptionHandler`). Um lote com itens inv�
 - **Exceção registrada:** o envelope da [paginação](#paginação) nas listas de contas (2.0.0), categorias (2.0.0) e transações (3.0.0) saiu sem versionar as rotas, por decisão do usuário em 2026-11-13 (features 001-categorias, 002-transacoes e 004-contas). O caminho de migração é o consumidor ler `items` e, se precisar da lista completa, percorrer as páginas.
 - **Exceção registrada:** a obrigatoriedade de `accountId` nas transações (contrato de transações 2.0.0, feature [004-contas](features/004-contas/plan.md)) saiu sem versionar a rota, por decisão do usuário em 2026-11-10. O caminho de migração é o consumidor passar a enviar `accountId`; até lá, ele não consegue criar nem editar transações.
 - As rotas de importação (`api/imports/layouts` e `api/imports/preview`, contrato 1.0.0 da feature [006-importacao-de-transacoes](features/006-importacao-de-transacoes/contracts/import-api.yaml)) são aditivas: nenhuma rota, corpo ou status existente mudou.
+- A exclusão em massa (`POST api/transactions/batch/delete`, contrato de transações 3.3.0 da feature [002-transacoes](features/002-transacoes/contracts/transactions-api.yaml)) é aditiva: nenhuma rota, corpo, status ou erro existente mudou.
 - O CORS aceita só as origens da seção `Cors` do `appsettings`.

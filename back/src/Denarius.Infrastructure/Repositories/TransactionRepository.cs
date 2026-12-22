@@ -27,6 +27,11 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
             .ToListAsync();
     }
 
+    public async Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids)
+    {
+        return await Context.Set<Transaction>().Where(t => ids.Contains(t.Id)).ExecuteDeleteAsync();
+    }
+
     public async Task<PagedResult<Transaction>> ListAsync(TransactionListQuery query, Page page)
     {
         var transactions = Context.Set<Transaction>().AsNoTracking();

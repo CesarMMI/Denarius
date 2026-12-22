@@ -22,6 +22,7 @@ using Denarius.Application.UseCases.Transactions.CheckBatch;
 using Denarius.Application.UseCases.Transactions.Create;
 using Denarius.Application.UseCases.Transactions.CreateBatch;
 using Denarius.Application.UseCases.Transactions.Delete;
+using Denarius.Application.UseCases.Transactions.DeleteBatch;
 using Denarius.Application.UseCases.Transactions.List;
 using Denarius.Application.UseCases.Transactions.Update;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<IListTransactionsUseCase, ListTransactionsUseCase>();
         services.AddScoped<ICreateTransactionBatchUseCase, CreateTransactionBatchUseCase>();
         services.AddScoped<ICheckTransactionBatchUseCase, CheckTransactionBatchUseCase>();
+        services.AddScoped<IDeleteTransactionBatchUseCase, DeleteTransactionBatchUseCase>();
 
         services.AddScoped<ICreateImportLayoutUseCase, CreateImportLayoutUseCase>();
         services.AddScoped<IUpdateImportLayoutUseCase, UpdateImportLayoutUseCase>();

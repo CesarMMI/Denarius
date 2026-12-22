@@ -19,6 +19,12 @@ public interface ITransactionRepository : IRepository<Transaction>
     /// </summary>
     Task<IReadOnlyList<Transaction>> ListForDuplicateCheckAsync(IReadOnlyCollection<Guid> accountIds, DateOnly from, DateOnly to, IReadOnlyCollection<decimal> values);
 
+    /// <summary>
+    /// Deletes the transactions with the given ids in a single command and returns how many it deleted; ids with no
+    /// transaction are ignored. It does not go through the unit of work.
+    /// </summary>
+    Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids);
+
     // The report queries add up the transactions dated from `from` up to, but excluding, `to`, and give money out
     // (negative values) as a positive amount.
 

@@ -31,7 +31,9 @@ info:
     (`2026-01-01T00:00:00` ou só `2026-01-01`) e a data com um fuso diferente de `Z` (`-03:00`), que antes respondiam
     500. Vale o dia e a hora como escritos, e o fuso é ignorado. É uma mudança compatível: só passa a aceitar o que
     antes falhava, e a data com `Z` continua igual.
-  version: "3.2.0"
+    A 3.3.0 (2026-12-20, alteração da feature 002) acrescenta a exclusão em massa, `POST /api/transactions/batch/delete`.
+    É uma mudança compatível: nenhuma rota, corpo, status ou erro existente muda.
+  version: "3.3.0"
 paths:
   /api/transactions:
     get:
@@ -198,6 +200,45 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+  /api/transactions/batch/delete:
+    post:
+      summary: Excluir um grupo de transações
+      operationId: deleteTransactionBatch
+      description: >
+        Exclui de forma definitiva, numa só operação e tudo ou nada, as transações cujos ids vêm na lista. Um id que não
+        corresponde a nenhuma transação (já excluída, de outra entidade ou que nunca existiu) é ignorado, e um id repetido
+        conta uma vez. Repetir o pedido é seguro: as já excluídas não contam de novo. Corpo de até 4 MB, como os lotes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteTransactionBatchInput'
+      responses:
+        '200':
+          description: Exclusão feita. deleted é a quantidade realmente excluída, que pode ser 0.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionBatchDeleteOutput'
+        '400':
+          description: >
+            Nada é excluído. Com o detail "O lote deve ter de 1 a 2.000 identificadores." quando ids falta, é nulo, está
+            vazio ou tem mais de 2.000 elementos (os repetidos contam). Com o detail "O lote tem itens inválidos." e o
+            campo errors, cujas chaves são as posições (ids[i], a partir de 0) de todos os elementos inválidos:
+            "O identificador é obrigatório." (nulo, em branco ou só zeros) e "O identificador é inválido." (fora do
+            formato com hífens, como 3fa85f64-5717-4562-b3fc-2c963f66afa6, sem espaços nas pontas; maiúsculas e minúsculas
+            são aceitas). Corpo ausente ou null, elemento que não é texto nem nulo, ou JSON malformado: validação padrão do MVC.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '413':
+          description: Corpo acima de 4 MB, com o detail "O corpo da requisição passa do tamanho permitido."
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
 components:
   parameters:
     TransactionId:
@@ -208,6 +249,29 @@ components:
         type: string
         format: uuid
   schemas:
+    DeleteTransactionBatchInput:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          description: >
+            Os ids como texto. A quantidade (1 a 2.000, contando os repetidos) e o formato de cada id não são impostos
+            pelo schema: a API os valida e responde 400 com os detail do 400 abaixo. Um corpo sem ids chega como lista
+            ausente e responde o detail de 1 a 2.000.
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            type: string
+            format: uuid
+            nullable: true
+    TransactionBatchDeleteOutput:
+      type: object
+      required: [deleted]
+      properties:
+        deleted:
+          type: integer
+          minimum: 0
     TransactionType:
       type: string
       enum: [all, in, out]

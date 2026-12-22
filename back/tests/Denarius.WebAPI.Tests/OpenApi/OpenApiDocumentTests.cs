@@ -85,4 +85,30 @@ public class OpenApiDocumentTests
         var values = schema["enum"]!.AsArray().Select(v => v!.ToString()).ToList();
         Assert.Contains("accountName", values, StringComparer.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public async Task DeleteTransactionBatch_DescribesTheRouteOfTheContract()
+    {
+        var document = await GetDocumentAsync();
+
+        var post = document["paths"]!["/api/transactions/batch/delete"]!["post"]!;
+        var body = post["requestBody"]!["content"]!["application/json"]!["schema"]!;
+        var input = Resolve(document, body);
+        var ids = Resolve(document, input["properties"]!["ids"]!);
+        var ok = post["responses"]!["200"]!["content"]!["application/json"]!["schema"]!;
+        var output = Resolve(document, ok);
+
+        Assert.Contains("array", ids["type"]!.ToJsonString());
+        Assert.Contains("string", Resolve(document, ids["items"]!)["type"]!.ToJsonString());
+        Assert.Contains("post", document["paths"]!["/api/transactions/batch/delete"]!.AsObject().Select(m => m.Key));
+        Assert.Equal(["ids"], input["required"]!.AsArray().Select(r => r!.GetValue<string>()));
+        Assert.Equal(["deleted"], output["properties"]!.AsObject().Select(p => p.Key));
+        Assert.Contains("integer", output["properties"]!["deleted"]!["type"]!.ToJsonString());
+    }
+
+    private static JsonNode Resolve(JsonNode document, JsonNode schema)
+    {
+        var reference = schema["$ref"]?.GetValue<string>();
+        return reference is null ? schema : document["components"]!["schemas"]![reference.Split('/').Last()]!;
+    }
 }

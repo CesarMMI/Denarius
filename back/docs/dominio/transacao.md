@@ -33,6 +33,7 @@ Uma movimentação de dinheiro: entrada (valor positivo) ou saída (valor negati
   - Itens iguais entre si não são duplicadas uns dos outros.
   - Um item com conta inexistente ou com um valor que nenhuma transação pode ter não coincide e não é erro.
   - É só um aviso: o registro em lote não recusa duplicadas.
+- **Exclusão em massa:** de 1 a 2.000 identificadores numa só operação (os repetidos contam para o limite), definitiva e tudo ou nada, sem restrição por outros dados. Identificador repetido conta uma vez, e o que não corresponde a nenhuma transação é ignorado, sem erro; a resposta traz quantas foram excluídas de fato, inclusive zero, então repetir o pedido é seguro. Identificador ausente, só zeros ou fora do formato com hífens recusa o pedido inteiro, com todas as posições inválidas (`ids[i]`, a partir de 0). Com dois pedidos simultâneos, cada transação conta em uma só resposta. Os identificadores e as transações excluídas não vão para o log.
 
 ## Leitura de arquivos
 
