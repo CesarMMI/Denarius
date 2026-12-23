@@ -74,3 +74,78 @@ Entrega o FR-033, o FR-034 e o SC-009 da spec com as peças genéricas da [005](
 ## Alteração de 2026-12-18: rolagem infinita, seleção e ordenação por coluna
 
 Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-rolagem-infinita-seleção-e-ordenação-por-coluna), que reúne as peças comuns e as adoções das três listas.
+
+## Alteração de 2026-12-22: exclusão em massa
+
+**Spec**: cenários 24 a 33, FR-036 a FR-044, SC-011 a SC-014 · **Contrato consumido**: `POST transactions/batch/delete` ([back 002](../../../../back/docs/features/002-transacoes/contracts/transactions-api.yaml), 3.3.0, já entregue) · **Depende de**: T026 a T029 da [005](../005-paginacao/plan.md)
+
+### Conferência com as regras
+
+- Organização (F1): HTTP só no `TransactionsService`; a página guarda o estado e orquestra; o diálogo é de apresentação e recebe a exclusão pronta, como o `TransactionForm`. O `ConfirmDialog` da importação não serve: é interno de outra feature e fecha antes da resposta.
+- Contrato (F2, IV): os tipos espelham `{ ids }` e `{ deleted }`, sem campos supostos. Rotas inalteradas. O back não muda.
+- Segurança (II): a API valida os ids e o limite; os textos vão por interpolação, sem `innerHTML`; nada em log.
+- Performance (III): SC-012 e SC-013. Sem preparação, nenhuma consulta além da exclusão e da recarga; com ela, páginas de 100 pedidas juntas depois da primeira (`fetch-all-pages.ts`).
+- Material (F4): `MatDialog`, `matButton` e `MatProgressSpinner`. Dependência nova: nenhuma.
+
+### Mudanças
+
+- **`types/transaction-batch-delete.ts`**: o pedido, a resposta e `MAX_DELETE = 2000`.
+- **`transactions.service.ts`**: `deleteMany(ids)`; `listWhole(filters)`, com `fetchWholeList` e os mesmos parâmetros de filtro do `list` (extraídos para um método privado).
+- **`components/delete-selected-dialog/`**: título, "Esta ação não pode ser desfeita.", o aviso "A lista mudou…", "Cancelar" (foco inicial) e "Excluir". Recebe `{ count, clickedCount, delete }`; enquanto a API responde, `disableClose` e spinner, como em `transaction-form.ts`. Uma falha o deixa aberto e pronto para repetir.
+- **`components/delete-selected-button/`**: o botão "Excluir <N>", o motivo do limite ao lado (ligado por `aria-describedby`) e o andamento, com um `role="status"` para leitores de tela. Usa `disabledInteractive`, para não perder o foco ao ser desabilitado; como o clique continua disparando (`transactions-table.html:99`), o componente não emite no andamento, acima do limite nem na recarga.
+- **`transactions-page`**: o botão, primeiro no cabeçalho; a preparação; o diálogo; e o resultado. Um só total à vista (`shownTotal`) alimenta o contador e o botão, e vale zero enquanto a tabela não mostra linhas: no erro e também enquanto categorias ou contas não têm valor (falha, ou nova carga depois dela).
+
+### Decisões
+
+- **Quando preparar**: `selection.isAll()` e menos itens carregados que o total. Nos outros casos, não há consulta.
+- **Quais ids**: as carregadas marcadas, mais, com preparação, as da leitura que não estão carregadas nem desmarcadas; cada id uma vez. Uma carregada marcada que não veio na leitura continua no conjunto, e uma desmarcada nunca entra. O conjunto é calculado antes de qualquer `keep`. Vazio, com ou sem preparação, é o "não sobrar nenhuma" do FR-039: nenhum diálogo, nenhum pedido.
+- **Ids fixados ao abrir o diálogo**: repetir depois de uma falha envia os mesmos, e nada do que mudar por baixo os altera (FR-043, SC-014).
+- **Cancelar a preparação**: um só ponto (`cancelPreparation`), chamado pelas ações da página e por um `effect` sobre os filtros, a ordem, `selection.changes` e `reloading`. Carregar mais linhas ao rolar não cancela. A saída da página também cancela, por `takeUntilDestroyed` só na preparação (um `effect` destruído não roda). A resposta de uma preparação cancelada nunca abre o diálogo.
+- **Desmarcadas depois da preparação**: com a leitura inteira (`whole`), e depois de calcular os ids a excluir, a página chama `selection.keep(…, true)` com a união de todos os ids da leitura, inclusive os desmarcados, e de todos os carregados. Assim só é esquecida a desmarcada que não está em nenhum dos dois, o que corrige o contador mesmo que o usuário desista (FR-032 da 005).
+- **Fechar depois de uma falha recarrega**: a página guarda que houve falha e, no `afterClosed`, recarrega se nada foi excluído.
+- **Saída com o pedido em andamento**: a assinatura da exclusão não termina com o diálogo nem com a página, para a mensagem aparecer; com a página destruída, só a mensagem roda, sem recarga nem foco.
+- **Foco**: no sucesso, vai para "Recarregar" no `afterClosed`, depois de o Material restaurar o foco; quando não sobra nenhuma a excluir, sem diálogo, logo depois de limpar a seleção; ao desistir, volta ao botão (padrão do Material).
+
+### Testes previstos
+
+| Arquivo | Testes |
+| --- | --- |
+| `transactions.service.spec.ts` | corpo e rota de `deleteMany`; `listWhole` com cada filtro e várias páginas |
+| `delete-selected-dialog.spec.ts` | singular, plural e "2.000" (FR-040, FR-044); aviso só quando a quantidade mudou; foco em "Cancelar"; sem fechar nem repetir durante a resposta (FR-041); falha deixa aberto e repetir chama de novo (FR-043) |
+| `delete-selected-button.spec.ts` | texto e nome acessível; ausente com zero; 2.000 habilitado e 2.001 desabilitado com o motivo associado (FR-038); andamento anunciado (FR-039); nenhum evento ao clicar no andamento, acima do limite e na recarga |
+| `transactions-page.spec.ts` | cenários 24 a 33; ids exatos enviados, sem as desmarcadas (FR-037), inclusive com uma carregada marcada ausente da leitura, uma carregada desmarcada ausente da leitura e um id repetido; cancelar o diálogo depois da preparação e excluir de novo mantém as desmarcadas de fora; conjunto vazio sem preparação não abre o diálogo nem faz pedido; preparação com os filtros em uso, falha, limite ultrapassado e nenhuma restante; cada causa de cancelamento, inclusive sair da página, e rolar não cancela; botão ausente no erro (também de categorias e contas) e desabilitado na recarga; resposta com `deleted` menor e zero; recarga ao fechar depois da falha; foco com o diálogo real, depois de fechado, e no caso sem diálogo; navegação com o pedido em andamento; quantidade de consultas (SC-012); "Excluir" da linha e "Desfazer" inalterados |
+
+### Riscos
+
+- **Exclusão irreversível**: um erro na escolha dos ids apaga dados. Por isso os testes conferem o corpo enviado, e não só a quantidade.
+- **Teste em dados reais**: o banco local tem transações do usuário. O teste de uso e a medição usam só transações criadas para isso, num mês próprio e com esse filtro aplicado, e conferem o total do banco antes e depois.
+
+### Tarefas
+
+#### Lote 2: service, diálogo e botão
+
+- [X] T005 Testes: `transactions.service.spec.ts` (FR-037, FR-041). Implementar: os tipos, `deleteMany` e `listWhole`
+- [X] T006 [P] Testes: `delete-selected-dialog.spec.ts` (FR-040, FR-041, FR-043, FR-044). Implementar: o diálogo
+- [X] T007 [P] Testes: `delete-selected-button.spec.ts` (FR-036, FR-038, FR-039, FR-044). Implementar: o botão
+- [X] T008 Suíte, lint e build verdes
+
+#### Lote 3: página
+
+- [X] T009 Testes: `transactions-page.spec.ts` (cenários 24 a 33, FR-036 a FR-043, SC-012, SC-014)
+- [X] T010 Implementar: `transactions-page`
+- [X] T011 Suíte, lint e build verdes
+
+#### Depois dos lotes (agente principal)
+
+- [X] T012 Medir o SC-013 com 2.000 transações criadas pelo lote da API num mês próprio, e excluí-las pela tela
+- [X] T013 Teste de uso com o agente `end-user` (cenários 24 a 28), só com transações criadas para isso
+- [X] T014 Atualizar `docs/design.md` (obrigatória): a seleção pode ter ação, com o botão no cabeçalho e o motivo do limite ao lado; a desmarcada nunca é esquecida; o diálogo de confirmação que espera a resposta
+- [X] T015 Revisão final com o agente `reviewer`
+
+### Execução
+
+- **T012 (SC-013)**: 2.000 transações num mês próprio, 100 carregadas, em 1366×768: o diálogo abriu em 69 a 273 ms (5 vezes; meta de 2 s). A exclusão das 2.000 e a lista atualizada levaram 222 ms. O total do banco voltou ao de antes (10.483) depois da medição e do teste de uso.
+- **T013 (teste de uso)**: os cenários 24 a 28 funcionaram. Corrigido: em 1024 px, o motivo do limite empurrava "Nova transação" para fora; agora ocupa duas linhas. Já existiam: em 1024 px, o filtro "Mês" e a coluna de ações ficam cortados. Marcar todas em dois cliques é o FR-023 da 005.
+- **Fora do previsto**: "Voltar" pode fechar o diálogo com o pedido em andamento e a página ainda aberta; se o pedido falhar depois, a lista também recarrega (FR-043), com teste visto falhar antes.
+- **T015 (revisão final)**: aprovada, com 3 achados LOW. Corrigidos: a preparação também é cancelada quando uma navegação começa, e não só quando a página é destruída (teste visto falhar antes), e `paged-list.ts` ganhou o seu spec. Aceito e registrado na spec: a desmarcada pulada por duas mudanças de outra janela na mesma leitura.
+- **Suíte**: 1.529 testes, lint e build verdes. A suíte junto do lint e com o ambiente no ar teve 9 falhas espalhadas, sem erro de asserção; sozinha, passou inteira.

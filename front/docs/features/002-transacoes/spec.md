@@ -123,3 +123,56 @@ A lista de transações adota o padrão de listas da [005](../005-paginacao/spec
 
 - **FR-035**: A lista de transações DEVE seguir a rolagem infinita, a seleção, a ordenação por coluna, os filtros à vista, o cabeçalho fixo e o contador da [005](../005-paginacao/spec.md) (FR-014 a FR-030). As colunas ordenáveis são "Data" (o padrão, das mais recentes para as mais antigas), "Descrição", "Categoria", "Conta" e "Valor" (do maior para o menor); o contador conta "transações" ("1 transação"); e o checkbox de cada linha se chama "Selecionar <descrição> de <dd/mm/aaaa>", ou "Selecionar transação de <dd/mm/aaaa>" quando não há descrição.
 - **SC-010**: Abrir a página faz uma consulta de transações (o primeiro lote, de até 50) e as consultas das listas completas de categorias e contas (SC-009). Carregar um lote, mudar um filtro ou mudar a ordenação faz uma única consulta de transações, sem buscar as categorias e as contas de novo.
+
+## Alteração de 2026-12-22: exclusão em massa
+
+As transações selecionadas na lista (FR-035) passam a poder ser excluídas de uma vez, pela exclusão em massa que a API já oferece ([`back/docs/api.md`](../../../../back/docs/api.md), contrato de transações 3.3.0): até 2.000 por pedido, tudo ou nada, ignorando as que já não existem e informando quantas excluiu. Esta alteração não muda o back, nem o "Excluir" de cada linha (FR-020 a FR-022), que continua sem confirmação e com "Desfazer".
+
+### Cenários
+
+Exemplos com 120 transações que atendem aos filtros, 50 delas carregadas.
+
+24. **Botão**: sem nada selecionado, o cabeçalho é o de hoje. Ao marcar 3 linhas, "Excluir 3" aparece antes das outras ações; desmarcá-las o tira.
+25. **Excluir**: "Excluir 3" abre "Excluir 3 transações?", com "Esta ação não pode ser desfeita.", "Cancelar" e "Excluir". Confirmar exclui as 3, fecha o diálogo, mostra "3 transações excluídas.", limpa a seleção e recarrega a lista, que passa a "117 transações".
+26. **Desistir**: "Cancelar", Esc ou um clique fora fecham o diálogo sem excluir nada, e a seleção continua como estava.
+27. **Todas, inclusive as não carregadas**: com "Selecionar todas as 120" e uma linha desmarcada, "Excluir 119" exclui as 119 que atendem aos filtros, e só a desmarcada fica. As transações fora dos filtros não são tocadas.
+28. **Acima do limite**: com 2.001 ou mais selecionadas, o botão fica desabilitado, com "Selecione até 2.000 para excluir." ao lado. Desmarcar até restarem 2.000 o habilita.
+29. **Já excluídas em outra janela**: das 3 selecionadas, uma já não existe: a mensagem é "2 transações excluídas.". Se nenhuma existe mais: "As transações selecionadas já não existiam.". Nos dois casos, a seleção é limpa e a lista recarrega.
+30. **Falha ao excluir**: com a API recusando ou fora do ar, o diálogo continua aberto, a mensagem de erro aparece, e a seleção e a lista ficam como estavam. Confirmar de novo tenta de novo; "Cancelar" fecha o diálogo e recarrega a lista, porque a exclusão pode ter acontecido sem a resposta chegar.
+31. **Falha ao preparar**: se a busca das não carregadas falha, o diálogo não abre, aparece "Não foi possível carregar as transações selecionadas.", e a seleção continua.
+32. **Lista mudou na preparação**: com "Selecionar todas as 120" e uma desmarcada, outra janela importa 41 transações que atendem aos filtros antes do clique em "Excluir 119". O diálogo pergunta "Excluir 160 transações?" e avisa "A lista mudou: eram 119 selecionadas.".
+33. **Desmarcada que sai de vista**: com todas selecionadas, o usuário desmarca uma transação e a edita para uma data antiga, que a leva para depois das linhas carregadas. Ela continua desmarcada e não é excluída.
+
+**Casos-limite**
+- Uma linha carregada vale como o usuário a viu: se outra janela a editou e ela já não atende aos filtros, ela é excluída mesmo assim, porque foi marcada. Só a preparação consulta a API de novo.
+- Se a lista mudar em outra janela, a quantidade do diálogo, e não a do botão, é a que vale: ela conta as transações que serão de fato pedidas. Uma transação que passe a atender aos filtros depois de o diálogo abrir não é excluída.
+- Se a lista mudar durante a própria preparação, uma transação pode não ser identificada, como entre os lotes da [005](../005-paginacao/spec.md): ela não é contada nem excluída, e continua na lista. Se, na mesma leitura, outra janela excluir uma transação e incluir outra, a contagem não acusa a mudança, e uma desmarcada não carregada que tenha sido pulada volta a contar como selecionada; ela só seria excluída se o usuário desistisse e pedisse a exclusão de novo. O caso é aceito.
+- Sair da página pelo navegador com o diálogo aberto o fecha sem excluir; com o pedido já enviado, ele segue, e a mensagem do resultado aparece na página em que o usuário estiver. Fechar a aba não avisa nada.
+- O diálogo não tem tempo máximo de espera, como o "Salvar".
+- Com todas selecionadas, uma transação excluída pela linha e trazida de volta por "Desfazer" volta marcada (FR-024 da 005) e entra na exclusão em massa seguinte.
+- O botão usa o total da última resposta, como o contador; se outra janela mudou a lista, "Recarregar" o corrige. A exceção é uma desmarcada que saiu da lista sem a página saber: até a lista inteira ser lida, o botão pode mostrar menos do que está selecionado (FR-032 da 005). O número do diálogo é sempre o exato.
+- Se a exclusão dá certo e a recarga falha, a mensagem de sucesso aparece do mesmo jeito, a seleção já está limpa e a lista mostra o seu erro.
+- A resposta pode se perder depois de a API excluir. A tela mostra a falha, e confirmar de novo é seguro: a API responde que não havia mais nada a excluir (cenário 29).
+
+### Requisitos
+
+- **FR-036**: Com ao menos uma transação selecionada, o cabeçalho da página DEVE mostrar, antes das outras ações, o botão "Excluir <N>", em que N é a quantidade selecionada do contador, com o nome acessível "Excluir <N> selecionadas" ("Excluir 1 selecionada"). Sem seleção, ou enquanto o contador da lista não aparece (primeira carga, lista vazia ou erro), o botão NÃO DEVE aparecer; durante uma recarga, DEVE ficar desabilitado.
+- **FR-037**: A exclusão em massa DEVE abranger exatamente as transações selecionadas, inclusive as não carregadas quando todas foram selecionadas pelo cabeçalho da tabela (FR-023 e FR-024 da [005](../005-paginacao/spec.md)), menos as desmarcadas. As não carregadas são as que atendem aos filtros em uso no momento da preparação (FR-039), cada uma contada uma vez; as carregadas valem como estão na tela. Uma transação desmarcada NÃO DEVE ser excluída, mesmo que uma recarga a deixe fora das linhas carregadas (FR-032 da 005).
+- **FR-038**: Acima de 2.000 selecionadas, o botão DEVE ficar desabilitado, com o motivo à vista ao lado dele e associado a ele para leitores de tela: "Selecione até 2.000 para excluir.". Se a quantidade só passar do limite na preparação (FR-039), o diálogo NÃO DEVE abrir, e a mesma frase DEVE aparecer como mensagem de erro, por 5 segundos e com "Fechar", mantendo a seleção.
+- **FR-039**: Quando todas foram selecionadas pelo cabeçalho da tabela e a lista não está inteira carregada, qualquer que seja a quantidade no botão, a página DEVE identificar as selecionadas na API antes de abrir o diálogo, com o botão mostrando o andamento e sem aceitar outro clique. Uma falha DEVE mostrar "Não foi possível carregar as transações selecionadas.", por 5 segundos e com "Fechar", sem abrir o diálogo e mantendo a seleção. Mudar a seleção, um filtro ou a ordenação, usar outra ação da página ("Recarregar", "Importar", "Nova transação", "Editar" ou "Excluir" de uma linha, ou "Desfazer"), uma recarga da lista, qualquer que seja a origem, ou sair da página DEVE cancelar a preparação, sem abrir o diálogo. O andamento DEVE ser anunciado a leitores de tela. Se não sobrar nenhuma a excluir, o diálogo NÃO DEVE abrir, e a página DEVE mostrar "As transações selecionadas já não estão na lista." por 5 segundos e com "Fechar", limpar a seleção, recarregar a lista e levar o foco a "Recarregar".
+- **FR-040**: Nada DEVE ser excluído sem confirmação, num diálogo com o título "Excluir <N> transações?" ("Excluir 1 transação?"), em que N é a quantidade que será pedida, o texto "Esta ação não pode ser desfeita." e os botões "Cancelar", com o foco inicial, e "Excluir". Quando N difere de M, a quantidade que o botão mostrava no momento do clique, o diálogo DEVE avisar: "A lista mudou: eram <M> selecionadas." ("era 1 selecionada"). "Cancelar", Esc e um clique fora DEVEM fechar o diálogo sem excluir e sem mudar a seleção (depois de uma falha, FR-043).
+- **FR-041**: Confirmada, a exclusão DEVE ir à API num único pedido. Até a resposta, o diálogo DEVE continuar aberto, com "Excluir" mostrando um spinner, e nem os botões, nem Esc, nem um clique fora DEVEM ter efeito, como no "Salvar" (FR-016).
+- **FR-042**: Quando a API aceita, o diálogo DEVE fechar, a seleção DEVE ser limpa, inclusive a de "todas", a lista DEVE recarregar com os filtros e a ordenação em uso, e DEVE aparecer por 3 segundos, sem "Desfazer", a quantidade que a API informou: "<N> transações excluídas." ou "1 transação excluída.". Com zero, a mensagem é "As transações selecionadas já não existiam.". O foco DEVE ir para "Recarregar", porque o botão que abriu o diálogo deixa de existir.
+- **FR-043**: Quando a API recusa ou não responde, o diálogo DEVE continuar aberto, pronto para tentar de novo, e a página DEVE mostrar, por 5 segundos e com "Fechar", a mensagem da API ou, sem motivo informado, "Não foi possível excluir as transações.", sem limpar a seleção nem recarregar a lista. Confirmar de novo DEVE pedir as mesmas transações, sem nova preparação. Fechar o diálogo depois de uma falha DEVE recarregar a lista, mantendo a seleção das que voltarem.
+- **FR-044**: As quantidades no botão, no diálogo e nas mensagens DEVEM usar a formatação pt-BR ("2.000").
+
+### Critérios de sucesso
+
+- **SC-011**: O usuário exclui de 1 a 2.000 transações selecionadas com dois cliques, "Excluir <N>" e a confirmação.
+- **SC-012**: Sem preparação (FR-039), a exclusão faz um único pedido além da recarga da lista. A preparação, quando há, faz no máximo ⌈T/100⌉ consultas, em que T é o total da lista.
+- **SC-013**: Com 2.000 selecionadas e só 50 carregadas, o diálogo abre em até 2 s depois do clique, no ambiente local de desenvolvimento.
+- **SC-014**: Em 100% dos casos, o conjunto excluído é o que o diálogo contou, menos as que já não existiam: nenhuma desmarcada, nenhuma não carregada fora dos filtros e nenhuma surgida depois da preparação é excluída.
+
+### Fora de escopo
+
+"Desfazer" na exclusão em massa; excluir mais de 2.000 de uma vez; outras ações em massa, como trocar a categoria ou a conta; excluir em massa categorias ou contas; mostrar no diálogo a soma ou a lista das transações.

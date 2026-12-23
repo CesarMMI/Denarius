@@ -13,6 +13,11 @@ import { Params, provideRouter, Router } from '@angular/router';
 import { Observable, Subject, of } from 'rxjs';
 import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { buildCategory } from '../../../shared/categories/category-fixture';
+import { DeleteSelectedButton } from '../../components/delete-selected-button/delete-selected-button';
+import {
+	DeleteSelectedDialog,
+	DeleteSelectedDialogData,
+} from '../../components/delete-selected-dialog/delete-selected-dialog';
 import { TransactionForm } from '../../components/transaction-form/transaction-form';
 import { TransactionsFilters } from '../../components/transactions-filters/transactions-filters';
 import { buildTransaction } from '../../testing/transaction-fixture';
@@ -74,8 +79,8 @@ describe('TransactionsPage', () => {
 	let snackBar: { open: ReturnType<typeof vi.fn> };
 	let snackBarAction: Subject<void>;
 
-	/** Opens the page at `/` with the query params, as a link does. */
-	async function create(queryParams: Params = {}) {
+	/** Opens the page at `/` with the query params, as a link does; `realDialog` keeps Material's, to follow the focus. */
+	async function create(queryParams: Params = {}, { realDialog = false } = {}) {
 		vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
 		FakeIntersectionObserver.reset();
 		dialog = { open: vi.fn() };
@@ -88,7 +93,7 @@ describe('TransactionsPage', () => {
 				provideRouter([]),
 				provideHttpClient(),
 				provideHttpClientTesting(),
-				{ provide: MatDialog, useValue: dialog },
+				...(realDialog ? [] : [{ provide: MatDialog, useValue: dialog }]),
 				{ provide: MatSnackBar, useValue: snackBar },
 			],
 		});
@@ -1444,6 +1449,871 @@ describe('TransactionsPage', () => {
 		it('should say what the next click on the header does, in the tooltip too', () => {
 			expect(headerCheckbox().getAttribute('aria-label')).toBe('Selecionar todas as 3');
 			expect(tooltip(element.querySelector<HTMLElement>('th mat-checkbox')!)).toBe('Selecionar todas as 3');
+		});
+
+		describe('what a reload does not bring', () => {
+			async function reloadWith(transactions: Transaction[], total = transactions.length) {
+				headerButton('Recarregar')!.click();
+				expectCategories().flush(page([mercado, salario]));
+				expectAccounts().flush(page([corrente, poupanca]));
+				expectList().flush(page(transactions, total));
+				await fixture.whenStable();
+			}
+
+			/** All of a list of 60 selected through the header, with 3 rows of it loaded. */
+			async function selectAllOf60() {
+				await reloadWith([feira, pao, pagamento], 60);
+				headerCheckbox().click();
+				await fixture.whenStable();
+				headerCheckbox().click();
+				await fixture.whenStable();
+			}
+
+			async function uncheck(...names: string[]) {
+				names.forEach((name) => rowCheckbox(name).click());
+				await fixture.whenStable();
+			}
+
+			it('should keep discounting an unselected row, and bring it back unselected (FR-032, SC-009)', async () => {
+				await selectAllOf60();
+				await uncheck(paoLabel);
+
+				await reloadWith([feira, pagamento], 60);
+				expect(counter()).toBe('60 transações · 59 selecionadas');
+
+				await reloadWith([feira, pao, pagamento], 60);
+				expect(rowCheckbox(paoLabel).checked).toBe(false);
+				expect(rowCheckbox(feiraLabel).checked).toBe(true);
+			});
+
+			it('should stop counting an unselected row once it is deleted here (FR-032)', async () => {
+				await selectAllOf60();
+				await uncheck(paoLabel);
+
+				rowButton(1, 'Excluir').click();
+				httpTesting.expectOne(`${baseUrl}/${pao.id}`).flush(null, { status: 204, statusText: 'No Content' });
+				expectList().flush(page([feira, pagamento], 59));
+				await fixture.whenStable();
+
+				expect(counter()).toBe('59 transações · 59 selecionadas');
+			});
+
+			it('should never count fewer than the marked rows on screen (FR-032)', async () => {
+				await selectAllOf60();
+				await uncheck(paoLabel, pagamentoLabel);
+
+				await reloadWith([feira], 2);
+
+				expect(counter()).toBe('2 transações · 1 selecionada');
+			});
+
+			it('should only keep loaded rows selected one by one after a reload that failed and one that worked', async () => {
+				await uncheck(feiraLabel, pagamentoLabel);
+
+				headerButton('Recarregar')!.click();
+				expectCategories().flush(page([mercado, salario]));
+				expectAccounts().flush(page([corrente, poupanca]));
+				expectList().flush(null, { status: 500, statusText: 'Server Error' });
+				await fixture.whenStable();
+
+				await reloadWith([feira, pao]);
+
+				expect(counter()).toBe('2 transações · 1 selecionada');
+				expect(rowCheckbox(feiraLabel).checked).toBe(true);
+			});
+		});
+	});
+
+	describe('deleting the selected', () => {
+		const batchUrl = `${baseUrl}/batch/delete`;
+		const feiraLabel = 'Selecionar Feira de 24/09/2026';
+		const paoLabel = 'Selecionar transação de 24/09/2026';
+		const pagamentoLabel = 'Selecionar Salário de 05/09/2026';
+		const loadedRows = [feira, pao, pagamento];
+		const loadedIds = [FEIRA_ID, PAO_ID, PAGAMENTO_ID];
+
+		/** The confirmation closes through it, as the dialog does. */
+		let closed: Subject<boolean | '' | undefined>;
+
+		/** `count` ids of transactions that are not loaded: `t0`, `t1`... */
+		function otherIds(count: number) {
+			return Array.from({ length: count }, (_, i) => `t${i}`);
+		}
+
+		/** Opens the page with `rows` loaded of a list of `total`. */
+		async function open(rows: Transaction[] = loadedRows, total = 120, options = { realDialog: false }) {
+			await create({}, options);
+			closed = new Subject();
+			dialog.open.mockReturnValue({ afterClosed: () => closed });
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([corrente, poupanca]));
+			expectList().flush(page(rows, total));
+			await fixture.whenStable();
+		}
+
+		async function check(...names: string[]) {
+			names.forEach((name) => rowCheckbox(name).click());
+			await fixture.whenStable();
+		}
+
+		/** All of the list, through the header: one click when it is all loaded, two otherwise. */
+		async function selectAll() {
+			for (let click = 0; click < 2 && !headerCheckbox().checked; click++) {
+				headerCheckbox().click();
+				await fixture.whenStable();
+			}
+		}
+
+		function deleteButton() {
+			return element.querySelector<HTMLButtonElement>('app-delete-selected-button button');
+		}
+
+		function deleteLabel() {
+			return deleteButton()?.querySelector('.label')?.textContent?.trim();
+		}
+
+		function disabled() {
+			return deleteButton()!.getAttribute('aria-disabled') === 'true';
+		}
+
+		function progress() {
+			return element.querySelector('app-delete-selected-button [role="status"]')!.textContent!.trim();
+		}
+
+		async function clickDelete() {
+			deleteButton()!.click();
+			await fixture.whenStable();
+		}
+
+		/** Clicks "Excluir <N>" when it has to read the list first: `whenStable()` would wait on the read. */
+		function startPreparation() {
+			deleteButton()!.click();
+			fixture.detectChanges();
+		}
+
+		/** The pages asked to read the whole list; unlike the list itself, the read is not sorted. */
+		function reads(): TestRequest[] {
+			TestBed.tick();
+			return httpTesting.match((req) => req.method === 'GET' && req.url === baseUrl && !req.params.has('orderBy'));
+		}
+
+		function expectRead(): TestRequest {
+			const requests = reads();
+			expect(requests).toHaveLength(1);
+			return requests[0];
+		}
+
+		/** Answers every page of the read with `ids`; returns what was asked. */
+		async function answerRead(ids: string[], total = ids.length) {
+			const pageOf = (number: number) =>
+				page(
+					ids.slice((number - 1) * 100, number * 100).map((id) => buildTransaction({ id })),
+					total,
+				);
+			const first = expectRead();
+			const questions = [asked(first)];
+			first.flush(pageOf(1));
+			if (total > 100) {
+				for (const request of reads()) {
+					questions.push(asked(request));
+					request.flush(pageOf(Number(request.request.params.get('page'))));
+				}
+			}
+			await fixture.whenStable();
+			return questions;
+		}
+
+		/** What the page gave the confirmation it opened last. */
+		function confirmation(): DeleteSelectedDialogData {
+			expect(dialog.open).toHaveBeenLastCalledWith(DeleteSelectedDialog, { data: expect.anything() });
+			return dialog.open.mock.lastCall![1].data;
+		}
+
+		function expectNoConfirmation() {
+			expect(dialog.open).not.toHaveBeenCalledWith(DeleteSelectedDialog, expect.anything());
+		}
+
+		/** Clicks "Excluir" in the confirmation, which closes once the API accepts. */
+		function confirm(): TestRequest {
+			confirmation()
+				.delete()
+				.subscribe({ next: () => closed.next(true), error: () => undefined });
+			return httpTesting.expectOne((req) => req.method === 'POST' && req.url === batchUrl);
+		}
+
+		function expectNoDeletion() {
+			httpTesting.expectNone((req) => req.url === batchUrl);
+		}
+
+		/** The ids sent, in no particular order. */
+		function sent(req: TestRequest): string[] {
+			return [...(req.request.body as { ids: string[] }).ids].sort();
+		}
+
+		async function reloadWith(rows: Transaction[], total = rows.length) {
+			headerButton('Recarregar')!.click();
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([corrente, poupanca]));
+			expectList().flush(page(rows, total));
+			await fixture.whenStable();
+		}
+
+		function fail(req: TestRequest) {
+			req.error(new ProgressEvent('error'));
+		}
+
+		describe('the button (scenario 24)', () => {
+			beforeEach(() => open());
+
+			it('should not be there without a selection, and leave the header as it was', () => {
+				expect(deleteButton()).toBeNull();
+			});
+
+			it('should come first in the header with how many are selected, and go with them', async () => {
+				await check(feiraLabel, paoLabel, pagamentoLabel);
+
+				expect(element.querySelector('app-page-header .actions > *')!.tagName).toBe('APP-DELETE-SELECTED-BUTTON');
+				expect(deleteLabel()).toBe('Excluir 3');
+				expect(deleteButton()!.getAttribute('aria-label')).toBe('Excluir 3 selecionadas');
+
+				await check(feiraLabel, paoLabel, pagamentoLabel);
+				expect(deleteButton()).toBeNull();
+			});
+
+			it('should be disabled while the list is loaded again (FR-036)', async () => {
+				await check(feiraLabel);
+
+				headerButton('Recarregar')!.click();
+				fixture.detectChanges();
+				expect(disabled()).toBe(true);
+
+				expectCategories().flush(page([mercado, salario]));
+				expectAccounts().flush(page([corrente, poupanca]));
+				expectList().flush(page(loadedRows, 120));
+				await fixture.whenStable();
+				expect(disabled()).toBe(false);
+			});
+
+			it.each(['the list', 'the categories', 'the accounts'])(
+				'should not be there, nor the counter, while %s failed to load (FR-036)',
+				async (failed) => {
+					await check(feiraLabel);
+					const answer = (request: TestRequest, name: string, body: PagedList<unknown>) =>
+						name === failed ? fail(request) : request.flush(body);
+
+					headerButton('Recarregar')!.click();
+					answer(expectCategories(), 'the categories', page([mercado, salario]));
+					answer(expectAccounts(), 'the accounts', page([corrente, poupanca]));
+					answer(expectList(), 'the list', page(loadedRows, 120));
+					await fixture.whenStable();
+
+					expect(deleteButton()).toBeNull();
+					expect(counter()).toBe('');
+
+					// Loading again after the failure, there is still no value to show the rows with.
+					headerButton('Recarregar')!.click();
+					const categories = expectCategories();
+					const accounts = expectAccounts();
+					const list = expectList();
+					fixture.detectChanges();
+					expect(deleteButton()).toBeNull();
+
+					categories.flush(page([mercado, salario]));
+					accounts.flush(page([corrente, poupanca]));
+					list.flush(page(loadedRows, 120));
+					await fixture.whenStable();
+				},
+			);
+		});
+
+		describe('confirming', () => {
+			beforeEach(async () => {
+				await open();
+				await check(feiraLabel, paoLabel, pagamentoLabel);
+				await clickDelete();
+			});
+
+			it('should ask to confirm, without reading the list nor deleting anything (FR-040)', () => {
+				expect(confirmation()).toEqual({ count: 3, clickedCount: 3, delete: expect.any(Function) });
+				expectNoListRequest();
+				expectNoDeletion();
+			});
+
+			it('should delete the 3, say so, clear the selection and reload (scenario 25, SC-012)', async () => {
+				const req = confirm();
+				expect(req.request.body).toEqual({ ids: loadedIds });
+				req.flush({ deleted: 3 });
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('3 transações excluídas.', undefined, {
+					duration: 3000,
+				});
+				await flushList([]);
+				await reloadWith([buildTransaction({ id: 't0' })], 117);
+				expect(counter()).toBe('117 transações');
+				expect(deleteButton()).toBeNull();
+				expectNoDeletion();
+			});
+
+			it.each<'' | undefined>(['', undefined])(
+				'should delete nothing and keep the selection when closed with %o (scenario 26)',
+				async (result) => {
+					closed.next(result);
+					await fixture.whenStable();
+
+					expectNoDeletion();
+					expectNoListRequest();
+					expect(deleteLabel()).toBe('Excluir 3');
+					expect(snackBar.open).not.toHaveBeenCalled();
+				},
+			);
+
+			it.each([
+				[2, '2 transações excluídas.'],
+				[1, '1 transação excluída.'],
+				[1500, '1.500 transações excluídas.'],
+				[0, 'As transações selecionadas já não existiam.'],
+			])(
+				'should tell the %i the API deleted, clearing the selection and reloading (scenario 29)',
+				async (deleted, message) => {
+					confirm().flush({ deleted });
+
+					expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(message, undefined, { duration: 3000 });
+					await flushList(loadedRows);
+					expect(deleteButton()).toBeNull();
+					expect(rowCheckboxes().every((box) => !box.checked)).toBe(true);
+				},
+			);
+
+			it.each([
+				[
+					'the API detail',
+					(req: TestRequest) => req.flush({ detail: 'Pedido recusado.' }, { status: 400, statusText: 'Bad Request' }),
+					'Pedido recusado.',
+				],
+				['a fallback message', fail, 'Não foi possível excluir as transações.'],
+			])(
+				'should show %s and keep the selection and the list when the deletion fails (scenario 30)',
+				async (_, refuse, message) => {
+					refuse(confirm());
+					await fixture.whenStable();
+
+					expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(message, 'Fechar', { duration: 5000 });
+					expectNoListRequest();
+					expect(deleteLabel()).toBe('Excluir 3');
+				},
+			);
+
+			it('should send the same ids when confirmed again, and reload once when it works (FR-043, SC-014)', async () => {
+				fail(confirm());
+
+				const again = confirm();
+				expect(again.request.body).toEqual({ ids: loadedIds });
+				expect(reads()).toHaveLength(0);
+				again.flush({ deleted: 3 });
+
+				await flushList([]);
+				expectNoListRequest();
+			});
+
+			it.each<'' | undefined>(['', undefined])(
+				'should reload when closed with %o after a failure, keeping what comes back selected (scenario 30)',
+				async (result) => {
+					fail(confirm());
+
+					closed.next(result);
+					await flushList([feira, pagamento]);
+
+					expect(deleteLabel()).toBe('Excluir 2');
+				},
+			);
+
+			it('should reload when the request fails after "Voltar" closed the dialog on this page (FR-043)', async () => {
+				const req = confirm();
+				closed.next(undefined);
+				expectNoListRequest();
+
+				fail(req);
+
+				await flushList([feira, pagamento]);
+				expect(deleteLabel()).toBe('Excluir 2');
+			});
+
+			it('should only show the message when the page is left with the request under way', () => {
+				const req = confirm();
+				fixture.destroy();
+
+				req.flush({ deleted: 3 });
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('3 transações excluídas.', undefined, {
+					duration: 3000,
+				});
+				expectNoListRequest();
+			});
+
+			it('should only show the error when the request fails after the page was left', () => {
+				const req = confirm();
+				closed.next(undefined);
+				fixture.destroy();
+
+				fail(req);
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Não foi possível excluir as transações.', 'Fechar', {
+					duration: 5000,
+				});
+				expectNoListRequest();
+			});
+		});
+
+		describe('all of the list', () => {
+			/** 120: the 3 loaded and 117 that are not. */
+			const rest = otherIds(117);
+			const whole = [...loadedIds, ...rest];
+
+			beforeEach(async () => {
+				await open();
+				await selectAll();
+			});
+
+			it('should read the list, without taking another click, and then ask to confirm (FR-039)', async () => {
+				expect(progress()).toBe('');
+
+				startPreparation();
+				deleteButton()!.click();
+
+				expect(progress()).toBe('Carregando as transações selecionadas…');
+				expect(disabled()).toBe(true);
+				expectNoConfirmation();
+				expectNoDeletion();
+				const questions = await answerRead(whole);
+				// ⌈120 / 100⌉ questions (SC-012).
+				expect(questions).toEqual(['page=1&pageSize=100', 'page=2&pageSize=100']);
+				expect(confirmation()).toEqual({ count: 120, clickedCount: 120, delete: expect.any(Function) });
+				expect(progress()).toBe('');
+				expect(dialog.open).toHaveBeenCalledOnce();
+			});
+
+			it('should delete all but the unselected one, loaded or not (scenario 27, FR-037)', async () => {
+				await check(paoLabel);
+				expect(deleteLabel()).toBe('Excluir 119');
+
+				startPreparation();
+				await answerRead(whole);
+
+				expect(confirmation().count).toBe(119);
+				const req = confirm();
+				expect(sent(req)).toEqual([FEIRA_ID, PAGAMENTO_ID, ...rest].sort());
+				req.flush({ deleted: 119 });
+				await flushList([pao]);
+				expect(counter()).toBe('1 transação');
+				expect(deleteButton()).toBeNull();
+			});
+
+			it('should send a selected loaded one the read missed, each id once, and never an unselected one', async () => {
+				await check(paoLabel);
+
+				startPreparation();
+				// Neither Feira (selected) nor the unnamed one (unselected) comes, and `t0` comes twice.
+				await answerRead([PAGAMENTO_ID, 't0', 't0', 't1'], 4);
+
+				const req = confirm();
+				expect(req.request.body.ids).toHaveLength(4);
+				expect(sent(req)).toEqual([FEIRA_ID, PAGAMENTO_ID, 't0', 't1'].sort());
+				req.flush({ deleted: 4 });
+				await flushList([pao]);
+			});
+
+			it('should read the list with the filters in use (FR-037)', async () => {
+				filters()!.filters.update((chosen) => ({ ...chosen, type: 'out' }));
+				await flushList([feira, pao]);
+				await reloadWith([feira, pao], 60);
+				await selectAll();
+
+				startPreparation();
+				const questions = await answerRead([FEIRA_ID, PAO_ID, ...otherIds(58)]);
+
+				expect(questions).toEqual(['type=out&page=1&pageSize=100']);
+				expect(confirmation().count).toBe(60);
+			});
+
+			it('should not read the list when it is all loaded', async () => {
+				await reloadWith(loadedRows);
+				await check(paoLabel);
+
+				await clickDelete();
+
+				expect(reads()).toHaveLength(0);
+				const req = confirm();
+				expect(req.request.body).toEqual({ ids: [FEIRA_ID, PAGAMENTO_ID] });
+				req.flush({ deleted: 2 });
+				await flushList([pao]);
+			});
+
+			it('should not open the dialog and keep the selection when the read fails (scenario 31)', async () => {
+				startPreparation();
+				const first = expectRead();
+				first.flush(page([buildTransaction({ id: 't0' })], 120));
+				fail(expectRead());
+				await fixture.whenStable();
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+					'Não foi possível carregar as transações selecionadas.',
+					'Fechar',
+					{ duration: 5000 },
+				);
+				expectNoConfirmation();
+				expectNoListRequest();
+				expect(deleteLabel()).toBe('Excluir 120');
+				expect(disabled()).toBe(false);
+				expect(progress()).toBe('');
+			});
+
+			it('should tell the dialog the count of the button when the list changed (scenario 32)', async () => {
+				await check(paoLabel);
+
+				startPreparation();
+				await answerRead([...whole, ...Array.from({ length: 41 }, (_, i) => `new${i}`)]);
+
+				expect(confirmation()).toEqual({ count: 160, clickedCount: 119, delete: expect.any(Function) });
+			});
+
+			it('should keep out an unselected one edited to beyond the loaded rows (scenario 33)', async () => {
+				await check(paoLabel);
+				const older = { ...pao, date: '2020-01-01T00:00:00Z' };
+				dialogReturns({ ...older });
+				rowButton(1, 'Editar').click();
+				httpTesting.expectOne(`${baseUrl}/${pao.id}`).flush(older);
+				expectList().flush(page([feira, pagamento], 120));
+				await fixture.whenStable();
+				dialog.open.mockReturnValue({ afterClosed: () => closed });
+				expect(deleteLabel()).toBe('Excluir 119');
+
+				startPreparation();
+				await answerRead(whole);
+
+				const req = confirm();
+				expect(sent(req)).toEqual([FEIRA_ID, PAGAMENTO_ID, ...rest].sort());
+				req.flush({ deleted: 119 });
+				await flushList([older]);
+			});
+
+			it('should keep the unselected ones out after giving up and asking again (SC-014)', async () => {
+				await check(paoLabel);
+				await reloadWith([feira, pagamento], 120);
+				startPreparation();
+				await answerRead(whole);
+				closed.next('');
+				await fixture.whenStable();
+				expect(deleteLabel()).toBe('Excluir 119');
+
+				startPreparation();
+				await answerRead(whole);
+
+				const req = confirm();
+				expect(sent(req)).toEqual([FEIRA_ID, PAGAMENTO_ID, ...rest].sort());
+				req.flush({ deleted: 119 });
+				await flushList([pao]);
+			});
+
+			it('should forget an unselected one that is gone from the whole list, and count right', async () => {
+				await check(paoLabel);
+				await reloadWith([feira, pagamento], 119);
+				expect(deleteLabel()).toBe('Excluir 118');
+
+				startPreparation();
+				await answerRead([FEIRA_ID, PAGAMENTO_ID, ...rest]);
+				expect(confirmation()).toEqual({ count: 119, clickedCount: 118, delete: expect.any(Function) });
+				closed.next('');
+				await fixture.whenStable();
+
+				expect(deleteLabel()).toBe('Excluir 119');
+			});
+
+			it('should keep an unselected one when the read may have missed rows', async () => {
+				await check(paoLabel);
+				await reloadWith([feira, pagamento], 120);
+
+				startPreparation();
+				// 119 of 120: not the whole list.
+				await answerRead([FEIRA_ID, PAGAMENTO_ID, ...rest], 120);
+				closed.next('');
+				await fixture.whenStable();
+
+				expect(deleteLabel()).toBe('Excluir 119');
+			});
+
+			it('should say there is none left, clear the selection, reload and focus "Recarregar" (FR-039)', async () => {
+				await check(feiraLabel, paoLabel, pagamentoLabel);
+
+				startPreparation();
+				// The read brings only the loaded rows, all unselected.
+				expectRead().flush(page(loadedRows, 3));
+				TestBed.tick();
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+					'As transações selecionadas já não estão na lista.',
+					'Fechar',
+					{ duration: 5000 },
+				);
+				expectNoConfirmation();
+				expectNoDeletion();
+				expect(document.activeElement).toBe(headerButton('Recarregar'));
+				await flushList(loadedRows);
+				expect(deleteButton()).toBeNull();
+			});
+		});
+
+		it('should treat a click with nothing to delete as none left, without a dialog nor a deletion', async () => {
+			await open();
+
+			// The button isn't there without a selection, so the event is raised by hand.
+			const component: DeleteSelectedButton = fixture.debugElement.query(
+				By.directive(DeleteSelectedButton),
+			).componentInstance;
+			component.deleteSelected.emit();
+
+			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+				'As transações selecionadas já não estão na lista.',
+				'Fechar',
+				{ duration: 5000 },
+			);
+			expectNoConfirmation();
+			expectNoDeletion();
+			await flushList(loadedRows);
+		});
+
+		describe('the limit (FR-038)', () => {
+			it('should not delete more than 2.000, until unselecting down to it (scenario 28)', async () => {
+				await open(loadedRows, 2001);
+				await selectAll();
+
+				expect(disabled()).toBe(true);
+				expect(element.querySelector('app-page-header')!.textContent).toContain('Selecione até 2.000 para excluir.');
+				deleteButton()!.click();
+				expect(reads()).toHaveLength(0);
+				expectNoConfirmation();
+
+				await check(paoLabel);
+				expect(deleteLabel()).toBe('Excluir 2.000');
+				expect(disabled()).toBe(false);
+			});
+
+			it('should not open the dialog when only the read passes 2.000, keeping the selection', async () => {
+				await open(loadedRows, 2000);
+				await selectAll();
+
+				startPreparation();
+				await answerRead([...loadedIds, ...otherIds(1998)]);
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Selecione até 2.000 para excluir.', 'Fechar', {
+					duration: 5000,
+				});
+				expectNoConfirmation();
+				expectNoListRequest();
+				expect(deleteLabel()).toBe('Excluir 2.000');
+			});
+
+			it('should delete 2.000', async () => {
+				await open(loadedRows, 2000);
+				await selectAll();
+
+				startPreparation();
+				await answerRead([...loadedIds, ...otherIds(1997)]);
+
+				expect(confirmation().count).toBe(2000);
+				const req = confirm();
+				expect(req.request.body.ids).toHaveLength(2000);
+				req.flush({ deleted: 2000 });
+				await flushList([]);
+			});
+		});
+
+		describe('cancelling the read (FR-039)', () => {
+			const noContent = { status: 204, statusText: 'No Content' };
+
+			beforeEach(async () => {
+				await open();
+				await selectAll();
+			});
+
+			function expectCancelled(read: TestRequest) {
+				TestBed.tick();
+				expect(read.cancelled).toBe(true);
+				fixture.detectChanges();
+				expect(progress()).toBe('');
+				expectNoConfirmation();
+				expectNoDeletion();
+			}
+
+			/** Answers what the cancelling action asked for, and what follows from the answers. */
+			async function answerPending() {
+				for (let round = 0; round < 2; round++) {
+					TestBed.tick();
+					for (const request of httpTesting.match(() => true).filter((req) => !req.cancelled)) {
+						const { method, url } = request.request;
+						if (method === 'DELETE') request.flush(null, noContent);
+						else if (method === 'POST') request.flush(feira);
+						else if (url === categoriesUrl) request.flush(page([mercado, salario]));
+						else if (url === accountsUrl) request.flush(page([corrente, poupanca]));
+						else request.flush(page(loadedRows, 120));
+					}
+				}
+				await fixture.whenStable();
+			}
+
+			it.each<[string, () => void]>([
+				['a row is unselected', () => rowCheckbox(feiraLabel).click()],
+				['all are unselected', () => headerCheckbox().click()],
+				['a filter changes', () => filters()!.filters.update((chosen) => ({ ...chosen, type: 'out' }))],
+				['the sort changes', () => sortBy('Valor')],
+				['"Recarregar" is used', () => headerButton('Recarregar')!.click()],
+				[
+					'"Importar" is used',
+					() => {
+						vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+						element.querySelector<HTMLAnchorElement>('app-page-header a[href="/import"]')!.click();
+					},
+				],
+				[
+					'"Nova transação" is used',
+					() => {
+						dialogReturns(undefined);
+						button('Nova transação').click();
+					},
+				],
+				[
+					'"Editar" of a row is used',
+					() => {
+						dialogReturns(undefined);
+						rowButton(0, 'Editar').click();
+					},
+				],
+				['"Excluir" of a row is used', () => rowButton(0, 'Excluir').click()],
+			])('should not open the dialog when %s', async (_, act) => {
+				startPreparation();
+				const read = expectRead();
+
+				act();
+
+				expectCancelled(read);
+				await answerPending();
+			});
+
+			it('should not open the dialog when "Desfazer" is used', async () => {
+				rowButton(0, 'Excluir').click();
+				httpTesting.expectOne(`${baseUrl}/${feira.id}`).flush(null, noContent);
+				await flushList(loadedRows);
+				await reloadWith(loadedRows, 120);
+				startPreparation();
+				const read = expectRead();
+
+				snackBarAction.next();
+
+				expectCancelled(read);
+				await answerPending();
+			});
+
+			it('should not open the dialog when an earlier action reloads the list', async () => {
+				rowButton(0, 'Excluir').click();
+				const deletion = httpTesting.expectOne(`${baseUrl}/${feira.id}`);
+				startPreparation();
+				const read = expectRead();
+
+				deletion.flush(null, noContent);
+
+				expectCancelled(read);
+				await answerPending();
+			});
+
+			it('should not open the dialog when the page is left', () => {
+				startPreparation();
+				const read = expectRead();
+
+				fixture.destroy();
+
+				expect(read.cancelled).toBe(true);
+				expectNoConfirmation();
+			});
+
+			it('should not open the dialog when another page is asked for and is still being downloaded', async () => {
+				const router = TestBed.inject(Router);
+				router.resetConfig([{ path: 'accounts', loadChildren: () => new Promise<never>(() => undefined) }]);
+				startPreparation();
+				const read = expectRead();
+
+				void router.navigateByUrl('/accounts');
+				await new Promise((resolve) => setTimeout(resolve));
+
+				expect(read.cancelled).toBe(true);
+				expectNoConfirmation();
+			});
+
+			it('should go on while more rows are loaded by scrolling', async () => {
+				const rows = otherIds(50).map((id) => buildTransaction({ id, description: id }));
+				filters()!.filters.update((chosen) => ({ ...chosen, type: 'out' }));
+				expectList().flush(page(rows, 120));
+				await fixture.whenStable();
+				await selectAll();
+				startPreparation();
+				const read = expectRead();
+
+				FakeIntersectionObserver.setVisible(true);
+				await settle();
+				const next = expectList();
+				FakeIntersectionObserver.setVisible(false);
+				next.flush(page([buildTransaction({ id: 'more' })], 120));
+				TestBed.tick();
+
+				expect(read.cancelled).toBe(false);
+				read.flush(page(rows, 50));
+				await fixture.whenStable();
+				expect(confirmation().count).toBe(51);
+			});
+		});
+
+		describe('focus, with the real dialog', () => {
+			async function openDialog() {
+				await open(loadedRows, 120, { realDialog: true });
+				await check(feiraLabel);
+				deleteButton()!.focus();
+				deleteButton()!.click();
+				await fixture.whenStable();
+			}
+
+			function dialogButton(text: string) {
+				return Array.from(document.querySelectorAll<HTMLButtonElement>('mat-dialog-container button')).find(
+					(b) => b.textContent!.trim() === text,
+				)!;
+			}
+
+			async function dialogGone() {
+				await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+			}
+
+			it('should go to "Recarregar" after deleting (FR-042)', async () => {
+				await openDialog();
+
+				dialogButton('Excluir').click();
+				const req = httpTesting.expectOne(batchUrl);
+				expect(req.request.body).toEqual({ ids: [FEIRA_ID] });
+				req.flush({ deleted: 1 });
+				expectList().flush(page([pao, pagamento]));
+				await dialogGone();
+				await fixture.whenStable();
+
+				expect(deleteButton()).toBeNull();
+				expect(document.activeElement).toBe(headerButton('Recarregar'));
+			});
+
+			it('should go back to the button when given up', async () => {
+				await openDialog();
+
+				dialogButton('Cancelar').click();
+				await dialogGone();
+
+				expect(document.activeElement).toBe(deleteButton());
+				expectNoDeletion();
+				expectNoListRequest();
+			});
 		});
 	});
 

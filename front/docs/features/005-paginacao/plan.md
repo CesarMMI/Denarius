@@ -288,3 +288,50 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, nos modelos da skill `w
   - as asserções sobre `app-sort-menu` nos specs das páginas passaram a conferir que nenhum botão abre menu;
   - a T025 foi marcada.
 - **Pendente, fora desta entrega:** o achado MEDIUM. As skills `scaffold-feature` e `write-front-tests` ainda descrevem o padrão antigo das listas.
+
+## Alteração de 2026-12-22: ação sobre a seleção
+
+**Spec**: FR-026 (ajustado), FR-032, SC-009
+
+### Conferência com as regras
+
+- Organização (F1): tudo em `shared/paging/`; as páginas de transações, categorias e contas só trocam a chamada. Contrato e rotas (F2): nada muda.
+- Performance (III): nenhuma consulta nova; o contador passa a olhar as linhas carregadas, em memória, dentro do SC-008.
+- Dependência nova: nenhuma.
+
+### Mudanças
+
+- **`list-selection.ts`**:
+  - `keep(ids, whole)`: no modo de todas, a desmarcada que não está em `ids` só é esquecida com `whole` (hoje, sempre: `list-selection.ts:100`). No modo de linhas avulsas, nada muda.
+  - `forget(id)`: tira uma linha excluída na página, nos dois modos. `clear()`: limpa a seleção.
+  - `count(total, loadedIds)`: no modo de todas, nunca menos que as marcadas entre as carregadas. O cabeçalho usa a mesma conta.
+  - `isAll()`: todas foram selecionadas pelo cabeçalho. `changes`: um signal que só muda quando a seleção muda; um `keep` ou um `forget` sem efeito mantém o estado anterior.
+- **`infinite-list.ts`**: `onReloaded(items)` vira `onLoaded(items, whole)`, chamado depois de toda carga aceita: o primeiro lote (inclusive o de um `reload()` sem itens, que cai em `firstLoad`, `infinite-list.ts:141`), cada lote seguinte e a recarga. `whole` quer dizer que os itens distintos carregados alcançam o total e que todas as respostas que os compõem trouxeram o mesmo total; um lote curto sozinho não basta.
+- **`fetch-all-pages.ts`**: `fetchWholeList` devolve `{ items, whole }`, com os itens sem repetição e `whole` pela mesma regra; `fetchAllPages` continua com a assinatura e o resultado de hoje.
+- **Páginas** de transações, categorias e contas: `onLoaded` chama `keep`, a exclusão aceita chama `forget`, e o contador passa os ids carregados.
+
+### Decisões
+
+- **Esquecer uma desmarcada só com prova** (lista inteira lida ou exclusão na página): o erro possível passa a ser o contador mostrar uma a menos, e nunca uma linha poupada voltar a ser selecionada.
+- **O mesmo total em todas as respostas**: mais estrito que o FR-032. Se outra janela exclui uma linha entre duas consultas, as páginas se deslocam e uma linha pode ser pulada sem que a contagem de itens acuse; o total diferente acusa.
+- **O teste `should keep the unselected rows that came back, in the mode of all, and forget the others` (`list-selection.spec.ts:212`) muda**: ele fixa o comportamento que o FR-032 substitui. Vira dois casos, com a lista parcial (a desmarcada é mantida) e com a inteira (é esquecida), sem perder asserção sobre as que voltam.
+
+### Testes previstos
+
+| Arquivo | Testes |
+| --- | --- |
+| `list-selection.spec.ts` | desmarcada ausente mantida com `whole` falso e esquecida com `whole`; ela chega desmarcada ao carregar de novo (SC-009); `forget` nos dois modos; `clear` nos dois modos; `count` nunca abaixo das marcadas carregadas; `isAll`; `changes` não muda num `keep` sem efeito |
+| `infinite-list.spec.ts` | `onLoaded` depois do primeiro lote, de cada lote seguinte, da recarga e da recarga depois de uma falha; `whole` falso com itens a menos que o total, inclusive num lote curto, e com totais diferentes entre as respostas; verdadeiro ao alcançá-lo. Os testes de `onReloaded` passam ao nome novo, sem perder asserção |
+| `fetch-all-pages.spec.ts` | `fetchWholeList` com uma e com várias páginas, item repetido entre páginas, leitura incompleta e totais diferentes entre as páginas (`whole` falso) e falha de uma página |
+| Páginas de categorias, contas e transações | com todas selecionadas, uma desmarcada que a recarga não traz continua descontada no contador; excluída na página, deixa de contar; depois de uma recarga que falhou e de outra que deu certo, a seleção avulsa só tem linhas carregadas |
+
+### Tarefas
+
+#### Lote 1: seleção que não esquece
+
+- [X] T026 Testes: `list-selection.spec.ts`, `infinite-list.spec.ts` e `fetch-all-pages.spec.ts` (FR-032, SC-009)
+- [X] T027 Implementar: `list-selection.ts`, `infinite-list.ts` e `fetch-all-pages.ts`, com as chamadas das três páginas ajustadas para compilar
+- [X] T028 Testes: `transactions-page.spec.ts`, `categories-page.spec.ts` e `accounts-page.spec.ts` (FR-032). Implementar: as três páginas
+- [X] T029 Suíte, lint e build verdes
+
+A documentação viva (`docs/design.md`), o teste de uso e a revisão final ficam no plano da feature que adota a ação.

@@ -112,7 +112,7 @@ Exemplos com uma lista de 120 transações que atendem aos filtros.
 - **FR-023**: O cabeçalho dessa coluna DEVE ter um checkbox desmarcado quando nada está selecionado, marcado quando todas as linhas da lista estão selecionadas (inclusive as não carregadas) e parcialmente marcado nos demais casos. O clique nele DEVE: com todas as linhas da lista selecionadas, desmarcar tudo; senão, se todas as linhas carregadas já estão selecionadas, selecionar todas as da lista; senão, selecionar todas as carregadas, que são todas as da lista quando ela inteira está carregada. O nome acessível e a dica dele DEVEM dizer o que o próximo clique faz: "Selecionar as <N> carregadas", "Selecionar todas as <total>" ou "Desmarcar todas".
 - **FR-024**: Com todas as linhas da lista selecionadas pelo cabeçalho, as linhas que chegam depois (dos lotes seguintes, ou novas numa recarga, como uma criada ou restaurada por "Desfazer") DEVEM chegar marcadas, desmarcar uma linha DEVE manter as demais selecionadas, e o contador DEVE mostrar o total menos as desmarcadas. Fora disso, as linhas que chegam depois DEVEM chegar desmarcadas.
 - **FR-025**: Mudar um filtro ou a ordenação DEVE limpar a seleção. "Recarregar" e as mudanças aceitas pela API (FR-018) DEVEM manter a seleção das linhas marcadas que voltam entre as linhas recarregadas; uma linha marcada que não volta (excluída, fora dos filtros ou depois das linhas recarregadas) sai da seleção.
-- **FR-026**: Marcar e desmarcar linhas, inclusive todas, NÃO DEVE consultar a API. A seleção NÃO DEVE habilitar nenhuma ação nem mudar as ações de cada linha.
+- **FR-026**: Marcar e desmarcar linhas, inclusive todas, NÃO DEVE consultar a API. A seleção NÃO DEVE mudar as ações de cada linha e só habilita uma ação quando a spec da feature da lista a declara (desde 2026-12-22; até então, nenhuma).
 
 **Ordenação por coluna**
 
@@ -138,3 +138,10 @@ Exemplos com uma lista de 120 transações que atendem aos filtros.
 ### Fora de escopo
 
 Ações sobre as linhas selecionadas; selecionar um intervalo com Shift+clique; guardar a seleção ao sair da página; renderizar só as linhas visíveis (virtualização), salvo se o SC-008 falhar; avisar que um item salvo ficou depois das linhas carregadas; ordenar a lista de layouts de importação, que tem ordem fixa na API; filtros e ordenação no endereço.
+
+## Alteração de 2026-12-22: ação sobre a seleção
+
+A seleção passa a poder habilitar ações declaradas na spec de cada lista (FR-026). Com uma ação sem volta, esquecer que uma linha foi desmarcada deixa de ser inofensivo, e é isso que o FR-032 evita. Esta alteração substitui "A seleção ainda não habilita nenhuma ação" e o "Ações sobre as linhas selecionadas" de "Fora de escopo" da alteração de 2026-12-18. O FR-032 vale para as três listas com seleção, inclusive as que não declaram nenhuma ação.
+
+- **FR-032**: Com todas as linhas da lista selecionadas pelo cabeçalho (FR-024), uma linha desmarcada DEVE continuar desmarcada depois de uma recarga, mesmo que não volte entre as linhas recarregadas, e chegar desmarcada quando for carregada de novo. Ela só deixa de contar como desmarcada quando se sabe que saiu da lista: foi excluída nesta página, ou a lista inteira foi lida, pela rolagem ou para uma ação, com tantos itens distintos quanto o total da última resposta, e ela não veio. Até lá, uma desmarcada que saiu da lista por outro motivo (editada para fora dos filtros, ou mudada em outra janela) faz o contador mostrar uma selecionada a menos, o que é aceito; o contador NÃO DEVE mostrar menos do que as linhas marcadas entre as carregadas. O FR-025 continua valendo para as linhas marcadas uma a uma. Até esta data, uma desmarcada que não voltava na recarga era esquecida e voltava a contar como selecionada.
+- **SC-009**: Com todas selecionadas e uma desmarcada que a recarga deixou fora das linhas carregadas, o contador mostra o total menos uma, e a linha aparece desmarcada ao rolar até ela.

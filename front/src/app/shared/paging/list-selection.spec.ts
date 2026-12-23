@@ -209,18 +209,43 @@ describe('listSelection', () => {
 			expect(selection.count(120)).toBe(2);
 		});
 
-		it('should keep the unselected rows that came back, in the mode of all, and forget the others', () => {
+		/** All of a list of 120 selected, but `r1` and `r2`. */
+		function allButTwo() {
 			selection.toggleAll(rows(50), 120);
 			selection.toggleAll(rows(50), 120);
 			selection.toggle('r1');
 			selection.toggle('r2');
+		}
 
-			selection.keep(['r0', 'r2', 'r3']);
+		it('should keep every unselected row, in the mode of all, when the list was not read whole (FR-032)', () => {
+			allButTwo();
+
+			selection.keep(['r0', 'r2', 'r3'], false);
+
+			expect(selection.isSelected('r1')).toBe(false);
+			expect(selection.isSelected('r2')).toBe(false);
+			expect(selection.count(119)).toBe(117);
+		});
+
+		it('should keep the unselected rows that came back, in the mode of all, and forget the others once the list was read whole', () => {
+			allButTwo();
+
+			selection.keep(['r0', 'r2', 'r3'], true);
 
 			expect(selection.isSelected('r1')).toBe(true);
 			expect(selection.isSelected('r2')).toBe(false);
 			// 119 left in the list: the total the answer brings.
 			expect(selection.count(119)).toBe(118);
+		});
+
+		it('should bring an unselected row back unselected when it is loaded again (SC-009)', () => {
+			allButTwo();
+
+			selection.keep(rows(50, 10), false);
+			selection.keep(rows(60), false);
+
+			expect(selection.isSelected('r1')).toBe(false);
+			expect(selection.count(120, rows(60))).toBe(118);
 		});
 
 		it('should keep all of the list selected', () => {
@@ -231,6 +256,126 @@ describe('listSelection', () => {
 
 			expect(selection.count(120)).toBe(120);
 			expect(selection.isSelected('new-row')).toBe(true);
+		});
+	});
+
+	describe('forgetting a deleted row', () => {
+		it('should take the row out of the selected rows', () => {
+			selection.toggle('r1');
+			selection.toggle('r2');
+
+			selection.forget('r1');
+
+			expect(selected(rows(5))).toEqual(['r2']);
+			expect(selection.count(119)).toBe(1);
+		});
+
+		it('should take the row out of the unselected rows, in the mode of all', () => {
+			selection.toggleAll(rows(50), 120);
+			selection.toggleAll(rows(50), 120);
+			selection.toggle('r1');
+
+			selection.forget('r1');
+
+			expect(selection.count(119)).toBe(119);
+		});
+	});
+
+	describe('clearing', () => {
+		it('should unselect the selected rows', () => {
+			selection.toggle('r1');
+
+			selection.clear();
+
+			expect(selection.isSelected('r1')).toBe(false);
+			expect(selection.count(120)).toBe(0);
+		});
+
+		it('should leave the mode of all', () => {
+			selection.toggleAll(rows(50), 120);
+			selection.toggleAll(rows(50), 120);
+
+			selection.clear();
+
+			expect(selection.isAll()).toBe(false);
+			expect(selection.isSelected('r50')).toBe(false);
+			expect(selection.count(120)).toBe(0);
+		});
+	});
+
+	describe('counting the loaded rows', () => {
+		it('should never count fewer than the marked rows among the loaded ones, in the mode of all (FR-032)', () => {
+			selection.toggleAll(rows(50), 120);
+			selection.toggleAll(rows(50), 120);
+			selection.toggle('gone-1');
+			selection.toggle('gone-2');
+			selection.toggle('r0');
+
+			expect(selection.count(3, rows(3))).toBe(2);
+			expect(selection.count(120, rows(3))).toBe(117);
+		});
+
+		it('should check the header by the same count', () => {
+			selection.toggleAll(rows(50), 120);
+			selection.toggleAll(rows(50), 120);
+			selection.toggle('gone');
+
+			expect(selection.header(rows(3), 3).checked).toBe(true);
+		});
+	});
+
+	describe('all of the list', () => {
+		it('should only be so once it was selected through the header', () => {
+			expect(selection.isAll()).toBe(false);
+			selection.toggleAll(rows(50), 120);
+			expect(selection.isAll()).toBe(false);
+
+			selection.toggleAll(rows(50), 120);
+			expect(selection.isAll()).toBe(true);
+			selection.toggle('r1');
+			expect(selection.isAll()).toBe(true);
+		});
+
+		it('should not be so for every row selected one by one', () => {
+			rows(30).forEach((id) => selection.toggle(id));
+
+			expect(selection.isAll()).toBe(false);
+		});
+	});
+
+	describe('its changes', () => {
+		it('should change with the selection', () => {
+			const before = selection.changes();
+
+			selection.toggle('r1');
+			const toggled = selection.changes();
+			selection.forget('r1');
+
+			expect(toggled).not.toBe(before);
+			expect(selection.changes()).not.toBe(toggled);
+		});
+
+		it('should not change on a keep or a forget without effect, selected rows one by one', () => {
+			selection.toggle('r1');
+			const before = selection.changes();
+
+			selection.keep(rows(5), true);
+			selection.forget('r9');
+
+			expect(selection.changes()).toBe(before);
+		});
+
+		it('should not change on a keep or a forget without effect, in the mode of all', () => {
+			selection.toggleAll(rows(50), 120);
+			selection.toggleAll(rows(50), 120);
+			selection.toggle('r1');
+			const before = selection.changes();
+
+			selection.keep(rows(5), false);
+			selection.keep(rows(5), true);
+			selection.forget('r9');
+
+			expect(selection.changes()).toBe(before);
 		});
 	});
 

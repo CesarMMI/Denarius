@@ -29,7 +29,7 @@
 	</div>
 	<app-list-counter
 		[total]="categories.total()"
-		[selected]="selection.count(categories.total())"
+		[selected]="selection.count(categories.total(), loadedIds())"
 		singular="categoria"
 		plural="categorias"
 	/>

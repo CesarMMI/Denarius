@@ -30,7 +30,7 @@
 	</div>
 	<app-list-counter
 		[total]="accounts.total()"
-		[selected]="selection.count(accounts.total())"
+		[selected]="selection.count(accounts.total(), loadedIds())"
 		singular="conta"
 		plural="contas"
 	/>

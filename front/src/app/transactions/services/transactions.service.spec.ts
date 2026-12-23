@@ -144,6 +144,67 @@ describe('TransactionsService', () => {
 		expect(response).toEqual(transaction);
 	});
 
+	it('deleteMany should POST the ids in a single request and answer with how many were deleted', () => {
+		const ids = ['a', 'b', 'c'];
+		let response: unknown;
+		service.deleteMany(ids).subscribe((value) => (response = value));
+
+		const req = httpTesting.expectOne(`${baseUrl}/batch/delete`);
+		expect(req.request.method).toBe('POST');
+		expect(req.request.body).toEqual({ ids });
+		req.flush({ deleted: 2 });
+		expect(response).toEqual({ deleted: 2 });
+	});
+
+	describe('listWhole', () => {
+		/** The pending requests of the list, as the params of each one. */
+		function asked() {
+			return httpTesting.match((req) => req.method === 'GET' && req.url === baseUrl);
+		}
+
+		it.each([
+			['no filter', {}, ''],
+			['empty filters', { description: '', type: '', categoryId: '', accountId: '', month: null }, ''],
+			['the description', { description: 'uber' }, 'description=uber&'],
+			['the type', { type: 'out' }, 'type=out&'],
+			['the category', { categoryId: TRANSPORTE_ID }, `categoryId=${TRANSPORTE_ID}&`],
+			['the account', { accountId: CORRENTE_ID }, `accountId=${CORRENTE_ID}&`],
+			['the month', { month: new Date(2027, 0, 1) }, 'dateRef=2027-01-01&'],
+		] as const)('should ask for pages of 100 with %s', (_, filters, params) => {
+			service.listWhole(filters).subscribe();
+
+			const [req] = asked();
+			expect(req.request.params.toString()).toBe(`${params}page=1&pageSize=100`);
+			req.flush({ items: [], total: 0 });
+		});
+
+		it('should read every page with every filter and answer with the whole list', () => {
+			const transactions = Array.from({ length: 201 }, (_, i) => buildTransaction({ id: `t${i}` }));
+			const filters = {
+				description: 'uber',
+				type: 'out' as const,
+				categoryId: TRANSPORTE_ID,
+				accountId: CORRENTE_ID,
+				month: new Date(2027, 0, 1),
+			};
+			const params = `description=uber&type=out&categoryId=${TRANSPORTE_ID}&accountId=${CORRENTE_ID}&dateRef=2027-01-01`;
+			let response: unknown;
+			service.listWhole(filters).subscribe((value) => (response = value));
+
+			const [first] = asked();
+			first.flush({ items: transactions.slice(0, 100), total: 201 });
+			const rest = asked();
+			expect(rest.map((req) => req.request.params.toString())).toEqual([
+				`${params}&page=2&pageSize=100`,
+				`${params}&page=3&pageSize=100`,
+			]);
+			rest[0].flush({ items: transactions.slice(100, 200), total: 201 });
+			rest[1].flush({ items: transactions.slice(200), total: 201 });
+
+			expect(response).toEqual({ items: transactions, whole: true });
+		});
+	});
+
 	it('delete should DELETE the transaction', () => {
 		const transaction = buildTransaction();
 		let completed = false;

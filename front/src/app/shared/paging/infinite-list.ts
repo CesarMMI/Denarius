@@ -2,15 +2,18 @@ import { DestroyRef, effect, inject, Signal, signal, untracked } from '@angular/
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { filter, forkJoin, Observable, Subscription } from 'rxjs';
-import { BATCH_SIZE, MAX_PAGE_SIZE, PagedList, PageRequest } from './paged-list';
+import { BATCH_SIZE, MAX_PAGE_SIZE, PagedList, PageRequest, withoutRepeats } from './paged-list';
 
 export interface InfiniteListOptions<T extends { id: string }, Q> {
 	/** Reads the filters and the sort: when it changes, the list starts over with the first batch. */
 	query: () => Q;
 	/** One page of the list for a query, as the service of the feature asks for it. */
 	fetch: (query: Q, request: PageRequest) => Observable<PagedList<T>>;
-	/** Tells the items a reload brought, once they are the list. */
-	onReloaded?: (items: readonly T[]) => void;
+	/**
+	 * Tells the items that are loaded, after every answer the list takes: the first batch, each next one and a reload.
+	 * `whole` says they are all of the list: as many as the total, which every answer that brought them agreed on.
+	 */
+	onLoaded?: (items: readonly T[], whole: boolean) => void;
 }
 
 /** A list read in batches as the user scrolls. */
@@ -63,6 +66,9 @@ export function infiniteList<T extends { id: string }, Q>(options: InfiniteListO
 	let running: Subscription | undefined;
 	/** The page of 50 that comes next. */
 	let nextPage = 2;
+	/** The total of the first answer behind the items, and whether all the ones after it brought the same. */
+	let firstTotal = 0;
+	let sameTotal = true;
 
 	inject(DestroyRef).onDestroy(() => running?.unsubscribe());
 
@@ -93,6 +99,10 @@ export function infiniteList<T extends { id: string }, Q>(options: InfiniteListO
 		return batch < size || items().length >= answerTotal;
 	}
 
+	function tellLoaded() {
+		options.onLoaded?.(items(), sameTotal && items().length >= total());
+	}
+
 	function firstLoad() {
 		running?.unsubscribe();
 		items.set([]);
@@ -107,9 +117,12 @@ export function infiniteList<T extends { id: string }, Q>(options: InfiniteListO
 			next: (answer) => {
 				items.set(withoutRepeats([], answer.items));
 				total.set(answer.total);
+				firstTotal = answer.total;
+				sameTotal = true;
 				nextPage = 2;
 				done.set(isDone(answer.items.length, BATCH_SIZE, answer.total));
 				firstLoading.set(false);
+				tellLoaded();
 			},
 			error: () => {
 				firstLoading.set(false);
@@ -127,9 +140,11 @@ export function infiniteList<T extends { id: string }, Q>(options: InfiniteListO
 			next: (answer) => {
 				items.update((current) => withoutRepeats(current, answer.items));
 				total.set(answer.total);
+				sameTotal &&= answer.total === firstTotal;
 				nextPage = page + 1;
 				done.set(isDone(answer.items.length, BATCH_SIZE, answer.total));
 				loadingMore.set(false);
+				tellLoaded();
 			},
 			error: () => {
 				loadingMore.set(false);
@@ -158,10 +173,12 @@ export function infiniteList<T extends { id: string }, Q>(options: InfiniteListO
 				const reloaded = answers.reduce<T[]>((all, answer) => withoutRepeats(all, answer.items), []);
 				items.set(reloaded);
 				total.set(lastAnswer.total);
+				firstTotal = lastAnswer.total;
+				sameTotal = answers.every((answer) => answer.total === firstTotal);
 				nextPage = pages * (MAX_PAGE_SIZE / BATCH_SIZE) + 1;
 				done.set(isDone(lastAnswer.items.length, MAX_PAGE_SIZE, lastAnswer.total));
 				reloading.set(false);
-				options.onReloaded?.(reloaded);
+				tellLoaded();
 			},
 			error: () => {
 				items.set([]);
@@ -191,10 +208,4 @@ export function infiniteList<T extends { id: string }, Q>(options: InfiniteListO
 		},
 		reload,
 	};
-}
-
-/** `current` followed by the items of `batch` it does not have yet. */
-function withoutRepeats<T extends { id: string }>(current: T[], batch: T[]): T[] {
-	const seen = new Set(current.map((item) => item.id));
-	return [...current, ...batch.filter((item) => !seen.has(item.id) && seen.add(item.id))];
 }

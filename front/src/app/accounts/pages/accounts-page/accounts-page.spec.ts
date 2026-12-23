@@ -943,6 +943,74 @@ describe('AccountsPage', () => {
 			expect(counter()).toBe('2 contas · 1 selecionada');
 			expect(rowCheckbox('Conta corrente').checked).toBe(true);
 		});
+
+		describe('what a reload does not bring', () => {
+			async function reloadWith(accounts: Account[], total = accounts.length) {
+				headerButton('Recarregar')!.click();
+				expectList().flush(page(accounts, total));
+				await fixture.whenStable();
+			}
+
+			/** All of a list of 60 selected through the header, with 3 rows of it loaded. */
+			async function selectAllOf60() {
+				await reloadWith([corrente, carteira, poupanca], 60);
+				headerCheckbox().click();
+				await fixture.whenStable();
+				headerCheckbox().click();
+				await fixture.whenStable();
+			}
+
+			async function uncheck(...names: string[]) {
+				names.forEach((name) => rowCheckbox(name).click());
+				await fixture.whenStable();
+			}
+
+			it('should keep discounting an unselected row, and bring it back unselected (FR-032, SC-009)', async () => {
+				await selectAllOf60();
+				await uncheck('Carteira');
+
+				await reloadWith([corrente, poupanca], 60);
+				expect(counter()).toBe('60 contas · 59 selecionadas');
+
+				await reloadWith([corrente, carteira, poupanca], 60);
+				expect(rowCheckbox('Carteira').checked).toBe(false);
+				expect(rowCheckbox('Conta corrente').checked).toBe(true);
+			});
+
+			it('should stop counting an unselected row once it is deleted here (FR-032)', async () => {
+				await selectAllOf60();
+				await uncheck('Carteira');
+
+				rowButton(1, 'Excluir').click();
+				httpTesting.expectOne(`${baseUrl}/${carteira.id}`).flush(null, { status: 204, statusText: 'No Content' });
+				expectList().flush(page([corrente, poupanca], 59));
+				await fixture.whenStable();
+
+				expect(counter()).toBe('59 contas · 59 selecionadas');
+			});
+
+			it('should never count fewer than the marked rows on screen (FR-032)', async () => {
+				await selectAllOf60();
+				await uncheck('Carteira', 'Poupança');
+
+				await reloadWith([corrente], 2);
+
+				expect(counter()).toBe('2 contas · 1 selecionada');
+			});
+
+			it('should only keep loaded rows selected one by one after a reload that failed and one that worked', async () => {
+				await uncheck('Conta corrente', 'Poupança');
+
+				headerButton('Recarregar')!.click();
+				expectList().flush(null, { status: 500, statusText: 'Server Error' });
+				await fixture.whenStable();
+
+				await reloadWith([corrente, carteira]);
+
+				expect(counter()).toBe('2 contas · 1 selecionada');
+				expect(rowCheckbox('Conta corrente').checked).toBe(true);
+			});
+		});
 	});
 
 	describe('the address', () => {

@@ -1,0 +1,23 @@
+@use '@angular/cdk' as cdk;
+
+@include cdk.a11y-visually-hidden;
+
+:host {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+
+	// Without a selection, the button takes no room in the header.
+	&:not(:has(button)) {
+		position: absolute;
+	}
+}
+
+.reason {
+	color: var(--mat-sys-on-surface-variant);
+	font: var(--mat-sys-body-medium);
+	// In two lines, so it doesn't push the actions of the header out of a 1024px window.
+	max-width: 10rem;
+	white-space: normal;
+	text-align: end;
+}

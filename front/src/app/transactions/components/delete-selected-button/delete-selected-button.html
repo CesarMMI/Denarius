@@ -1,0 +1,23 @@
+@if (count() > 0) {
+	@if (overLimit()) {
+		<span id="delete-selected-limit" class="reason">{{ limitReason }}</span>
+	}
+	<!-- disabledInteractive keeps the focus; the click still fires, hence the guard. -->
+	<button
+		matButton="outlined"
+		[attr.aria-label]="'Excluir ' + number() + (count() === 1 ? ' selecionada' : ' selecionadas')"
+		[attr.aria-describedby]="overLimit() ? 'delete-selected-limit' : null"
+		[disabled]="disabled()"
+		disabledInteractive
+		(click)="!disabled() && deleteSelected.emit()"
+	>
+		@if (busy()) {
+			<mat-progress-spinner matButtonIcon mode="indeterminate" diameter="18" aria-hidden="true" />
+		} @else {
+			<mat-icon>delete</mat-icon>
+		}
+		<span class="label">Excluir {{ number() }}</span>
+	</button>
+}
+<!-- The live region is always there, so assistive technologies announce what it comes to say. -->
+<span role="status" class="cdk-visually-hidden">{{ busy() ? 'Carregando as transações selecionadas…' : '' }}</span>

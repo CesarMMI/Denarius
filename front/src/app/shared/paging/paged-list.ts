@@ -21,3 +21,9 @@ export const MAX_PAGE_SIZE = 100;
 export const MAX_PAGE = 2147483647;
 /** How many items an infinite list asks for at a time. */
 export const BATCH_SIZE = 50;
+
+/** `current` followed by the items of `batch` it does not have yet: a list that changes between two pages may repeat one. */
+export function withoutRepeats<T extends { id: string }>(current: T[], batch: T[]): T[] {
+	const seen = new Set(current.map((item) => item.id));
+	return [...current, ...batch.filter((item) => !seen.has(item.id) && seen.add(item.id))];
+}

@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { fetchAllPages } from './fetch-all-pages';
+import { fetchAllPages, fetchWholeList } from './fetch-all-pages';
 
 describe('fetchAllPages', () => {
 	const url = 'http://api/things';
@@ -96,5 +96,95 @@ describe('fetchAllPages', () => {
 
 		expect(result.error?.status).toBe(500);
 		expect(result.items).toBeUndefined();
+	});
+});
+
+describe('fetchWholeList', () => {
+	const url = 'http://api/things';
+
+	let http: HttpClient;
+	let httpTesting: HttpTestingController;
+
+	beforeEach(() => {
+		TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+		http = TestBed.inject(HttpClient);
+		httpTesting = TestBed.inject(HttpTestingController);
+	});
+
+	afterEach(() => httpTesting.verify());
+
+	/** The things numbered `from` to `to`. */
+	function things(from: number, to: number) {
+		return Array.from({ length: to - from + 1 }, (_, i) => ({ id: `t${from + i}` }));
+	}
+
+	function expectPage(page: number): TestRequest {
+		return httpTesting.expectOne((req) => req.url === url && req.params.get('page') === String(page));
+	}
+
+	function run(params = new HttpParams()) {
+		const result: { list?: { items: { id: string }[]; whole: boolean }; error?: HttpErrorResponse } = {};
+		fetchWholeList<{ id: string }>(http, url, params).subscribe({
+			next: (list) => (result.list = list),
+			error: (error: HttpErrorResponse) => (result.error = error),
+		});
+		return result;
+	}
+
+	it("should give the items of a single page as the whole list, with the caller's params", () => {
+		const result = run(new HttpParams().set('orderBy', 'name'));
+
+		const first = expectPage(1);
+		expect(first.request.params.toString()).toBe('orderBy=name&page=1&pageSize=100');
+		first.flush({ items: things(1, 30), total: 30 });
+
+		expect(result.list).toEqual({ items: things(1, 30), whole: true });
+	});
+
+	it('should join several pages in page order, as the whole list', () => {
+		const result = run();
+
+		expectPage(1).flush({ items: things(1, 100), total: 250 });
+		expectPage(3).flush({ items: things(201, 250), total: 250 });
+		expectPage(2).flush({ items: things(101, 200), total: 250 });
+
+		expect(result.list).toEqual({ items: things(1, 250), whole: true });
+	});
+
+	it('should not repeat an item that two pages brought, and count it once towards the total', () => {
+		const result = run();
+
+		expectPage(1).flush({ items: things(1, 100), total: 150 });
+		expectPage(2).flush({ items: things(100, 149), total: 150 });
+
+		expect(result.list).toEqual({ items: things(1, 149), whole: false });
+	});
+
+	it('should not be whole when fewer items than the total came', () => {
+		const result = run();
+
+		expectPage(1).flush({ items: things(1, 100), total: 150 });
+		expectPage(2).flush({ items: things(101, 140), total: 150 });
+
+		expect(result.list).toEqual({ items: things(1, 140), whole: false });
+	});
+
+	it('should not be whole when the pages brought different totals', () => {
+		const result = run();
+
+		expectPage(1).flush({ items: things(1, 100), total: 150 });
+		expectPage(2).flush({ items: things(101, 150), total: 149 });
+
+		expect(result.list).toEqual({ items: things(1, 150), whole: false });
+	});
+
+	it('should fail as a whole when a page fails', () => {
+		const result = run();
+
+		expectPage(1).flush({ items: things(1, 100), total: 150 });
+		expectPage(2).flush(null, { status: 500, statusText: 'Server Error' });
+
+		expect(result.error?.status).toBe(500);
+		expect(result.list).toBeUndefined();
 	});
 });

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -58,8 +58,15 @@ export class CategoriesPage {
 	protected readonly categories = infiniteList({
 		query: () => ({ filters: this.filters(), sort: this.sort() }),
 		fetch: ({ filters, sort }, page) => this.categoriesService.list(filters, sort, page),
-		onReloaded: (loaded) => this.selection.keep(loaded.map((category) => category.id)),
+		onLoaded: (loaded, whole) =>
+			this.selection.keep(
+				loaded.map((category) => category.id),
+				whole,
+			),
 	});
+
+	/** The ids of the loaded rows, which the counter looks at. */
+	protected readonly loadedIds = computed(() => this.categories.items().map((category) => category.id));
 
 	/** The ids of the categories being deleted, from the click until they leave the list or the API refuses. */
 	protected readonly deleting = signal<ReadonlySet<string>>(new Set());
@@ -85,6 +92,7 @@ export class CategoriesPage {
 		this.categoriesService.delete(id).subscribe({
 			// The id stays in `deleting`, so the row stays blocked until it leaves the list: ids are never reused.
 			next: () => {
+				this.selection.forget(id);
 				this.categories.reload();
 				// The API has no undelete, so undoing creates the category again.
 				this.snackBar

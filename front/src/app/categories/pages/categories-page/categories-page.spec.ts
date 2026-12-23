@@ -972,6 +972,74 @@ describe('CategoriesPage', () => {
 			expect(counter()).toBe('2 categorias · 1 selecionada');
 			expect(rowCheckbox('Mercado').checked).toBe(true);
 		});
+
+		describe('what a reload does not bring', () => {
+			async function reloadWith(categories: Category[], total = categories.length) {
+				headerButton('Recarregar')!.click();
+				expectList().flush(page(categories, total));
+				await fixture.whenStable();
+			}
+
+			/** All of a list of 60 selected through the header, with 3 rows of it loaded. */
+			async function selectAllOf60() {
+				await reloadWith([mercado, educacao, salario], 60);
+				headerCheckbox().click();
+				await fixture.whenStable();
+				headerCheckbox().click();
+				await fixture.whenStable();
+			}
+
+			async function uncheck(...names: string[]) {
+				names.forEach((name) => rowCheckbox(name).click());
+				await fixture.whenStable();
+			}
+
+			it('should keep discounting an unselected row, and bring it back unselected (FR-032, SC-009)', async () => {
+				await selectAllOf60();
+				await uncheck('Educação');
+
+				await reloadWith([mercado, salario], 60);
+				expect(counter()).toBe('60 categorias · 59 selecionadas');
+
+				await reloadWith([mercado, educacao, salario], 60);
+				expect(rowCheckbox('Educação').checked).toBe(false);
+				expect(rowCheckbox('Mercado').checked).toBe(true);
+			});
+
+			it('should stop counting an unselected row once it is deleted here (FR-032)', async () => {
+				await selectAllOf60();
+				await uncheck('Educação');
+
+				rowButton(1, 'Excluir').click();
+				httpTesting.expectOne(`${baseUrl}/${educacao.id}`).flush(null, { status: 204, statusText: 'No Content' });
+				expectList().flush(page([mercado, salario], 59));
+				await fixture.whenStable();
+
+				expect(counter()).toBe('59 categorias · 59 selecionadas');
+			});
+
+			it('should never count fewer than the marked rows on screen (FR-032)', async () => {
+				await selectAllOf60();
+				await uncheck('Educação', 'Salário');
+
+				await reloadWith([mercado], 2);
+
+				expect(counter()).toBe('2 categorias · 1 selecionada');
+			});
+
+			it('should only keep loaded rows selected one by one after a reload that failed and one that worked', async () => {
+				await uncheck('Mercado', 'Salário');
+
+				headerButton('Recarregar')!.click();
+				expectList().flush(null, { status: 500, statusText: 'Server Error' });
+				await fixture.whenStable();
+
+				await reloadWith([mercado, educacao]);
+
+				expect(counter()).toBe('2 categorias · 1 selecionada');
+				expect(rowCheckbox('Mercado').checked).toBe(true);
+			});
+		});
 	});
 
 	describe('the address', () => {

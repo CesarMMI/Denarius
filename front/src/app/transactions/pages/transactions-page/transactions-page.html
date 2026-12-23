@@ -1,8 +1,14 @@
 <app-page-header text="Transações">
-	<button matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="reload()">
+	<app-delete-selected-button
+		[count]="selectedCount()"
+		[busy]="preparing()"
+		[reloading]="transactions.reloading()"
+		(deleteSelected)="deleteSelected()"
+	/>
+	<button #reloadButton matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="reload()">
 		<mat-icon>refresh</mat-icon>
 	</button>
-	<a matButton="outlined" routerLink="/import">
+	<a matButton="outlined" routerLink="/import" (click)="cancelPreparation()">
 		<mat-icon>upload_file</mat-icon>
 		<span>Importar</span>
 	</a>
@@ -33,10 +39,5 @@
 		/>
 		<app-list-more [list]="transactions" [scroller]="rows" itemsName="transações" />
 	</div>
-	<app-list-counter
-		[total]="transactions.total()"
-		[selected]="selection.count(transactions.total())"
-		singular="transação"
-		plural="transações"
-	/>
+	<app-list-counter [total]="shownTotal()" [selected]="selectedCount()" singular="transação" plural="transações" />
 </mat-card>

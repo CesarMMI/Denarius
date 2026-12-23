@@ -21,11 +21,11 @@ interface Call {
 class Host {
 	readonly filter = signal('a');
 	readonly calls: Call[] = [];
-	readonly reloaded: (readonly Thing[])[] = [];
+	readonly loaded: { items: readonly Thing[]; whole: boolean }[] = [];
 	readonly list = infiniteList<Thing, string>({
 		query: () => this.filter(),
 		fetch: (query, request) => this.ask(query, request),
-		onReloaded: (items) => this.reloaded.push(items),
+		onLoaded: (items, whole) => this.loaded.push({ items, whole }),
 	});
 
 	private ask(query: string, request: PageRequest): Observable<PagedList<Thing>> {
@@ -354,7 +354,8 @@ describe('infiniteList', () => {
 			expect(host.list.reloading()).toBe(false);
 			expect(ids(host.list.items())).toEqual(ids(things(0, 200)));
 			expect(host.list.total()).toBe(399);
-			expect(host.reloaded.map(ids)).toEqual([ids(things(0, 200))]);
+			// The three batches, then the reload, told once.
+			expect(host.loaded.slice(3).map(({ items }) => ids(items))).toEqual([ids(things(0, 200))]);
 		});
 
 		it('should go on with the next batch after the ones that came', async () => {
@@ -389,7 +390,8 @@ describe('infiniteList', () => {
 			expect(host.list.error()).toBe(true);
 			expect(host.list.reloading()).toBe(false);
 			expect(host.list.items()).toEqual([]);
-			expect(host.reloaded).toEqual([]);
+			// Only the three batches were told.
+			expect(host.loaded).toHaveLength(3);
 		});
 
 		it('should start over as a first load when nothing is loaded, after a failure for example', async () => {
@@ -439,7 +441,7 @@ describe('infiniteList', () => {
 			answer(host.calls[5], 0, 100, 400);
 			answer(host.calls[6], 100, 100, 400);
 			expect(host.list.items()).toHaveLength(200);
-			expect(host.reloaded).toHaveLength(1);
+			expect(host.loaded).toHaveLength(4);
 		});
 
 		it('should take the place of the first batch while it loads', async () => {
@@ -474,6 +476,85 @@ describe('infiniteList', () => {
 			expect(old.answer.observed).toBe(false);
 			expect(host.list.reloading()).toBe(false);
 			expect(asked().slice(2)).toEqual(['b:1x50']);
+		});
+	});
+
+	describe('telling what was loaded', () => {
+		/** How many items each call brought, and whether they are the whole list. */
+		function told() {
+			return host.loaded.map(({ items, whole }) => `${items.length}:${whole}`);
+		}
+
+		it('should tell after the first batch and after each next one, whole once the total is reached', async () => {
+			await openWith(120);
+			host.list.loadMore();
+			answer(last(), 50, 50, 120);
+			host.list.loadMore();
+			answer(last(), 100, 20, 120);
+
+			expect(told()).toEqual(['50:false', '100:false', '120:true']);
+			expect(ids(host.loaded[2].items)).toEqual(ids(things(0, 120)));
+		});
+
+		it('should not be whole when a short batch leaves fewer items than the total', async () => {
+			await openWith(120);
+			host.list.loadMore();
+			answer(last(), 50, 20, 120);
+
+			expect(host.list.done()).toBe(true);
+			expect(told()).toEqual(['50:false', '70:false']);
+		});
+
+		it('should not be whole when the batches brought different totals', async () => {
+			await openWith(120);
+			host.list.loadMore();
+			answer(last(), 50, 50, 100);
+
+			expect(told()).toEqual(['50:false', '100:false']);
+		});
+
+		it('should tell after a reload, whole when it reaches the total', async () => {
+			await openWith(30);
+			host.list.reload();
+			answer(last(), 0, 29, 29);
+
+			expect(told()).toEqual(['30:true', '29:true']);
+		});
+
+		it('should not be whole when the pages of a reload brought different totals', async () => {
+			await openWith(150);
+			host.list.loadMore();
+			answer(last(), 50, 50, 150);
+			host.list.loadMore();
+			answer(last(), 100, 50, 150);
+
+			host.list.reload();
+			answer(host.calls[3], 0, 100, 151);
+			answer(host.calls[4], 100, 50, 150);
+
+			expect(told().at(-1)).toBe('150:false');
+		});
+
+		it('should compare the batches after a reload with the total of the reload', async () => {
+			await openWith(120);
+			host.list.reload();
+			answer(last(), 0, 100, 110);
+
+			host.list.loadMore();
+			answer(last(), 100, 10, 110);
+
+			expect(told().at(-1)).toBe('110:true');
+		});
+
+		it('should tell after the first load that a reload starts when the one before it failed', async () => {
+			await openWith(120);
+			host.list.reload();
+			last().answer.error(new Error('down'));
+
+			host.list.reload();
+			answer(last(), 0, 50, 120);
+
+			expect(told()).toEqual(['50:false', '50:false']);
 		});
 	});
 
