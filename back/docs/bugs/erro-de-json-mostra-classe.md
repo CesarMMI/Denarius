@@ -27,7 +27,7 @@ Aprovada pelo usuário em 2026-12-25, com a mensagem do item 1.
 
 ## Correção aplicada
 
-- `UseFixedJsonErrors` em `back/src/Denarius.WebAPI/Binding/JsonBodyExtensions.cs`, chamado pelo `Program.cs`. O `api.md` cita a mensagem.
+- `UseFixedJsonErrors` em `back/src/Denarius.WebAPI/Binding/JsonBodyExtensions.cs`, chamado pelo `Program.cs`. O `api.md` cita a mensagem. Commit: `5eead9f`.
 - Falhavam antes, em `InvalidJsonBodyTests`: `EveryEndpointWithAJsonBody_*`, que descobre sozinho os endpoints com corpo, e os oito casos de `InvalidJson_*`. `EmptyBody_*` já passava e protege a mensagem do corpo vazio.
 
 ## Verificação
