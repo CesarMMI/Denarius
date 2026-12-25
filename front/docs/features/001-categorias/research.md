@@ -40,10 +40,12 @@ há, o item diz isso explicitamente.
 ## Paleta padrão: arquivo estático, buscada uma vez
 
 - **Decisão**: A paleta é o asset estático `front/public/data/default-colors.json` (as 11 cores da Premissa da spec, na
-  mesma ordem), lido por um `httpResource` dentro do `ColorsService` (`colors.service.ts:4,10-13`), `providedIn: 'root'`.
+  mesma ordem), lido por um `rxResource` dentro do `ColorsService` (`shared/colors/colors.service.ts`),
+  `providedIn: 'root'`, com um `HttpClient` sem interceptors: a paleta é um arquivo do app, e o interceptor mandaria a
+  URL relativa à API (ver [`paleta-de-cores-nao-aparece.md`](../../bugs/paleta-de-cores-nao-aparece.md)).
   O `CategoryForm` injeta o service (`category-form.ts:21,25`); por isso, a primeira abertura do diálogo dispara
   `GET data/default-colors.json`, e as seguintes reaproveitam o resultado, até a aplicação ser recarregada. Sem a
-  paleta, `colors()` fica vazia (`:13`), e o diálogo oferece só a "Cor personalizada".
+  paleta, `colors()` fica vazia, e o diálogo oferece só a "Cor personalizada".
 - **Justificativa**: Atende à SC-009 (a paleta só é baixada quando o diálogo abre pela primeira vez) e ao caso-limite
   da paleta reaproveitada; a paleta vem com a aplicação, e não da API (Premissa), então mudá-la não muda o back.
 - **Alternativas consideradas**: A página carregar a paleta e passá-la ao diálogo em `data` — obrigaria a buscá-la

@@ -1,7 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { AppSettings } from '../../core/injectables/app-settings';
+import { appSettingsInterceptor } from '../../core/interceptors/app-settings.interceptor';
 import { ColorsService } from './colors.service';
 
 const URL = 'data/default-colors.json';
@@ -12,7 +14,13 @@ describe('ColorsService', () => {
 	let httpTesting: HttpTestingController;
 
 	beforeEach(() => {
-		TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+		TestBed.configureTestingModule({
+			providers: [
+				provideHttpClient(withInterceptors([appSettingsInterceptor])),
+				provideHttpClientTesting(),
+				{ provide: AppSettings, useValue: { settings: { apiUrl: 'http://localhost:5276/api/' } } },
+			],
+		});
 		service = TestBed.inject(ColorsService);
 		httpTesting = TestBed.inject(HttpTestingController);
 		TestBed.tick();
@@ -26,6 +34,12 @@ describe('ColorsService', () => {
 		else req.flush(body);
 		await TestBed.inject(ApplicationRef).whenStable();
 	}
+
+	it('should fetch the palette from the app, not from the API', () => {
+		const req = httpTesting.expectOne(() => true);
+
+		expect(req.request.url).toBe(URL);
+	});
 
 	it('should have no colors while the palette loads', () => {
 		httpTesting.expectOne(URL);

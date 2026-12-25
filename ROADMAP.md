@@ -13,7 +13,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | 3. Consultas e relatórios | As consultas do `TransactionRepository` e os relatórios |
 | 4. Importação | Tudo, inclusive os layouts sem campo de descrição (R06) e o documento do layout, que ainda descreve a leitura do arquivo e a listagem |
 | 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta |
-| 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais |
+| 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); e dois rótulos cortados: "Nome", nos diálogos de conta e de categoria, e "Saldo no fim do mês", nos filtros de contas |
 | 7. Harness | `AGENTS.md`, skills, agentes e templates (R14) |
 
 As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
