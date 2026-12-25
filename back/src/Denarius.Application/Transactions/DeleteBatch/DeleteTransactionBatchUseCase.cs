@@ -1,4 +1,5 @@
 using Denarius.Application.Shared;
+using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
 
 namespace Denarius.Application.Transactions.DeleteBatch;
@@ -12,7 +13,7 @@ internal class DeleteTransactionBatchUseCase(ITransactionRepository transactionR
     {
         var ids = input.Ids;
         if (ids is null || ids.Count is 0 or > TransactionBatch.MaxItems)
-            throw new AppException("O lote deve ter de 1 a 2.000 identificadores.");
+            throw new AppException($"O lote deve ter de 1 a {TransactionBatch.MaxItems.ToMessage()} identificadores.");
 
         var errors = new Dictionary<string, string[]>();
         var parsed = new List<Guid>(ids.Count);

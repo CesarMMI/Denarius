@@ -16,6 +16,7 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 - **Cada caso de uso com o seu `Input` e o seu `Output`** (`back`, R15, primeira parte, `8068ea9`): todo endpoint recebe o `Input` do caso de uso inteiro e devolve o `Output` dele, em vez de montar a entrada a partir de parâmetros soltos e dividir a mesma saída entre criar, editar e listar. As rotas, os status e o JSON são os mesmos. No OpenAPI, mudam os nomes dos schemas, e a página ganha os valores padrão. Um parâmetro de consulta inválido agora é citado no texto do erro 400 ("… is not valid for asc.").
 - **Criar e editar conta e categoria devolvem só o que é delas** (`back`, R15, segunda parte, `60ec3ae`) — **Incompatível**: a resposta traz id, datas, nome e cor. Os saldos, a contagem e o `canDelete` vinham sempre zerados e verdadeiro, mesmo quando havia transações, e agora estão só na listagem. Contratos de contas e de categorias 3.0.0.
 - **Nomes `page` e `pageSize` nos erros e no OpenAPI** (`back`, R15, segunda parte, `60ec3ae`) — **Incompatível** para quem lê as chaves `Page` e `PageSize` dos erros das listas: elas seguem o contrato, como os outros parâmetros. Na consulta, os nomes continuam aceitos com qualquer combinação de maiúsculas. Contrato comum da paginação 2.0.0.
+- **Limites nas mensagens de erro vêm das constantes** (`back`, R20): o 2.000 dos lotes e das linhas de um arquivo, os 5 MB do arquivo e o valor máximo de uma transação estavam escritos à mão nas mensagens. Agora mudar o limite muda também o texto. As mensagens são as mesmas.
 
 ### Corrigido
 

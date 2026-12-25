@@ -1,3 +1,4 @@
+using Denarius.Application.Imports.Preview;
 using Denarius.WebAPI.Controllers;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.OpenApi;
@@ -36,7 +37,7 @@ internal sealed class ImportPreviewFormTransformer : IOpenApiOperationTransforme
                             {
                                 Type = JsonSchemaType.String,
                                 Format = "binary",
-                                Description = "Exatamente um arquivo, de até 5 MB, em UTF-8 (com ou sem BOM) ou Windows-1252."
+                                Description = $"Exatamente um arquivo, de até {ImportFile.MaxMegabytes} MB, em UTF-8 (com ou sem BOM) ou Windows-1252."
                             },
                             ["reading"] = new OpenApiSchema
                             {

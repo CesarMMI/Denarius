@@ -1,4 +1,5 @@
 using Denarius.Application.Shared;
+using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
 
 namespace Denarius.Application.Transactions.CheckBatch;
@@ -11,7 +12,7 @@ internal class CheckTransactionBatchUseCase(ITransactionRepository transactionRe
     {
         var items = input.Items;
         if (items is null || items.Count is 0 or > TransactionBatch.MaxItems)
-            throw new AppException("O lote deve ter de 1 a 2.000 transações.");
+            throw new AppException($"O lote deve ter de 1 a {TransactionBatch.MaxItems.ToMessage()} transações.");
 
         var keys = ToKeys(items);
 

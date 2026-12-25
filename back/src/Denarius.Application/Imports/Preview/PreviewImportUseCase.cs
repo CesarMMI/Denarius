@@ -1,6 +1,7 @@
 using Denarius.Application.Shared;
 using Denarius.Application.Transactions;
 using Denarius.Domain.Imports;
+using Denarius.Domain.Shared;
 
 namespace Denarius.Application.Imports.Preview;
 
@@ -33,7 +34,7 @@ internal class PreviewImportUseCase(IDelimitedTextReader reader, TransactionDupl
             }
 
             if (lines.Count == ImportFile.MaxLines)
-                throw new AppException("O arquivo tem mais de 2.000 transações.");
+                throw new AppException($"O arquivo tem mais de {ImportFile.MaxLines.ToMessage()} transações.");
 
             lines.Add(lineReader.Read(record));
         }
@@ -63,7 +64,7 @@ internal class PreviewImportUseCase(IDelimitedTextReader reader, TransactionDupl
         }
 
         if (buffer.Length > ImportFile.MaxBytes)
-            throw new AppException("O arquivo passa de 5 MB.");
+            throw new AppException($"O arquivo passa de {ImportFile.MaxMegabytes} MB.");
 
         return buffer.GetBuffer().AsMemory(0, (int)buffer.Length);
     }

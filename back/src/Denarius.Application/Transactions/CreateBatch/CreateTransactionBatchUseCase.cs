@@ -13,7 +13,7 @@ internal class CreateTransactionBatchUseCase(ITransactionRepository transactionR
     {
         var items = input.Items;
         if (items is null || items.Count is 0 or > TransactionBatch.MaxItems)
-            throw new AppException("O lote deve ter de 1 a 2.000 transações.");
+            throw new AppException($"O lote deve ter de 1 a {TransactionBatch.MaxItems.ToMessage()} transações.");
 
         // The creation time breaks ties in the listing, and the database keeps it to the microsecond: one microsecond
         // apart, the items keep the batch order.

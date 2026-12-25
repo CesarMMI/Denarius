@@ -25,7 +25,7 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13 | Feature grande: back primeiro, depois front |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
-| Independentes | R20, R22 | Trivial; o R22 é um bug |
+| Independente | R22 | Bug |
 
 ## Itens
 
@@ -62,11 +62,6 @@ As mesmas duas opções e as mesmas regras do R12, na spec 001 (FR-009 e SC-003,
 - O diálogo deve avisar que excluir as transações muda o saldo das contas e os relatórios de meses passados; mover para outra categoria não muda saldo nenhum. Sugestão: mover como opção já selecionada.
 
 ### Aplicação e infraestrutura
-
-**R20. Limites do lote no código** (proposto)
-Os limites continuam constantes no código, porque fazem parte do contrato e são iguais em todo ambiente. O que falta arrumar:
-- `BatchBodyLimit` está no meio de `TransactionsController`; os outros controllers põem a constante no topo da classe.
-- As mensagens repetem o número em vez de usar a constante: "2.000" em quatro lugares (criação, verificação e exclusão em lote, e leitura de arquivo) e "5 MB" em `PreviewImportUseCase`. Se o limite mudar, a mensagem fica errada. As do domínio já usam a constante.
 
 **R22. Erro de layout incompleto mostra o nome de uma classe** (proposto)
 Criar ou editar um layout de importação sem um campo obrigatório responde 400 com o texto do serializador, que cita a classe do servidor: "JSON deserialization for type 'Denarius.Application.Imports…' was missing required properties including: 'reading'.". Isso contraria o princípio II, de não expor detalhes internos. Trocar por uma mensagem própria e conferir os outros corpos com campos obrigatórios. Pode ser visto na parte 5 da revisão (contrato).

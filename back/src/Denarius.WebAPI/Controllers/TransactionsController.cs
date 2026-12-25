@@ -21,6 +21,9 @@ public class TransactionsController(
     ICheckTransactionBatchUseCase checkTransactionBatchUseCase,
     IDeleteTransactionBatchUseCase deleteTransactionBatchUseCase) : ControllerBase
 {
+    /// <summary>The largest legitimate batch (2,000 items, descriptions fully escaped) is about 3.4 MB.</summary>
+    private const long BatchBodyLimit = 4 * 1024 * 1024;
+
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
@@ -39,9 +42,6 @@ public class TransactionsController(
         var output = await createTransactionUseCase.Execute(input);
         return Created($"/api/transactions/{output.Id}", output);
     }
-
-    /// <summary>The largest legitimate batch (2,000 items, descriptions fully escaped) is about 3.4 MB.</summary>
-    private const long BatchBodyLimit = 4 * 1024 * 1024;
 
     [HttpPost("batch")]
     [RequestSizeLimit(BatchBodyLimit)]

@@ -12,7 +12,7 @@ public sealed record Money
 
     public const string ZeroMessage = "O valor da transação não pode ser zero.";
     public const string DecimalPlacesMessage = "O valor da transação não pode ter mais que duas casas decimais.";
-    public const string MaxAbsoluteMessage = "O valor da transação não pode passar de 9.999.999.999.999,99, para mais ou para menos.";
+    public static readonly string MaxAbsoluteMessage = $"O valor da transação não pode passar de {MaxAbsolute.ToMessage()}, para mais ou para menos.";
 
     public decimal Amount { get; }
 
