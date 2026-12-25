@@ -19,7 +19,7 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 
 ### Corrigido
 
-- **Editar grava só o que mudou** (`back`, R19): mudar só o valor de uma transação regravava todas as colunas dela, inclusive a data de criação. Agora o `UPDATE` leva só as colunas alteradas e o `UpdatedAt`, e o mesmo vale para contas, categorias e layouts de importação. O repositório não tem mais `UpdateAsync`: a entidade lida por `GetByIdAsync` é acompanhada, e o `SaveChangesAsync` grava as mudanças dela. A API é a mesma.
+- **Editar grava só o que mudou** (`back`, R19, `037740c`): mudar só o valor de uma transação regravava todas as colunas dela, inclusive a data de criação. Agora o `UPDATE` leva só as colunas alteradas e o `UpdatedAt`, e o mesmo vale para contas, categorias e layouts de importação. O repositório não tem mais `UpdateAsync`: a entidade lida por `GetByIdAsync` é acompanhada, e o `SaveChangesAsync` grava as mudanças dela. A API é a mesma.
 - **OpenAPI com os status e os erros de cada endpoint** (`back`, R16, `9f79f99`): o documento declarava só o 200 em todos os endpoints, inclusive nos que respondem 201 e 204. Agora declara o status de sucesso e os erros que cada um devolve, com o formato deles. O `orderBy` de contas e de categorias e o `balanceSign`, que apareciam como número, mostram os nomes que a consulta aceita. As respostas da API são as mesmas, mas um cliente gerado a partir do documento muda ao ser gerado de novo.
 - **Transação sem categoria responde 400** (`back`, R09, `da017b7`) — **Incompatível**: criar ou editar uma transação com a categoria vazia ou ausente respondia 404 "Categoria não encontrada.". Agora responde 400 "A categoria da transação é obrigatória.", como já era com a conta e no lote. Uma categoria que não existe continua 404.
 - **Cores iguais também são iguais com `==`** (`back`, R05, `b90919d`): antes, só o `Equals` comparava pelo valor, e o `==` dava falso para duas cores iguais. O `Color` agora é um `sealed record`, o formato dos próximos value objects, e a classe base `ValueObject` foi removida.
@@ -28,4 +28,4 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 
 ### Removido
 
-- **Métodos de repositório sem uso** (`back`, R10): as versões síncronas de `IRepository` (`GetById`, `Add`, `Update` e `Delete`), o `SaveChanges` de `IUnitOfWork` e o `GetAllAsync` das transações, que lia a tabela inteira. Nenhum código da aplicação os chamava.
+- **Métodos de repositório sem uso** (`back`, R10, `037740c`): as versões síncronas de `IRepository` (`GetById`, `Add`, `Update` e `Delete`), o `SaveChanges` de `IUnitOfWork` e o `GetAllAsync` das transações, que lia a tabela inteira. Nenhum código da aplicação os chamava.
