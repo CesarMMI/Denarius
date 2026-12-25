@@ -11,25 +11,47 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | Parte | Estado |
 | --- | --- |
 | 1. Domínio do back | Entidades e value objects revisados em 2026-12-25 |
-| 2. Transação de ponta a ponta (controller, caso de uso, entidade, repositório) | A fazer |
+| 2. Transação de ponta a ponta (controller, caso de uso, entidade, repositório) | Revisada em 2026-12-25; o repositório fica como está por enquanto |
 | 3. Consultas do `TransactionRepository` e relatórios | A fazer |
 | 4. Importação, inclusive os layouts sem campo de descrição (R06) | A fazer |
 | 5. Contrato: `api.md`, erros e DTOs | A fazer |
 | 6. Front: serviços, estado e regras | A fazer |
 | 7. Harness: `AGENTS.md`, skills, agentes e templates (R14) | A fazer |
 
+As partes 3 a 7 continuam depois das primeiras etapas abaixo, já com os resultados delas.
+
 ## Ordem proposta
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| A. Enxugar os documentos de domínio | R01 | Trivial |
+| A. Reagrupar as pastas por contexto e, depois, enxugar os documentos de domínio | R21, R01 | R21: a confirmar; R01: trivial |
 | B. Preparar as entidades, sem mudar regras, contrato nem banco (só o texto dos erros de nome muda) | R02, R03, R04, R05, R11 | Feature (refatoração) |
-| C. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
-| D. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13 | Feature grande: back primeiro, depois front |
-| E. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
-| Independentes | R09, R10 | Bug (R09) e trivial (R10) |
+| C. Arrumar os casos de uso e a API antes de mudar as regras | R09, R15, R16, R17, R19 | Bug (R09) e feature (refatoração) |
+| D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
+| E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13, depois do R19 | Feature grande: back primeiro, depois front |
+| F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
+| Independentes | R10, R20 | Trivial |
 
 ## Itens
+
+### Estrutura
+
+**R21. Pastas por contexto no `Domain` e no `Application`** (decidido)
+Hoje só `Domain/Imports` agrupa por contexto. O resto agrupa por tipo, e o que é da conta fica em `Domain/Entities`, `Domain/Repositories`, `Application/IO/Accounts` e `Application/UseCases/Accounts`. Vem antes dos outros itens, porque quase todos criam ou alteram arquivos nessas pastas. Os testes dos dois projetos acompanham; `Infrastructure` e `WebAPI` ficam para depois e só trocam os `using`. Sugestão de estrutura:
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `Domain/Accounts`, `Categories`, `Transactions` | a entidade, a interface do repositório e os tipos das consultas dela |
+| `Domain/Imports` | o que já tem, mais `IImportLayoutRepository` |
+| `Domain/Shared` | `Entity`, `IRepository`, `IUnitOfWork`, `Page`, `PagedResult`, `DomainException`, `Color` e `ValueObject` |
+| `Application/<Contexto>/<Operação>` | o caso de uso, a interface, o `Input` e o `Output` (`Application/Transactions/Create`) |
+| `Application/<Contexto>` | o que várias operações usam, como os `Output` de hoje, até o R15 |
+| `Application/Shared` | `IUseCase`, `PageInput`, `PagedOutput`, `TimeProviderExtensions` e as exceções |
+
+- Dentro do contexto, separar por tipo só quando houver arquivos demais. No `Application`, separar por operação, porque o R15 liga cada `Input` e `Output` ao seu caso de uso.
+- Não precisa de migration: numa cópia com `Account`, `Category` e `Transaction` em namespaces novos, o EF Core não viu mudança no modelo.
+- O JSON, as rotas e o banco não mudam.
+- Atualizar os caminhos no `back/AGENTS.md`, nos documentos de domínio, nas skills e nos templates. Specs e plans antigos ficam como estão.
 
 ### Documentação
 
@@ -76,7 +98,7 @@ Muda os FR-001 e FR-006 da spec 002, os FR-020 e FR-030 da spec 006, o contrato,
 - A migration precisa preencher os registros antigos antes de a regra valer na leitura.
 
 **R07. Value object `Description` para a descrição da transação** (decidido)
-Pelo mesmo motivo do R04. Fica na etapa C porque, com a descrição obrigatória, ele nasce sem o caso "ausente".
+Pelo mesmo motivo do R04. Fica na etapa D porque, com a descrição obrigatória, ele nasce sem o caso "ausente".
 
 **R08. Data como `DateOnly`** (proposto)
 A regra diz que a data é um dia do calendário, mas ela é `DateTime` na entidade, `DateTimeOffset` na entrada da API e data com hora e fuso no banco. O front cola `T00:00:00.000Z` em cada data que envia (`front/src/app/shared/date/utils/date-utils.ts:6`).
@@ -106,9 +128,37 @@ As mesmas duas opções e as mesmas regras do R12, na spec 001 (FR-009 e SC-003,
 
 **R09. Categoria vazia responde 404** (proposto)
 Na criação e na edição, categoria vazia dá "não encontrada" (404), enquanto `transacao.md` pede 400, como já fazem a conta vazia e o lote (`CreateTransactionUseCase.cs:12`, `UpdateTransactionUseCase.cs:14`). Corrigir o código muda um status code.
+- A regra fica no método comum do R17, e não repetida em cada caso de uso.
 
-**R10. `GetAllAsync` sem uso** (proposto)
-Só um teste chama o `GetAllAsync` de `ITransactionRepository`. Remover o método e o teste.
+**R10. Métodos de repositório sem uso** (proposto)
+Só um teste chama o `GetAllAsync` de `ITransactionRepository`. Nada chama as versões síncronas de `IRepository` (`GetById`, `Add`, `Update`, `Delete`) nem o `SaveChanges` de `IUnitOfWork`. Remover todos, e o teste.
+
+**R15. Cada caso de uso com o seu `Input` e o seu `Output`** (decidido)
+O endpoint recebe o `Input` do caso de uso e devolve o `Output` dele. Vale para todos os controllers.
+- **Entrada:** hoje `List` recebe os parâmetros soltos e monta o `Input` à mão (em transações, contas e categorias), `Update` recebe a tupla `(Guid Id, … Input)` e `Delete` recebe só o `Guid`. Testado: um `record` com propriedades `init` e `[Range]` funciona com `[FromQuery]`, mantém os padrões e os mesmos 400, sem pôr ASP.NET no `Application`. O `ListTransactionsInput` atual não serve como está: com os parâmetros de hoje, dá 500.
+- **Saída:** `AccountOutput` e `CategoryOutput`, feitos para a listagem, também são a resposta da criação e da edição. Por isso, editar uma conta com transações devolve saldo zero e `canDelete` verdadeiro. Em transações, as três saídas ficam iguais por enquanto.
+- Tirar esses campos da resposta de criação e edição é incompatível (B2) e pede aprovação, embora o front ignore essa resposta e recarregue a lista; o resto não muda o JSON.
+- Com `[FromQuery]` num `record`, o OpenAPI mostra os nomes em PascalCase (`OrderBy`); manter o camelCase de hoje.
+
+**R16. Status e erros no OpenAPI** (proposto)
+O OpenAPI gerado só declara 200, inclusive nos endpoints que respondem 201 e 204, e não mostra os erros. O `api.md` diz que os status estão nele. A falha já aparecia no plan 006 (T012).
+- Declarar os status com `[ProducesResponseType]`, inclusive os erros com `ProblemDetails`, e cobrir com testes em `OpenApiDocumentTests`.
+- Manter `ActionResult<T>`: com ele o OpenAPI descobre o tipo da resposta pela assinatura; com `IActionResult`, o 201 sai sem o corpo (testado).
+- A decidir: o 201 de transação, conta e categoria traz um `Location` que responde 405, porque não há consulta por id. Sugestão: tirar o cabeçalho enquanto não houver esse endpoint; com ele, usar `CreatedAtAction`.
+
+**R17. Checagem de existência** (decidido)
+Criar `ExistsAsync` em `IRepository`. Hoje a categoria e a conta são carregadas inteiras só para saber se existem, na criação e na edição de transações e em `ImportLayoutDefaults`.
+- Criar também a checagem da categoria. A da conta já está copiada em `CreateTransactionUseCase` e `UpdateTransactionUseCase`; sugestão: um só método para as duas entidades, no `Application`, com a regra do id vazio (R09).
+- Para a transação que vai ser editada, sugestão: um método que a devolve ou lança o 404, e não uma checagem, que faria duas consultas pelo mesmo registro.
+
+**R19. `IUnitOfWork` e `UpdateAsync`** (proposto)
+- `DeleteByIdsAsync` grava na hora, fora do `IUnitOfWork`: num teste, o `SaveChanges` seguinte falhou e as transações continuaram excluídas. Hoje não há problema, porque o caso de uso só faz isso, mas R12 e R13 precisam excluir ou mover as transações e excluir a conta juntos. O `IUnitOfWork` precisa oferecer uma transação de banco.
+- `UpdateAsync` é desnecessário: a entidade já está rastreada, e ele marca tudo como alterado. Mudando só o valor, o `UPDATE` grava 7 colunas, inclusive `CreatedAt`, em vez de 2.
+
+**R20. Limites do lote no código** (proposto)
+Os limites continuam constantes no código, porque fazem parte do contrato e são iguais em todo ambiente. O que falta arrumar:
+- `BatchBodyLimit` está no meio de `TransactionsController`; os outros controllers põem a constante no topo da classe.
+- As mensagens repetem o número em vez de usar a constante: "2.000" em quatro lugares (criação, verificação e exclusão em lote, e leitura de arquivo) e "5 MB" em `PreviewImportUseCase`. Se o limite mudar, a mensagem fica errada. As do domínio já usam a constante.
 
 ### Harness
 
@@ -120,18 +170,24 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 | --- | --- | --- |
 | `skills/scaffold-entity/SKILL.md:45` e `:133` | o construtor privado com todos os campos, que o EF não usa | R02 |
 | `skills/scaffold-entity/SKILL.md:44` | métodos `Validate*` na entidade | R04, R07, R11 |
+| `skills/add-use-case/SKILL.md:20`, `:21` e `:61`, `skills/scaffold-entity/SKILL.md:68` | tupla e `Guid` como entrada, e um só `Output` por entidade | R15 |
+| `skills/*/SKILL.md` (as quatro) e `templates/plan.md:21` | pastas por tipo (`Entities/`, `IO/`, `UseCases/`) | R21 |
+| `skills/scaffold-entity/SKILL.md:106` | endpoints sem declarar os status | R16 |
 | `skills/add-value-object/SKILL.md:14` | herdar de `ValueObject` | R05 |
 | `skills/add-value-object/SKILL.md:31` e `:44` | mapear com `HasConversion` | R04 |
 | `templates/spec.md:21` e `templates/plan.md:49` | levar as regras permanentes para `docs/dominio/`, sem o critério do que é da entidade | R01 |
 
 ## Para decidir ao longo da revisão
 
-- **Paginação e ordenação no `Domain`:** `Domain/Repositories` guarda `Page`, `PagedResult` e os campos de ordenação das telas. Avaliar na parte 2 se pertencem ao `Application`.
+- **Paginação e ordenação no `Domain`:** `Domain/Repositories` guarda `Page`, `PagedResult` e os campos de ordenação das telas. Ficam no `Domain` por enquanto (R21); avaliar depois se pertencem ao `Application`.
 - **Transferências e estornos:** hoje contam como receita ou despesa nos relatórios. Se importar, pedem um conceito próprio no domínio.
 - **Autenticação:** a aplicação supõe um único usuário e não tem login. Tratar antes de uma demo pública.
 
 ## Avaliado, com recomendação de manter
 
+- **Limite de 2.000 itens nos lotes, inclusive na exclusão:** mantido por enquanto, por decisão de 2026-12-25. Na exclusão ele poderia sair (100.000 em 173 ms, e o corpo de 4 MB já limita o pedido a cerca de 107 mil ids); no registro, o custo cresce com cada item (10.000 em 0,76 s; 100.000 em 9 s). Rever na parte 4, junto com o limite de linhas do arquivo.
+- **`IUnitOfWork` nos casos de uso:** os repositórios só preparam as mudanças, e nada vai ao banco sem o `SaveChangesAsync`. É o que permite gravar um lote inteiro ou nada.
+- **Erros por exceção, e não por `BadRequest()` no controller:** o `GlobalExceptionHandler` dá o mesmo formato a todos.
 - **Entrada e saída pelo sinal do valor:** o saldo é uma soma simples e não há como o tipo contradizer o valor.
 - **Saldo calculado, e não armazenado:** ele nunca diverge das transações, e a soma é feita no banco. Rever só se uma medição passar da meta de 200 ms do SC-005 da spec 004; antes de armazenar, tentar um índice por conta e data.
 - **Um só `Update`:** corrigir a transação é uma única intenção. Um método próprio só quando houver um caso de uso próprio, como recategorizar em massa.
