@@ -373,3 +373,8 @@ As tarefas a partir do T015 são da extensão, em lotes para o `implementer`. Ca
     - o `Content-Type` JSON na leitura recebeu 415, sem corpo.
   - **SC-006:** depois de todas as leituras, o banco continuou com 100.000 transações e nenhum layout. Não havia arquivo temporário do ASP.NET no `/tmp` da API, e o log não tinha nenhum trecho dos arquivos.
 
+## Alteração de 2026-12-25: descrição obrigatória e data como dia
+
+**Spec**: cenários 13 e 24 a 28, FR-020, FR-027, FR-030, FR-035 a FR-037, SC-009 a SC-011 · **Contratos**: [import-api.yaml](./contracts/import-api.yaml) (2.0.0) e [transaction-batch-api.yaml](./contracts/transaction-batch-api.yaml) (2.0.0)
+
+É parte de uma entrega única com as transações e os relatórios: a conferência com as regras, as decisões, os riscos e as tarefas estão no [plano das transações](../002-transacoes/plan.md#alteração-de-2026-12-25-descrição-obrigatória-e-data-como-dia).

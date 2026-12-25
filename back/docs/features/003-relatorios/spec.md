@@ -43,7 +43,8 @@ Dar ao painel de relatórios cinco relatórios somente leitura, um por necessida
 3. **Dado** duas transações no mesmo dia, **quando** o relatório é pedido, **então** a registrada por último vem primeiro.
 4. **Dado** um mês com transações em categorias de cores diferentes, **quando** o relatório é pedido, **então** cada item traz a cor da categoria da sua transação, como `#` e 6 dígitos hexadecimais em maiúsculas, o mesmo formato do relatório de despesas por categoria.
 5. **Dado** uma categoria cuja cor foi alterada depois de criada, **quando** o relatório é pedido, **então** os itens dela trazem a cor atual.
-6. **Dado** um cliente que só conhece os campos anteriores do relatório, **quando** ele o consulta, **então** continua recebendo todos eles, com os mesmos nomes, tipos e valores.
+6. **Dado** um cliente que só conhece os campos anteriores do relatório, **quando** ele o consulta, **então** continua recebendo todos eles, com os mesmos nomes, tipos e valores (desde 2026-12-25, salvo o FR-024).
+7. **Dado** uma transação de 30/11/2026 registrada sem descrição antes da alteração de 2026-12-25, na categoria "Mercado", **quando** o relatório de novembro é consultado depois dela, **então** a transação vem com a data `2026-11-30` e a descrição "Mercado".
 
 **Casos-limite**
 
@@ -80,9 +81,10 @@ Dar ao painel de relatórios cinco relatórios somente leitura, um por necessida
 - **FR-018**: Cada item do relatório de transações do mês DEVE incluir a cor da categoria da transação.
 - **FR-019**: A cor DEVE ter o formato `#` seguido de 6 dígitos hexadecimais em maiúsculas, o mesmo da cor do relatório de despesas por categoria.
 - **FR-020**: A cor devolvida DEVE ser a cor atual da categoria no momento da consulta.
-- **FR-021**: A inclusão da cor DEVE ser aditiva: os campos, os tipos, a ordenação, os filtros e os status do relatório permanecem como estão.
+- **FR-021**: A inclusão da cor DEVE ser aditiva: os campos, os tipos, a ordenação, os filtros e os status do relatório permanecem como estão (a data e a descrição mudaram depois, pelo FR-024).
 - **FR-022**: O contrato do relatório de transações do mês DEVE descrever a cor como campo obrigatório e não nulo, em `contracts/monthly-transactions-api.yaml`, que estende o `reports-api.yaml` sem reescrevê-lo.
 - **FR-023**: A listagem `/transactions` e os demais relatórios DEVEM permanecer inalterados pela inclusão da cor.
+- **FR-024** (2026-12-25): O relatório de transações do mês DEVE devolver a data de cada transação como um dia (`AAAA-MM-DD`), sem hora nem fuso, e a descrição sempre preenchida, porque toda transação passa a ter uma ([transação](../../dominio/transacao.md)). O formato da data é uma mudança incompatível e sai sem versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-12-25; o caminho de migração é o consumidor ler a data como um dia. Os demais campos, a regra de ordenação (FR-014) e os outros relatórios NÃO DEVEM mudar; como a hora deixa de existir, transações antigas gravadas com hora podem trocar de lugar dentro do mesmo dia. O contrato dos relatórios passa à versão 2.0.0, republicada em `contracts/monthly-transactions-api.yaml`, que já prevalece sobre o `reports-api.yaml` neste relatório.
 
 ## Regras de negócio e erros
 
@@ -101,8 +103,9 @@ Dar ao painel de relatórios cinco relatórios somente leitura, um por necessida
 - **SC-006**: Em 100% dos casos, o último valor da série acumulada do mês atual é igual à despesa total do mês no resumo, inclusive com despesas lançadas para depois de hoje.
 - **SC-007**: No mês atual, a despesa projetada nunca é menor do que a despesa total já lançada no mês.
 - **SC-008**: Em 100% dos itens do relatório de transações de qualquer mês, a cor devolvida é igual à cor da categoria da transação.
-- **SC-009**: 100% dos testes de contrato anteriores à cor continuam passando sem modificação.
+- **SC-009**: 100% dos testes de contrato anteriores à cor continuam passando sem modificação (na entrega da cor; o FR-024 muda depois os da data e da descrição).
 - **SC-010**: O relatório de transações de um mês continua sendo obtido com uma única consulta ao banco, sem consulta por transação, e o tempo de resposta com a mesma massa de dados não passa de 110% do anterior à cor.
+- **SC-011**: Para o mesmo histórico, sem horas nas datas, todos os relatórios devolvem os mesmos valores, na mesma ordem, antes e depois da alteração de 2026-12-25, salvo o formato da data e as descrições que faltavam; o SC-002 continua valendo.
 
 ## Fora de escopo
 

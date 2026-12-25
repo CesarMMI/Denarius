@@ -50,3 +50,9 @@ Escritos antes do código, vistos falhar.
 5. Cor: com a API no ar, `GET /api/reports/transactions?month=2026-11` traz `color` igual à da categoria em `GET /api/categories` (SC-008), com os campos antigos inalterados (SC-009).
 6. Mudar a cor de uma categoria e repetir a chamada traz a cor nova (FR-020).
 7. SC-010: com o log do EF em `Information`, a chamada mostra uma só consulta, e o tempo fica em até 110% do anterior.
+
+## Alteração de 2026-12-25: data como dia
+
+**Spec**: cenário 7 de "Transações do mês", FR-024, SC-011 · **Contrato**: [monthly-transactions-api.yaml](./contracts/monthly-transactions-api.yaml) (2.0.0)
+
+Só o relatório de transações do mês muda, no formato da data e na descrição sempre preenchida. É parte de uma entrega única com as transações e a importação: a conferência com as regras, as decisões, os riscos e as tarefas estão no [plano das transações](../002-transacoes/plan.md#alteração-de-2026-12-25-descrição-obrigatória-e-data-como-dia).

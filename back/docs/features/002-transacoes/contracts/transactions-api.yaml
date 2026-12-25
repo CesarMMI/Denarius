@@ -37,7 +37,13 @@ info:
     categoryId ausente ou vazio, como já era com accountId. É INCOMPATÍVEL, porque muda o status de um mesmo pedido. Sai sem
     versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é o consumidor tratar a
     categoria ausente como 400; o 404 continua para a categoria que não existe.
-  version: "4.0.0"
+    A 5.0.0 (2026-12-25, alteração da feature 002) torna a descrição obrigatória e trata a data como um dia. É INCOMPATÍVEL:
+    o POST e o PUT sem descrição (ausente, nula, vazia ou só com espaços) respondem 400; date vem como AAAA-MM-DD nas
+    respostas, e não mais com hora e `Z`; e o dia 0001-01-01 com hora, antes aceito, conta como data ausente (400). A
+    entrada continua aceitando a data com ou sem hora e fuso, mas só o dia é guardado. Toda transação passa a ter
+    descrição: as que não tinham receberam o nome da categoria delas. Sai sem versionar a rota, por exceção à B2 aprovada
+    pelo usuário em 2026-12-25. O caminho de migração é o consumidor enviar sempre uma descrição e ler date como um dia.
+  version: "5.0.0"
 paths:
   /api/transactions:
     get:
@@ -56,7 +62,7 @@ paths:
           description: >
             Busca parcial em Transaction.description, sem diferenciar maiúsculas de minúsculas nem
             letras acentuadas das sem acento (com trim; em branco é ignorada). `%`, `_` e `\` são
-            procurados como texto. Transações sem descrição nunca aparecem.
+            procurados como texto.
         - name: dateRef
           in: query
           required: false
@@ -64,8 +70,8 @@ paths:
             type: string
             format: date-time
           description: >
-            Qualquer data dentro do mês do calendário cujas transações devem ser mantidas: do início do
-            mês, inclusive, ao início do mês seguinte, exclusive.
+            Qualquer data dentro do mês do calendário cujas transações devem ser mantidas: do primeiro
+            ao último dia do mês.
         - name: type
           in: query
           required: false
@@ -96,8 +102,8 @@ paths:
             Ordena a lista inteira, antes da página. Empates são desfeitos pela data mais recente e
             depois pelo horário de criação; ordenando por `date`, eles seguem a direção dela. Por fim, o
             id desempata (contrato comum). Descrições e nomes de categoria e de conta seguem a ordem alfabética do
-            contrato comum ("agua", "Agua", "água", "Água", "Banana"). As transações sem descrição ficam
-            no início na ordem crescente e no fim na decrescente. O padrão de `asc` nesta lista é false.
+            contrato comum ("agua", "Agua", "água", "Água", "Banana").
+            O padrão de `asc` nesta lista é false.
         - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/parameters/Asc'
         - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/parameters/Page'
         - $ref: '../../005-paginacao-e-ordenacao/contracts/listing.yaml#/components/parameters/PageSize'
@@ -304,10 +310,11 @@ components:
           format: date-time
         description:
           type: string
-          nullable: true
+          description: Nunca nula nem vazia (desde a 5.0.0).
         date:
           type: string
-          format: date-time
+          format: date
+          description: O dia do calendário, sem hora nem fuso (desde a 5.0.0).
         value:
           type: number
           format: decimal
@@ -319,20 +326,23 @@ components:
           type: string
           format: uuid
           description: Desde a 2.0.0. A conta a que a transação pertence.
-      required: [id, createdAt, updatedAt, date, value, categoryId, accountId]
+      required: [id, createdAt, updatedAt, description, date, value, categoryId, accountId]
     CreateTransactionInput:
       type: object
       properties:
         description:
           type: string
-          nullable: true
           maxLength: 255
+          description: >
+            Obrigatória desde a 5.0.0, sem contar os espaços das pontas, que são removidos. Ausente, nula, vazia ou só
+            com espaços: 400 "A descrição da transação é obrigatória.". Acima de 255 caracteres: 400.
         date:
           type: string
           format: date-time
           description: >
-            O dia do calendário. Vale o dia e a hora como escritos, gravados em UTC; o fuso, se houver, é ignorado
-            (`2026-01-01T00:00:00-03:00` é o dia 1º). Aceita também a data sem fuso e só o dia (desde a 3.2.0).
+            O dia do calendário, como escrito. A hora e o fuso, se houver, são aceitos e ignorados
+            (`2026-01-01T23:00:00-03:00` é o dia 1º). Aceita também a data sem fuso e só o dia, como nas respostas.
+            Ausente, ou o dia 0001-01-01 com qualquer hora (desde a 5.0.0): 400 "A data da transação é obrigatória.".
         value:
           type: number
           format: decimal
@@ -353,20 +363,23 @@ components:
           description: >
             Obrigatório desde a 2.0.0. Ausente ou vazio (Guid zero): 400. Precisa referenciar uma
             conta existente; senão, 404.
-      required: [date, value, categoryId, accountId]
+      required: [description, date, value, categoryId, accountId]
     UpdateTransactionInput:
       type: object
       properties:
         description:
           type: string
-          nullable: true
           maxLength: 255
+          description: >
+            Obrigatória desde a 5.0.0, sem contar os espaços das pontas, que são removidos. Ausente, nula, vazia ou só
+            com espaços: 400 "A descrição da transação é obrigatória.". Acima de 255 caracteres: 400.
         date:
           type: string
           format: date-time
           description: >
-            O dia do calendário. Vale o dia e a hora como escritos, gravados em UTC; o fuso, se houver, é ignorado
-            (`2026-01-01T00:00:00-03:00` é o dia 1º). Aceita também a data sem fuso e só o dia (desde a 3.2.0).
+            O dia do calendário, como escrito. A hora e o fuso, se houver, são aceitos e ignorados
+            (`2026-01-01T23:00:00-03:00` é o dia 1º). Aceita também a data sem fuso e só o dia, como nas respostas.
+            Ausente, ou o dia 0001-01-01 com qualquer hora (desde a 5.0.0): 400 "A data da transação é obrigatória.".
         value:
           type: number
           format: decimal
@@ -385,7 +398,7 @@ components:
           description: >
             Obrigatório desde a 2.0.0. Ausente ou vazio (Guid zero): 400. Precisa referenciar uma
             conta existente; senão, 404.
-      required: [date, value, categoryId, accountId]
+      required: [description, date, value, categoryId, accountId]
     ProblemDetails:
       type: object
       description: Problem details da RFC 7807, como gerados pelo GlobalExceptionHandler.

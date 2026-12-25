@@ -8,7 +8,12 @@ info:
     leitura de um layout a um arquivo e devolve as linhas interpretadas, sem gravar nada; o registro continua sendo
     POST /api/transactions/batch. Todas as rotas são novas (aditivas) e não mudam as demais. As mensagens de erro são
     fixas, em português, e nunca repetem o conteúdo do arquivo.
-  version: "1.0.0"
+    A 2.0.0 (2026-12-25, alteração da feature 006) exige a descrição e trata a data como um dia. É INCOMPATÍVEL: o POST e o
+    PUT de layouts e a leitura de um arquivo recusam uma definição sem campo de descrição (400); uma linha sem descrição
+    vem inválida; e date vem como AAAA-MM-DD. Um layout salvo antes sem esse campo continua sendo listado, consultado e
+    excluído, como foi salvo. Sai sem versionar as rotas, por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de
+    migração é o consumidor incluir o campo de descrição em cada definição que enviar e ler date como um dia.
+  version: "2.0.0"
 paths:
   /api/imports/layouts:
     get:
@@ -267,7 +272,7 @@ components:
         "As opções do texto delimitado são obrigatórias.", "As linhas a ignorar devem ser de 0 a 100.",
         "O campo do layout é obrigatório.", "A posição de um campo deve ser de 1 a 100.", "Dois campos não podem ter
         a mesma posição.", "O layout deve ter exatamente um campo de data.", "O layout deve ter exatamente um campo
-        de valor.", "O layout pode ter no máximo um campo de descrição.", "O campo de data precisa do formato da
+        de valor.", "O layout deve ter exatamente um campo de descrição.", "O campo de data precisa do formato da
         data.", "O campo de valor precisa do formato do valor.", "Só o campo de data tem formato da data." e
         "Só o campo de valor tem formato do valor.".
       required: [format, skippedLines, hasHeader, invertSign, fields]
@@ -295,7 +300,8 @@ components:
           type: array
           description: >
             Na entrada, em qualquer ordem. Na saída de um layout (GET, POST e PUT de /api/imports/layouts), em ordem
-            crescente de position, e não na ordem em que foram enviados.
+            crescente de position, e não na ordem em que foram enviados. Na entrada, exatamente um de data, um de valor e um
+            de descrição (este, desde a 2.0.0). Na saída, um layout salvo antes da 2.0.0 pode não ter o de descrição.
           items:
             $ref: '#/components/schemas/ImportLayoutField'
     DelimitedTextOptions:
@@ -357,20 +363,20 @@ components:
     ImportPreviewLine:
       type: object
       required: [line, date, description, value, error, looksLikeBalance, duplicateOf]
-      description: Uma linha válida tem date e value, e error nulo; uma inválida tem só line e error.
+      description: Uma linha válida tem date, description e value, e error nulo; uma inválida tem só line e error.
       properties:
         line:
           type: integer
           description: O número da linha do arquivo onde a linha de dados começa, a partir de 1.
         date:
           type: string
-          format: date-time
+          format: date
           nullable: true
-          description: O dia do calendário, à meia-noite e sem fuso, como em TransactionOutput.
+          description: O dia do calendário, sem hora nem fuso, como em TransactionOutput.
         description:
           type: string
           nullable: true
-          description: Sem espaços nas pontas; nula quando vazia ou quando o layout não tem campo de descrição.
+          description: Sem espaços nas pontas; nula só numa linha inválida.
         value:
           type: number
           nullable: true
@@ -399,7 +405,6 @@ components:
           format: uuid
         description:
           type: string
-          nullable: true
     ProblemDetails:
       type: object
       properties:

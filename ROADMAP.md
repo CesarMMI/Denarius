@@ -10,7 +10,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 
 | Parte | O que ver |
 | --- | --- |
-| 3. Consultas e relatórios | As consultas do `TransactionRepository` e os relatórios |
+| 3. Consultas e relatórios | As consultas do `TransactionRepository` e os relatórios. Pelo código, o resumo e a comparação acumulada de `0001-01` respondem 500, porque pedem o mês anterior, que não existe; a série de receitas e despesas tem o mesmo problema quando recua além do ano 1 |
 | 4. Importação | Tudo, inclusive os layouts sem campo de descrição (R06) e o documento do layout, que ainda descreve a leitura do arquivo e a listagem |
 | 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta |
 | 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); e dois rótulos cortados: "Nome", nos diálogos de conta e de categoria, e "Saldo no fim do mês", nos filtros de contas |
@@ -40,9 +40,10 @@ Muda os FR-001 e FR-006 da spec 002, os FR-020 e FR-030 da spec 006, o contrato,
 **R07. Value object `Description` para a descrição da transação** (decidido)
 No formato do `Money`, com `TryCreate`: a importação ainda chama `Transaction.ValidateDescription` dentro de um `try/catch`. Fica na etapa D porque, com a descrição obrigatória, ele nasce sem o caso "ausente".
 
-**R08. Data como `DateOnly`** (proposto)
+**R08. Data como `DateOnly`** (decidido)
 A regra diz que a data é um dia do calendário, mas ela é `DateTime` na entidade, `DateTimeOffset` na entrada da API e data com hora e fuso no banco. O front cola `T00:00:00.000Z` em cada data que envia (`front/src/app/shared/date/utils/date-utils.ts:6`).
-- `DateOnly` na entidade e na API, `date` no banco. Muda o formato da data nas respostas.
+- `DateOnly` na entidade, `date` no banco e só o dia (`2026-11-30`) nas respostas. A entrada continua aceitando o que aceita hoje, inclusive com hora e fuso, que são ignorados.
+- Na migration, a conversão da coluna precisa ser feita em UTC: a padrão usa o fuso da sessão e, em São Paulo, leva 30/11 para 29/11.
 - O comentário de `back/src/Denarius.Infrastructure/Repositories/TransactionRepository.cs:170` diz que a hora é sempre meia-noite, o que a entidade não garante; ele deixa de ser necessário.
 
 ### Entidades `Account`, `Category` e `ImportLayout`

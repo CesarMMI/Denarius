@@ -19,7 +19,7 @@ Criar, listar, editar e excluir categorias (nome e cor) e ver, em cada uma, quan
 9. **Dado** categorias com os nomes "Banana", "Água", "agua", "água" e "Agua", **quando** o usuário ordena por nome crescente, **então** a ordem é "agua", "Agua", "água", "Água", "Banana", e a decrescente é a inversa (regra de [005-paginacao-e-ordenacao](../005-paginacao-e-ordenacao/spec.md), verificada aqui porque a ordem das categorias mudou).
 10. **Dado** uma categoria com transações, **quando** o consumidor a encontra em qualquer página da lista, com ou sem mês, **então** ela mostra a mesma quantidade, o mesmo saldo e a mesma possibilidade de exclusão que na lista completa.
 11. **Dado** uma categoria, com ou sem transações, **quando** o consumidor a cria, renomeia ou muda a cor, **então** a resposta traz o identificador, as datas de criação e de última alteração, o nome e a cor, e nada sobre as transações. A quantidade, o saldo e a possibilidade de exclusão continuam na lista, com os valores certos.
-12. Casos-limite: busca ou filtro sem resultado devolve lista vazia, e não erro; transação no primeiro ou no último instante do mês entra nos totais desse mês; espaços nas pontas do nome são removidos.
+12. Casos-limite: busca ou filtro sem resultado devolve lista vazia, e não erro; transação no primeiro ou no último dia do mês entra nos totais desse mês; espaços nas pontas do nome são removidos.
 
 ## Requisitos
 

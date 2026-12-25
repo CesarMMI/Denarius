@@ -10,7 +10,11 @@ info:
     A 1.1.0 (2026-12-19, back/docs/bugs/data-sem-utc-responde-500) aceita no registro a data sem fuso e a data com um
     fuso diferente de `Z`, que antes respondiam 500, e faz a verificação comparar o dia como escrito, sem converter o
     fuso. É uma mudança compatível: a data com `Z` continua igual.
-  version: "1.1.0"
+    A 2.0.0 (2026-12-25, alteração da feature 006) torna a descrição de cada item obrigatória no registro e trata a data
+    como um dia, no registro e na verificação. É INCOMPATÍVEL: um item sem descrição (ausente, nula, vazia ou só com
+    espaços) é inválido, e o dia 0001-01-01 com hora, antes aceito, conta como data ausente. Sai sem versionar as rotas,
+    por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é o consumidor enviar sempre uma descrição.
+  version: "2.0.0"
 paths:
   /api/transactions/batch:
     post:
@@ -115,15 +119,16 @@ components:
       properties:
         description:
           type: string
-          nullable: true
           maxLength: 255
-          description: Opcional. Sem espaços nas pontas; em branco vira nulo. No máximo 255 caracteres.
+          description: >
+            Obrigatória desde a 2.0.0, sem contar os espaços das pontas, que são removidos. Ausente, nula, vazia ou só com
+            espaços: "A descrição da transação é obrigatória.". No máximo 255 caracteres.
         date:
           type: string
           format: date-time
           description: >
-            Obrigatória. Vale o dia do calendário, sem fuso: o dia e a hora como escritos, gravados em UTC; o fuso, se
-            houver, é ignorado. Aceita também a data sem fuso e só o dia (desde a 1.1.0).
+            Obrigatória. O dia do calendário, como escrito; a hora e o fuso, se houver, são aceitos e ignorados. Aceita
+            também a data sem fuso e só o dia. O dia 0001-01-01, com qualquer hora, conta como data ausente.
         value:
           type: number
           description: >
@@ -190,8 +195,7 @@ components:
           description: A transação já registrada com que o item coincide.
         description:
           type: string
-          nullable: true
-          description: A descrição dessa transação registrada, ou nulo se ela não tiver.
+          description: A descrição dessa transação registrada.
     BatchProblemDetails:
       type: object
       properties:
