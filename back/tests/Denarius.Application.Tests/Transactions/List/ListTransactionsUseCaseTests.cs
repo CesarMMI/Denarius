@@ -26,8 +26,8 @@ public class ListTransactionsUseCaseTests
     {
         var transactions = new List<Transaction>
         {
-            new("Compras", DateTime.UtcNow, 150.75m, Guid.NewGuid(), Guid.NewGuid()),
-            new("Farmácia", DateTime.UtcNow, 42.5m, Guid.NewGuid(), Guid.NewGuid())
+            new("Compras", DateTime.UtcNow, new Money(150.75m), Guid.NewGuid(), Guid.NewGuid()),
+            new("Farmácia", DateTime.UtcNow, new Money(42.5m), Guid.NewGuid(), Guid.NewGuid())
         };
 
         _transactionRepository.ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<Transaction>(transactions, 2));
@@ -67,7 +67,7 @@ public class ListTransactionsUseCaseTests
     [Fact]
     public async Task Execute_ReturnsTheTotalTheRepositoryGives()
     {
-        var transaction = new Transaction("Compras", DateTime.UtcNow, -1m, Guid.NewGuid(), Guid.NewGuid());
+        var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(-1m), Guid.NewGuid(), Guid.NewGuid());
         _transactionRepository.ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<Transaction>([transaction], 41));
 
         var output = await _useCase.Execute(new ListTransactionsInput(page: new PageInput(5, 10)));

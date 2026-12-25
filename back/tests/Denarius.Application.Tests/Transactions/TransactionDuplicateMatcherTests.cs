@@ -1,4 +1,5 @@
 using Denarius.Application.Transactions;
+using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
 using NSubstitute;
 
@@ -26,7 +27,7 @@ public class TransactionDuplicateMatcherTests
                 var (accounts, from, to, values) = (call.ArgAt<IReadOnlyCollection<Guid>>(0), call.ArgAt<DateOnly>(1), call.ArgAt<DateOnly>(2), call.ArgAt<IReadOnlyCollection<decimal>>(3));
                 _asked.Add((accounts, from, to, values));
                 IReadOnlyList<Transaction> found = _registered
-                    .Where(t => accounts.Contains(t.AccountId) && values.Contains(t.Value))
+                    .Where(t => accounts.Contains(t.AccountId) && values.Contains(t.Value.Amount))
                     .Where(t => DateOnly.FromDateTime(t.Date) >= from && DateOnly.FromDateTime(t.Date) <= to)
                     .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id.ToString(), StringComparer.Ordinal)
                     .ToList();
@@ -38,7 +39,7 @@ public class TransactionDuplicateMatcherTests
     private Transaction Register(string? description, DateOnly day, decimal value, Guid? account = null)
     {
         var date = new DateTime(day.Year, day.Month, day.Day, 0, 0, 0, DateTimeKind.Utc);
-        var transaction = new Transaction(description, date, value, _category, account ?? _account, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(_created++));
+        var transaction = new Transaction(description, date, new Money(value), _category, account ?? _account, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(_created++));
         _registered.Add(transaction);
         return transaction;
     }

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
 
@@ -5,7 +6,7 @@ namespace Denarius.Domain.Imports;
 
 /// <summary>
 /// Reads one record of a tabular file with the definition of a layout (the same for every tabular format).
-/// It never builds a message from the text of the record: the reasons are fixed or come from the rules of <see cref="Transaction"/>.
+/// It never builds a message from the text of the record: the reasons are fixed or come from the rules of <see cref="Money"/> and <see cref="Transaction"/>.
 /// </summary>
 public sealed class ImportLineReader
 {
@@ -47,13 +48,10 @@ public sealed class ImportLineReader
         if (!TryReadDate(record.Cells[_dateField.Position - 1], _dateField.DateFormat!.Value, out var date))
             return ImportLine.Invalid(line, InvalidDateMessage);
 
-        if (!TryReadValue(record.Cells[_valueField.Position - 1], _valueField.ValueFormat!.Value, out var value, out var valueError))
-            return ImportLine.Invalid(line, valueError ?? InvalidValueMessage);
+        if (!TryReadValue(record.Cells[_valueField.Position - 1], _valueField.ValueFormat!.Value, out var amount, out var amountError))
+            return ImportLine.Invalid(line, amountError);
 
-        if (_reading.InvertSign)
-            value = -value;
-
-        if (Check(() => Transaction.ValidateValue(value)) is { } ruleError)
+        if (!Money.TryCreate(_reading.InvertSign ? -amount : amount, out var value, out var ruleError))
             return ImportLine.Invalid(line, ruleError);
 
         string? description = null;
@@ -79,19 +77,6 @@ public sealed class ImportLineReader
         => description is not null
             && (description.StartsWith("SALDO", StringComparison.OrdinalIgnoreCase)
                 || description.StartsWith("S A L D O", StringComparison.OrdinalIgnoreCase));
-
-    private static string? Check(Action rule)
-    {
-        try
-        {
-            rule();
-            return null;
-        }
-        catch (DomainException exception)
-        {
-            return exception.Message;
-        }
-    }
 
     // Dates
 
@@ -201,13 +186,13 @@ public sealed class ImportLineReader
     // Values
 
     /// <summary>
-    /// Reads the value from the text, with no rounding and no overflow. A text that has the shape of a number but breaks a rule of the
-    /// transaction comes back as true with the message of the rule in <paramref name="ruleError"/>.
+    /// Reads the value from the text, with no rounding and no overflow. The <paramref name="error"/> is <see cref="InvalidValueMessage"/>
+    /// or, for a text that has the shape of a number but breaks a rule of <see cref="Money"/>, the message of the rule.
     /// </summary>
-    private static bool TryReadValue(string text, ImportValueFormat format, out decimal value, out string? ruleError)
+    private static bool TryReadValue(string text, ImportValueFormat format, out decimal value, [NotNullWhen(false)] out string? error)
     {
         value = 0;
-        ruleError = null;
+        error = InvalidValueMessage;
 
         var span = text.AsSpan().Trim();
         var negative = false;
@@ -254,23 +239,23 @@ public sealed class ImportLineReader
 
         var significantFraction = fraction.TrimEnd('0');
 
-        // The rules of the transaction, in its order, on the text: no number is built when it would not fit.
+        // The rules of Money, in its order, on the text: no number is built when it would not fit.
         if (integerDigits.IsEmpty && significantFraction.IsEmpty)
         {
-            ruleError = Check(() => Transaction.ValidateValue(0m));
-            return ruleError is null;
+            error = Money.ZeroMessage;
+            return false;
         }
 
         if (significantFraction.Length > 2)
         {
-            ruleError = Check(() => Transaction.ValidateValue(0.001m));
-            return ruleError is null;
+            error = Money.DecimalPlacesMessage;
+            return false;
         }
 
         if (integerDigits.Length > MaxIntegerDigits)
         {
-            ruleError = Check(() => Transaction.ValidateValue(decimal.MaxValue));
-            return ruleError is null;
+            error = Money.MaxAbsoluteMessage;
+            return false;
         }
 
         long units = 0;
@@ -286,6 +271,7 @@ public sealed class ImportLineReader
         if (negative)
             value = -value;
 
+        error = null;
         return true;
     }
 

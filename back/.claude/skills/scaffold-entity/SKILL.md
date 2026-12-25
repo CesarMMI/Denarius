@@ -45,7 +45,7 @@ Confirm with the user (don't guess):
 - Inherits `Entity` (`Id`, `CreatedAt`, `UpdatedAt` already provided).
 - Public constructor: `: base(DateTime.UtcNow)` (the base creates the `Id`), validates every field via private static `Validate*` helpers that throw `DomainException` with **pt-BR messages** (match the tone of `Account.ValidateName`, `Account.cs:33-44`).
 - Private **parameterless** constructor, with no validation, for EF Core to read a saved row: it picks the constructor with the fewest parameters and fills the properties itself. Set non-nullable reference properties to `null!` in it (`Account.cs:19-24`).
-- `public void Update(...)` validates every field **before assigning any**, so a refused update changes nothing (`Transaction.cs:34-49`), and calls `MarkAsUpdated()` at the end.
+- `public void Update(...)` validates every field **before assigning any**, so a refused update changes nothing (`Transaction.cs:34-48`), and calls `MarkAsUpdated()` at the end.
 
 `{Entity}s/I{Entity}Repository.cs`:
 ```csharp
@@ -78,7 +78,7 @@ services.AddScoped<I{Verb}{Entity}UseCase, {Verb}{Entity}UseCase>();
 
 ### 3. Infrastructure (`Denarius.Infrastructure`)
 
-`Persistence/Configurations/{Entity}Configuration.cs` — `IEntityTypeConfiguration<{Entity}>`, `ToTable("{Entity}s")`, `HasKey`, `.Property(...).HasMaxLength(...).IsRequired()` per field, `.HasConversion(...)` for any Value Object.
+`Persistence/Configurations/{Entity}Configuration.cs` — `IEntityTypeConfiguration<{Entity}>`, `ToTable("{Entity}s")`, `HasKey`, `.Property(...).HasMaxLength(...).IsRequired()` per field, `.ComplexProperty(...)` for any Value Object (see the `add-value-object` skill).
 
 `Repositories/{Entity}Repository.cs` (a one-liner until its interface has custom queries):
 ```csharp

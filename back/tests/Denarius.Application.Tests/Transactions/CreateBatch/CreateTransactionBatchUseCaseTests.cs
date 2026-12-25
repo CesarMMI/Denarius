@@ -61,7 +61,7 @@ public class CreateTransactionBatchUseCaseTests
         Assert.Equal(3, output.Created);
         Assert.Equal(
             [("Padaria", -12.50m), (null, 1500m), ("Farmácia", -42.90m)],
-            _added.Select(t => (t.Description, t.Value)));
+            _added.Select(t => (t.Description, t.Value.Amount)));
         Assert.All(_added, t =>
         {
             Assert.Equal(Date, t.Date);

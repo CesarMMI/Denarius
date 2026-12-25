@@ -25,7 +25,7 @@ internal class TransactionDuplicateMatcher(ITransactionRepository transactionRep
             keys.Select(k => k.Value).Distinct().ToList());
 
         var queues = registered
-            .GroupBy(t => new TransactionDuplicateKey(t.AccountId, DateOnly.FromDateTime(t.Date), t.Value))
+            .GroupBy(t => new TransactionDuplicateKey(t.AccountId, DateOnly.FromDateTime(t.Date), t.Value.Amount))
             .ToDictionary(g => g.Key, g => new Queue<Transaction>(g));
 
         var duplicates = new List<TransactionBatchDuplicateOutput>();

@@ -51,7 +51,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
         }
 
         foreach (var (date, value) in items)
-            context.Transactions.Add(new Transaction(null, date, value, category.Id, _account.Id));
+            context.Transactions.Add(new Transaction(null, date, new Money(value), category.Id, _account.Id));
 
         await context.SaveChangesAsync();
     }

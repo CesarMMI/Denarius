@@ -60,7 +60,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         await using var context = fixture.CreateContext();
 
         foreach (var (description, date, value) in items)
-            context.Transactions.Add(new Transaction(description, date, value, category.Id, account.Id) { CreatedAt = Utc(2026, 1, 1).AddMinutes(_created++) });
+            context.Transactions.Add(new Transaction(description, date, new Money(value), category.Id, account.Id) { CreatedAt = Utc(2026, 1, 1).AddMinutes(_created++) });
 
         await context.SaveChangesAsync();
     }
@@ -261,7 +261,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
     {
         var category = await AddCategoryAsync();
         await using var context = fixture.CreateContext();
-        context.Transactions.Add(new Transaction("Órfã", Utc(2026, 8, 1), -10m, category.Id, Guid.NewGuid()));
+        context.Transactions.Add(new Transaction("Órfã", Utc(2026, 8, 1), new Money(-10m), category.Id, Guid.NewGuid()));
 
         await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
     }
@@ -467,7 +467,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
 
         var transactions = (await new TransactionRepository(context).ListAsync(new TransactionListQuery { SortBy = TransactionSortField.Description, Ascending = true }, AllItems)).Items;
 
-        Assert.Equal([-30m, -20m, -10m], transactions.Select(t => t.Value));
+        Assert.Equal([-30m, -20m, -10m], transactions.Select(t => t.Value.Amount));
     }
 
     [Fact]
@@ -575,7 +575,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
 
         var transactions = (await new TransactionRepository(context).ListAsync(new TransactionListQuery { SortBy = TransactionSortField.Description, Ascending = ascending }, AllItems)).Items;
 
-        Assert.Equal([3m, 2m, 1m], transactions.Select(t => t.Value));
+        Assert.Equal([3m, 2m, 1m], transactions.Select(t => t.Value.Amount));
     }
 
     [Theory]
@@ -808,7 +808,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         var account = await AddAccountAsync();
         // Equal in every field the lists sort or break ties by, the creation time included, saved one by one from the
         // largest id to the smallest (PostgreSQL orders uuids as their text), so the order on disk is not the order of the ids.
-        var transactions = Enumerable.Range(0, 6).Select(_ => new Transaction("Igual", Utc(2026, 3, 1), -10m, category.Id, account.Id) { CreatedAt = Utc(2026, 1, 1) });
+        var transactions = Enumerable.Range(0, 6).Select(_ => new Transaction("Igual", Utc(2026, 3, 1), new Money(-10m), category.Id, account.Id) { CreatedAt = Utc(2026, 1, 1) });
         foreach (var transaction in transactions.OrderByDescending(t => t.Id.ToString(), StringComparer.Ordinal))
         {
             await using var seed = fixture.CreateContext();
@@ -1007,9 +1007,9 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
     {
         var category = await AddCategoryAsync();
         var account = await AddAccountAsync();
-        var later = new Transaction("depois", Utc(2026, 11, 5), -5m, category.Id, account.Id, Utc(2026, 11, 20, 10));
+        var later = new Transaction("depois", Utc(2026, 11, 5), new Money(-5m), category.Id, account.Id, Utc(2026, 11, 20, 10));
         var tied = Enumerable.Range(0, 3)
-            .Select(i => new Transaction($"empate {i}", Utc(2026, 11, 5), -5m, category.Id, account.Id, Utc(2026, 11, 20, 9)))
+            .Select(i => new Transaction($"empate {i}", Utc(2026, 11, 5), new Money(-5m), category.Id, account.Id, Utc(2026, 11, 20, 9)))
             .ToList();
         await using (var context = fixture.CreateContext())
         {
@@ -1064,7 +1064,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         {
             var repository = new TransactionRepository(context);
             for (var i = 0; i < names.Count; i++)
-                await repository.AddAsync(new Transaction(names[i], Utc(2026, 11, 5), -1m, category.Id, account.Id, start.AddTicks(i * TimeSpan.TicksPerMicrosecond)));
+                await repository.AddAsync(new Transaction(names[i], Utc(2026, 11, 5), new Money(-1m), category.Id, account.Id, start.AddTicks(i * TimeSpan.TicksPerMicrosecond)));
             await context.SaveChangesAsync();
         }
 
@@ -1084,9 +1084,9 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         await AddAsync(category, carteira, ("antiga", Utc(2026, 10, 1), 100m));
         var batch = new[]
         {
-            new Transaction("Padaria", Utc(2026, 11, 5), -12.50m, category.Id, carteira.Id),
-            new Transaction(null, Utc(2026, 11, 6), 1500m, category.Id, banco.Id),
-            new Transaction("Farmácia", Utc(2026, 11, 7), -42.90m, category.Id, carteira.Id)
+            new Transaction("Padaria", Utc(2026, 11, 5), new Money(-12.50m), category.Id, carteira.Id),
+            new Transaction(null, Utc(2026, 11, 6), new Money(1500m), category.Id, banco.Id),
+            new Transaction("Farmácia", Utc(2026, 11, 7), new Money(-42.90m), category.Id, carteira.Id)
         };
         var before = await BalancesAsync();
         await using (var context = fixture.CreateContext())
@@ -1125,9 +1125,9 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         await using (var context = fixture.CreateContext())
         {
             var repository = new TransactionRepository(context);
-            await repository.AddAsync(new Transaction("primeira", Utc(2026, 11, 5), -1m, category.Id, account.Id));
-            await repository.AddAsync(new Transaction("órfã", Utc(2026, 11, 5), -1m, category.Id, Guid.NewGuid()));
-            await repository.AddAsync(new Transaction("terceira", Utc(2026, 11, 5), -1m, category.Id, account.Id));
+            await repository.AddAsync(new Transaction("primeira", Utc(2026, 11, 5), new Money(-1m), category.Id, account.Id));
+            await repository.AddAsync(new Transaction("órfã", Utc(2026, 11, 5), new Money(-1m), category.Id, Guid.NewGuid()));
+            await repository.AddAsync(new Transaction("terceira", Utc(2026, 11, 5), new Money(-1m), category.Id, account.Id));
 
             await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
         }
@@ -1139,7 +1139,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
     private async Task<List<Guid>> AddWithIdsAsync(Category category, Account account, int count)
     {
         var transactions = Enumerable.Range(0, count)
-            .Select(i => new Transaction($"item {i}", Utc(2026, 11, 5), -(i + 1), category.Id, account.Id))
+            .Select(i => new Transaction($"item {i}", Utc(2026, 11, 5), new Money(-(i + 1)), category.Id, account.Id))
             .ToList();
         await using var context = fixture.CreateContext();
         context.Transactions.AddRange(transactions);
@@ -1288,7 +1288,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         Assert.Equal(id, saved.Id);
         Assert.Equal("  Mercado  ", saved.Description);
         Assert.Equal(date, saved.Date);
-        Assert.Equal(0m, saved.Value);
+        Assert.Equal(0m, saved.Value.Amount);
         Assert.Equal(category.Id, saved.CategoryId);
         Assert.Equal(account.Id, saved.AccountId);
         Assert.Equal(createdAt, saved.CreatedAt);

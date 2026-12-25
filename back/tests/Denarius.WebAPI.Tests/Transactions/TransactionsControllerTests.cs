@@ -34,7 +34,7 @@ public class TransactionsControllerTests
     private static readonly DateTime ValidDate = new(2026, 9, 15, 0, 0, 0, DateTimeKind.Utc);
 
     private static TransactionOutput MakeOutput(string? description = "Mercado", decimal value = 150.75m, Guid? categoryId = null, Guid? accountId = null) =>
-        new(new Transaction(description, ValidDate, value, categoryId ?? Guid.NewGuid(), accountId ?? Guid.NewGuid()));
+        new(new Transaction(description, ValidDate, new Money(value), categoryId ?? Guid.NewGuid(), accountId ?? Guid.NewGuid()));
 
     private static async Task<IHost> CreateHostAsync(
         Func<CreateTransactionInput, TransactionOutput>? create = null,

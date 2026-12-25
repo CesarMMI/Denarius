@@ -22,9 +22,11 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
 
         builder.HasIndex(t => t.Date);
 
-        builder.Property(t => t.Value)
+        // A complex property, and not a conversion, so that the filters and the sums on the amount run in the database.
+        builder.ComplexProperty(t => t.Value, value => value.Property(v => v.Amount)
+            .HasColumnName("Value")
             .HasPrecision(18, 2)
-            .IsRequired();
+            .IsRequired());
 
         builder.Property(t => t.CategoryId)
             .IsRequired();

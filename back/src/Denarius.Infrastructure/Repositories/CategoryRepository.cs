@@ -29,7 +29,7 @@ public class CategoryRepository(DenariusDbContext context) : Repository<Category
         {
             Category = c,
             TransactionCount = inRange.Count(t => t.CategoryId == c.Id),
-            Balance = inRange.Where(t => t.CategoryId == c.Id).Sum(t => (decimal?)t.Value) ?? 0m,
+            Balance = inRange.Where(t => t.CategoryId == c.Id).Sum(t => (decimal?)t.Value.Amount) ?? 0m,
             HasTransactions = transactions.Any(t => t.CategoryId == c.Id)
         });
 

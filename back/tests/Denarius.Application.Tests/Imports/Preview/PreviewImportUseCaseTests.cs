@@ -33,7 +33,7 @@ public class PreviewImportUseCaseTests
             {
                 var (accounts, from, to, values) = (call.ArgAt<IReadOnlyCollection<Guid>>(0), call.ArgAt<DateOnly>(1), call.ArgAt<DateOnly>(2), call.ArgAt<IReadOnlyCollection<decimal>>(3));
                 IReadOnlyList<Transaction> found = _registered
-                    .Where(t => accounts.Contains(t.AccountId) && values.Contains(t.Value))
+                    .Where(t => accounts.Contains(t.AccountId) && values.Contains(t.Value.Amount))
                     .Where(t => DateOnly.FromDateTime(t.Date) >= from && DateOnly.FromDateTime(t.Date) <= to)
                     .ToList();
                 return Task.FromResult(found);
@@ -62,7 +62,7 @@ public class PreviewImportUseCaseTests
 
     private Transaction Register(string? description, DateTime date, decimal value, Guid? account = null)
     {
-        var transaction = new Transaction(description, date, value, _category, account ?? _account, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        var transaction = new Transaction(description, date, new Money(value), _category, account ?? _account, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         _registered.Add(transaction);
         return transaction;
     }

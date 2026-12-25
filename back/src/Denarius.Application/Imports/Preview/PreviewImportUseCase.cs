@@ -81,7 +81,7 @@ internal class PreviewImportUseCase(IDelimitedTextReader reader, TransactionDupl
             if (lines[i] is { IsValid: true, LooksLikeBalance: false } line)
             {
                 positions.Add(i);
-                keys.Add(new TransactionDuplicateKey(account, DateOnly.FromDateTime(line.Date!.Value), line.Value!.Value));
+                keys.Add(new TransactionDuplicateKey(account, DateOnly.FromDateTime(line.Date!.Value), line.Value!.Amount));
             }
         }
 
@@ -91,5 +91,5 @@ internal class PreviewImportUseCase(IDelimitedTextReader reader, TransactionDupl
     }
 
     private static ImportPreviewLineOutput ToOutput(ImportLine line, ImportPreviewDuplicateOutput? duplicate)
-        => new(line.LineNumber, line.Date, line.Description, line.Value, line.Error, line.LooksLikeBalance, duplicate);
+        => new(line.LineNumber, line.Date, line.Description, line.Value?.Amount, line.Error, line.LooksLikeBalance, duplicate);
 }

@@ -48,7 +48,7 @@ public class ImportLineReaderTests
         Assert.Equal(new DateTime(2026, 11, 5), line.Date);
         Assert.Equal(DateTimeKind.Unspecified, line.Date!.Value.Kind);
         Assert.Equal("PADARIA SÃO JOÃO", line.Description);
-        Assert.Equal(-42.90m, line.Value);
+        Assert.Equal(-42.90m, line.Value?.Amount);
         Assert.Null(line.Error);
         Assert.False(line.LooksLikeBalance);
     }
@@ -244,7 +244,7 @@ public class ImportLineReaderTests
     [InlineData("007,50", 7.50)]
     [InlineData("9.999.999.999.999,99", 9999999999999.99)]
     public void Read_CommaDecimal_ReadsValue(string text, double expected)
-        => Assert.Equal((decimal)expected, ReadValue(text).Value);
+        => Assert.Equal((decimal)expected, ReadValue(text).Value?.Amount);
 
     [Theory]
     [InlineData("42.90", 42.90)]
@@ -253,7 +253,7 @@ public class ImportLineReaderTests
     [InlineData("1234.5", 1234.5)]
     [InlineData("(R$ 1,234.56)", -1234.56)]
     public void Read_DotDecimal_ReadsValue(string text, double expected)
-        => Assert.Equal((decimal)expected, ReadValue(text, ImportValueFormat.DotDecimal).Value);
+        => Assert.Equal((decimal)expected, ReadValue(text, ImportValueFormat.DotDecimal).Value?.Amount);
 
     [Theory]
     [InlineData("")]
@@ -337,14 +337,14 @@ public class ImportLineReaderTests
 
     [Fact]
     public void Read_LeadingZerosBeyondLimitDigits_AreNotTheLimit()
-        => Assert.Equal(7m, ReadValue(new string('0', 40) + "7").Value);
+        => Assert.Equal(7m, ReadValue(new string('0', 40) + "7").Value?.Amount);
 
     [Theory]
     [InlineData("120,00", -120.00)]
     [InlineData("-120,00", 120.00)]
     [InlineData("(120,00)", 120.00)]
     public void Read_InvertSign_InvertsTheValue(string text, double expected)
-        => Assert.Equal((decimal)expected, ReadValue(text, invertSign: true).Value);
+        => Assert.Equal((decimal)expected, ReadValue(text, invertSign: true).Value?.Amount);
 
     [Fact]
     public void Read_InvertSign_AppliesTheRulesAfterInverting()

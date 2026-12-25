@@ -26,9 +26,9 @@ public class AccountRepository(DenariusDbContext context) : Repository<Account>(
         var withBalances = accounts.Select(a => new
         {
             Account = a,
-            Balance = transactions.Where(t => t.AccountId == a.Id && t.Date < monthEnd).Sum(t => (decimal?)t.Value) ?? 0m,
-            MonthBalance = transactions.Where(t => t.AccountId == a.Id && t.Date >= monthStart && t.Date < monthEnd).Sum(t => (decimal?)t.Value) ?? 0m,
-            CurrentBalance = transactions.Where(t => t.AccountId == a.Id && t.Date < tomorrow).Sum(t => (decimal?)t.Value) ?? 0m,
+            Balance = transactions.Where(t => t.AccountId == a.Id && t.Date < monthEnd).Sum(t => (decimal?)t.Value.Amount) ?? 0m,
+            MonthBalance = transactions.Where(t => t.AccountId == a.Id && t.Date >= monthStart && t.Date < monthEnd).Sum(t => (decimal?)t.Value.Amount) ?? 0m,
+            CurrentBalance = transactions.Where(t => t.AccountId == a.Id && t.Date < tomorrow).Sum(t => (decimal?)t.Value.Amount) ?? 0m,
             HasTransactions = transactions.Any(t => t.AccountId == a.Id)
         });
 

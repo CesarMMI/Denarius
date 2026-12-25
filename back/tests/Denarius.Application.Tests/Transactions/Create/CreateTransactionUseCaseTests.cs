@@ -39,7 +39,7 @@ public class CreateTransactionUseCaseTests
         Assert.Equal(date, output.Date);
         Assert.Equal(150.75m, output.Value);
         Assert.Equal(category.Id, output.CategoryId);
-        await _transactionRepository.Received(1).AddAsync(Arg.Is<Transaction>(t => t.CategoryId == category.Id && t.Value == 150.75m));
+        await _transactionRepository.Received(1).AddAsync(Arg.Is<Transaction>(t => t.CategoryId == category.Id && t.Value.Amount == 150.75m));
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 

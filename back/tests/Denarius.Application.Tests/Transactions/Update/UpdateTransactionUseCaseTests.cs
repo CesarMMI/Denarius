@@ -29,7 +29,7 @@ public class UpdateTransactionUseCaseTests
     public async Task Execute_ValidInput_PersistsTransactionAndReturnsOutput()
     {
         var category = ValidCategory;
-        var transaction = new Transaction("Compras", DateTime.UtcNow, 150.75m, category.Id, Guid.NewGuid());
+        var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), category.Id, Guid.NewGuid());
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         var newDate = DateTime.UtcNow.AddDays(1);
@@ -49,7 +49,7 @@ public class UpdateTransactionUseCaseTests
     public async Task Execute_DateWithOffset_UpdatesToTheDayAndTimeAsWrittenInUtc()
     {
         var category = ValidCategory;
-        var transaction = new Transaction("Compras", DateTime.UtcNow, 150.75m, category.Id, _account.Id);
+        var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), category.Id, _account.Id);
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         var input = new UpdateTransactionInput("Compras", new DateTimeOffset(2026, 1, 2, 22, 0, 0, TimeSpan.FromHours(-3)), 150.75m, category.Id, _account.Id);
@@ -76,7 +76,7 @@ public class UpdateTransactionUseCaseTests
     [Fact]
     public async Task Execute_CategoryNotFound_ThrowsNotFoundExceptionAndDoesNotPersist()
     {
-        var transaction = new Transaction("Compras", DateTime.UtcNow, 150.75m, Guid.NewGuid(), Guid.NewGuid());
+        var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), Guid.NewGuid(), Guid.NewGuid());
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
         var newCategoryId = Guid.NewGuid();
         _categoryRepository.GetByIdAsync(newCategoryId).Returns((Category?)null);
@@ -91,7 +91,7 @@ public class UpdateTransactionUseCaseTests
     public async Task Execute_ZeroValue_ThrowsDomainExceptionAndDoesNotPersist()
     {
         var category = ValidCategory;
-        var transaction = new Transaction("Compras", DateTime.UtcNow, 150.75m, category.Id, Guid.NewGuid());
+        var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), category.Id, Guid.NewGuid());
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         var input = new UpdateTransactionInput("Farmácia", DateTime.UtcNow, 0m, category.Id, _account.Id);
@@ -105,7 +105,7 @@ public class UpdateTransactionUseCaseTests
     public async Task Execute_OtherAccount_MovesTransactionToThatAccount()
     {
         var category = ValidCategory;
-        var transaction = new Transaction("Compras", DateTime.UtcNow, 150.75m, category.Id, Guid.NewGuid());
+        var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), category.Id, Guid.NewGuid());
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         var input = new UpdateTransactionInput("Compras", DateTime.UtcNow, 150.75m, category.Id, _account.Id);
@@ -122,7 +122,7 @@ public class UpdateTransactionUseCaseTests
     {
         var category = ValidCategory;
         var accountId = Guid.NewGuid();
-        var transaction = new Transaction("Compras", DateTime.UtcNow, 150.75m, category.Id, _account.Id);
+        var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), category.Id, _account.Id);
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         _accountRepository.GetByIdAsync(accountId).Returns((Account?)null);
@@ -139,7 +139,7 @@ public class UpdateTransactionUseCaseTests
     public async Task Execute_EmptyAccountId_ThrowsDomainExceptionAndDoesNotPersist()
     {
         var category = ValidCategory;
-        var transaction = new Transaction("Compras", DateTime.UtcNow, 150.75m, category.Id, _account.Id);
+        var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), category.Id, _account.Id);
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         var input = new UpdateTransactionInput("Compras", DateTime.UtcNow, 150.75m, category.Id, Guid.Empty);

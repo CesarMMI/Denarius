@@ -20,7 +20,7 @@ public record TransactionOutput
         UpdatedAt = transaction.UpdatedAt;
         Description = transaction.Description;
         Date = transaction.Date;
-        Value = transaction.Value;
+        Value = transaction.Value.Amount;
         CategoryId = transaction.CategoryId;
         AccountId = transaction.AccountId;
     }

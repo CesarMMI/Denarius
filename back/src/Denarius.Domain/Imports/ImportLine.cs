@@ -1,3 +1,5 @@
+using Denarius.Domain.Shared;
+
 namespace Denarius.Domain.Imports;
 
 /// <summary>
@@ -10,13 +12,13 @@ public sealed record ImportLine
     /// <summary>The calendar day, with no time zone (midnight, <see cref="DateTimeKind.Unspecified"/>).</summary>
     public DateTime? Date { get; }
     public string? Description { get; }
-    public decimal? Value { get; }
+    public Money? Value { get; }
     public string? Error { get; }
     /// <summary>Only a warning on a valid line: the description looks like a balance line.</summary>
     public bool LooksLikeBalance { get; }
     public bool IsValid => Error is null;
 
-    private ImportLine(int lineNumber, DateTime? date, string? description, decimal? value, string? error, bool looksLikeBalance)
+    private ImportLine(int lineNumber, DateTime? date, string? description, Money? value, string? error, bool looksLikeBalance)
     {
         LineNumber = lineNumber;
         Date = date;
@@ -26,7 +28,7 @@ public sealed record ImportLine
         LooksLikeBalance = looksLikeBalance;
     }
 
-    public static ImportLine Valid(int lineNumber, DateTime date, string? description, decimal value, bool looksLikeBalance)
+    public static ImportLine Valid(int lineNumber, DateTime date, string? description, Money value, bool looksLikeBalance)
         => new(lineNumber, date, description, value, null, looksLikeBalance);
 
     public static ImportLine Invalid(int lineNumber, string error)

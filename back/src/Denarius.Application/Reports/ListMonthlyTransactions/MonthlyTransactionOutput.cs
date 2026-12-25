@@ -23,7 +23,7 @@ public record MonthlyTransactionOutput
         Description = transaction.Description;
         CategoryName = category.Name;
         Color = category.Color.HexCode;
-        Type = transaction.Value > 0 ? TransactionType.In : TransactionType.Out;
-        Amount = Math.Abs(transaction.Value);
+        Type = transaction.Value.Amount > 0 ? TransactionType.In : TransactionType.Out;
+        Amount = Math.Abs(transaction.Value.Amount);
     }
 }

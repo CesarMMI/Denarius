@@ -7,7 +7,7 @@ description: Use when introducing a new Value Object in Denarius.Domain (e.g. Mo
 
 ## Overview
 
-Reference implementation: `src/Denarius.Domain/Shared/Color.cs`. Use this whenever a domain field is more than a bare primitive — it has validation rules, normalization, or should compare by value instead of reference.
+Reference implementation: `src/Denarius.Domain/Shared/Money.cs` (and `Color.cs`, for a value normalized with a `[GeneratedRegex]`). Use this whenever a domain field is more than a bare primitive — it has validation rules, normalization, or should compare by value instead of reference.
 
 ## Steps
 
@@ -17,11 +17,15 @@ Reference implementation: `src/Denarius.Domain/Shared/Color.cs`. Use this whenev
 
 3. **Get-only properties** (`{ get; }`, not `{ get; init; }`): with `init`, a `with` expression would create an invalid value without going through the constructor. Every property takes part in the equality.
 
+   **Private parameterless constructor**, with no validation, for EF Core to read a saved value (`Money.cs`): without it, a rule added later breaks the reading of older rows.
+
+   **`TryCreate`**, only when a caller needs the reason without an exception, as the file reading does with `Money`. The constructor and `TryCreate` share one private method that finds the error, so the rule is written once.
+
 4. **Override `ToString()`** if the value object commonly needs to round-trip to a string (e.g. for output DTOs or EF conversions).
 
 5. **Wire it into an entity**: the entity's constructor/`Update` method takes the Value Object type directly (not the raw primitive) — validation happens once, at construction of the Value Object, not re-validated by the entity.
 
-6. **EF Core mapping**: in the entity's `IEntityTypeConfiguration`, use `.HasConversion(vo => vo.PrimitiveValue, primitive => new {Name}(primitive))` (see `CategoryConfiguration.cs`'s `Color` mapping) plus `.HasMaxLength(...)` matching the column width.
+6. **EF Core mapping**: in the entity's `IEntityTypeConfiguration`, use `builder.ComplexProperty(e => e.{Property}, v => v.Property(x => x.{Primitive}).HasColumnName("{Property}")...)` plus the precision or max length (see `Value` in `TransactionConfiguration.cs`). Queries then use the primitive (`t.Value.Amount`), and filters, sums and ordering run in the database. A `HasConversion(...)`, as `Color` still has, only serves a value that is never filtered, summed or ordered by. In the entity's private constructor, set the property to `null!`.
 
 7. **Application layer boundary**: Input/Output records still use the raw primitive type (`string`, not the Value Object) — the use case constructs the Value Object from the primitive, and the Output record flattens it back (see `CreateCategoryInput.Color: string` and `CategoryOutput.Color: string` around `new Color(input.Color)` / `category.Color.HexCode`).
 
@@ -35,4 +39,4 @@ Use the **write-tests** skill to add a `{Name}Tests` in `Denarius.Domain.Tests`:
 - Using a positional record (`record Name(string Value)`) or `init` properties, which let an unvalidated value in through `with`.
 - Holding a collection in the record: its equality compares the reference, not the items.
 - Exposing the Value Object type directly on Input/Output records instead of its primitive form, coupling the API contract to the domain type.
-- Forgetting the `.HasConversion(...)` in the EF configuration, which leaves EF unable to map the type to a column.
+- Mapping with `.HasConversion(...)` a value that queries filter, sum or order by: EF cannot translate it to SQL.

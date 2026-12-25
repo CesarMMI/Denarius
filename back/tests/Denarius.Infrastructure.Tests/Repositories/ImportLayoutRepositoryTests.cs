@@ -241,7 +241,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
         var account = await AddAccountAsync();
         await using (var context = fixture.CreateContext())
         {
-            context.Transactions.Add(new Transaction("Compra", Utc(2026, 9, 1), -10m, category.Id, account.Id));
+            context.Transactions.Add(new Transaction("Compra", Utc(2026, 9, 1), new Money(-10m), category.Id, account.Id));
             await context.SaveChangesAsync();
         }
 

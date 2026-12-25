@@ -22,7 +22,7 @@ Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. 
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| B. Preparar as entidades, sem mudar regras, contrato nem banco (só o texto dos erros de nome muda) | R04, R11 | Feature (refatoração) |
+| B. Preparar as entidades, sem mudar regras, contrato nem banco (só o texto dos erros de nome muda) | R11 | Feature (refatoração) |
 | C. Arrumar os casos de uso e a API antes de mudar as regras | R09, R15, R16, R17, R19 | Bug (R09) e feature (refatoração) |
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13, depois do R19 | Feature grande: back primeiro, depois front |
@@ -33,21 +33,15 @@ Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. 
 
 ### Entidade `Transaction`
 
-**R04. Value object `Money` para o valor da transação** (decidido)
-As regras de `Value` vivem em métodos estáticos da entidade, e a importação as chama sem ter uma transação (`back/src/Denarius.Domain/Imports/ImportLineReader.cs:56`). Pior, ela passa valores fictícios (`0`, `0.001`, `decimal.MaxValue`) só para obter a mensagem de erro (linhas 260 a 272).
-- Mapear com `ComplexProperty`, e não com `HasConversion` (o que `Color` usa): só o primeiro mantém filtros e somas no banco. Verificado com o Npgsql, inclusive com um `sealed record`; o esquema da tabela não muda.
-- Oferecer uma criação que devolva o erro sem exceção e expor as mensagens, para a importação dispensar os `try/catch` e os valores fictícios.
-- Só o `Value` da transação o usa: ele recusa o zero, e os saldos e totais podem ser zero, então continuam `decimal`.
-
 **R06. Descrição obrigatória** (decidido)
 Muda os FR-001 e FR-006 da spec 002, os FR-020 e FR-030 da spec 006, o contrato, os dados e o front.
 - Transações antigas sem descrição recebem o nome da categoria. Desfazer a migration não as distingue das demais: o `Down()` só volta a aceitar a ausência.
 - Na importação, a descrição passa a ser tratada como o valor: o layout deve ter exatamente um campo de descrição, a linha sem essa coluna é "Linha incompleta." e a célula em branco torna a linha inválida, com o motivo.
 - Os layouts já salvos sem campo de descrição são mantidos por enquanto; rever na parte 4 da revisão (importação). A listagem valida cada layout de novo (`back/src/Denarius.Application/Imports/Layouts/ImportLayoutOutput.cs:24`), então um só deles faria a lista inteira responder 400. Por isso, devem ser devolvidos sem essa validação e recusados só ao salvar e ao importar, quando o usuário escolhe a coluna.
-- A migration precisa preencher os registros antigos antes de a regra valer na leitura.
+- A migration precisa preencher os registros antigos antes de tornar a coluna obrigatória.
 
 **R07. Value object `Description` para a descrição da transação** (decidido)
-Pelo mesmo motivo do R04. Fica na etapa D porque, com a descrição obrigatória, ele nasce sem o caso "ausente".
+No formato do `Money`, com `TryCreate`: a importação ainda chama `Transaction.ValidateDescription` dentro de um `try/catch`. Fica na etapa D porque, com a descrição obrigatória, ele nasce sem o caso "ausente".
 
 **R08. Data como `DateOnly`** (proposto)
 A regra diz que a data é um dia do calendário, mas ela é `DateTime` na entidade, `DateTimeOffset` na entrada da API e data com hora e fuso no banco. O front cola `T00:00:00.000Z` em cada data que envia (`front/src/app/shared/date/utils/date-utils.ts:6`).
@@ -117,10 +111,9 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 
 | Arquivo em `back/.claude/` | O que ensina hoje | Muda com |
 | --- | --- | --- |
-| `skills/scaffold-entity/SKILL.md:46` | métodos `Validate*` na entidade | R04, R07, R11 |
+| `skills/scaffold-entity/SKILL.md:46` | métodos `Validate*` na entidade | R07, R11 |
 | `skills/add-use-case/SKILL.md:20`, `:21` e `:61`, `skills/scaffold-entity/SKILL.md:70` | tupla e `Guid` como entrada, e um só `Output` por entidade | R15 |
 | `skills/scaffold-entity/SKILL.md:108` | endpoints sem declarar os status | R16 |
-| `skills/add-value-object/SKILL.md:24` e `:38` | mapear com `HasConversion` | R04 |
 
 ## Para decidir ao longo da revisão
 
@@ -136,4 +129,4 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 - **Entrada e saída pelo sinal do valor:** o saldo é uma soma simples e não há como o tipo contradizer o valor.
 - **Saldo calculado, e não armazenado:** ele nunca diverge das transações, e a soma é feita no banco. Rever só se uma medição passar da meta de 200 ms do SC-005 da spec 004; antes de armazenar, tentar um índice por conta e data.
 - **Um só `Update`:** corrigir a transação é uma única intenção. Um método próprio só quando houver um caso de uso próprio, como recategorizar em massa.
-- **Sem dividir a entidade em `partial`:** isso separa o arquivo, e não a responsabilidade. Os value objects (R04, R07 e R11) tratam a causa.
+- **Sem dividir a entidade em `partial`:** isso separa o arquivo, e não a responsabilidade. Os value objects (`Money`, e depois R07 e R11) tratam a causa.

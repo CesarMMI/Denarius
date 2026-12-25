@@ -443,19 +443,19 @@ public class DelimitedTextReaderTests(ITestOutputHelper output)
         Assert.True(lines[0].IsValid);
         Assert.Equal(new DateTime(2026, 11, 5), lines[0].Date);
         Assert.Equal("PADARIA SÃO JOÃO", lines[0].Description);
-        Assert.Equal(-42.90m, lines[0].Value);
+        Assert.Equal(-42.90m, lines[0].Value?.Amount);
         Assert.False(lines[0].LooksLikeBalance);
 
         Assert.True(lines[1].IsValid);
         Assert.Equal(new DateTime(2026, 11, 6), lines[1].Date);
         Assert.Equal("AÇÚCAR & CAFÉ", lines[1].Description);
-        Assert.Equal(1234.56m, lines[1].Value);
+        Assert.Equal(1234.56m, lines[1].Value?.Amount);
 
         Assert.Equal("Data inválida.", lines[2].Error);
 
         Assert.True(lines[3].IsValid);
         Assert.Equal("SALDO ANTERIOR", lines[3].Description);
-        Assert.Equal(1500.00m, lines[3].Value);
+        Assert.Equal(1500.00m, lines[3].Value?.Amount);
         Assert.True(lines[3].LooksLikeBalance);
 
         Assert.Equal("O valor da transação não pode ser zero.", lines[4].Error);

@@ -23,7 +23,7 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
 
         return await Context.Set<Transaction>()
             .AsNoTracking()
-            .Where(t => accountIds.Contains(t.AccountId) && t.Date >= start && t.Date <= end && values.Contains(t.Value))
+            .Where(t => accountIds.Contains(t.AccountId) && t.Date >= start && t.Date <= end && values.Contains(t.Value.Amount))
             .OrderBy(t => t.CreatedAt)
             .ThenById(t => t.Id)
             .ToListAsync();
@@ -50,8 +50,8 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
 
         transactions = query.Type switch
         {
-            TransactionKind.In => transactions.Where(t => t.Value > 0),
-            TransactionKind.Out => transactions.Where(t => t.Value < 0),
+            TransactionKind.In => transactions.Where(t => t.Value.Amount > 0),
+            TransactionKind.Out => transactions.Where(t => t.Value.Amount < 0),
             _ => transactions
         };
 
@@ -70,7 +70,7 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
         var ordered = query.SortBy switch
         {
             TransactionSortField.Date => transactions.OrderBy(t => t.Date, query.Ascending),
-            TransactionSortField.Value => transactions.OrderBy(t => t.Value, query.Ascending),
+            TransactionSortField.Value => transactions.OrderBy(t => t.Value.Amount, query.Ascending),
             _ => OrderByDescription(transactions, query.Ascending)
         };
 
@@ -132,8 +132,8 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
             {
                 g.Key.Year,
                 g.Key.Month,
-                Income = g.Sum(t => t.Value > 0 ? t.Value : 0),
-                Expense = -g.Sum(t => t.Value < 0 ? t.Value : 0)
+                Income = g.Sum(t => t.Value.Amount > 0 ? t.Value.Amount : 0),
+                Expense = -g.Sum(t => t.Value.Amount < 0 ? t.Value.Amount : 0)
             })
             .ToListAsync();
 
@@ -143,9 +143,9 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
     public async Task<IEnumerable<(Category Category, decimal Expense)>> SumExpensesByCategoryAsync(DateOnly from, DateOnly to)
     {
         var expenses = await DatedBetween(from, to)
-            .Where(t => t.Value < 0)
+            .Where(t => t.Value.Amount < 0)
             .GroupBy(t => t.CategoryId)
-            .Select(g => new { CategoryId = g.Key, Expense = -g.Sum(t => t.Value) })
+            .Select(g => new { CategoryId = g.Key, Expense = -g.Sum(t => t.Value.Amount) })
             .Join(Context.Set<Category>(), e => e.CategoryId, c => c.Id, (e, c) => new { Category = c, e.Expense })
             .ToListAsync();
 
@@ -155,9 +155,9 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
     public async Task<IEnumerable<(DateOnly Date, decimal Expense)>> SumExpensesByDayAsync(DateOnly from, DateOnly to)
     {
         var expenses = await DatedBetween(from, to)
-            .Where(t => t.Value < 0)
+            .Where(t => t.Value.Amount < 0)
             .GroupBy(t => new { t.Date.Year, t.Date.Month, t.Date.Day })
-            .Select(g => new { g.Key.Year, g.Key.Month, g.Key.Day, Expense = -g.Sum(t => t.Value) })
+            .Select(g => new { g.Key.Year, g.Key.Month, g.Key.Day, Expense = -g.Sum(t => t.Value.Amount) })
             .ToListAsync();
 
         return expenses.Select(e => (new DateOnly(e.Year, e.Month, e.Day), e.Expense)).ToList();
