@@ -24,7 +24,7 @@ Linhas em `ac70d56`, antes da correção.
 
 ## Correção aplicada
 
-- **Aprovada pelo usuário em 2026-12-25**, como proposta. Teste que falhava antes: `should fetch the palette from the app, not from the API`, em `colors.service.spec.ts`. O `beforeEach` do arquivo passou a registrar o interceptor real, então os 3 testes que já existiam, com as mesmas verificações, também falhavam sem a correção.
+- **Aprovada pelo usuário em 2026-12-25**, como proposta (`f15c2de`). Teste que falhava antes: `should fetch the palette from the app, not from the API`, em `colors.service.spec.ts`. O `beforeEach` do arquivo passou a registrar o interceptor real, então os 3 testes que já existiam, com as mesmas verificações, também falhavam sem a correção.
 
 ## Verificação
 
