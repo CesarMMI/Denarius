@@ -18,7 +18,7 @@
 
 ## Regras de negócio e erros
 
-<!-- Regras novas ou alteradas, e o erro esperado (400, 404) de cada violação. As regras permanentes vão para docs/dominio/ no plan.md. -->
+<!-- Regras novas ou alteradas, e o erro esperado (400, 404) de cada violação. As que valem sempre para uma entidade ou um value object vão para docs/dominio/ no plan.md; as de uma operação (listar, importar, excluir) ficam só aqui. -->
 
 ## Critérios de sucesso
 

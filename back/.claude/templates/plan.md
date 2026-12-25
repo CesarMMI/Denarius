@@ -46,4 +46,4 @@ Feature pequena: apague os títulos dos lotes e deixe só a lista de tarefas. --
 
 ### Depois dos lotes (agente principal)
 
-- [ ] T0NN Atualizar `docs/dominio/` e `docs/api.md` com o que mudou de permanente (obrigatória)
+- [ ] T0NN Atualizar `docs/dominio/` (só o que vale sempre para a entidade ou o value object) e `docs/api.md` com o que mudou de permanente (obrigatória)

@@ -13,7 +13,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | 1. Domínio do back | Entidades e value objects revisados em 2026-12-25 |
 | 2. Transação de ponta a ponta (controller, caso de uso, entidade, repositório) | Revisada em 2026-12-25; o repositório fica como está por enquanto |
 | 3. Consultas do `TransactionRepository` e relatórios | A fazer |
-| 4. Importação, inclusive os layouts sem campo de descrição (R06) | A fazer |
+| 4. Importação, inclusive os layouts sem campo de descrição (R06) e o documento do layout, que ainda descreve a leitura do arquivo e a listagem | A fazer |
 | 5. Contrato: `api.md`, erros e DTOs | A fazer |
 | 6. Front: serviços, estado e regras | A fazer |
 | 7. Harness: `AGENTS.md`, skills, agentes e templates (R14) | A fazer |
@@ -24,7 +24,6 @@ As partes 3 a 7 continuam depois das primeiras etapas abaixo, já com os resulta
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| A. Enxugar os documentos de domínio | R01 | Trivial |
 | B. Preparar as entidades, sem mudar regras, contrato nem banco (só o texto dos erros de nome muda) | R02, R03, R04, R05, R11 | Feature (refatoração) |
 | C. Arrumar os casos de uso e a API antes de mudar as regras | R09, R15, R16, R17, R19 | Bug (R09) e feature (refatoração) |
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
@@ -33,24 +32,6 @@ As partes 3 a 7 continuam depois das primeiras etapas abaixo, já com os resulta
 | Independentes | R10, R20 | Trivial |
 
 ## Itens
-
-### Documentação
-
-**R01. Documentos de domínio só com a entidade** (decidido)
-`transacao.md` descreve também listagem, relatórios, lote e leitura de arquivos. Tipo pelo sinal e exclusão definitiva ficam; o resto sai, depois de conferir que as specs 002 e 006 já o cobrem. Critério:
-
-| A regra… | Fica em |
-| --- | --- |
-| vale sempre para o objeto, sem API e sem tela | documento da entidade ou do value object |
-| é uma relação que nunca pode se romper (toda transação tem conta e categoria) | documento da entidade que guarda a referência (a transação) |
-| é uma escolha do usuário ou um passo de uma operação (listar, importar, excluir ou mover em conjunto) | spec da feature |
-| é formato, parâmetro ou status | `api.md` e `contracts/` |
-
-- O mesmo vale para `conta.md` e `categoria.md`, que também descrevem a listagem (e avaliar `layout-de-importacao.md`).
-- Cada value object tem o seu documento, e as entidades só apontam para ele. Hoje a regra de `Color` está em `categoria.md`, e `conta.md` a busca lá. Sugestão de pasta: `back/docs/dominio/objetos-de-valor/`.
-- Um documento só cita outra entidade quando a regra depende dela: a conta cita a transação (o saldo é a soma delas), mas não a categoria. O efeito de excluir uma conta ou categoria padrão de um layout fica no documento do layout.
-- O `api.md` tem links para seções que vão sair, como `transacao.md#lote`.
-- Ajustar no `AGENTS.md` a descrição desses documentos e incluir este arquivo e o `CHANGELOG.md` na tabela de estrutura.
 
 ### Entidade `Transaction`
 
@@ -155,7 +136,6 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 | `skills/scaffold-entity/SKILL.md:108` | endpoints sem declarar os status | R16 |
 | `skills/add-value-object/SKILL.md:14` | herdar de `ValueObject` | R05 |
 | `skills/add-value-object/SKILL.md:31` e `:44` | mapear com `HasConversion` | R04 |
-| `templates/spec.md:21` e `templates/plan.md:49` | levar as regras permanentes para `docs/dominio/`, sem o critério do que é da entidade | R01 |
 
 ## Para decidir ao longo da revisão
 

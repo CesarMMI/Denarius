@@ -45,6 +45,20 @@ _Por quê:_ o Denarius guarda dados financeiros; sem um rollback revisado, um de
 - **Performance**: consultas de leitura com `AsNoTracking()`; filtros, agrupamentos e somas traduzidos para SQL, como no `TransactionRepository`; índice, criado por migration, para colunas usadas em filtros frequentes; I/O assíncrono de ponta a ponta. Listas paginadas e ordenadas contam, ordenam e paginam no banco, com ordem total (o id por último), usando as peças comuns de paginação e ordenação (`ToPagedResultAsync`, `ThenById`) e as regras de `docs/api.md`. A lista de transações filtra e ordena no banco (busca sem acentos com `unaccent` e ordem alfabética pt-BR pela collation `pt_br_icu`, declarada em migration); a listagem de categorias também filtra, conta, soma e ordena no banco, e o filtro por nome ignora maiúsculas e acentos (`unaccent`, como no `CategoryRepository`).
 - **Segurança**: CORS só com as origens da seção `Cors` do `appsettings` de cada ambiente; exceções passam pelo `GlobalExceptionHandler`, e um erro inesperado responde 500 com mensagem genérica; `UseHttpsRedirection` fora de desenvolvimento; segredos locais em user-secrets (o `Denarius.WebAPI` já tem `UserSecretsId`).
 
+## Documentos de domínio
+
+Cada entidade tem o seu documento em `docs/dominio/<entidade>.md`, e cada value object, em `docs/dominio/objetos-de-valor/<nome>.md`. Eles dizem o que o objeto é, e não o que o sistema faz com ele:
+
+| A regra… | Fica em |
+| --- | --- |
+| vale sempre para o objeto, sem API e sem tela | documento da entidade ou do value object |
+| é uma relação que nunca pode se romper (toda transação tem conta e categoria) | documento da entidade que guarda a referência |
+| é uma escolha do usuário ou um passo de uma operação (listar, importar, excluir ou mover em conjunto) | spec da feature |
+| é formato, parâmetro ou status | `docs/api.md` e `contracts/` |
+
+- Um documento só cita outra entidade quando a regra depende dela: a conta cita a transação, porque o saldo é a soma delas, mas não a categoria.
+- A regra de um value object fica só no documento dele; as entidades que o usam apontam para lá.
+
 ## Ambiente local (Docker)
 
 De dentro de `back/`, `docker compose up` sobe o PostgreSQL (`localhost:5433`, porta configurável por `DB_PORT`), aplica as migrations no serviço `migrate` e sobe a API com hot reload em `http://localhost:5276`. Os dados do banco ficam em `back/.data/` (fora do git), e os artefatos de build num volume (`ArtifactsPath`), e não em `bin/` e `obj/` do código montado.
@@ -56,4 +70,4 @@ De dentro de `back/`:
 - `docker compose run --rm test`: as quatro suítes passam, e comportamento novo ganha teste no projeto de testes da camada correspondente. O serviço `test` roda o `dotnet test` no container, com o mesmo SDK da API, porque há máquinas que bloqueiam no host os DLLs de teste recém-compilados; argumentos extras vão para o `dotnet test` (por exemplo, `--filter`). Ele tem um perfil próprio e fica fora do `docker compose up`. É só de desenvolvimento: o socket do Docker montado para o Testcontainers dá ao código de teste o controle do Docker do host, então ele roda só código do repositório, e os testes novos passam pela revisão antes de entrar.
 - Mudou um controller ou DTO: a entrega diz se a mudança é aditiva ou incompatível e, se for incompatível, como foi versionada.
 - Criou uma migration: aplique e reverta localmente (`Up()` e `Down()`) antes de concluir.
-- Mudou o domínio ou a API de forma permanente: atualize `docs/dominio/` e `docs/api.md` (tarefa obrigatória do `plan.md`).
+- Mudou o domínio ou a API de forma permanente: atualize `docs/dominio/` (ver "Documentos de domínio") e `docs/api.md` (tarefa obrigatória do `plan.md`).

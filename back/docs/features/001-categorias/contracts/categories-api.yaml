@@ -149,7 +149,9 @@ paths:
         '204':
           description: Categoria excluída.
         '400':
-          description: A categoria tem uma ou mais transações associadas.
+          description: >
+            A categoria tem pelo menos uma transação, de qualquer data ("Não é possível excluir uma categoria que
+            possui transações associadas.").
           content:
             application/problem+json:
               schema:

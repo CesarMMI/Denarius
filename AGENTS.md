@@ -19,7 +19,8 @@ Este arquivo reúne as regras que valem para o repositório inteiro e o fluxo de
 | `<projeto>/.claude/templates/` | Templates de `spec.md`, `plan.md` e `bug.md` do projeto |
 | `<projeto>/docs/features/NNN-nome/` | `spec.md` e `plan.md` de cada feature (um assunto, como categorias, transações ou relatórios), numeradas por projeto (mais `contracts/` e `research.md` quando preciso). Mudanças posteriores no mesmo assunto entram na mesma pasta |
 | `<projeto>/docs/bugs/<slug>.md` | Relatório de bug, no projeto da causa raiz |
-| `back/docs/dominio/<entidade>.md`, `back/docs/api.md`, `front/docs/design.md` | Documentos vivos: o estado atual do domínio, da API e da identidade visual. Descrevem o que vale hoje, e não o histórico de cada feature |
+| `back/docs/dominio/`, `back/docs/api.md`, `front/docs/design.md` | Documentos vivos: o estado atual do domínio (um documento por entidade e por value object), da API e da identidade visual. Descrevem o que vale hoje, e não o histórico de cada feature |
+| `ROADMAP.md`, `CHANGELOG.md` | O que falta fazer e o que já foi entregue. Não substituem spec, plan nem relatório de bug |
 
 ## Princípios gerais
 
