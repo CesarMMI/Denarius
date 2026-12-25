@@ -30,31 +30,48 @@ public class CreateTransactionUseCaseTests
     {
         var category = ValidCategory;
         _categoryRepository.ExistsAsync(category.Id).Returns(true);
-        var date = DateTime.UtcNow;
+        var date = new DateTime(2026, 9, 15, 10, 30, 0, DateTimeKind.Utc);
         var input = new CreateTransactionInput("Compras", date, 150.75m, category.Id, _account.Id);
 
         var output = await _useCase.Execute(input);
 
         Assert.Equal("Compras", output.Description);
-        Assert.Equal(date, output.Date);
+        Assert.Equal(new DateOnly(2026, 9, 15), output.Date);
         Assert.Equal(150.75m, output.Value);
         Assert.Equal(category.Id, output.CategoryId);
         await _transactionRepository.Received(1).AddAsync(Arg.Is<Transaction>(t => t.CategoryId == category.Id && t.Value.Amount == 150.75m));
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 
-    [Fact]
-    public async Task Execute_DateWithOffset_RegistersTheDayAndTimeAsWrittenInUtc()
+    [Theory]
+    [MemberData(nameof(TransactionDates.Accepted), MemberType = typeof(TransactionDates))]
+    public async Task Execute_AnyWayOfWritingTheDate_RegistersTheDayAsWritten(string date, string day)
     {
         var category = ValidCategory;
         _categoryRepository.ExistsAsync(category.Id).Returns(true);
-        var input = new CreateTransactionInput("Compras", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.FromHours(3)), 150.75m, category.Id, _account.Id);
+        var input = new CreateTransactionInput("Compras", TransactionDates.Written(date), 150.75m, category.Id, _account.Id);
 
         var output = await _useCase.Execute(input);
 
-        Assert.Equal(new DateTime(2026, 1, 1), output.Date);
-        await _transactionRepository.Received(1).AddAsync(Arg.Is<Transaction>(t => t.Date == new DateTime(2026, 1, 1) && t.Date.Kind == DateTimeKind.Utc));
+        var expected = TransactionDates.Day(day);
+        Assert.Equal(expected, output.Date);
+        await _transactionRepository.Received(1).AddAsync(Arg.Is<Transaction>(t => t.Date == expected));
         await _unitOfWork.Received(1).SaveChangesAsync();
+    }
+
+    [Theory]
+    [MemberData(nameof(TransactionDates.Missing), MemberType = typeof(TransactionDates))]
+    public async Task Execute_FirstDayOfTheCalendar_ThrowsAsAMissingDateAndDoesNotPersist(string date)
+    {
+        var category = ValidCategory;
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
+        var input = new CreateTransactionInput("Compras", TransactionDates.Written(date), 150.75m, category.Id, _account.Id);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
+
+        Assert.Equal("A data da transação é obrigatória.", exception.Message);
+        await _transactionRepository.DidNotReceive().AddAsync(Arg.Any<Transaction>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
     [Fact]
@@ -129,6 +146,21 @@ public class CreateTransactionUseCaseTests
 
         var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
         Assert.Equal("A categoria da transação é obrigatória.", exception.Message);
+        await _transactionRepository.DidNotReceive().AddAsync(Arg.Any<Transaction>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Theory]
+    [MemberData(nameof(TransactionDescriptions.Missing), MemberType = typeof(TransactionDescriptions))]
+    public async Task Execute_WithoutDescription_ThrowsDomainExceptionAndDoesNotPersist(string? description)
+    {
+        var category = ValidCategory;
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
+        var input = new CreateTransactionInput(description, DateTime.UtcNow, 150.75m, category.Id, _account.Id);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
+
+        Assert.Equal(TransactionDescriptions.RequiredMessage, exception.Message);
         await _transactionRepository.DidNotReceive().AddAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }

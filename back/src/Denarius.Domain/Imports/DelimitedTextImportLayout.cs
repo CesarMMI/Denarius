@@ -30,6 +30,4 @@ public sealed class DelimitedTextImportLayout : ImportLayout
         Separator = delimitedText.Separator;
         ColumnCount = delimitedText.ColumnCount;
     }
-
-    public override DelimitedTextReading ToReading() => new(Separator, ColumnCount, SkippedLines, HasHeader, InvertSign, Fields);
 }

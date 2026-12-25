@@ -1,3 +1,5 @@
+using Denarius.Application.Shared;
+
 namespace Denarius.Application.Reports.ListMonthlyTransactions;
 
 public record ListMonthlyTransactionsInput

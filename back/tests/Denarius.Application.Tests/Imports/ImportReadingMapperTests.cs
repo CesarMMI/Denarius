@@ -36,7 +36,8 @@ public class ImportReadingMapperTests
         var fields = new ImportLayoutFieldInput?[]
         {
             new(1, ImportFieldDestination.Date, format),
-            new(2, ImportFieldDestination.Value, ValueFormat: ImportValueFormat.DotDecimal)
+            new(2, ImportFieldDestination.Value, ValueFormat: ImportValueFormat.DotDecimal),
+            new(3, ImportFieldDestination.Description)
         };
 
         var reading = ImportLayoutTestData.Reading(fields: fields).ToDomain();
@@ -86,7 +87,7 @@ public class ImportReadingMapperTests
     {
         var layout = ImportLayoutTestData.Layout();
 
-        var input = layout.ToReading().ToInput();
+        var input = layout.ToInput();
 
         Assert.Equal(ImportFormat.DelimitedText, input.Format);
         Assert.Equal(new DelimitedTextOptionsInput(";", 3), input.DelimitedText);

@@ -12,7 +12,7 @@ internal class GetExpensesByCategoryUseCase(ITransactionRepository transactionRe
     {
         var month = input.Month ?? YearMonth.FromDate(timeProvider.GetTodayInSaoPaulo());
 
-        var expenses = (await transactionRepository.SumExpensesByCategoryAsync(month.FirstDay, month.AddMonths(1).FirstDay))
+        var expenses = (await transactionRepository.SumExpensesByCategoryAsync(month.FirstDay, month.LastDay))
             .OrderByDescending(e => e.Expense)
             .ThenBy(e => e.Category.Name.Value)
             .ToList();

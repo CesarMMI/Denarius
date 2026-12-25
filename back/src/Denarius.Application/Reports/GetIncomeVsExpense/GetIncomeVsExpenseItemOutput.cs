@@ -1,3 +1,5 @@
+using Denarius.Application.Shared;
+
 namespace Denarius.Application.Reports.GetIncomeVsExpense;
 
 /// <summary>A month of the income-vs-expense series; money out is a positive amount.</summary>

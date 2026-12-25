@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Denarius.Application;
 using Denarius.Application.Imports;
 using Denarius.Application.Imports.Layouts.Create;
 using Denarius.Application.Imports.Layouts.Delete;
@@ -10,6 +12,8 @@ using Denarius.Application.Imports.Layouts.Get;
 using Denarius.Application.Imports.Layouts.List;
 using Denarius.Application.Imports.Layouts.Update;
 using Denarius.Application.Shared;
+using Denarius.Domain.Accounts;
+using Denarius.Domain.Categories;
 using Denarius.Domain.Shared;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
@@ -62,6 +66,17 @@ public class ImportLayoutsControllerTests
             services.AddSingleton<IGetImportLayoutUseCase>(new FakeGet(input => { calls.Got.Add(input); return (get ?? (_ => new GetImportLayoutOutput(MakeLayout())))(input); }));
             services.AddSingleton<IDeleteImportLayoutUseCase>(new FakeDelete(input => { calls.Deleted.Add(input); delete?.Invoke(input); }));
             services.AddSingleton<IListImportLayoutsUseCase>(new FakeList(input => { calls.Listed.Add(input); return (list ?? (_ => new ListImportLayoutsOutput([new ListImportLayoutsItemOutput(MakeLayout())], 1)))(input); }));
+        });
+
+    /// <summary>The real use cases, for the rules of a definition: any id finds a layout, and nothing else is reached.</summary>
+    private static Task<IHost> CreateRealLayoutsHostAsync() =>
+        CreateHostAsync(services =>
+        {
+            services.AddApplication();
+            services.AddSingleton<DomainImports.IImportLayoutRepository>(new SavedLayoutRepository(MakeLayout()));
+            services.AddScoped(_ => DispatchProxy.Create<ICategoryRepository, ImportsControllerTests.UnusedRepository>());
+            services.AddScoped(_ => DispatchProxy.Create<IAccountRepository, ImportsControllerTests.UnusedRepository>());
+            services.AddScoped(_ => DispatchProxy.Create<IUnitOfWork, ImportsControllerTests.UnusedRepository>());
         });
 
     private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");
@@ -134,6 +149,18 @@ public class ImportLayoutsControllerTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("O layout deve ter exatamente um campo de data.", (await ReadProblemAsync(response)).Detail);
+    }
+
+    [Fact]
+    public async Task Create_WithoutDescriptionField_Returns400WithTheDetail()
+    {
+        using var host = await CreateRealLayoutsHostAsync();
+        var body = With(ValidLayoutJson, "reading/fields", JsonNode.Parse(FieldsWithoutDescriptionJson));
+
+        var response = await host.GetTestClient().PostAsync("/api/imports/layouts", Json(body));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("O layout deve ter exatamente um campo de descrição.", (await ReadProblemAsync(response)).Detail);
     }
 
     [Theory]
@@ -445,6 +472,18 @@ public class ImportLayoutsControllerTests
         Assert.Equal(0, calls.Total);
     }
 
+    [Fact]
+    public async Task Update_WithoutDescriptionField_Returns400WithTheDetail()
+    {
+        using var host = await CreateRealLayoutsHostAsync();
+        var body = With(ValidLayoutJson, "reading/fields", JsonNode.Parse(FieldsWithoutDescriptionJson));
+
+        var response = await host.GetTestClient().PutAsync($"/api/imports/layouts/{Guid.NewGuid()}", Json(body));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("O layout deve ter exatamente um campo de descrição.", (await ReadProblemAsync(response)).Detail);
+    }
+
     // --- Delete ---
 
     [Fact]
@@ -488,6 +527,16 @@ public class ImportLayoutsControllerTests
             .Single(e => e.RoutePattern.RawText == route && e.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains(method));
 
         Assert.Equal(limit, endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize);
+    }
+
+    private sealed class SavedLayoutRepository(DomainImports.ImportLayout layout) : DomainImports.IImportLayoutRepository
+    {
+        public Task<DomainImports.ImportLayout?> GetByIdAsync(Guid id) => Task.FromResult<DomainImports.ImportLayout?>(layout);
+        public Task<bool> ExistsAsync(Guid id) => Task.FromResult(true);
+        public Task<IReadOnlySet<Guid>> GetExistingIdsAsync(IReadOnlyCollection<Guid> ids) => throw new InvalidOperationException("The ids must not be checked.");
+        public Task AddAsync(DomainImports.ImportLayout added) => throw new InvalidOperationException("The layout must not be saved.");
+        public Task DeleteAsync(DomainImports.ImportLayout deleted) => throw new InvalidOperationException("The layout must not be deleted.");
+        public Task<PagedResult<DomainImports.ImportLayout>> ListAsync(Page page) => throw new InvalidOperationException("The layouts must not be listed.");
     }
 
     private sealed class FakeCreate(Func<CreateImportLayoutInput, CreateImportLayoutOutput> handler) : ICreateImportLayoutUseCase

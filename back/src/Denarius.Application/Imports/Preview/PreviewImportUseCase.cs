@@ -82,7 +82,7 @@ internal class PreviewImportUseCase(IDelimitedTextReader reader, TransactionDupl
             if (lines[i] is { IsValid: true, LooksLikeBalance: false } line)
             {
                 positions.Add(i);
-                keys.Add(new TransactionDuplicateKey(account, DateOnly.FromDateTime(line.Date!.Value), line.Value!.Amount));
+                keys.Add(new TransactionDuplicateKey(account, line.Date!.Value, line.Value!.Amount));
             }
         }
 

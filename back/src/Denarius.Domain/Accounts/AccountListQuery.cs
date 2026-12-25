@@ -6,8 +6,11 @@ public record AccountListQuery
     /// <summary>First day of the month the balances refer to.</summary>
     public required DateOnly MonthStart { get; init; }
 
-    /// <summary>The day after today: the current balance takes the transactions dated before it.</summary>
-    public required DateOnly Tomorrow { get; init; }
+    /// <summary>Last day of that month: the balance and the month's balance take the transactions dated up to it (inclusive).</summary>
+    public required DateOnly MonthEnd { get; init; }
+
+    /// <summary>The current balance takes the transactions dated up to this day (inclusive).</summary>
+    public required DateOnly Today { get; init; }
 
     /// <summary>Already trimmed. Matches a part of the name, ignoring case and accents; <c>null</c> means no search.</summary>
     public string? Name { get; init; }

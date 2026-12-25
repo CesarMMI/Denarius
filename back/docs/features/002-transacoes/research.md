@@ -143,7 +143,7 @@ Cada decisão cita o código lido. As verificações que dependem do PostgreSQL 
 
 ### Mês
 
-- **Decisão**: intervalo `[início do mês, início do mês seguinte)` em UTC, como o `DatedBetween` dos relatórios
+- **Decisão** (substituída em 2026-12-25 pelo intervalo de dias com o fim incluído; ver o plan): intervalo `[início do mês, início do mês seguinte)` em UTC, como o `DatedBetween` dos relatórios
   (`TransactionRepository.cs`), a partir do ano e do mês do `dateRef`. A consulta recebe `DateTime? From` e `DateTime? To`,
   **ambos com `DateTimeKind.Utc`**: o Npgsql recusa `DateTime` não-UTC como parâmetro de `timestamptz`, e o `new
   DateTime(y, m, 1)` de antes (`ListTransactionsUseCase.cs:21`) é `Unspecified`, inofensivo só porque a comparação era

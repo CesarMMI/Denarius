@@ -25,8 +25,8 @@ public class ListTransactionsUseCaseTests
     {
         var transactions = new List<Transaction>
         {
-            new("Compras", DateTime.UtcNow, new Money(150.75m), Guid.NewGuid(), Guid.NewGuid()),
-            new("Farmácia", DateTime.UtcNow, new Money(42.5m), Guid.NewGuid(), Guid.NewGuid())
+            new(new Description("Compras"), new DateOnly(2026, 9, 15), new Money(150.75m), Guid.NewGuid(), Guid.NewGuid()),
+            new(new Description("Farmácia"), new DateOnly(2026, 9, 15), new Money(42.5m), Guid.NewGuid(), Guid.NewGuid())
         };
 
         _transactionRepository.ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<Transaction>(transactions, 2));
@@ -66,7 +66,7 @@ public class ListTransactionsUseCaseTests
     [Fact]
     public async Task Execute_ReturnsTheTotalTheRepositoryGives()
     {
-        var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(-1m), Guid.NewGuid(), Guid.NewGuid());
+        var transaction = new Transaction(new Description("Compras"), new DateOnly(2026, 9, 15), new Money(-1m), Guid.NewGuid(), Guid.NewGuid());
         _transactionRepository.ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<Transaction>([transaction], 41));
 
         var output = await _useCase.Execute(new ListTransactionsInput { Page = 5, PageSize = 10 });
@@ -114,25 +114,32 @@ public class ListTransactionsUseCaseTests
     [InlineData(DateTimeKind.Unspecified)]
     [InlineData(DateTimeKind.Utc)]
     [InlineData(DateTimeKind.Local)]
-    public async Task Execute_WithDateRef_AsksForTheWholeMonthInUtc(DateTimeKind kind)
+    public async Task Execute_WithDateRef_AsksForTheWholeMonth(DateTimeKind kind)
     {
         var dateRef = DateTime.SpecifyKind(new DateTime(2026, 8, 15, 13, 45, 0), kind);
 
         await _useCase.Execute(new ListTransactionsInput { DateRef = dateRef });
 
-        Assert.Equal(new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), _query?.From);
-        Assert.Equal(new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), _query?.To);
-        Assert.Equal(DateTimeKind.Utc, _query?.From?.Kind);
-        Assert.Equal(DateTimeKind.Utc, _query?.To?.Kind);
+        Assert.Equal(new DateOnly(2026, 8, 1), _query?.From);
+        Assert.Equal(new DateOnly(2026, 8, 31), _query?.To);
     }
 
     [Fact]
-    public async Task Execute_WithDateRefInDecember_AsksForTheMonthUpToJanuaryOfTheNextYear()
+    public async Task Execute_WithDateRefInDecember_AsksForTheMonthUpToItsLastDay()
     {
         await _useCase.Execute(new ListTransactionsInput { DateRef = new DateTime(2026, 12, 31, 23, 59, 59) });
 
-        Assert.Equal(new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), _query?.From);
-        Assert.Equal(new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc), _query?.To);
+        Assert.Equal(new DateOnly(2026, 12, 1), _query?.From);
+        Assert.Equal(new DateOnly(2026, 12, 31), _query?.To);
+    }
+
+    [Fact]
+    public async Task Execute_WithDateRefInTheLastMonthOfTheCalendar_AsksForTheWholeMonth()
+    {
+        await _useCase.Execute(new ListTransactionsInput { DateRef = new DateTime(9999, 12, 15) });
+
+        Assert.Equal(new DateOnly(9999, 12, 1), _query?.From);
+        Assert.Equal(new DateOnly(9999, 12, 31), _query?.To);
     }
 
     [Theory]

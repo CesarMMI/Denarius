@@ -1,6 +1,6 @@
-using Denarius.Application.Reports;
+using Denarius.Application.Shared;
 
-namespace Denarius.Application.Tests.Reports;
+namespace Denarius.Application.Tests.Shared;
 
 public class YearMonthTests
 {
@@ -50,6 +50,17 @@ public class YearMonthTests
     public void DayCount_ReturnsTheDaysOfTheMonth(int year, int month, int expected)
     {
         Assert.Equal(expected, new YearMonth(year, month).DayCount);
+    }
+
+    [Theory]
+    [InlineData(2026, 2, 28)]
+    [InlineData(2028, 2, 29)]
+    [InlineData(2026, 9, 30)]
+    [InlineData(2026, 10, 31)]
+    [InlineData(9999, 12, 31)]
+    public void LastDay_ReturnsTheLastDayOfTheMonth(int year, int month, int expected)
+    {
+        Assert.Equal(new DateOnly(year, month, expected), new YearMonth(year, month).LastDay);
     }
 
     [Fact]

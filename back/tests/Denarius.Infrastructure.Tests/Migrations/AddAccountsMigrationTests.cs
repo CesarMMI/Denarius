@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
 
 namespace Denarius.Infrastructure.Tests.Migrations;
 
@@ -84,12 +85,14 @@ public class AddAccountsMigrationTests(PostgreSqlFixture fixture) : IClassFixtur
     {
         await MigrateAsync(null);
 
-        await Assert.ThrowsAnyAsync<Exception>(() => ExecuteAsync("""
+        var exception = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync("""
             INSERT INTO "Categories" ("Id", "Name", "Color", "CreatedAt", "UpdatedAt")
             VALUES ('11111111-1111-1111-1111-111111111111', 'Mercado', '#FF0000', now(), now());
             INSERT INTO "Transactions" ("Id", "Description", "Date", "Value", "CategoryId", "CreatedAt", "UpdatedAt")
-            VALUES ('22222222-2222-2222-2222-222222222222', NULL, '2026-09-05', 10, '11111111-1111-1111-1111-111111111111', now(), now());
+            VALUES ('22222222-2222-2222-2222-222222222222', 'Salário', '2026-09-05', 10, '11111111-1111-1111-1111-111111111111', now(), now());
             """));
+
+        Assert.Equal((PostgresErrorCodes.NotNullViolation, "AccountId"), (exception.SqlState, exception.ColumnName));
     }
 
     [Fact]

@@ -10,9 +10,9 @@ public class AccountRepository(DenariusDbContext context) : Repository<Account>(
 {
     public async Task<PagedResult<AccountBalances>> ListWithBalancesAsync(AccountListQuery query, Page page)
     {
-        var monthStart = query.MonthStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var monthEnd = monthStart.AddMonths(1);
-        var tomorrow = query.Tomorrow.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var monthStart = query.MonthStart;
+        var monthEnd = query.MonthEnd;
+        var today = query.Today;
 
         var accounts = Context.Set<Account>().AsNoTracking();
 
@@ -26,9 +26,9 @@ public class AccountRepository(DenariusDbContext context) : Repository<Account>(
         var withBalances = accounts.Select(a => new
         {
             Account = a,
-            Balance = transactions.Where(t => t.AccountId == a.Id && t.Date < monthEnd).Sum(t => (decimal?)t.Value.Amount) ?? 0m,
-            MonthBalance = transactions.Where(t => t.AccountId == a.Id && t.Date >= monthStart && t.Date < monthEnd).Sum(t => (decimal?)t.Value.Amount) ?? 0m,
-            CurrentBalance = transactions.Where(t => t.AccountId == a.Id && t.Date < tomorrow).Sum(t => (decimal?)t.Value.Amount) ?? 0m,
+            Balance = transactions.Where(t => t.AccountId == a.Id && t.Date <= monthEnd).Sum(t => (decimal?)t.Value.Amount) ?? 0m,
+            MonthBalance = transactions.Where(t => t.AccountId == a.Id && t.Date >= monthStart && t.Date <= monthEnd).Sum(t => (decimal?)t.Value.Amount) ?? 0m,
+            CurrentBalance = transactions.Where(t => t.AccountId == a.Id && t.Date <= today).Sum(t => (decimal?)t.Value.Amount) ?? 0m,
             HasTransactions = transactions.Any(t => t.AccountId == a.Id)
         });
 

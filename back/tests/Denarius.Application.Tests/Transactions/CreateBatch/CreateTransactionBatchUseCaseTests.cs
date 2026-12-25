@@ -12,7 +12,8 @@ namespace Denarius.Application.Tests.Transactions.CreateBatch;
 
 public class CreateTransactionBatchUseCaseTests
 {
-    private static readonly DateTime Date = new(2026, 11, 5, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateOnly Day = new(2026, 11, 5);
+    private static readonly DateTimeOffset Date = new(2026, 11, 5, 0, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Now = new(2026, 12, 2, 13, 45, 10, TimeSpan.Zero);
 
     private readonly ITransactionRepository _transactionRepository = Substitute.For<ITransactionRepository>();
@@ -54,34 +55,46 @@ public class CreateTransactionBatchUseCaseTests
     [Fact]
     public async Task Execute_ValidItems_AddsThemInOrderSavesOnceAndReturnsTheCount()
     {
-        var input = Batch(Item("Padaria", -12.50m), Item(null, 1500m), Item("  Farmácia  ", -42.90m));
+        var input = Batch(Item("Padaria", -12.50m), Item("Salário", 1500m), Item("  Farmácia  ", -42.90m));
 
         var output = await _useCase.Execute(input);
 
         Assert.Equal(3, output.Created);
         Assert.Equal(
-            [("Padaria", -12.50m), (null, 1500m), ("Farmácia", -42.90m)],
-            _added.Select(t => (t.Description, t.Value.Amount)));
+            [("Padaria", -12.50m), ("Salário", 1500m), ("Farmácia", -42.90m)],
+            _added.Select(t => (t.Description.Value, t.Value.Amount)));
         Assert.All(_added, t =>
         {
-            Assert.Equal(Date, t.Date);
+            Assert.Equal(Day, t.Date);
             Assert.Equal(_category, t.CategoryId);
             Assert.Equal(_account, t.AccountId);
         });
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 
-    [Fact]
-    public async Task Execute_ItemDateWithOffset_RegistersTheDayAndTimeAsWrittenInUtc()
+    [Theory]
+    [MemberData(nameof(TransactionDates.Accepted), MemberType = typeof(TransactionDates))]
+    public async Task Execute_AnyWayOfWritingTheDateOfAnItem_RegistersTheDayAsWritten(string date, string day)
     {
-        var input = Batch(new CreateTransactionInput("Padaria", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.FromHours(3)), -12.50m, _category, _account));
+        var input = Batch(new CreateTransactionInput("Padaria", TransactionDates.Written(date), -12.50m, _category, _account));
 
         await _useCase.Execute(input);
 
-        var added = Assert.Single(_added);
-        Assert.Equal(new DateTime(2026, 1, 1), added.Date);
-        Assert.Equal(DateTimeKind.Utc, added.Date.Kind);
+        Assert.Equal(TransactionDates.Day(day), Assert.Single(_added).Date);
         await _unitOfWork.Received(1).SaveChangesAsync();
+    }
+
+    [Theory]
+    [MemberData(nameof(TransactionDates.Missing), MemberType = typeof(TransactionDates))]
+    public async Task Execute_ItemOnTheFirstDayOfTheCalendar_IsRefusedAsAMissingDate(string date)
+    {
+        var input = Batch(Item(), new CreateTransactionInput("Padaria", TransactionDates.Written(date), -12.50m, _category, _account));
+
+        var exception = await Assert.ThrowsAsync<BatchValidationException>(() => _useCase.Execute(input));
+
+        Assert.Equal(["A data da transação é obrigatória."], exception.Errors["items[1]"]);
+        Assert.Single(exception.Errors);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
     [Fact]
@@ -106,7 +119,7 @@ public class CreateTransactionBatchUseCaseTests
             Item(value: 0m),
             Item(),
             null,
-            Item(new string('a', Transaction.DescriptionMaxLength + 1)),
+            Item(new string('a', Description.MaxLength + 1)),
             Item(category: Guid.NewGuid()),
             Item(account: Guid.NewGuid()),
             Item(account: Guid.Empty));
@@ -123,6 +136,20 @@ public class CreateTransactionBatchUseCaseTests
             ["items[6]"] = ["Conta não encontrada."],
             ["items[7]"] = ["A conta da transação é obrigatória."]
         }, exception.Errors);
+        await _transactionRepository.DidNotReceive().AddAsync(Arg.Any<Transaction>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Theory]
+    [MemberData(nameof(TransactionDescriptions.Missing), MemberType = typeof(TransactionDescriptions))]
+    public async Task Execute_ItemWithoutDescription_PointsItOutAndPersistsNothing(string? description)
+    {
+        var input = Batch(Item(), Item(description), Item());
+
+        var exception = await Assert.ThrowsAsync<BatchValidationException>(() => _useCase.Execute(input));
+
+        Assert.Equal([TransactionDescriptions.RequiredMessage], exception.Errors["items[1]"]);
+        Assert.Single(exception.Errors);
         await _transactionRepository.DidNotReceive().AddAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }

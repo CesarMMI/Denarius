@@ -1,5 +1,5 @@
-using Denarius.Application.Reports;
 using Denarius.Application.Reports.GetIncomeVsExpense;
+using Denarius.Application.Shared;
 using Denarius.Domain.Transactions;
 using NSubstitute;
 
@@ -27,13 +27,13 @@ public class GetIncomeVsExpenseUseCaseTests
         Assert.Equal("2025-11", output[0].Month);
         Assert.Equal("2026-10", output[11].Month);
         Assert.Equal(output.Select(o => o.Month).Order(), output.Select(o => o.Month));
-        await _transactionRepository.Received(1).SumByMonthAsync(new DateOnly(2025, 11, 1), new DateOnly(2026, 11, 1));
+        await _transactionRepository.Received(1).SumByMonthAsync(new DateOnly(2025, 11, 1), new DateOnly(2026, 10, 31));
     }
 
     [Fact]
     public async Task Execute_MonthsWithoutTransactions_AreFilledWithZeros()
     {
-        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 8, 1), new DateOnly(2026, 11, 1))
+        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 8, 1), new DateOnly(2026, 10, 31))
             .Returns([(2026, 10, 8000m, 2210m), (2026, 8, 8000m, 4000m)]);
 
         var output = await _useCase.Execute(new GetIncomeVsExpenseInput { Month = new YearMonth(2026, 10), Months = 3 });
@@ -59,7 +59,7 @@ public class GetIncomeVsExpenseUseCaseTests
     [Fact]
     public async Task Execute_SeriesCrossingTheYear_StartsInThePreviousYear()
     {
-        _transactionRepository.SumByMonthAsync(new DateOnly(2025, 11, 1), new DateOnly(2026, 3, 1))
+        _transactionRepository.SumByMonthAsync(new DateOnly(2025, 11, 1), new DateOnly(2026, 2, 28))
             .Returns([(2025, 12, 7500m, 2700m), (2026, 1, 7500m, 2800m)]);
 
         var output = (await _useCase.Execute(new GetIncomeVsExpenseInput { Month = new YearMonth(2026, 2), Months = 4 })).ToList();
@@ -75,19 +75,35 @@ public class GetIncomeVsExpenseUseCaseTests
         var output = await _useCase.Execute(new GetIncomeVsExpenseInput { Month = new YearMonth(2026, 10), Months = 1 });
 
         Assert.Equal("2026-10", Assert.Single(output).Month);
-        await _transactionRepository.Received(1).SumByMonthAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 1));
+        await _transactionRepository.Received(1).SumByMonthAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31));
     }
 
     [Fact]
     public async Task Execute_OnlyIncomeOrOnlyExpense_BalancesIncomeMinusExpense()
     {
-        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 11, 1))
+        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 10, 31))
             .Returns([(2026, 9, 8000m, 0m), (2026, 10, 0m, 1200m)]);
 
         var output = (await _useCase.Execute(new GetIncomeVsExpenseInput { Month = new YearMonth(2026, 10), Months = 2 })).ToList();
 
         Assert.Equal(8000m, output[0].Balance);
         Assert.Equal(-1200m, output[1].Balance);
+    }
+
+    [Fact]
+    public async Task Execute_SeriesEndingInTheLastMonthOfTheCalendar_ReadsUpToItsLastDay()
+    {
+        _transactionRepository.SumByMonthAsync(new DateOnly(9999, 11, 1), new DateOnly(9999, 12, 31))
+            .Returns([(9999, 12, 100m, 40m)]);
+
+        var output = await _useCase.Execute(new GetIncomeVsExpenseInput { Month = new YearMonth(9999, 12), Months = 2 });
+
+        Assert.Equal(
+            [
+                new GetIncomeVsExpenseItemOutput(new YearMonth(9999, 11), 0m, 0m, 0m),
+                new GetIncomeVsExpenseItemOutput(new YearMonth(9999, 12), 100m, 40m, 60m)
+            ],
+            output);
     }
 
     [Fact]
@@ -98,6 +114,6 @@ public class GetIncomeVsExpenseUseCaseTests
         var output = await _useCase.Execute(new GetIncomeVsExpenseInput());
 
         Assert.Equal("2026-09", output.Last().Month);
-        await _transactionRepository.Received(1).SumByMonthAsync(new DateOnly(2025, 10, 1), new DateOnly(2026, 10, 1));
+        await _transactionRepository.Received(1).SumByMonthAsync(new DateOnly(2025, 10, 1), new DateOnly(2026, 9, 30));
     }
 }

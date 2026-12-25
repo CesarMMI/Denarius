@@ -21,6 +21,6 @@ public record CreateImportLayoutOutput
         Name = layout.Name.Value;
         DefaultCategoryId = layout.DefaultCategoryId;
         DefaultAccountId = layout.DefaultAccountId;
-        Reading = layout.ToReading().ToInput();
+        Reading = layout.ToInput();
     }
 }

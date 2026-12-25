@@ -83,13 +83,13 @@ public class DelimitedTextReadingTests
     }
 
     [Theory]
-    [InlineData(2, 2)]
-    [InlineData(5, 2)]
+    [InlineData(3, 3)]
+    [InlineData(5, 3)]
     [InlineData(100, 100)]
-    [InlineData(100, 2)]
+    [InlineData(100, 3)]
     public void Constructor_ColumnCountAtLeastTheLastPosition_CreatesReading(int columnCount, int lastPosition)
     {
-        var reading = Reading(columnCount: columnCount, fields: [DateField(1), ValueField(lastPosition)]);
+        var reading = Reading(columnCount: columnCount, fields: [DateField(1), DescriptionField(2), ValueField(lastPosition)]);
 
         Assert.Equal(columnCount, reading.ColumnCount);
     }
@@ -97,7 +97,9 @@ public class DelimitedTextReadingTests
     [Fact]
     public void Constructor_SingleColumnWithAFieldInTheSecond_ThrowsDomainException()
     {
-        Assert.Throws<DomainException>(() => Reading(columnCount: 1, fields: [DateField(1), ValueField(2)]));
+        var exception = Assert.Throws<DomainException>(() => Reading(columnCount: 1, fields: [DateField(1), ValueField(2), DescriptionField(3)]));
+
+        Assert.Equal("O número de colunas não pode ser menor que a posição de um campo.", exception.Message);
     }
 
     [Theory]
@@ -139,11 +141,11 @@ public class DelimitedTextReadingTests
     }
 
     [Fact]
-    public void Constructor_WithoutDescriptionField_CreatesReading()
+    public void Constructor_NoDescriptionField_ThrowsDomainException()
     {
-        var reading = Reading(columnCount: 2, fields: [DateField(1), ValueField(2)]);
+        var exception = Assert.Throws<DomainException>(() => Reading(columnCount: 2, fields: [DateField(1), ValueField(2)]));
 
-        Assert.Equal(2, reading.Fields.Count);
+        Assert.Equal("O layout deve ter exatamente um campo de descrição.", exception.Message);
     }
 
     [Fact]
@@ -199,7 +201,25 @@ public class DelimitedTextReadingTests
     {
         var exception = Assert.Throws<DomainException>(() => Reading(columnCount: 4, fields: [DateField(1), DescriptionField(2), DescriptionField(3), ValueField(4)]));
 
-        Assert.Equal("O layout pode ter no máximo um campo de descrição.", exception.Message);
+        Assert.Equal("O layout deve ter exatamente um campo de descrição.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(new ImportFieldDestination[0], "data")]
+    [InlineData(new[] { ImportFieldDestination.Value }, "data")]
+    [InlineData(new[] { ImportFieldDestination.Date }, "valor")]
+    [InlineData(new[] { ImportFieldDestination.Date, ImportFieldDestination.Value }, "descrição")]
+    public void Constructor_SeveralFieldsMissing_ReportsTheDateThenTheValueThenTheDescription(ImportFieldDestination[] present, string reported)
+    {
+        var fields = present.Select((destination, i) => destination switch
+        {
+            ImportFieldDestination.Date => DateField(i + 1),
+            _ => ValueField(i + 1)
+        });
+
+        var exception = Assert.Throws<DomainException>(() => Reading(fields: fields));
+
+        Assert.Equal($"O layout deve ter exatamente um campo de {reported}.", exception.Message);
     }
 
     [Fact]

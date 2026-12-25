@@ -1,5 +1,5 @@
-using Denarius.Application.Reports;
 using Denarius.Application.Reports.GetCumulativeExpenseComparison;
+using Denarius.Application.Shared;
 using Denarius.Domain.Transactions;
 using NSubstitute;
 
@@ -20,7 +20,7 @@ public class GetCumulativeExpenseComparisonUseCaseTests
 
     /// <summary>The daily expenses of the report month and the month before, read in a single range.</summary>
     private void Expenses(YearMonth month, params (DateOnly Date, decimal Expense)[] expenses) =>
-        _transactionRepository.SumExpensesByDayAsync(month.AddMonths(-1).FirstDay, month.AddMonths(1).FirstDay).Returns(expenses);
+        _transactionRepository.SumExpensesByDayAsync(month.AddMonths(-1).FirstDay, month.LastDay).Returns(expenses);
 
     [Fact]
     public async Task Execute_PastMonth_AccumulatesEveryDayOfTheMonth()
@@ -147,7 +147,7 @@ public class GetCumulativeExpenseComparisonUseCaseTests
         Assert.Equal(900m, output.CurrentMonth.Last().Accumulated);
         Assert.Equal(800m, output.PreviousMonth.Last().Accumulated);
         Assert.Equal(0m, output.PreviousMonth.Single(d => d.Day == 19).Accumulated);
-        await _transactionRepository.Received(1).SumExpensesByDayAsync(new DateOnly(2025, 12, 1), new DateOnly(2026, 2, 1));
+        await _transactionRepository.Received(1).SumExpensesByDayAsync(new DateOnly(2025, 12, 1), new DateOnly(2026, 1, 31));
     }
 
     [Fact]
@@ -161,6 +161,18 @@ public class GetCumulativeExpenseComparisonUseCaseTests
     }
 
     [Fact]
+    public async Task Execute_LastMonthOfTheCalendar_ReadsUpToItsLastDay()
+    {
+        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = new YearMonth(9999, 12) });
+
+        Assert.Empty(output.CurrentMonth);
+        Assert.Empty(output.PreviousMonth);
+        Assert.Equal(31, output.DaysInCurrentMonth);
+        Assert.Equal(30, output.DaysInPreviousMonth);
+        await _transactionRepository.Received(1).SumExpensesByDayAsync(new DateOnly(9999, 11, 1), new DateOnly(9999, 12, 31));
+    }
+
+    [Fact]
     public async Task Execute_WithoutMonth_ComparesTheCurrentMonthInSaoPaulo()
     {
         _timeProvider.GetUtcNow().Returns(new DateTimeOffset(2026, 10, 1, 2, 0, 0, TimeSpan.Zero));
@@ -170,6 +182,6 @@ public class GetCumulativeExpenseComparisonUseCaseTests
         Assert.Equal(30, output.CurrentMonth.Count());
         Assert.Equal(30, output.DaysInCurrentMonth);
         Assert.Equal(31, output.DaysInPreviousMonth);
-        await _transactionRepository.Received(1).SumExpensesByDayAsync(new DateOnly(2026, 8, 1), new DateOnly(2026, 10, 1));
+        await _transactionRepository.Received(1).SumExpensesByDayAsync(new DateOnly(2026, 8, 1), new DateOnly(2026, 9, 30));
     }
 }

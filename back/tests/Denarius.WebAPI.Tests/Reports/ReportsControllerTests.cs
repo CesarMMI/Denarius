@@ -1,11 +1,11 @@
 using System.Net;
 using System.Text.Json;
-using Denarius.Application.Reports;
 using Denarius.Application.Reports.GetCumulativeExpenseComparison;
 using Denarius.Application.Reports.GetExpensesByCategory;
 using Denarius.Application.Reports.GetIncomeVsExpense;
 using Denarius.Application.Reports.GetMonthlySummary;
 using Denarius.Application.Reports.ListMonthlyTransactions;
+using Denarius.Application.Shared;
 using Denarius.Domain.Categories;
 using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
@@ -47,8 +47,8 @@ public class ReportsControllerTests
 
     private static readonly IEnumerable<ListMonthlyTransactionsItemOutput> Transactions =
     [
-        new(new Transaction("Salário", new DateTime(2026, 9, 5, 0, 0, 0, DateTimeKind.Utc), new Money(8000m), Guid.NewGuid(), Guid.NewGuid()), new Category(new Name("Salário"), new Color("#1E88E5"))),
-        new(new Transaction(null, new DateTime(2026, 9, 3, 0, 0, 0, DateTimeKind.Utc), new Money(-50m), Guid.NewGuid(), Guid.NewGuid()), new Category(new Name("Mercado"), new Color("#43A047")))
+        new(new Transaction(new Description("Salário"), new DateOnly(2026, 9, 5), new Money(8000m), Guid.NewGuid(), Guid.NewGuid()), new Category(new Name("Salário"), new Color("#1E88E5"))),
+        new(new Transaction(new Description("Feira"), new DateOnly(2026, 9, 3), new Money(-50m), Guid.NewGuid(), Guid.NewGuid()), new Category(new Name("Mercado"), new Color("#43A047")))
     ];
 
     private static async Task<IHost> CreateHostAsync(
@@ -397,8 +397,8 @@ public class ReportsControllerTests
         Assert.Equal("#1E88E5", body[0].GetProperty("color").GetString());
         Assert.Equal("in", body[0].GetProperty("type").GetString());
         Assert.Equal(8000m, body[0].GetProperty("amount").GetDecimal());
-        Assert.Equal(new DateTime(2026, 9, 5, 0, 0, 0, DateTimeKind.Utc), body[0].GetProperty("date").GetDateTime());
-        Assert.Equal(JsonValueKind.Null, body[1].GetProperty("description").ValueKind);
+        Assert.Equal("2026-09-05", body[0].GetProperty("date").GetString());
+        Assert.Equal("Feira", body[1].GetProperty("description").GetString());
         Assert.Equal("#43A047", body[1].GetProperty("color").GetString());
         Assert.Equal("out", body[1].GetProperty("type").GetString());
         Assert.Equal(50m, body[1].GetProperty("amount").GetDecimal());

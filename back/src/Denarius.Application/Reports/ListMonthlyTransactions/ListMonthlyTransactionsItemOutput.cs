@@ -8,8 +8,8 @@ namespace Denarius.Application.Reports.ListMonthlyTransactions;
 public record ListMonthlyTransactionsItemOutput
 {
     public Guid Id { get; init; }
-    public DateTime Date { get; init; }
-    public string? Description { get; init; }
+    public DateOnly Date { get; init; }
+    public string Description { get; init; }
     public string CategoryName { get; init; }
     /// <summary>The category's current color: a <c>#</c> followed by six uppercase hexadecimal digits.</summary>
     public string Color { get; init; }
@@ -20,7 +20,7 @@ public record ListMonthlyTransactionsItemOutput
     {
         Id = transaction.Id;
         Date = transaction.Date;
-        Description = transaction.Description;
+        Description = transaction.Description.Value;
         CategoryName = category.Name.Value;
         Color = category.Color.HexCode;
         Type = transaction.Value.Amount > 0 ? TransactionType.In : TransactionType.Out;

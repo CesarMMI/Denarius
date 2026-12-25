@@ -127,13 +127,21 @@ public class ListCategoriesUseCaseTests
     [InlineData(DateTimeKind.Unspecified)]
     [InlineData(DateTimeKind.Utc)]
     [InlineData(DateTimeKind.Local)]
-    public async Task Execute_WithDateRef_AsksForItsWholeMonthInUtc(DateTimeKind kind)
+    public async Task Execute_WithDateRef_AsksForItsWholeMonth(DateTimeKind kind)
     {
         await _useCase.Execute(new ListCategoriesInput { DateRef = DateTime.SpecifyKind(new DateTime(2026, 8, 28, 15, 0, 0), kind) });
 
-        Assert.Equal(new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), _query?.From);
-        Assert.Equal(new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), _query?.To);
-        Assert.Equal(DateTimeKind.Utc, _query?.From?.Kind);
+        Assert.Equal(new DateOnly(2026, 8, 1), _query?.From);
+        Assert.Equal(new DateOnly(2026, 8, 31), _query?.To);
+    }
+
+    [Fact]
+    public async Task Execute_WithDateRefInTheLastMonthOfTheCalendar_AsksForTheWholeMonth()
+    {
+        await _useCase.Execute(new ListCategoriesInput { DateRef = new DateTime(9999, 12, 15) });
+
+        Assert.Equal(new DateOnly(9999, 12, 1), _query?.From);
+        Assert.Equal(new DateOnly(9999, 12, 31), _query?.To);
     }
 
     [Theory]

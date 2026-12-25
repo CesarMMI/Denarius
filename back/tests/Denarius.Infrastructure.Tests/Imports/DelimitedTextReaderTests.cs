@@ -441,13 +441,13 @@ public class DelimitedTextReaderTests(ITestOutputHelper output)
             lines.Select(line => line.LineNumber));
 
         Assert.True(lines[0].IsValid);
-        Assert.Equal(new DateTime(2026, 11, 5), lines[0].Date);
+        Assert.Equal(new DateOnly(2026, 11, 5), lines[0].Date);
         Assert.Equal("PADARIA SÃO JOÃO", lines[0].Description);
         Assert.Equal(-42.90m, lines[0].Value?.Amount);
         Assert.False(lines[0].LooksLikeBalance);
 
         Assert.True(lines[1].IsValid);
-        Assert.Equal(new DateTime(2026, 11, 6), lines[1].Date);
+        Assert.Equal(new DateOnly(2026, 11, 6), lines[1].Date);
         Assert.Equal("AÇÚCAR & CAFÉ", lines[1].Description);
         Assert.Equal(1234.56m, lines[1].Value?.Amount);
 
@@ -460,6 +460,21 @@ public class DelimitedTextReaderTests(ITestOutputHelper output)
 
         Assert.Equal("O valor da transação não pode ser zero.", lines[4].Error);
         Assert.Equal("Linha com colunas a mais.", lines[5].Error);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\"\r\n\"")]
+    [InlineData("\"\n \n\"")]
+    public void Read_BlankDescriptionCell_GivesAnInvalidLine(string cell)
+    {
+        var records = Read($"05/11/2026;{cell};-42,90");
+
+        var line = new ImportLineReader(Reading()).Read(Assert.Single(records));
+
+        Assert.Equal("A descrição da transação é obrigatória.", line.Error);
+        Assert.Null(line.Description);
     }
 
     // SC-008

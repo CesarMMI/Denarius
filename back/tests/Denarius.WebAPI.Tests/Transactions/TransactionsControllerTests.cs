@@ -1,6 +1,10 @@
+using System.Globalization;
 using System.Net;
+using System.Reflection;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Denarius.Application;
 using Denarius.Application.Shared;
 using Denarius.Application.Transactions;
 using Denarius.Application.Transactions.CheckBatch;
@@ -10,6 +14,8 @@ using Denarius.Application.Transactions.Delete;
 using Denarius.Application.Transactions.DeleteBatch;
 using Denarius.Application.Transactions.List;
 using Denarius.Application.Transactions.Update;
+using Denarius.Domain.Accounts;
+using Denarius.Domain.Categories;
 using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
 using Denarius.WebAPI.Controllers;
@@ -32,9 +38,10 @@ public class TransactionsControllerTests
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private static readonly DateTime ValidDate = new(2026, 9, 15, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateOnly ValidDay = new(2026, 9, 15);
 
     private static Transaction MakeTransaction(string? description = "Mercado", decimal value = 150.75m, Guid? categoryId = null, Guid? accountId = null) =>
-        new(description, ValidDate, new Money(value), categoryId ?? Guid.NewGuid(), accountId ?? Guid.NewGuid());
+        new(new Description(description), ValidDay, new Money(value), categoryId ?? Guid.NewGuid(), accountId ?? Guid.NewGuid());
 
     private static async Task<IHost> CreateHostAsync(
         Func<CreateTransactionInput, CreateTransactionOutput>? create = null,
@@ -151,6 +158,71 @@ public class TransactionsControllerTests
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(new DateTime(2026, 1, 1, hour, minute, 0), received!.Date.DateTime);
+    }
+
+    private static Transaction TransactionOn(string day) =>
+        new(new Description("Mercado"), DateOnly.ParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture), new Money(150.75m), Guid.NewGuid(), Guid.NewGuid());
+
+    private static async Task<string?> ReadDateAsync(HttpResponseMessage response, params object[] path)
+    {
+        var node = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+        foreach (var segment in path)
+            node = segment is int index ? node[index]! : node[(string)segment]!;
+
+        return node.GetValue<string>();
+    }
+
+    [Theory]
+    [InlineData("0001-01-02")]
+    [InlineData("2026-11-30")]
+    [InlineData("9999-12-31")]
+    public async Task Create_And_Update_ReturnTheDateAsADayWithNoTimeOrOffset(string day)
+    {
+        using var host = await CreateHostAsync(
+            create: _ => new CreateTransactionOutput(TransactionOn(day)),
+            update: _ => new UpdateTransactionOutput(TransactionOn(day)));
+        var client = host.GetTestClient();
+        var body = new { description = "Mercado", date = day, value = 150.75m, categoryId = Guid.NewGuid(), accountId = Guid.NewGuid() };
+
+        var created = await client.PostAsJsonAsync("/api/transactions", body);
+        var updated = await client.PutAsJsonAsync($"/api/transactions/{Guid.NewGuid()}", body);
+
+        Assert.Equal(day, await ReadDateAsync(created, "date"));
+        Assert.Equal(day, await ReadDateAsync(updated, "date"));
+    }
+
+    [Fact]
+    public async Task List_ReturnsTheDateAsADayWithNoTimeOrOffset()
+    {
+        using var host = await CreateHostAsync(list: _ => Paged(new ListTransactionsItemOutput(TransactionOn("2026-11-30"))));
+        var client = host.GetTestClient();
+
+        var response = await client.GetAsync("/api/transactions");
+
+        Assert.Equal("2026-11-30", await ReadDateAsync(response, "items", 0, "date"));
+    }
+
+    [Theory]
+    [InlineData("0001-01-02")]
+    [InlineData("9999-12-31")]
+    public async Task Update_WithTheDayAResponseReturned_AcceptsItBack(string day)
+    {
+        UpdateTransactionInput? received = null;
+        using var host = await CreateHostAsync(
+            list: _ => Paged(new ListTransactionsItemOutput(TransactionOn(day))),
+            update: input =>
+            {
+                received = input;
+                return new UpdateTransactionOutput(TransactionOn(day));
+            });
+        var client = host.GetTestClient();
+        var returned = await ReadDateAsync(await client.GetAsync("/api/transactions"), "items", 0, "date");
+
+        var response = await client.PutAsJsonAsync($"/api/transactions/{Guid.NewGuid()}", new { description = "Mercado", date = returned, value = 1m, categoryId = Guid.NewGuid(), accountId = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(day, returned);
+        Assert.Equal(day, received!.Date.DateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
 
     [Fact]
@@ -510,6 +582,125 @@ public class TransactionsControllerTests
         Assert.Equal((1, 10), (captured!.Page, captured.PageSize));
     }
 
+    private const string RequiredDescriptionMessage = "A descrição da transação é obrigatória.";
+
+    /// <summary>The description property of a body in each way of having none: absent, null, empty and only spaces.</summary>
+    private static readonly string[] MissingDescriptions = ["", "\"description\":null,", "\"description\":\"\",", "\"description\":\"   \","];
+
+    public static TheoryData<string> WithoutDescription => new(MissingDescriptions);
+
+    /// <summary>Stands for the repositories and the unit of work of the real use cases: every reference exists, and it records what is written.</summary>
+    public class Store : DispatchProxy
+    {
+        public Transaction? Saved { get; set; }
+        public List<string> Writes { get; } = [];
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            switch (targetMethod!.Name)
+            {
+                case "ExistsAsync":
+                    return Task.FromResult(true);
+                case "GetExistingIdsAsync":
+                    return Task.FromResult<IReadOnlySet<Guid>>(((IReadOnlyCollection<Guid>)args![0]!).ToHashSet());
+                case "GetByIdAsync":
+                    return Task.FromResult(Saved);
+                case "AddAsync" or "SaveChangesAsync":
+                    Writes.Add(targetMethod.Name);
+                    return Task.CompletedTask;
+                default:
+                    throw new InvalidOperationException($"{targetMethod.Name} is not expected.");
+            }
+        }
+    }
+
+    /// <summary>The real use cases, as the API composes them, over the store.</summary>
+    private static async Task<(IHost Host, Store Store)> CreateRealHostAsync()
+    {
+        var transactions = DispatchProxy.Create<ITransactionRepository, Store>();
+        var store = (Store)transactions;
+
+        var host = await new HostBuilder()
+            .ConfigureWebHost(webHost =>
+            {
+                webHost.UseTestServer();
+                webHost.ConfigureServices(services =>
+                {
+                    services.AddApplication();
+                    services.AddSingleton(transactions);
+                    services.AddSingleton(DispatchProxy.Create<ICategoryRepository, Store>());
+                    services.AddSingleton(DispatchProxy.Create<IAccountRepository, Store>());
+                    var unitOfWork = DispatchProxy.Create<IUnitOfWork, Store>();
+                    services.AddSingleton(unitOfWork);
+                    services.AddSingleton((Store)unitOfWork);
+                    services.AddExceptionHandler<GlobalExceptionHandler>();
+                    services.AddProblemDetails();
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(TransactionsController).Assembly);
+                });
+                webHost.Configure(app =>
+                {
+                    app.UseExceptionHandler();
+                    app.UseRouting();
+                    app.UseEndpoints(endpoints => endpoints.MapControllers());
+                });
+            })
+            .StartAsync();
+
+        return (host, store);
+    }
+
+    private static string Body(string description) =>
+        $$"""{{{description}}"date":"2026-09-15","value":-12.50,"categoryId":"{{Guid.NewGuid()}}","accountId":"{{Guid.NewGuid()}}"}""";
+
+    [Theory]
+    [MemberData(nameof(WithoutDescription))]
+    public async Task Create_WithoutDescription_Returns400AndWritesNothing(string description)
+    {
+        var (host, store) = await CreateRealHostAsync();
+        using var _ = host;
+
+        var response = await host.GetTestClient().PostAsync("/api/transactions", Json(Body(description)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(RequiredDescriptionMessage, (await ReadProblemDetailsAsync(response)).Detail);
+        Assert.Empty(store.Writes);
+        Assert.Empty(host.Services.GetRequiredService<Store>().Writes);
+    }
+
+    [Theory]
+    [MemberData(nameof(WithoutDescription))]
+    public async Task Update_WithoutDescription_Returns400AndKeepsTheTransaction(string description)
+    {
+        var (host, store) = await CreateRealHostAsync();
+        using var _ = host;
+        store.Saved = MakeTransaction();
+
+        var response = await host.GetTestClient().PutAsync($"/api/transactions/{store.Saved.Id}", Json(Body(description)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(RequiredDescriptionMessage, (await ReadProblemDetailsAsync(response)).Detail);
+        Assert.Equal("Mercado", store.Saved.Description.Value);
+        Assert.Equal(150.75m, store.Saved.Value.Amount);
+        Assert.Empty(host.Services.GetRequiredService<Store>().Writes);
+    }
+
+    [Fact]
+    public async Task CreateBatch_ItemsWithoutDescription_Returns400PointingEachOneAndWritesNothing()
+    {
+        var (host, store) = await CreateRealHostAsync();
+        using var _ = host;
+        var items = MissingDescriptions.Select(Body).Prepend(Body("\"description\":\"Padaria\","));
+
+        var response = await host.GetTestClient().PostAsync("/api/transactions/batch", Json($$"""{"items":[{{string.Join(",", items)}}]}"""));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var errors = (await ReadValidationProblemAsync(response)).Errors;
+        Assert.Equal(["items[1]", "items[2]", "items[3]", "items[4]"], errors.Keys.Order());
+        Assert.All(errors.Values, messages => Assert.Equal([RequiredDescriptionMessage], messages));
+        Assert.Empty(store.Writes);
+        Assert.Empty(host.Services.GetRequiredService<Store>().Writes);
+    }
+
     private sealed record PageBody(List<TransactionResponseBody> Items, int Total);
 
     private sealed record TransactionResponseBody(Guid Id, string? Description, DateTime Date, decimal Value, Guid CategoryId, Guid AccountId);
@@ -630,7 +821,7 @@ public class TransactionsControllerTests
         using var host = await CreateHostAsync(checkBatch: input =>
         {
             received = input;
-            return new CheckTransactionBatchOutput([new TransactionBatchDuplicateOutput(0, registeredId, "Farmácia"), new TransactionBatchDuplicateOutput(2, registeredId, null)]);
+            return new CheckTransactionBatchOutput([new TransactionBatchDuplicateOutput(0, registeredId, "Farmácia"), new TransactionBatchDuplicateOutput(2, registeredId, "Cinema")]);
         });
         var client = host.GetTestClient();
 
@@ -644,7 +835,7 @@ public class TransactionsControllerTests
         var duplicates = json.RootElement.GetProperty("duplicates").EnumerateArray()
             .Select(d => (d.GetProperty("index").GetInt32(), d.GetProperty("transactionId").GetGuid(), d.GetProperty("description").GetString()))
             .ToList();
-        Assert.Equal([(0, registeredId, "Farmácia"), (2, registeredId, null)], duplicates);
+        Assert.Equal([(0, registeredId, "Farmácia"), (2, registeredId, "Cinema")], duplicates);
         Assert.Equal(
             new CheckTransactionBatchItemInput?[] { new(accountId, ValidDate, -42.90m), new(accountId, ValidDate, null), null },
             received!.Items!);

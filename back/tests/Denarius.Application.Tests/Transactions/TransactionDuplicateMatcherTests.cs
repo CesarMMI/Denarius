@@ -28,7 +28,7 @@ public class TransactionDuplicateMatcherTests
                 _asked.Add((accounts, from, to, values));
                 IReadOnlyList<Transaction> found = _registered
                     .Where(t => accounts.Contains(t.AccountId) && values.Contains(t.Value.Amount))
-                    .Where(t => DateOnly.FromDateTime(t.Date) >= from && DateOnly.FromDateTime(t.Date) <= to)
+                    .Where(t => t.Date >= from && t.Date <= to)
                     .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id.ToString(), StringComparer.Ordinal)
                     .ToList();
                 return Task.FromResult(found);
@@ -38,15 +38,14 @@ public class TransactionDuplicateMatcherTests
 
     private Transaction Register(string? description, DateOnly day, decimal value, Guid? account = null)
     {
-        var date = new DateTime(day.Year, day.Month, day.Day, 0, 0, 0, DateTimeKind.Utc);
-        var transaction = new Transaction(description, date, new Money(value), _category, account ?? _account, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(_created++));
+        var transaction = new Transaction(new Description(description), day, new Money(value), _category, account ?? _account, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(_created++));
         _registered.Add(transaction);
         return transaction;
     }
 
     private TransactionDuplicateKey Key(DateOnly? day = null, decimal value = -42.90m, Guid? account = null) => new(account ?? _account, day ?? Day, value);
 
-    private async Task<List<(int Index, Guid TransactionId, string? Description)>> MatchAsync(params TransactionDuplicateKey[] keys) =>
+    private async Task<List<(int Index, Guid TransactionId, string Description)>> MatchAsync(params TransactionDuplicateKey[] keys) =>
         (await _matcher.MatchAsync(keys)).Select(d => (d.Index, d.TransactionId, d.Description)).ToList();
 
     [Fact]

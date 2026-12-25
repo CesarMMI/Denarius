@@ -1,12 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
 using Denarius.Domain.Shared;
-using Denarius.Domain.Transactions;
 
 namespace Denarius.Domain.Imports;
 
 /// <summary>
 /// Reads one record of a tabular file with the definition of a layout (the same for every tabular format).
-/// It never builds a message from the text of the record: the reasons are fixed or come from the rules of <see cref="Money"/> and <see cref="Transaction"/>.
+/// It never builds a message from the text of the record: the reasons are fixed or come from the rules of <see cref="Money"/> and <see cref="Description"/>.
 /// </summary>
 public sealed class ImportLineReader
 {
@@ -23,14 +22,14 @@ public sealed class ImportLineReader
     private readonly ImportReading _reading;
     private readonly ImportLayoutField _dateField;
     private readonly ImportLayoutField _valueField;
-    private readonly ImportLayoutField? _descriptionField;
+    private readonly ImportLayoutField _descriptionField;
 
     public ImportLineReader(ImportReading reading)
     {
         _reading = reading ?? throw new ArgumentNullException(nameof(reading));
         _dateField = reading.Fields.Single(field => field.Destination == ImportFieldDestination.Date);
         _valueField = reading.Fields.Single(field => field.Destination == ImportFieldDestination.Value);
-        _descriptionField = reading.Fields.SingleOrDefault(field => field.Destination == ImportFieldDestination.Description);
+        _descriptionField = reading.Fields.Single(field => field.Destination == ImportFieldDestination.Description);
     }
 
     public ImportLine Read(ImportRecord record)
@@ -39,7 +38,7 @@ public sealed class ImportLineReader
 
         var line = record.LineNumber;
 
-        if (record.Cells.Count < _dateField.Position || record.Cells.Count < _valueField.Position)
+        if (record.Cells.Count < _dateField.Position || record.Cells.Count < _descriptionField.Position || record.Cells.Count < _valueField.Position)
             return ImportLine.Invalid(line, IncompleteMessage);
 
         if (record.HasExtraColumn)
@@ -54,33 +53,21 @@ public sealed class ImportLineReader
         if (!Money.TryCreate(_reading.InvertSign ? -amount : amount, out var value, out var ruleError))
             return ImportLine.Invalid(line, ruleError);
 
-        string? description = null;
+        var text = record.Cells[_descriptionField.Position - 1].Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
 
-        if (_descriptionField is not null && record.Cells.Count >= _descriptionField.Position)
-        {
-            var text = record.Cells[_descriptionField.Position - 1].Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
+        if (!Description.TryCreate(text, out var description, out var descriptionError))
+            return ImportLine.Invalid(line, descriptionError);
 
-            try
-            {
-                description = Transaction.ValidateDescription(text);
-            }
-            catch (DomainException exception)
-            {
-                return ImportLine.Invalid(line, exception.Message);
-            }
-        }
-
-        return ImportLine.Valid(line, date, description, value, LooksLikeBalance(description));
+        return ImportLine.Valid(line, date, description.Value, value, LooksLikeBalance(description.Value));
     }
 
-    private static bool LooksLikeBalance(string? description)
-        => description is not null
-            && (description.StartsWith("SALDO", StringComparison.OrdinalIgnoreCase)
-                || description.StartsWith("S A L D O", StringComparison.OrdinalIgnoreCase));
+    private static bool LooksLikeBalance(string description)
+        => description.StartsWith("SALDO", StringComparison.OrdinalIgnoreCase)
+            || description.StartsWith("S A L D O", StringComparison.OrdinalIgnoreCase);
 
     // Dates
 
-    private static bool TryReadDate(string text, ImportDateFormat format, out DateTime date)
+    private static bool TryReadDate(string text, ImportDateFormat format, out DateOnly date)
     {
         date = default;
 
@@ -142,7 +129,7 @@ public sealed class ImportLineReader
         if (year < MinYear || year > MaxYear || month < 1 || month > 12 || day < 1 || day > DateTime.DaysInMonth(year, month))
             return false;
 
-        date = new DateTime(year, month, day);
+        date = new DateOnly(year, month, day);
         return true;
     }
 

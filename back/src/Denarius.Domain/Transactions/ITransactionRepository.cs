@@ -24,8 +24,8 @@ public interface ITransactionRepository : IRepository<Transaction>
     /// </summary>
     Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids);
 
-    // The report queries add up the transactions dated from `from` up to, but excluding, `to`, and give money out
-    // (negative values) as a positive amount.
+    // The report queries add up the transactions dated from day `from` through day `to`, and give money out (negative
+    // values) as a positive amount.
 
     /// <summary>The money in and out of each month that has transactions.</summary>
     Task<IEnumerable<(int Year, int Month, decimal Income, decimal Expense)>> SumByMonthAsync(DateOnly from, DateOnly to);

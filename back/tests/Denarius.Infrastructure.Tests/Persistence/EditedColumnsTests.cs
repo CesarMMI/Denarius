@@ -23,7 +23,10 @@ namespace Denarius.Infrastructure.Tests.Persistence;
 /// <summary>The real use cases against the database: an edit writes the columns that changed, and only them.</summary>
 public partial class EditedColumnsTests(PostgreSqlFixture fixture) : IClassFixture<PostgreSqlFixture>
 {
-    private static readonly DateTime Day = new(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateOnly Day = new(2026, 3, 1);
+
+    /// <summary>The day as a consumer sends it.</summary>
+    private static DateTimeOffset Sent(DateOnly day) => new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
     /// <summary>The columns each UPDATE command writes, by table.</summary>
     private static Dictionary<string, string[]> UpdatedColumns(IEnumerable<string> commands) =>
@@ -108,10 +111,21 @@ public partial class EditedColumnsTests(PostgreSqlFixture fixture) : IClassFixtu
     {
         var (transaction, category, account) = await AddTransactionAsync();
 
-        var updated = await RunAsync<IUpdateTransactionUseCase>(u => u.Execute(new UpdateTransactionInput("Compra", Day, -20m, category.Id, account.Id) { Id = transaction.Id }));
+        var updated = await RunAsync<IUpdateTransactionUseCase>(u => u.Execute(new UpdateTransactionInput("Compra", Sent(Day), -20m, category.Id, account.Id) { Id = transaction.Id }));
 
         Assert.Equal(["UpdatedAt", "Value"], Assert.Single(updated).Value);
         Assert.Equal(-20m, (await ReadAsync<Transaction>(transaction.Id)).Value.Amount);
+    }
+
+    [Fact]
+    public async Task UpdateTransaction_ChangingTheDescription_WritesOnlyTheDescription()
+    {
+        var (transaction, category, account) = await AddTransactionAsync();
+
+        var updated = await RunAsync<IUpdateTransactionUseCase>(u => u.Execute(new UpdateTransactionInput("Feira", Sent(Day), -10m, category.Id, account.Id) { Id = transaction.Id }));
+
+        Assert.Equal(["Description", "UpdatedAt"], Assert.Single(updated).Value);
+        Assert.Equal("Feira", (await ReadAsync<Transaction>(transaction.Id)).Description.Value);
     }
 
     [Fact]
@@ -122,11 +136,11 @@ public partial class EditedColumnsTests(PostgreSqlFixture fixture) : IClassFixtu
         var account = new Account(new Name("Banco"), new Color("#00FF00"));
         await SaveAsync(category, account);
 
-        var updated = await RunAsync<IUpdateTransactionUseCase>(u => u.Execute(new UpdateTransactionInput("Cinema", Day.AddDays(1), 30m, category.Id, account.Id) { Id = transaction.Id }));
+        var updated = await RunAsync<IUpdateTransactionUseCase>(u => u.Execute(new UpdateTransactionInput("Cinema", Sent(Day.AddDays(1)), 30m, category.Id, account.Id) { Id = transaction.Id }));
 
         Assert.Equal(["AccountId", "CategoryId", "Date", "Description", "UpdatedAt", "Value"], Assert.Single(updated).Value);
         var saved = await ReadAsync<Transaction>(transaction.Id);
-        Assert.Equal(("Cinema", Day.AddDays(1), 30m, category.Id, account.Id), (saved.Description, saved.Date, saved.Value.Amount, saved.CategoryId, saved.AccountId));
+        Assert.Equal(("Cinema", Day.AddDays(1), 30m, category.Id, account.Id), (saved.Description.Value, saved.Date, saved.Value.Amount, saved.CategoryId, saved.AccountId));
     }
 
     [Fact]
@@ -135,13 +149,15 @@ public partial class EditedColumnsTests(PostgreSqlFixture fixture) : IClassFixtu
         var layout = new DelimitedTextImportLayout(new Name("Banco"), null, null, new DelimitedTextReading(";", 3, 0, true, false,
         [
             new(1, DomainDestination.Date, DomainDateFormat.DayMonthYear),
-            new(2, DomainDestination.Value, valueFormat: DomainValueFormat.CommaDecimal)
+            new(2, DomainDestination.Value, valueFormat: DomainValueFormat.CommaDecimal),
+            new(3, DomainDestination.Description)
         ]));
         await SaveAsync(layout);
         var reading = new ImportReadingInput(Application.Imports.ImportFormat.DelimitedText, new DelimitedTextOptionsInput(";", 3), 4, true, false,
         [
             new(1, Application.Imports.ImportFieldDestination.Date, Application.Imports.ImportDateFormat.DayMonthYear),
-            new(3, Application.Imports.ImportFieldDestination.Value, ValueFormat: Application.Imports.ImportValueFormat.DotDecimal)
+            new(3, Application.Imports.ImportFieldDestination.Value, ValueFormat: Application.Imports.ImportValueFormat.DotDecimal),
+            new(2, Application.Imports.ImportFieldDestination.Description)
         ]);
 
         var updated = await RunAsync<IUpdateImportLayoutUseCase>(u => u.Execute(new UpdateImportLayoutInput("Banco", null, null, reading) { Id = layout.Id }));
@@ -150,7 +166,7 @@ public partial class EditedColumnsTests(PostgreSqlFixture fixture) : IClassFixtu
         var saved = Assert.IsType<DelimitedTextImportLayout>(await ReadAsync<ImportLayout>(layout.Id));
         Assert.Equal(("Banco", ";", 3, 4), (saved.Name.Value, saved.Separator, saved.ColumnCount, saved.SkippedLines));
         Assert.Equal(
-            [new(1, DomainDestination.Date, DomainDateFormat.DayMonthYear), new(3, DomainDestination.Value, valueFormat: DomainValueFormat.DotDecimal)],
+            [new(1, DomainDestination.Date, DomainDateFormat.DayMonthYear), new(2, DomainDestination.Description), new(3, DomainDestination.Value, valueFormat: DomainValueFormat.DotDecimal)],
             saved.Fields.OrderBy(f => f.Position));
     }
 
@@ -158,7 +174,7 @@ public partial class EditedColumnsTests(PostgreSqlFixture fixture) : IClassFixtu
     {
         var category = new Category(new Name("Mercado"), new Color("#FF0000"));
         var account = new Account(new Name("Carteira"), new Color("#0000FF"));
-        var transaction = new Transaction("Compra", Day, new Money(-10m), category.Id, account.Id);
+        var transaction = new Transaction(new Description("Compra"), Day, new Money(-10m), category.Id, account.Id);
         await SaveAsync(category, account, transaction);
 
         return (transaction, category, account);

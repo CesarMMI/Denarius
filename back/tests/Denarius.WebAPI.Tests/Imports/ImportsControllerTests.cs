@@ -63,7 +63,7 @@ public class ImportsControllerTests
         }, loggerProvider);
 
     private static PreviewImportOutput OneLine() =>
-        new([new ImportPreviewLineOutput(2, new DateTime(2026, 9, 15), "Mercado", -150.75m, null, false, null)]);
+        new([new ImportPreviewLineOutput(2, new DateOnly(2026, 9, 15), "Mercado", -150.75m, null, false, null)]);
 
     private static MultipartFormDataContent Form(string? reading = ValidReadingJson, byte[]? file = null, string? fileName = "extrato.csv", Guid? accountId = null, int files = 1)
     {
@@ -107,11 +107,25 @@ public class ImportsControllerTests
         Assert.Equal(3, received.Reading.Fields!.Count);
         var line = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["lines"]![0]!;
         Assert.Equal(2, line["line"]!.GetValue<int>());
+        Assert.Equal("2026-09-15", line["date"]!.GetValue<string>());
         Assert.Equal("Mercado", line["description"]!.GetValue<string>());
         Assert.Equal(-150.75m, line["value"]!.GetValue<decimal>());
         Assert.Null(line["error"]);
         Assert.False(line["looksLikeBalance"]!.GetValue<bool>());
         Assert.Null(line["duplicateOf"]);
+    }
+
+    [Fact]
+    public async Task Preview_ReturnsTheDateOfAValidLineAsADayWithNoTimeOrOffset()
+    {
+        using var logger = new CapturingLoggerProvider();
+        using var host = await CreateRealHostAsync(logger);
+
+        var response = await host.GetTestClient().PostAsync(Route, Form(file: "extrato\r\ndata;descricao;valor\r\n05/11/2026 10:30;Mercado;-150,75\r\n"u8.ToArray()));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var line = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["lines"]![0]!;
+        Assert.Equal("2026-11-05", line["date"]!.GetValue<string>());
     }
 
     [Fact]
@@ -153,6 +167,18 @@ public class ImportsControllerTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("O layout deve ter exatamente um campo de data.", (await ReadProblemAsync(response)).Detail);
+    }
+
+    [Fact]
+    public async Task Preview_DefinitionWithoutDescriptionField_Returns400WithTheDetail()
+    {
+        using var host = await CreateRealHostAsync(new CapturingLoggerProvider());
+        var reading = With(RealReading, "fields", JsonNode.Parse(FieldsWithoutDescriptionJson));
+
+        var response = await host.GetTestClient().PostAsync(Route, Form(reading));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("O layout deve ter exatamente um campo de descrição.", (await ReadProblemAsync(response)).Detail);
     }
 
     [Theory]
@@ -497,6 +523,26 @@ public class ImportsControllerTests
         Assert.Equal(["Mercado", "SALDO"], lines.Select(l => l!["description"]!.GetValue<string>()));
         Assert.Equal([false, true], lines.Select(l => l!["looksLikeBalance"]!.GetValue<bool>()));
         Assert.DoesNotContain(Marker, logs.Text);
+    }
+
+    [Fact]
+    public async Task Preview_RealUseCase_ReturnsABlankDescriptionAsAnInvalidLine()
+    {
+        using var host = await CreateRealHostAsync(new CapturingLoggerProvider());
+        var file = "data;descricao;valor\r\n05/11/2026;;-42,90\r\n05/11/2026;   ;-10,00\r\n05/11/2026;\"\r\n\";-5,00\r\n"u8.ToArray();
+
+        var response = await host.GetTestClient().PostAsync(Route, Form(RealReading, file: file));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var lines = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["lines"]!.AsArray();
+        Assert.Equal(3, lines.Count);
+        Assert.All(lines, line =>
+        {
+            Assert.Equal("A descrição da transação é obrigatória.", line!["error"]!.GetValue<string>());
+            Assert.Null(line["description"]);
+            Assert.Null(line["date"]);
+            Assert.Null(line["value"]);
+        });
     }
 
     private static async Task<HttpValidationProblemDetails> ReadValidationAsync(HttpResponseMessage response) =>

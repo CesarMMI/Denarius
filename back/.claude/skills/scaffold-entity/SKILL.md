@@ -43,9 +43,9 @@ Confirm with the user (don't guess):
 
 `{Entity}s/{Entity}.cs`:
 - Inherits `Entity` (`Id`, `CreatedAt`, `UpdatedAt` already provided).
-- Public constructor: `: base(DateTime.UtcNow)` (the base creates the `Id`), takes the value objects ready (`Name` for a name, `Color`, `Money`), which are already valid, and validates the other fields via static `Validate*` helpers that throw `DomainException` with **pt-BR messages** (as `Transaction.ValidateDescription` does).
+- Public constructor: `: base(DateTime.UtcNow)` (the base creates the `Id`), takes the value objects ready (`Name` for a name, `Color`, `Money`), which are already valid, and validates the other fields via private static `Validate*` helpers that throw `DomainException` with **pt-BR messages** (as `Transaction.ValidateDate` does). A calendar day is a `DateOnly`, never a `DateTime`.
 - Private **parameterless** constructor, with no validation, for EF Core to read a saved row: it picks the constructor with the fewest parameters and fills the properties itself. Set non-nullable reference properties to `null!` in it (`Account.cs:17-22`).
-- `public void Update(...)` validates every field **before assigning any**, so a refused update changes nothing (`Transaction.cs:34-48`), and calls `MarkAsUpdated()` at the end.
+- `public void Update(...)` validates every field **before assigning any**, so a refused update changes nothing (`Transaction.cs:33-46`), and calls `MarkAsUpdated()` at the end.
 
 `{Entity}s/I{Entity}Repository.cs`:
 ```csharp

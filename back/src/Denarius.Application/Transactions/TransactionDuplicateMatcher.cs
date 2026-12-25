@@ -25,14 +25,14 @@ internal class TransactionDuplicateMatcher(ITransactionRepository transactionRep
             keys.Select(k => k.Value).Distinct().ToList());
 
         var queues = registered
-            .GroupBy(t => new TransactionDuplicateKey(t.AccountId, DateOnly.FromDateTime(t.Date), t.Value.Amount))
+            .GroupBy(t => new TransactionDuplicateKey(t.AccountId, t.Date, t.Value.Amount))
             .ToDictionary(g => g.Key, g => new Queue<Transaction>(g));
 
         var duplicates = new List<TransactionBatchDuplicateOutput>();
         for (var i = 0; i < keys.Count; i++)
         {
             if (queues.TryGetValue(keys[i], out var queue) && queue.TryDequeue(out var transaction))
-                duplicates.Add(new TransactionBatchDuplicateOutput(i, transaction.Id, transaction.Description));
+                duplicates.Add(new TransactionBatchDuplicateOutput(i, transaction.Id, transaction.Description.Value));
         }
 
         return duplicates;

@@ -7,8 +7,8 @@ public record UpdateTransactionOutput
     public Guid Id { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; init; }
-    public string? Description { get; init; }
-    public DateTime Date { get; init; }
+    public string Description { get; init; }
+    public DateOnly Date { get; init; }
     public decimal Value { get; init; }
     public Guid CategoryId { get; init; }
     public Guid AccountId { get; init; }
@@ -18,7 +18,7 @@ public record UpdateTransactionOutput
         Id = transaction.Id;
         CreatedAt = transaction.CreatedAt;
         UpdatedAt = transaction.UpdatedAt;
-        Description = transaction.Description;
+        Description = transaction.Description.Value;
         Date = transaction.Date;
         Value = transaction.Value.Amount;
         CategoryId = transaction.CategoryId;

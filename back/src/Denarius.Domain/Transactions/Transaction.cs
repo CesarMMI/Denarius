@@ -4,10 +4,8 @@ namespace Denarius.Domain.Transactions;
 
 public class Transaction : Entity
 {
-    public const int DescriptionMaxLength = 255;
-
-    public string? Description { get; private set; }
-    public DateTime Date { get; private set; }
+    public Description Description { get; private set; }
+    public DateOnly Date { get; private set; }
     public Money Value { get; private set; }
     public Guid CategoryId { get; private set; }
     public Guid AccountId { get; private set; }
@@ -16,9 +14,9 @@ public class Transaction : Entity
     /// A new transaction, registered now or at <paramref name="createdAt"/>. Transactions registered together use it to
     /// keep their order, since the creation time breaks ties in the listing.
     /// </summary>
-    public Transaction(string? description, DateTime date, Money value, Guid categoryId, Guid accountId, DateTime? createdAt = null) : base(createdAt ?? DateTime.UtcNow)
+    public Transaction(Description description, DateOnly date, Money value, Guid categoryId, Guid accountId, DateTime? createdAt = null) : base(createdAt ?? DateTime.UtcNow)
     {
-        Description = ValidateDescription(description);
+        Description = description;
         Date = ValidateDate(date);
         Value = value;
         CategoryId = ValidateCategoryId(categoryId);
@@ -28,18 +26,18 @@ public class Transaction : Entity
     /// <summary>For the persistence to read a saved transaction.</summary>
     private Transaction()
     {
+        Description = null!;
         Value = null!;
     }
 
-    public void Update(string? description, DateTime date, Money value, Guid categoryId, Guid accountId)
+    public void Update(Description description, DateOnly date, Money value, Guid categoryId, Guid accountId)
     {
         // Every field is checked before any of them changes, so a refused update leaves the transaction as it was.
-        var validDescription = ValidateDescription(description);
         var validDate = ValidateDate(date);
         var validCategoryId = ValidateCategoryId(categoryId);
         var validAccountId = ValidateAccountId(accountId);
 
-        Description = validDescription;
+        Description = description;
         Date = validDate;
         Value = value;
         CategoryId = validCategoryId;
@@ -47,26 +45,13 @@ public class Transaction : Entity
         MarkAsUpdated();
     }
 
-    public static string? ValidateDescription(string? description)
-    {
-        if (string.IsNullOrWhiteSpace(description))
-            return null;
-
-        description = description.Trim();
-
-        if (description.Length > DescriptionMaxLength)
-            throw new DomainException($"A descrição da transação não pode ter mais que {DescriptionMaxLength} caracteres.");
-
-        return description;
-    }
-
-    /// <summary>The date is a calendar day with no time zone: its day and time are kept as written, whatever the kind, and stored as UTC.</summary>
-    public static DateTime ValidateDate(DateTime date)
+    /// <summary>The date is a calendar day, with no time or time zone.</summary>
+    private static DateOnly ValidateDate(DateOnly date)
     {
         if (date == default)
             throw new DomainException("A data da transação é obrigatória.");
 
-        return DateTime.SpecifyKind(date, DateTimeKind.Utc);
+        return date;
     }
 
     private static Guid ValidateCategoryId(Guid categoryId)

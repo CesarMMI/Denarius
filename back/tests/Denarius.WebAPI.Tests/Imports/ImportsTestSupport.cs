@@ -19,6 +19,11 @@ internal static class ImportsTestSupport
          "fields":[{"position":1,"destination":"date","dateFormat":"dayMonthYear"},{"position":2,"destination":"description"},{"position":3,"destination":"value","valueFormat":"commaDecimal"}]}
         """;
 
+    /// <summary>The fields of <see cref="ValidReadingJson"/> without the description one.</summary>
+    public const string FieldsWithoutDescriptionJson = """
+        [{"position":1,"destination":"date","dateFormat":"dayMonthYear"},{"position":3,"destination":"value","valueFormat":"commaDecimal"}]
+        """;
+
     public static readonly string ValidLayoutJson = $$"""{"name":"Extrato TXT","defaultCategoryId":null,"defaultAccountId":null,"reading":{{ValidReadingJson}}}""";
 
     public static async Task<IHost> CreateHostAsync(Action<IServiceCollection> configure, ILoggerProvider? loggerProvider = null, Action<IApplicationBuilder>? beforeRouting = null)

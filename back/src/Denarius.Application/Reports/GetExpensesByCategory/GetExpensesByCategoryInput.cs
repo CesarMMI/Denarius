@@ -1,3 +1,5 @@
+using Denarius.Application.Shared;
+
 namespace Denarius.Application.Reports.GetExpensesByCategory;
 
 public record GetExpensesByCategoryInput

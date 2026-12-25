@@ -11,7 +11,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
 {
     // "Today" is 2026-09-10 and the month asked for is September, unless a test says otherwise.
     private static readonly DateOnly September = new(2026, 9, 1);
-    private static readonly DateOnly Tomorrow = new(2026, 9, 11);
+    private static readonly DateOnly Today = new(2026, 9, 10);
 
     public async Task InitializeAsync()
     {
@@ -23,6 +23,8 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
 
     private static DateTime Utc(int year, int month, int day, int hour = 0, int minute = 0, int second = 0, int millisecond = 0) =>
         new(year, month, day, hour, minute, second, millisecond, DateTimeKind.Utc);
+
+    private static DateOnly Day(int year, int month, int day) => new(year, month, day);
 
     /// <summary>A page that fits every account of these tests.</summary>
     private static readonly Page AllItems = new(1, Page.MaxSize);
@@ -41,7 +43,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
         return account;
     }
 
-    private async Task AddTransactionsAsync(Account account, params (DateTime Date, decimal Value)[] items)
+    private async Task AddTransactionsAsync(Account account, params (DateOnly Date, decimal Value)[] items)
     {
         await using var context = fixture.CreateContext();
 
@@ -52,7 +54,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
         }
 
         foreach (var (date, value) in items)
-            context.Transactions.Add(new Transaction(null, date, new Money(value), _category.Id, account.Id));
+            context.Transactions.Add(new Transaction(new Description("Lançamento"), date, new Money(value), _category.Id, account.Id));
 
         await context.SaveChangesAsync();
     }
@@ -64,8 +66,12 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
         return (await new AccountRepository(context).ListWithBalancesAsync(query, AllItems)).Items.ToList();
     }
 
-    private static AccountListQuery Query(DateOnly? monthStart = null) =>
-        new() { MonthStart = monthStart ?? September, Tomorrow = Tomorrow };
+    private static AccountListQuery Query(DateOnly? monthStart = null)
+    {
+        var start = monthStart ?? September;
+
+        return new() { MonthStart = start, MonthEnd = new DateOnly(start.Year, start.Month, DateTime.DaysInMonth(start.Year, start.Month)), Today = Today };
+    }
 
     private async Task<List<string>> ListNamesAsync(AccountListQuery query) =>
         (await ListAsync(query)).Select(a => a.Account.Name.Value).ToList();
@@ -75,12 +81,12 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
     {
         var account = await AddAccountAsync("Carteira");
         await AddTransactionsAsync(account,
-            (Utc(2026, 8, 31, 23, 59, 59, 999), 100m),
-            (Utc(2026, 9, 1), -30m),
-            (Utc(2026, 9, 10), -5m),
-            (Utc(2026, 9, 11), -20m),
-            (Utc(2026, 9, 30, 23, 59, 59, 999), 7m),
-            (Utc(2026, 10, 1), 500m));
+            (Day(2026, 8, 31), 100m),
+            (Day(2026, 9, 1), -30m),
+            (Day(2026, 9, 10), -5m),
+            (Day(2026, 9, 11), -20m),
+            (Day(2026, 9, 30), 7m),
+            (Day(2026, 10, 1), 500m));
 
         var item = Assert.Single(await ListAsync(Query()));
 
@@ -92,10 +98,58 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
     }
 
     [Fact]
+    public async Task ListWithBalancesAsync_TheMonthAndTodayEndWithTheirLastDayWhole()
+    {
+        var account = await AddAccountAsync("Carteira");
+        await AddTransactionsAsync(account,
+            (Day(2026, 9, 10), 1m),
+            (Day(2026, 9, 11), 2m),
+            (Day(2026, 9, 30), 4m),
+            (Day(2026, 9, 30), 8m),
+            (Day(2026, 10, 1), 16m));
+
+        var item = Assert.Single(await ListAsync(Query()));
+
+        Assert.Equal(15m, item.Balance);
+        Assert.Equal(15m, item.MonthBalance);
+        Assert.Equal(1m, item.CurrentBalance);
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_WithTheLastMonthOfTheCalendar_SumsUpToItsLastDay()
+    {
+        var account = await AddAccountAsync("Carteira");
+        await AddTransactionsAsync(account,
+            (Day(9999, 11, 30), 1m),
+            (Day(9999, 12, 1), 10m),
+            (Day(9999, 12, 31), 20m),
+            (Day(9999, 12, 31), 40m));
+
+        var item = Assert.Single(await ListAsync(Query(new DateOnly(9999, 12, 1))));
+
+        Assert.Equal(71m, item.Balance);
+        Assert.Equal(70m, item.MonthBalance);
+        Assert.Equal(0m, item.CurrentBalance);
+    }
+
+    [Fact]
+    public async Task ListWithBalancesAsync_WithTheFirstDayAccepted_SumsIt()
+    {
+        var account = await AddAccountAsync("Carteira");
+        await AddTransactionsAsync(account, (Day(1, 1, 2), 10m), (Day(1, 2, 1), 100m), (Day(9999, 12, 31), 1000m));
+
+        var item = Assert.Single(await ListAsync(Query(Day(1, 1, 1))));
+
+        Assert.Equal(10m, item.Balance);
+        Assert.Equal(10m, item.MonthBalance);
+        Assert.Equal(110m, item.CurrentBalance);
+    }
+
+    [Fact]
     public async Task ListWithBalancesAsync_WithAPastMonth_GivesTheBalanceTheAccountClosedThatMonthWith()
     {
         var account = await AddAccountAsync("Carteira");
-        await AddTransactionsAsync(account, (Utc(2026, 7, 15), 40m), (Utc(2026, 8, 10), 100m), (Utc(2026, 9, 1), -30m));
+        await AddTransactionsAsync(account, (Day(2026, 7, 15), 40m), (Day(2026, 8, 10), 100m), (Day(2026, 9, 1), -30m));
 
         var item = Assert.Single(await ListAsync(Query(new DateOnly(2026, 8, 1))));
 
@@ -121,7 +175,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
     public async Task ListWithBalancesAsync_HasTransactions_ConsidersTransactionsOfAnyDate()
     {
         var future = await AddAccountAsync("Futura");
-        await AddTransactionsAsync(future, (Utc(2027, 1, 1), 10m));
+        await AddTransactionsAsync(future, (Day(2027, 1, 1), 10m));
 
         var item = Assert.Single(await ListAsync(Query()));
 
@@ -134,8 +188,8 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
     {
         var wallet = await AddAccountAsync("Carteira");
         var bank = await AddAccountAsync("Banco");
-        await AddTransactionsAsync(wallet, (Utc(2026, 9, 1), 10m));
-        await AddTransactionsAsync(bank, (Utc(2026, 9, 2), 200m));
+        await AddTransactionsAsync(wallet, (Day(2026, 9, 1), 10m));
+        await AddTransactionsAsync(bank, (Day(2026, 9, 2), 200m));
 
         var items = await ListAsync(Query());
 
@@ -172,7 +226,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
     {
         var used = await AddAccountAsync("Usada");
         await AddAccountAsync("Sem uso");
-        await AddTransactionsAsync(used, (Utc(2020, 1, 1), 10m));
+        await AddTransactionsAsync(used, (Day(2020, 1, 1), 10m));
 
         Assert.Equal(expected, await ListNamesAsync(Query() with { WithTransaction = withTransaction }));
     }
@@ -189,9 +243,9 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
         var zeroed = await AddAccountAsync("Zerada");
         await AddAccountAsync("Nova");
         // Today the positive account is negative, and next month the negative one is positive: only the end of the month counts.
-        await AddTransactionsAsync(positive, (Utc(2026, 9, 1), -10m), (Utc(2026, 9, 20), 30m));
-        await AddTransactionsAsync(negative, (Utc(2026, 9, 1), -10m), (Utc(2026, 10, 1), 100m));
-        await AddTransactionsAsync(zeroed, (Utc(2026, 9, 1), 10m), (Utc(2026, 9, 2), -10m));
+        await AddTransactionsAsync(positive, (Day(2026, 9, 1), -10m), (Day(2026, 9, 20), 30m));
+        await AddTransactionsAsync(negative, (Day(2026, 9, 1), -10m), (Day(2026, 10, 1), 100m));
+        await AddTransactionsAsync(zeroed, (Day(2026, 9, 1), 10m), (Day(2026, 9, 2), -10m));
 
         Assert.Equal(expected, await ListNamesAsync(Query() with { BalanceSign = sign }));
     }
@@ -203,9 +257,9 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
         var otherBank = await AddAccountAsync("Banco Inter");
         await AddAccountAsync("Banco Novo");
         var wallet = await AddAccountAsync("Carteira");
-        await AddTransactionsAsync(bank, (Utc(2026, 9, 1), 100m));
-        await AddTransactionsAsync(otherBank, (Utc(2026, 9, 1), -100m));
-        await AddTransactionsAsync(wallet, (Utc(2026, 9, 1), 100m));
+        await AddTransactionsAsync(bank, (Day(2026, 9, 1), 100m));
+        await AddTransactionsAsync(otherBank, (Day(2026, 9, 1), -100m));
+        await AddTransactionsAsync(wallet, (Day(2026, 9, 1), 100m));
 
         var names = await ListNamesAsync(Query() with { Name = "banco", WithTransaction = true, BalanceSign = BalanceSign.Positive });
 
@@ -245,9 +299,9 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
         var b = await AddAccountAsync("B");
         var c = await AddAccountAsync("C");
         // Balance: A 100, B -50, C 20. Month: A 0, B 10, C -80. Today: A 100, B -60, C 200.
-        await AddTransactionsAsync(a, (Utc(2026, 8, 1), 100m));
-        await AddTransactionsAsync(b, (Utc(2026, 8, 1), -60m), (Utc(2026, 9, 25), 10m));
-        await AddTransactionsAsync(c, (Utc(2026, 8, 1), 100m), (Utc(2026, 9, 5), 100m), (Utc(2026, 9, 20), -180m));
+        await AddTransactionsAsync(a, (Day(2026, 8, 1), 100m));
+        await AddTransactionsAsync(b, (Day(2026, 8, 1), -60m), (Day(2026, 9, 25), 10m));
+        await AddTransactionsAsync(c, (Day(2026, 8, 1), 100m), (Day(2026, 9, 5), 100m), (Day(2026, 9, 20), -180m));
 
         Assert.Equal(expected, await ListNamesAsync(Query() with { SortBy = sortBy, Ascending = ascending }));
     }
@@ -271,7 +325,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
     {
         var account = await AddAccountAsync("Carteira");
         await AddAccountAsync("Banco");
-        await AddTransactionsAsync(account, (Utc(2026, 9, 1), 10m), (Utc(2026, 9, 2), 20m));
+        await AddTransactionsAsync(account, (Day(2026, 9, 1), 10m), (Day(2026, 9, 2), 20m));
         var commands = new List<string>();
         await using var context = fixture.CreateContext(commands.Add);
 
@@ -346,7 +400,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
         {
             var account = await AddAccountAsync(name);
             if (value != 0)
-                await AddTransactionsAsync(account, (Utc(2026, 8, 15), value), (Utc(2026, 9, 5), value), (Utc(2026, 9, 20), -1m));
+                await AddTransactionsAsync(account, (Day(2026, 8, 15), value), (Day(2026, 9, 5), value), (Day(2026, 9, 20), -1m));
         }
         var query = Query() with { SortBy = sortBy, Ascending = ascending };
         await using var context = fixture.CreateContext();
@@ -372,8 +426,8 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
     public async Task ListWithBalancesAsync_WithFilters_TotalCountsOnlyTheMatchingAccounts()
     {
         foreach (var name in new[] { "A", "B", "C", "D" })
-            await AddTransactionsAsync(await AddAccountAsync(name), (Utc(2026, 9, 1), 10m));
-        await AddTransactionsAsync(await AddAccountAsync("Negativa"), (Utc(2026, 9, 1), -10m));
+            await AddTransactionsAsync(await AddAccountAsync(name), (Day(2026, 9, 1), 10m));
+        await AddTransactionsAsync(await AddAccountAsync("Negativa"), (Day(2026, 9, 1), -10m));
         await AddAccountAsync("Vazia");
         await using var context = fixture.CreateContext();
 

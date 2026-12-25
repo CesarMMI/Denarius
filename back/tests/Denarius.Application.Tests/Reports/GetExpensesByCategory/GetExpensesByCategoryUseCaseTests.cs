@@ -1,5 +1,5 @@
-using Denarius.Application.Reports;
 using Denarius.Application.Reports.GetExpensesByCategory;
+using Denarius.Application.Shared;
 using Denarius.Domain.Categories;
 using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
@@ -25,7 +25,7 @@ public class GetExpensesByCategoryUseCaseTests
     private static Category Category(string name, string color = "#43A047") => new(new Name(name), new Color(color));
 
     private void Expenses(params (Category Category, decimal Expense)[] expenses) =>
-        _transactionRepository.SumExpensesByCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 10, 1)).Returns(expenses);
+        _transactionRepository.SumExpensesByCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30)).Returns(expenses);
 
     [Fact]
     public async Task Execute_MonthWithoutExpenses_ReturnsAZeroTotalAndNoItems()
@@ -120,11 +120,19 @@ public class GetExpensesByCategoryUseCaseTests
     }
 
     [Fact]
-    public async Task Execute_December_ReadsUpToTheFirstDayOfTheNextYear()
+    public async Task Execute_December_ReadsUpToItsLastDay()
     {
         await _useCase.Execute(new GetExpensesByCategoryInput { Month = new YearMonth(2026, 12) });
 
-        await _transactionRepository.Received(1).SumExpensesByCategoryAsync(new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 1));
+        await _transactionRepository.Received(1).SumExpensesByCategoryAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+    }
+
+    [Fact]
+    public async Task Execute_LastMonthOfTheCalendar_ReadsUpToItsLastDay()
+    {
+        await _useCase.Execute(new GetExpensesByCategoryInput { Month = new YearMonth(9999, 12) });
+
+        await _transactionRepository.Received(1).SumExpensesByCategoryAsync(new DateOnly(9999, 12, 1), new DateOnly(9999, 12, 31));
     }
 
     [Fact]
@@ -134,6 +142,6 @@ public class GetExpensesByCategoryUseCaseTests
 
         await _useCase.Execute(new GetExpensesByCategoryInput());
 
-        await _transactionRepository.Received(1).SumExpensesByCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 10, 1));
+        await _transactionRepository.Received(1).SumExpensesByCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30));
     }
 }

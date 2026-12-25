@@ -29,7 +29,8 @@ A parte de leitura de um layout (`ImportReading`; no texto delimitado, `Delimite
 - **Separador:** um só caractere (um ponto de código Unicode), que não pode ser letra, algarismo, espaço (qualquer espaço Unicode, inclusive o não separável), aspas (`"`) nem caractere de controle além da tabulação. `/`, `-`, `.` e `,` são aceitos: a data e o valor são lidos depois da divisão em colunas.
 - **Número de colunas:** de 1 a 100 (`MaxColumnCount`), e no mínimo a maior posição dos campos.
 - **Campos:** a posição (o número da coluna, de 1 a 100) e o destino: data, descrição ou valor. O campo de data tem o formato da data (dia, mês, ano; mês, dia, ano; ou ano, mês, dia), e o de valor, o formato do valor (vírgula decimal, como em 1.234,56, ou ponto decimal, como em 1,234.56). Os demais campos não têm formato.
-- Exatamente um campo de data, exatamente um de valor e no máximo um de descrição, cada um numa posição diferente. Um campo nulo é recusado.
+- Exatamente um campo de data, um de descrição e um de valor, cada um numa posição diferente. Um campo nulo é recusado.
+- Um layout salvo antes de a descrição ser obrigatória pode não ter esse campo. Ele continua como foi salvo, e as regras acima só o recusam quando é editado ou quando a definição dele lê um arquivo.
 - A ordem em que os campos são enviados não importa. O layout devolve os campos por posição crescente, porque o banco não guarda a ordem de envio.
 
 ## Leitura de um arquivo
@@ -43,10 +44,10 @@ A parte de leitura de um layout (`ImportReading`; no texto delimitado, `Delimite
 
 ### Uma linha (`ImportLineReader`)
 
-- Cada linha de dados vem na ordem do arquivo, com o número da linha onde ela começa (a partir de 1). Válida, traz a data, a descrição e o valor; inválida, só o primeiro motivo desta ordem: "Linha incompleta." (falta a coluna do campo de data ou de valor), "Linha com colunas a mais.", "Data inválida.", "Valor inválido.", a regra do valor da transação e a regra da descrição. Uma linha inválida não tem avisos.
+- Cada linha de dados vem na ordem do arquivo, com o número da linha onde ela começa (a partir de 1). Válida, traz a data, a descrição e o valor; inválida, só o primeiro motivo desta ordem: "Linha incompleta." (falta a coluna do campo de data, de descrição ou de valor), "Linha com colunas a mais.", "Data inválida.", "Valor inválido.", a regra do valor da transação e a regra da descrição. Uma linha inválida não tem avisos.
 - **Data:** no formato do campo, sem os espaços das pontas. Três partes só de algarismos, separadas pelo mesmo caractere (`/`, `-` ou `.`) nas duas posições, com o dia e o mês de 1 ou 2 algarismos e o ano de 4 ou de 2 (lido como 20aa). O que vier depois de um espaço ou de um `T` (a hora) é ignorado. É "Data inválida." uma data vazia, fora dessa forma, que não existe ou com o ano fora de 1900 a 2999. Essa faixa de anos é só da leitura. Vale o dia do calendário, sem fuso.
 - **Valor:** no formato do campo. O separador de milhar é opcional e só vale em grupos de três algarismos. Aceita o sinal (`+`, `-` ou `−`) antes ou depois de `R$`, parênteses em volta de tudo como negativo e espaços (inclusive o não separável) nas pontas e entre o sinal, o `R$` e o número. Outras formas (`42,90-`, `42,90 D`, sinal repetido, sinal com parênteses, `R$` repetido, vazio) são "Valor inválido.". O valor é conferido no texto, sem arredondar e sem limite de algarismos: mais de duas casas decimais (os zeros à direita não contam, então `42,900` vale 42,90) ou a parte inteira acima do limite recebem a regra do [dinheiro](objetos-de-valor/dinheiro.md). Com `InvertSign`, o sinal é invertido antes dessas regras.
-- **Descrição:** as quebras de linha e as tabulações viram espaço, e valem as regras da descrição da transação. Sem campo de descrição, a linha vem sem descrição.
+- **Descrição:** as quebras de linha e as tabulações viram espaço, e valem as regras da [descrição](objetos-de-valor/descricao.md): em branco, a linha é inválida.
 - **Linha de saldo:** uma linha válida cuja descrição começa com "SALDO" ou "S A L D O", sem distinguir maiúsculas, vem com o aviso de linha de saldo. É só um aviso: a linha continua válida.
 - **Possíveis duplicadas:** com uma conta, as linhas válidas sem o aviso de saldo vêm com a possível duplicada de cada uma, pelas regras da verificação de um lote (FR-009 a FR-011 da [spec](../features/006-importacao-de-transacoes/spec.md)), como itens de um lote na ordem do arquivo. Sem conta, ou com uma conta inexistente, nenhuma linha é apontada, e não é erro.
 
@@ -60,4 +61,4 @@ A parte de leitura de um layout (`ImportReading`; no texto delimitado, `Delimite
 
 ## Origem
 
-Spec [006-importacao-de-transacoes](../features/006-importacao-de-transacoes/spec.md) (FR-015 a FR-034). A migration `AddImportLayouts` criou as três tabelas; o `Down()` as remove sem tocar nas demais.
+Spec [006-importacao-de-transacoes](../features/006-importacao-de-transacoes/spec.md) (FR-015 a FR-035). A migration `AddImportLayouts` criou as três tabelas; o `Down()` as remove sem tocar nas demais.

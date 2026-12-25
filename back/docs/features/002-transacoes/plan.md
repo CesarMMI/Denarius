@@ -14,7 +14,7 @@
 ## Mudanças
 
 - **Domínio**: `Transaction`, `ITransactionRepository`, `TransactionListQuery` (com `TransactionKind` e `TransactionSortField`). Regras em [docs/dominio/transacao.md](../../dominio/transacao.md).
-- **Aplicação**: `Create`, `Update`, `Delete` e `List` em `UseCases/Transactions`. O `ListTransactionsUseCase` só traduz o input na consulta (trim, branco vira nulo, tipo, campo, direção, mês em intervalo UTC) e monta o output. O `GET` por id foi retirado em `085573b`.
+- **Aplicação**: `Create`, `Update`, `Delete` e `List` em `UseCases/Transactions`. O `ListTransactionsUseCase` só traduz o input na consulta (trim, branco vira nulo, tipo, campo, direção, mês em intervalo UTC; desde 2026-12-25, em dias) e monta o output. O `GET` por id foi retirado em `085573b`.
 - **Infraestrutura**: `TransactionRepository.ListAsync`; `HasCollation("pt_br_icu", ...)` no `DenariusDbContext`; migration `AddPortugueseCollation`. Tabela `Transactions` com FK `Restrict` para `Categories.Id` e índices não únicos em `Date` e `CategoryId`.
 - **API**: `TransactionsController` com `GET` (lista), `POST`, `PUT /{id}` e `DELETE /{id}`; erros pelo `GlobalExceptionHandler` (convenções em [docs/api.md](../../api.md)).
 
@@ -25,7 +25,7 @@ Alternativas e medições em [research.md](./research.md).
 - **Consulta no banco**: busca, mês, tipo, categoria e ordenação viram uma consulta SQL num método novo do repositório, em vez de carregar tudo e filtrar em memória.
 - **Busca sem acentos**: `unaccent`, como a busca de categorias.
 - **Ordem alfabética**: collation ICU pt-BR declarada em migration, para a ordem não depender do ambiente (FR-018). Pede PostgreSQL com ICU; sem ele a migration falha explicitamente.
-- **Mês**: intervalo meio-aberto `[início, início do mês seguinte)`.
+- **Mês**: intervalo meio-aberto `[início, início do mês seguinte)`. Substituído em 2026-12-25 pelo intervalo de dias com o fim incluído (ver a alteração dessa data).
 - **Índices**: os de `Date` e `CategoryId` bastam; busca e tipo ficam sem índice até haver medição (FR-019).
 - **Ordem de implantação**: a migration vai antes do código novo, porque `COLLATE "pt_br_icu"` sem a collation responde `500`; reverter a migration com o código novo no ar também quebra a lista.
 
@@ -306,47 +306,47 @@ Regras de todos os lotes, para nada tocar o banco local (`back/.data`), que tem 
 
 Preparação, com a coluna ainda como está. Só muda o resultado de dezembro de 9999.
 
-- [ ] T031 Teste: `YearMonthTests` (`LastDay`) e os casos de uso das três listas e dos cinco relatórios, com o último dia no lugar do primeiro do mês seguinte e o caso 9999-12 (cenário 20)
-- [ ] T032 Teste: `TransactionRepositoryTests`, `CategoryRepositoryTests` e `AccountRepositoryTests` com o fim incluído, inclusive uma transação com hora no último dia (cenário 11)
-- [ ] T033 Implementar: `YearMonth` em `Shared/` com `LastDay`; intervalos em `DateOnly` nas três consultas e nos métodos do `ITransactionRepository`; `Today` no lugar de `Tomorrow`. Enquanto a coluna tem hora, o limite de todas as consultas é o último instante do dia (`TimeOnly.MaxValue`, como em `TransactionRepository.cs:17`)
-- [ ] T034 Suíte verde
+- [X] T031 Teste: `YearMonthTests` (`LastDay`) e os casos de uso das três listas e dos cinco relatórios, com o último dia no lugar do primeiro do mês seguinte e o caso 9999-12 (cenário 20)
+- [X] T032 Teste: `TransactionRepositoryTests`, `CategoryRepositoryTests` e `AccountRepositoryTests` com o fim incluído, inclusive uma transação com hora no último dia (cenário 11)
+- [X] T033 Implementar: `YearMonth` em `Shared/` com `LastDay`; intervalos em `DateOnly` nas três consultas e nos métodos do `ITransactionRepository`; `Today` no lugar de `Tomorrow`. Enquanto a coluna tem hora, o limite de todas as consultas é o último instante do dia (`TimeOnly.MaxValue`, como em `TransactionRepository.cs:17`)
+- [X] T034 Suíte verde
 
 #### Lote 2: data como dia
 
-- [ ] T035 Teste: `TransactionTests`, casos de uso de criar, editar, registrar e verificar lotes (cenário 20, FR-034, FR-036 da 006), `ImportLineReaderTests` e `PreviewImportUseCaseTests` com a data como dia
-- [ ] T036 Teste: `TransactionRepositoryTests` (extremos do calendário e ordem no mesmo dia; cenários 20 e 21) e o teste da migration, na parte da data (cenário 22, SC-019, SC-021)
-- [ ] T037 Teste: formato da data nas respostas e no OpenAPI (FR-033, FR-034, FR-024 da 003, FR-036 da 006)
-- [ ] T038 Implementar: `Transaction.Date`, `ImportLine.Date`, `ToDay()` e as saídas; a coluna `date`, a opção do Npgsql, as consultas sem conversão e a migration, com a data
-- [ ] T039 Suíte verde e modelo sem mudanças pendentes
+- [X] T035 Teste: `TransactionTests`, casos de uso de criar, editar, registrar e verificar lotes (cenário 20, FR-034, FR-036 da 006), `ImportLineReaderTests` e `PreviewImportUseCaseTests` com a data como dia
+- [X] T036 Teste: `TransactionRepositoryTests` (extremos do calendário e ordem no mesmo dia; cenários 20 e 21) e o teste da migration, na parte da data (cenário 22, SC-019, SC-021)
+- [X] T037 Teste: formato da data nas respostas e no OpenAPI (FR-033, FR-034, FR-024 da 003, FR-036 da 006)
+- [X] T038 Implementar: `Transaction.Date`, `ImportLine.Date`, `ToDay()` e as saídas; a coluna `date`, a opção do Npgsql, as consultas sem conversão e a migration, com a data
+- [X] T039 Suíte verde e modelo sem mudanças pendentes
 
 #### Lote 3: layouts com campo de descrição
 
 A descrição da transação ainda é opcional: uma célula em branco continua válida até o lote 4.
 
-- [ ] T040 Teste: `DelimitedTextReadingTests` e `ImportLineReaderTests` (FR-020 e FR-027 da 006, "Linha incompleta." sem a coluna da descrição)
-- [ ] T041 Teste: layout antigo sem descrição, gravado por SQL, com os casos de uso reais (cenários 25 e 26, FR-035 e SC-009 da 006), e as respostas 400 na API (cenário 13 da 006)
-- [ ] T042 Implementar: a regra em `ImportReading`, o `ImportLineReader` com o campo obrigatório, `ToInput` a partir do layout e a remoção do `ToReading()`
-- [ ] T043 Suíte verde
+- [X] T040 Teste: `DelimitedTextReadingTests` e `ImportLineReaderTests` (FR-020 e FR-027 da 006, "Linha incompleta." sem a coluna da descrição)
+- [X] T041 Teste: layout antigo sem descrição, gravado por SQL, com os casos de uso reais (cenários 25 e 26, FR-035 e SC-009 da 006), e as respostas 400 na API (cenário 13 da 006)
+- [X] T042 Implementar: a regra em `ImportReading`, o `ImportLineReader` com o campo obrigatório, `ToInput` a partir do layout e a remoção do `ToReading()`
+- [X] T043 Suíte verde
 
 #### Lote 4: descrição obrigatória
 
-- [ ] T044 Teste: `DescriptionTests` e `TransactionTests` (FR-001, FR-006, cenário 24)
-- [ ] T045 Teste: criar, editar e registrar lotes sem descrição, no caso de uso e na API (cenários 4 e 24, SC-020, cenário 27 da 006); célula em branco na linha lida (cenário 24 e FR-030 da 006)
-- [ ] T046 Teste: a migration, na parte da descrição e na falha no meio (cenários 19 e 23, FR-032), e busca e ordenação sem o caso "sem descrição" (FR-018)
-- [ ] T047 Teste: em `AddAccountsMigrationTests.Up_MakesTheAccountRequiredForNewTransactions` (`:83`), informar uma descrição e conferir que o erro é o da conta. Hoje ele aceita qualquer erro e passaria pela falta de descrição. Rever os outros `INSERT` em SQL dos testes de migration
-- [ ] T048 Implementar: `Description`, a entidade, os casos de uso, as saídas, o `ImportLineReader` e o mapeamento; gerar de novo a migration, com as duas partes e o comentário sobre o que não volta
-- [ ] T049 Suíte verde, build sem avisos e modelo sem mudanças pendentes
+- [X] T044 Teste: `DescriptionTests` e `TransactionTests` (FR-001, FR-006, cenário 24)
+- [X] T045 Teste: criar, editar e registrar lotes sem descrição, no caso de uso e na API (cenários 4 e 24, SC-020, cenário 27 da 006); célula em branco na linha lida (cenário 24 e FR-030 da 006)
+- [X] T046 Teste: a migration, na parte da descrição e na falha no meio (cenários 19 e 23, FR-032), e busca e ordenação sem o caso "sem descrição" (FR-018)
+- [X] T047 Teste: em `AddAccountsMigrationTests.Up_MakesTheAccountRequiredForNewTransactions` (`:83`), informar uma descrição e conferir que o erro é o da conta. Hoje ele aceita qualquer erro e passaria pela falta de descrição. Rever os outros `INSERT` em SQL dos testes de migration
+- [X] T048 Implementar: `Description`, a entidade, os casos de uso, as saídas, o `ImportLineReader` e o mapeamento; gerar de novo a migration, com as duas partes e o comentário sobre o que não volta
+- [X] T049 Suíte verde, build sem avisos e modelo sem mudanças pendentes
 
 #### Depois dos lotes (agente principal)
 
-- [ ] T050 Conferir os quatro contratos contra o OpenAPI gerado e corrigir o que divergir, menos a `description` das entradas (ver "Decisões")
-- [ ] T051 Comparar a API de antes e de agora com os mesmos pedidos: só mudam o formato da data, a falta de descrição e o que a spec lista (SC-011 da 003, "NÃO DEVEM mudar" do FR-036)
-- [ ] T052 Num banco descartável com dados fictícios no esquema anterior, aplicar, conferir os totais, desfazer e aplicar de novo, em UTC e em America/Sao_Paulo (SC-019, SC-021)
-- [ ] T053 Conferir que uma linha lida como válida é aceita num lote com os mesmos dados (SC-010 da 006)
-- [ ] T054 Conferir que o log não traz descrições nem datas (FR-021)
-- [ ] T055 Medir num PostgreSQL descartável, com a API em `Release`: SC-022, SC-011 da 006 e SC-002 da 003, antes e depois
-- [ ] T056 Atualizar as skills que citam o formato antigo (`scaffold-entity`, linha 46, e as que falarem de data ou descrição)
-- [ ] T057 Passar o R06, o R07 e o R08 do `ROADMAP.md` ao `CHANGELOG.md`, com as menções a eles
-- [ ] T058 Atualizar os documentos vivos (obrigatória): em `docs/dominio/`, `transacao.md`, `layout-de-importacao.md` e o novo `objetos-de-valor/descricao.md`; em `docs/api.md`, as datas (linha 12), o `reading` de um layout antigo (linha 16) e as exceções registradas em "Compatibilidade"
-- [ ] T059 Suíte completa e revisão final
-- [ ] T060 Na entrega, com o ok do usuário: subir só o banco (`docker compose up -d db`), fazer o `pg_dump` para fora do repositório, conferir que a cópia restaura num banco descartável e só então aplicar a migration
+- [X] T050 Conferir os quatro contratos contra o OpenAPI gerado e corrigir o que divergir, menos a `description` das entradas (ver "Decisões")
+- [X] T051 Comparar a API de antes e de agora com os mesmos pedidos: só mudam o formato da data, a falta de descrição e o que a spec lista (SC-011 da 003, "NÃO DEVEM mudar" do FR-036)
+- [X] T052 Num banco descartável com dados fictícios no esquema anterior, aplicar, conferir os totais, desfazer e aplicar de novo, em UTC e em America/Sao_Paulo (SC-019, SC-021)
+- [X] T053 Conferir que uma linha lida como válida é aceita num lote com os mesmos dados (SC-010 da 006)
+- [X] T054 Conferir que o log não traz descrições nem datas (FR-021)
+- [X] T055 Medir num PostgreSQL descartável, com a API em `Release`: SC-022, SC-011 da 006 e SC-002 da 003, antes e depois
+- [X] T056 Atualizar as skills que citam o formato antigo (`scaffold-entity`, linha 46, e as que falarem de data ou descrição)
+- [X] T057 Passar o R06, o R07 e o R08 do `ROADMAP.md` ao `CHANGELOG.md`, com as menções a eles
+- [X] T058 Atualizar os documentos vivos (obrigatória): em `docs/dominio/`, `transacao.md`, `layout-de-importacao.md` e o novo `objetos-de-valor/descricao.md`; em `docs/api.md`, as datas (linha 12), o `reading` de um layout antigo (linha 16) e as exceções registradas em "Compatibilidade"
+- [X] T059 Suíte completa e revisão final
+- [ ] T060 Na entrega, com o ok do usuário: subir só o banco (`docker compose up -d db`), fazer o `pg_dump` para fora do repositório, conferir que a cópia restaura num banco descartável, contar as transações de 01/01/0001 em UTC (o dia passa a ser o valor vazio, que a edição recusa; se houver alguma, o usuário decide) e só então aplicar a migration

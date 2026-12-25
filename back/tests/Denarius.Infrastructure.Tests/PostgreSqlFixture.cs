@@ -20,8 +20,12 @@ public class PostgreSqlFixture : IAsyncLifetime
 
     public Task DisposeAsync() => _postgres.DisposeAsync().AsTask();
 
-    public DenariusDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<DenariusDbContext>().UseNpgsql(_postgres.GetConnectionString()).Options);
+    public string ConnectionString => _postgres.GetConnectionString();
+
+    public DenariusDbContext CreateContext() => CreateContextFor(ConnectionString);
+
+    public static DenariusDbContext CreateContextFor(string connectionString) =>
+        new(new DbContextOptionsBuilder<DenariusDbContext>().UseNpgsql(connectionString).Options);
 
     /// <summary>A context that passes the text of every SQL command it executes to <paramref name="log"/>.</summary>
     public DenariusDbContext CreateContext(Action<string> log) =>

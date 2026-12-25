@@ -120,10 +120,10 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
     }
 
     [Fact]
-    public async Task AddAsync_WithoutDefaultsAndDescription_RoundTripsThem()
+    public async Task AddAsync_WithoutDefaults_RoundTripsThem()
     {
-        var saved = await AddLayoutAsync("Mínimo", reading: Reading("\t", 2, 0, false, false,
-            [new(1, ImportFieldDestination.Date, ImportDateFormat.YearMonthDay), new(2, ImportFieldDestination.Value, valueFormat: ImportValueFormat.DotDecimal)]));
+        var saved = await AddLayoutAsync("Mínimo", reading: Reading("\t", 3, 0, false, false,
+            [new(1, ImportFieldDestination.Date, ImportDateFormat.YearMonthDay), new(2, ImportFieldDestination.Value, valueFormat: ImportValueFormat.DotDecimal), new(3, ImportFieldDestination.Description)]));
 
         var layout = Assert.IsType<DelimitedTextImportLayout>(await GetAsync(saved.Id));
 
@@ -133,7 +133,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
         Assert.False(layout.HasHeader);
         Assert.False(layout.InvertSign);
         Assert.Equal(
-            [new ImportLayoutField(1, ImportFieldDestination.Date, ImportDateFormat.YearMonthDay), new ImportLayoutField(2, ImportFieldDestination.Value, valueFormat: ImportValueFormat.DotDecimal)],
+            [new ImportLayoutField(1, ImportFieldDestination.Date, ImportDateFormat.YearMonthDay), new ImportLayoutField(2, ImportFieldDestination.Value, valueFormat: ImportValueFormat.DotDecimal), new ImportLayoutField(3, ImportFieldDestination.Description)],
             ByPosition(layout));
     }
 
@@ -183,7 +183,8 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
         var newFields = new ImportLayoutField[]
         {
             new(2, ImportFieldDestination.Date, ImportDateFormat.YearMonthDay),
-            new(3, ImportFieldDestination.Value, valueFormat: ImportValueFormat.DotDecimal)
+            new(3, ImportFieldDestination.Value, valueFormat: ImportValueFormat.DotDecimal),
+            new(4, ImportFieldDestination.Description)
         };
 
         await using (var context = fixture.CreateContext())
@@ -203,7 +204,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
         Assert.False(updated.HasHeader);
         Assert.True(updated.InvertSign);
         Assert.Equal(newFields, ByPosition(updated));
-        Assert.Equal(2, await CountAsync("ImportLayoutFields"));
+        Assert.Equal(3, await CountAsync("ImportLayoutFields"));
         Assert.Equal(1, await CountAsync("ImportLayouts"));
         Assert.Equal(1, await CountAsync("DelimitedTextImportLayouts"));
         Assert.True(updated.UpdatedAt > saved.UpdatedAt);
@@ -239,7 +240,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
         var account = await AddAccountAsync();
         await using (var context = fixture.CreateContext())
         {
-            context.Transactions.Add(new Transaction("Compra", Utc(2026, 9, 1), new Money(-10m), category.Id, account.Id));
+            context.Transactions.Add(new Transaction(new Description("Compra"), new DateOnly(2026, 9, 1), new Money(-10m), category.Id, account.Id));
             await context.SaveChangesAsync();
         }
 
@@ -344,12 +345,12 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
     public async Task ListAsync_ReturnsTheFieldsOfEveryLayout()
     {
         await AddLayoutAsync("Banco");
-        await AddLayoutAsync("Cartão", reading: Reading(fields: [new(1, ImportFieldDestination.Date, ImportDateFormat.DayMonthYear), new(2, ImportFieldDestination.Value, valueFormat: ImportValueFormat.CommaDecimal)]));
+        await AddLayoutAsync("Cartão", reading: Reading(fields: [new(2, ImportFieldDestination.Date, ImportDateFormat.DayMonthYear), new(4, ImportFieldDestination.Value, valueFormat: ImportValueFormat.CommaDecimal), new(5, ImportFieldDestination.Description)]));
         await using var context = fixture.CreateContext();
 
         var page = await new ImportLayoutRepository(context).ListAsync(AllItems);
 
-        Assert.Equal([3, 2], page.Items.Select(l => l.Fields.Count));
+        Assert.Equal([[1, 2, 3], [2, 4, 5]], page.Items.Select(l => ByPosition(l).Select(field => field.Position).ToArray()));
         Assert.All(page.Items, l => Assert.IsType<DelimitedTextImportLayout>(l));
     }
 

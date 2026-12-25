@@ -9,7 +9,7 @@ internal class ListMonthlyTransactionsUseCase(ITransactionRepository transaction
     {
         var month = input.Month ?? YearMonth.FromDate(timeProvider.GetTodayInSaoPaulo());
 
-        var transactions = await transactionRepository.GetWithCategoryAsync(month.FirstDay, month.AddMonths(1).FirstDay);
+        var transactions = await transactionRepository.GetWithCategoryAsync(month.FirstDay, month.LastDay);
 
         // Every transaction of the month, newest first; on the same date, the one recorded last comes first.
         return transactions

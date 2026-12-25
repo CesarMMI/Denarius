@@ -29,10 +29,11 @@ public class UpdateImportLayoutUseCaseTests
     {
         var category = new Category(new Name("Mercado"), new Color("#FF0000"));
         _categoryRepository.ExistsAsync(category.Id).Returns(true);
-        var reading = ImportLayoutTestData.Reading(separator: "|", columnCount: 2, skippedLines: 0, hasHeader: false, invertSign: true, fields:
+        var reading = ImportLayoutTestData.Reading(separator: "|", columnCount: 3, skippedLines: 0, hasHeader: false, invertSign: true, fields:
         [
             new(2, Denarius.Application.Imports.ImportFieldDestination.Date, Denarius.Application.Imports.ImportDateFormat.MonthDayYear),
-            new(1, Denarius.Application.Imports.ImportFieldDestination.Value, ValueFormat: Denarius.Application.Imports.ImportValueFormat.DotDecimal)
+            new(1, Denarius.Application.Imports.ImportFieldDestination.Value, ValueFormat: Denarius.Application.Imports.ImportValueFormat.DotDecimal),
+            new(3, Denarius.Application.Imports.ImportFieldDestination.Description)
         ]);
 
         var output = await _useCase.Execute(ImportLayoutTestData.UpdateInput(_layout.Id, "Novo", category.Id, null, reading));
@@ -42,12 +43,12 @@ public class UpdateImportLayoutUseCaseTests
         Assert.Equal(category.Id, output.DefaultCategoryId);
         Assert.Null(output.DefaultAccountId);
         Assert.Equal("|", output.Reading.DelimitedText!.Separator);
-        Assert.Equal(2, output.Reading.DelimitedText.ColumnCount);
+        Assert.Equal(3, output.Reading.DelimitedText.ColumnCount);
         Assert.Equal(0, output.Reading.SkippedLines);
         Assert.False(output.Reading.HasHeader);
         Assert.True(output.Reading.InvertSign);
-        Assert.Equal([1, 2], output.Reading.Fields!.Select(f => f!.Position));
-        Assert.Equal(2, _layout.Fields.Count);
+        Assert.Equal([1, 2, 3], output.Reading.Fields!.Select(f => f!.Position));
+        Assert.Equal(3, _layout.Fields.Count);
         Assert.Null(_layout.DefaultAccountId);
         await _unitOfWork.Received(1).SaveChangesAsync();
     }

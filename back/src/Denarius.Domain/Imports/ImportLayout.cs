@@ -33,9 +33,6 @@ public abstract class ImportLayout : Entity
         Name = null!;
     }
 
-    /// <summary>The reading this layout keeps.</summary>
-    public abstract ImportReading ToReading();
-
     /// <summary>Whether <paramref name="reading"/> is of this layout's format. The format is fixed at creation.</summary>
     protected abstract bool Accepts(ImportReading reading);
 

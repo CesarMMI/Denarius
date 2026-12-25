@@ -6,11 +6,11 @@ public record TransactionListQuery
     /// <summary>Already trimmed. Matches a part of the description, ignoring case and accents; <c>null</c> means no search.</summary>
     public string? Description { get; init; }
 
-    /// <summary>Keeps transactions dated from here on (inclusive). UTC.</summary>
-    public DateTime? From { get; init; }
+    /// <summary>Keeps transactions dated from this day on (inclusive).</summary>
+    public DateOnly? From { get; init; }
 
-    /// <summary>Keeps transactions dated before this instant (exclusive). UTC.</summary>
-    public DateTime? To { get; init; }
+    /// <summary>Keeps transactions dated up to this day (inclusive).</summary>
+    public DateOnly? To { get; init; }
 
     public TransactionKind Type { get; init; } = TransactionKind.All;
 

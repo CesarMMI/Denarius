@@ -45,8 +45,8 @@ public abstract class ImportReading
         if (list.Count(field => field.Destination == ImportFieldDestination.Value) != 1)
             throw new DomainException("O layout deve ter exatamente um campo de valor.");
 
-        if (list.Count(field => field.Destination == ImportFieldDestination.Description) > 1)
-            throw new DomainException("O layout pode ter no máximo um campo de descrição.");
+        if (list.Count(field => field.Destination == ImportFieldDestination.Description) != 1)
+            throw new DomainException("O layout deve ter exatamente um campo de descrição.");
 
         return list.ToArray();
     }

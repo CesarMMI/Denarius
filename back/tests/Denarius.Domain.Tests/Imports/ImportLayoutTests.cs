@@ -50,34 +50,34 @@ public class ImportLayoutTests
     }
 
     [Fact]
-    public void ToReading_ReturnsTheKeptDefinition()
+    public void Constructor_KeepsTheDefinitionOfTheReading()
     {
-        var layout = Layout(reading: Reading("\t", 4, 1, true, true, [DelimitedTextReadingTests.DateField(1), DelimitedTextReadingTests.ValueField(4)]));
+        var definition = Reading("\t", 4, 1, true, true, [DelimitedTextReadingTests.DateField(1), DelimitedTextReadingTests.DescriptionField(2), DelimitedTextReadingTests.ValueField(4)]);
 
-        var reading = layout.ToReading();
+        var layout = Layout(reading: definition);
 
-        Assert.Equal("\t", reading.Separator);
-        Assert.Equal(4, reading.ColumnCount);
-        Assert.Equal(1, reading.SkippedLines);
-        Assert.True(reading.HasHeader);
-        Assert.True(reading.InvertSign);
-        Assert.Equal(layout.Fields, reading.Fields);
+        Assert.Equal("\t", layout.Separator);
+        Assert.Equal(4, layout.ColumnCount);
+        Assert.Equal(1, layout.SkippedLines);
+        Assert.True(layout.HasHeader);
+        Assert.True(layout.InvertSign);
+        Assert.Equal(definition.Fields, layout.Fields);
     }
 
     [Fact]
     public void Update_ValidData_ReplacesEverything()
     {
         var layout = Layout("Extrato TXT", Guid.NewGuid(), Guid.NewGuid());
-        var newFields = new[] { DelimitedTextReadingTests.ValueField(1), DelimitedTextReadingTests.DateField(2) };
+        var newFields = new[] { DelimitedTextReadingTests.ValueField(1), DelimitedTextReadingTests.DateField(2), DelimitedTextReadingTests.DescriptionField(3) };
         var updatedBefore = layout.UpdatedAt;
 
-        layout.Update(new Name("  Banco  "), null, null, Reading("\t", 2, 5, true, true, newFields));
+        layout.Update(new Name("  Banco  "), null, null, Reading("\t", 3, 5, true, true, newFields));
 
         Assert.Equal("Banco", layout.Name.Value);
         Assert.Null(layout.DefaultCategoryId);
         Assert.Null(layout.DefaultAccountId);
         Assert.Equal("\t", layout.Separator);
-        Assert.Equal(2, layout.ColumnCount);
+        Assert.Equal(3, layout.ColumnCount);
         Assert.Equal(5, layout.SkippedLines);
         Assert.True(layout.HasHeader);
         Assert.True(layout.InvertSign);

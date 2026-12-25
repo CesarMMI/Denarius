@@ -1,5 +1,5 @@
-using Denarius.Application.Reports;
 using Denarius.Application.Reports.GetMonthlySummary;
+using Denarius.Application.Shared;
 using Denarius.Domain.Transactions;
 using NSubstitute;
 
@@ -24,7 +24,7 @@ public class GetMonthlySummaryUseCaseTests
 
     /// <summary>The sums of the report month and the month before, read in a single range.</summary>
     private void Totals(YearMonth month, params (int Year, int Month, decimal Income, decimal Expense)[] totals) =>
-        _transactionRepository.SumByMonthAsync(month.AddMonths(-1).FirstDay, month.AddMonths(1).FirstDay).Returns(totals);
+        _transactionRepository.SumByMonthAsync(month.AddMonths(-1).FirstDay, month.LastDay).Returns(totals);
 
     [Fact]
     public async Task Execute_MonthWithoutTransactions_ReturnsZerosAndNoRates()
@@ -114,7 +114,7 @@ public class GetMonthlySummaryUseCaseTests
         Today(2026, 9, 10);
         var september = new YearMonth(2026, 9);
         Totals(september, (2026, 9, 5000m, 1500m));
-        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 11)).Returns([(2026, 9, 5000m, 900m)]);
+        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 10)).Returns([(2026, 9, 5000m, 900m)]);
 
         var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
@@ -129,7 +129,7 @@ public class GetMonthlySummaryUseCaseTests
         Today(2026, 9, 10);
         var september = new YearMonth(2026, 9);
         Totals(september, (2026, 9, 5000m, 900m));
-        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 11)).Returns([(2026, 9, 5000m, 900m)]);
+        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 10)).Returns([(2026, 9, 5000m, 900m)]);
 
         var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
@@ -143,7 +143,7 @@ public class GetMonthlySummaryUseCaseTests
         Today(2026, 10, 1);
         var october = new YearMonth(2026, 10);
         Totals(october, (2026, 10, 1000m, 300m));
-        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2)).Returns([]);
+        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)).Returns([]);
 
         var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = october });
 
@@ -157,7 +157,7 @@ public class GetMonthlySummaryUseCaseTests
         Today(2026, 9, 30);
         var september = new YearMonth(2026, 9);
         Totals(september, (2026, 9, 5000m, 1500m));
-        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 10, 1)).Returns([(2026, 9, 5000m, 1500m)]);
+        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30)).Returns([(2026, 9, 5000m, 1500m)]);
 
         var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
@@ -170,7 +170,7 @@ public class GetMonthlySummaryUseCaseTests
     {
         var october = new YearMonth(2026, 10);
         Totals(october, (2026, 10, 8000m, 100m));
-        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 4)).Returns([(2026, 10, 0m, 100m)]);
+        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 3)).Returns([(2026, 10, 0m, 100m)]);
 
         var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = october });
 
@@ -184,7 +184,7 @@ public class GetMonthlySummaryUseCaseTests
         Today(2026, 10, 1);
         var october = new YearMonth(2026, 10);
         Totals(october, (2026, 10, 0m, 50m));
-        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2)).Returns([(2026, 10, 0m, 50m)]);
+        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)).Returns([(2026, 10, 0m, 50m)]);
 
         var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = october });
 
@@ -247,7 +247,7 @@ public class GetMonthlySummaryUseCaseTests
     [Fact]
     public async Task Execute_January_ComparesWithDecemberOfThePreviousYear()
     {
-        _transactionRepository.SumByMonthAsync(new DateOnly(2025, 12, 1), new DateOnly(2026, 2, 1))
+        _transactionRepository.SumByMonthAsync(new DateOnly(2025, 12, 1), new DateOnly(2026, 1, 31))
             .Returns([(2025, 12, 7500m, 2700m), (2026, 1, 7500m, 2800m)]);
 
         var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = new YearMonth(2026, 1) });
@@ -257,18 +257,33 @@ public class GetMonthlySummaryUseCaseTests
     }
 
     [Fact]
+    public async Task Execute_LastMonthOfTheCalendar_ReadsUpToItsLastDay()
+    {
+        _transactionRepository.SumByMonthAsync(new DateOnly(9999, 11, 1), new DateOnly(9999, 12, 31))
+            .Returns([(9999, 11, 1000m, 400m), (9999, 12, 2000m, 500m)]);
+
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = new YearMonth(9999, 12) });
+
+        Assert.Equal("9999-12", output.Month);
+        Assert.Equal(2000m, output.TotalIncome);
+        Assert.Equal(500m, output.TotalExpense);
+        Assert.Equal(1000m, output.PreviousMonth.TotalIncome);
+        Assert.Equal(0m, output.ProjectedExpense);
+    }
+
+    [Fact]
     public async Task Execute_WithoutMonth_SummarizesTheCurrentMonthInSaoPaulo()
     {
         _timeProvider.GetUtcNow().Returns(new DateTimeOffset(2026, 10, 1, 2, 0, 0, TimeSpan.Zero));
         var september = new YearMonth(2026, 9);
         Totals(september, (2026, 9, 8000m, 5200m));
-        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 10, 1)).Returns([(2026, 9, 8000m, 5200m)]);
+        _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30)).Returns([(2026, 9, 8000m, 5200m)]);
 
         var output = await _useCase.Execute(new GetMonthlySummaryInput());
 
         Assert.Equal("2026-09", output.Month);
         Assert.Equal(5200m, output.ProjectedExpense);
-        await _transactionRepository.Received(1).SumByMonthAsync(new DateOnly(2026, 8, 1), new DateOnly(2026, 10, 1));
-        await _transactionRepository.Received(1).SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 10, 1));
+        await _transactionRepository.Received(1).SumByMonthAsync(new DateOnly(2026, 8, 1), new DateOnly(2026, 9, 30));
+        await _transactionRepository.Received(1).SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30));
     }
 }

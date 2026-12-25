@@ -9,8 +9,8 @@ public sealed record ImportLine
 {
     /// <summary>The line of the file where the record starts.</summary>
     public int LineNumber { get; }
-    /// <summary>The calendar day, with no time zone (midnight, <see cref="DateTimeKind.Unspecified"/>).</summary>
-    public DateTime? Date { get; }
+    /// <summary>The calendar day, with no time or time zone.</summary>
+    public DateOnly? Date { get; }
     public string? Description { get; }
     public Money? Value { get; }
     public string? Error { get; }
@@ -18,7 +18,7 @@ public sealed record ImportLine
     public bool LooksLikeBalance { get; }
     public bool IsValid => Error is null;
 
-    private ImportLine(int lineNumber, DateTime? date, string? description, Money? value, string? error, bool looksLikeBalance)
+    private ImportLine(int lineNumber, DateOnly? date, string? description, Money? value, string? error, bool looksLikeBalance)
     {
         LineNumber = lineNumber;
         Date = date;
@@ -28,7 +28,7 @@ public sealed record ImportLine
         LooksLikeBalance = looksLikeBalance;
     }
 
-    public static ImportLine Valid(int lineNumber, DateTime date, string? description, Money value, bool looksLikeBalance)
+    public static ImportLine Valid(int lineNumber, DateOnly date, string description, Money value, bool looksLikeBalance)
         => new(lineNumber, date, description, value, null, looksLikeBalance);
 
     public static ImportLine Invalid(int lineNumber, string error)

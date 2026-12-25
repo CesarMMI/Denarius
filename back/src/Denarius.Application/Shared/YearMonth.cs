@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Denarius.Application.Reports;
+namespace Denarius.Application.Shared;
 
 /// <summary>
 /// A calendar month, written <c>yyyy-MM</c> (<c>2026-09</c>). MVC binds it from the query string through
@@ -14,6 +14,7 @@ public readonly record struct YearMonth : IComparable<YearMonth>
     public int Year => FirstDay.Year;
     public int Month => FirstDay.Month;
     public int DayCount => DateTime.DaysInMonth(Year, Month);
+    public DateOnly LastDay => new(Year, Month, DayCount);
 
     public YearMonth(int year, int month)
     {

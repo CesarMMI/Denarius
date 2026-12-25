@@ -9,7 +9,7 @@ namespace Denarius.Application.Tests.Transactions.CheckBatch;
 
 public class CheckTransactionBatchUseCaseTests
 {
-    private static readonly DateTime Day = new(2026, 11, 5, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateOnly Day = new(2026, 11, 5);
 
     private readonly ITransactionRepository _transactionRepository = Substitute.For<ITransactionRepository>();
     private readonly ICheckTransactionBatchUseCase _useCase;
@@ -31,7 +31,7 @@ public class CheckTransactionBatchUseCaseTests
                 _asked.Add((accounts, from, to, values));
                 IReadOnlyList<Transaction> found = _registered
                     .Where(t => accounts.Contains(t.AccountId) && values.Contains(t.Value.Amount))
-                    .Where(t => DateOnly.FromDateTime(t.Date) >= from && DateOnly.FromDateTime(t.Date) <= to)
+                    .Where(t => t.Date >= from && t.Date <= to)
                     .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id.ToString(), StringComparer.Ordinal)
                     .ToList();
                 return Task.FromResult(found);
@@ -40,19 +40,21 @@ public class CheckTransactionBatchUseCaseTests
     }
 
     /// <summary>A transaction registered after the ones before it.</summary>
-    private Transaction Register(string? description, DateTime date, decimal value, Guid? account = null)
+    private Transaction Register(string? description, DateOnly date, decimal value, Guid? account = null)
     {
-        var transaction = new Transaction(description, date, new Money(value), _category, account ?? _account, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(_created++));
+        var transaction = new Transaction(new Description(description), date, new Money(value), _category, account ?? _account, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(_created++));
         _registered.Add(transaction);
         return transaction;
     }
 
     private CheckTransactionBatchItemInput Item(DateTimeOffset? date = null, decimal? value = -42.90m, Guid? account = null) =>
-        new(account ?? _account, date ?? Day, value);
+        new(account ?? _account, date ?? At(Day), value);
+
+    private static DateTimeOffset At(DateOnly day, int hour = 0) => new(day.ToDateTime(new TimeOnly(hour, 0)), TimeSpan.Zero);
 
     private static CheckTransactionBatchInput Batch(params CheckTransactionBatchItemInput?[] items) => new(items);
 
-    private async Task<List<(int Index, Guid TransactionId, string? Description)>> DuplicatesAsync(CheckTransactionBatchInput input) =>
+    private async Task<List<(int Index, Guid TransactionId, string Description)>> DuplicatesAsync(CheckTransactionBatchInput input) =>
         (await _useCase.Execute(input)).Duplicates.Select(d => (d.Index, d.TransactionId, d.Description)).ToList();
 
     [Fact]
@@ -60,7 +62,7 @@ public class CheckTransactionBatchUseCaseTests
     {
         var registered = Register("FARMACIA SAO JOAO", Day, -42.90m);
 
-        var duplicates = await DuplicatesAsync(Batch(Item(Day.AddHours(15)), Item(value: -10m)));
+        var duplicates = await DuplicatesAsync(Batch(Item(At(Day, 15)), Item(value: -10m)));
 
         Assert.Equal([(0, registered.Id, "FARMACIA SAO JOAO")], duplicates);
     }
@@ -80,11 +82,11 @@ public class CheckTransactionBatchUseCaseTests
     {
         var first = Register("primeiro café", Day, -5m);
         Register("outro", Day, -7m);
-        var second = Register(null, Day, -5m);
+        var second = Register("segundo café", Day, -5m);
 
         var duplicates = await DuplicatesAsync(Batch(Item(value: -5m), Item(value: -7m), Item(value: -5m), Item(value: -5m)));
 
-        Assert.Equal([(0, first.Id, "primeiro café"), (1, _registered[1].Id, "outro"), (2, second.Id, null)], duplicates);
+        Assert.Equal([(0, first.Id, "primeiro café"), (1, _registered[1].Id, "outro"), (2, second.Id, "segundo café")], duplicates);
     }
 
     [Fact]
@@ -94,8 +96,8 @@ public class CheckTransactionBatchUseCaseTests
 
         var duplicates = await DuplicatesAsync(Batch(
             Item(account: Guid.NewGuid()),
-            Item(Day.AddDays(-1)),
-            Item(Day.AddDays(1)),
+            Item(At(Day.AddDays(-1))),
+            Item(At(Day.AddDays(1))),
             Item(value: -42.91m),
             Item(value: 42.90m)));
 
@@ -122,7 +124,7 @@ public class CheckTransactionBatchUseCaseTests
     [InlineData(DateTimeKind.Unspecified)]
     public async Task Execute_ComparesTheCalendarDayWhateverTheTimeAndKind(DateTimeKind kind)
     {
-        var registered = Register("Mercado", Day.AddHours(10), -42.90m);
+        var registered = Register("Mercado", Day, -42.90m);
 
         var duplicates = await DuplicatesAsync(Batch(Item(new DateTime(2026, 11, 5, 23, 59, 59, kind))));
 
@@ -142,6 +144,27 @@ public class CheckTransactionBatchUseCaseTests
         Assert.Equal([(0, registered.Id, "Mercado")], duplicates);
     }
 
+    [Theory]
+    [MemberData(nameof(TransactionDates.Accepted), MemberType = typeof(TransactionDates))]
+    public async Task Execute_AnyWayOfWritingTheDate_ComparesTheDayAsWritten(string date, string day)
+    {
+        var registered = Register("Mercado", TransactionDates.Day(day), -42.90m);
+
+        var duplicates = await DuplicatesAsync(Batch(Item(TransactionDates.Written(date))));
+
+        Assert.Equal([(0, registered.Id, "Mercado")], duplicates);
+    }
+
+    [Theory]
+    [MemberData(nameof(TransactionDates.Missing), MemberType = typeof(TransactionDates))]
+    public async Task Execute_ItemOnTheFirstDayOfTheCalendar_IsRefusedAsAMissingDate(string date)
+    {
+        var exception = await Assert.ThrowsAsync<BatchValidationException>(() => _useCase.Execute(Batch(Item(TransactionDates.Written(date)))));
+
+        Assert.Equal(["A data da transação é obrigatória."], exception.Errors["items[0]"]);
+        Assert.Empty(_asked);
+    }
+
     [Fact]
     public async Task Execute_AsksTheRepositoryOnceForTheDistinctAccountsAndValuesAndTheDaysOfTheBatch()
     {
@@ -150,7 +173,7 @@ public class CheckTransactionBatchUseCaseTests
         await _useCase.Execute(Batch(
             Item(new DateTime(2026, 11, 20, 8, 0, 0, DateTimeKind.Utc), -1m),
             Item(new DateTime(2026, 11, 3, 23, 0, 0, DateTimeKind.Utc), -1m, other),
-            Item(Day, 2m)));
+            Item(At(Day), 2m)));
 
         var asked = Assert.Single(_asked);
         Assert.Equal(new HashSet<Guid> { _account, other }, asked.Accounts.ToHashSet());
@@ -176,11 +199,11 @@ public class CheckTransactionBatchUseCaseTests
         var input = Batch(
             Item(),
             null,
-            new CheckTransactionBatchItemInput(null, Day, -1m),
-            new CheckTransactionBatchItemInput(Guid.Empty, Day, -1m),
+            new CheckTransactionBatchItemInput(null, At(Day), -1m),
+            new CheckTransactionBatchItemInput(Guid.Empty, At(Day), -1m),
             new CheckTransactionBatchItemInput(_account, null, -1m),
             new CheckTransactionBatchItemInput(_account, default(DateTimeOffset), -1m),
-            new CheckTransactionBatchItemInput(_account, Day, null),
+            new CheckTransactionBatchItemInput(_account, At(Day), null),
             new CheckTransactionBatchItemInput(null, null, null));
 
         var exception = await Assert.ThrowsAsync<BatchValidationException>(() => _useCase.Execute(input));

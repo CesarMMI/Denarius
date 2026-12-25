@@ -11,7 +11,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | Parte | O que ver |
 | --- | --- |
 | 3. Consultas e relatórios | As consultas do `TransactionRepository` e os relatórios. Pelo código, o resumo e a comparação acumulada de `0001-01` respondem 500, porque pedem o mês anterior, que não existe; a série de receitas e despesas tem o mesmo problema quando recua além do ano 1 |
-| 4. Importação | Tudo, inclusive os layouts sem campo de descrição (R06) e o documento do layout, que ainda descreve a leitura do arquivo e a listagem |
+| 4. Importação | Tudo, inclusive os layouts antigos sem campo de descrição, mantidos por enquanto, e o documento do layout, que ainda descreve a leitura do arquivo e a listagem |
 | 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta |
 | 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); e dois rótulos cortados: "Nome", nos diálogos de conta e de categoria, e "Saldo no fim do mês", nos filtros de contas |
 | 7. Harness | `AGENTS.md`, skills, agentes e templates (R14) |
@@ -22,7 +22,7 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
+| D. Descrição obrigatória e data como dia, no front | R06 | Feature, com spec própria |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13 | Feature grande: back primeiro, depois front |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
 
@@ -30,21 +30,11 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 ### Entidade `Transaction`
 
-**R06. Descrição obrigatória** (decidido)
-Muda os FR-001 e FR-006 da spec 002, os FR-020 e FR-030 da spec 006, o contrato, os dados e o front.
-- Transações antigas sem descrição recebem o nome da categoria. Desfazer a migration não as distingue das demais: o `Down()` só volta a aceitar a ausência.
-- Na importação, a descrição passa a ser tratada como o valor: o layout deve ter exatamente um campo de descrição, a linha sem essa coluna é "Linha incompleta." e a célula em branco torna a linha inválida, com o motivo.
-- Os layouts já salvos sem campo de descrição são mantidos por enquanto; rever na parte 4 da revisão (importação). A listagem valida cada layout de novo (`back/src/Denarius.Application/Imports/Layouts/List/ListImportLayoutsOutput.cs:27`), então um só deles faria a lista inteira responder 400. Por isso, devem ser devolvidos sem essa validação e recusados só ao salvar e ao importar, quando o usuário escolhe a coluna.
-- A migration precisa preencher os registros antigos antes de tornar a coluna obrigatória.
-
-**R07. Value object `Description` para a descrição da transação** (decidido)
-No formato do `Money`, com `TryCreate`: a importação ainda chama `Transaction.ValidateDescription` dentro de um `try/catch`. Fica na etapa D porque, com a descrição obrigatória, ele nasce sem o caso "ausente".
-
-**R08. Data como `DateOnly`** (decidido)
-A regra diz que a data é um dia do calendário, mas ela é `DateTime` na entidade, `DateTimeOffset` na entrada da API e data com hora e fuso no banco. O front cola `T00:00:00.000Z` em cada data que envia (`front/src/app/shared/date/utils/date-utils.ts:6`).
-- `DateOnly` na entidade, `date` no banco e só o dia (`2026-11-30`) nas respostas. A entrada continua aceitando o que aceita hoje, inclusive com hora e fuso, que são ignorados.
-- Na migration, a conversão da coluna precisa ser feita em UTC: a padrão usa o fuso da sessão e, em São Paulo, leva 30/11 para 29/11.
-- O comentário de `back/src/Denarius.Infrastructure/Repositories/TransactionRepository.cs:170` diz que a hora é sempre meia-noite, o que a entidade não garante; ele deixa de ser necessário.
+**R06. Descrição obrigatória e data como dia, no front** (decidido)
+O back já mudou, e o front ainda não: ele salva sem descrição e recebe o erro da API. A branch da etapa só vai à `main` com as duas partes.
+- O formulário da transação exige a descrição. As telas que tratam uma transação sem descrição perdem esse caso.
+- As respostas trazem só o dia (`2026-11-30`). O front cola `T00:00:00.000Z` em cada data que envia (`front/src/app/shared/date/utils/date-utils.ts:6`), o que a API aceita, mas deixa de ser preciso.
+- O layout de importação exige a coluna da descrição. Um layout antigo sem ela continua na lista, e o usuário precisa escolher a coluna antes de usá-lo.
 
 ### Entidades `Account`, `Category` e `ImportLayout`
 
@@ -65,11 +55,8 @@ As mesmas duas opções e as mesmas regras do R12, na spec 001 (FR-009 e SC-003,
 
 **R14. Rever as skills e o harness em geral** (decidido)
 Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templates: o que ainda é útil, o que está desatualizado e o que se repete.
-- As skills do back ensinam padrões que esta revisão muda, e seguir uma delas recriaria o problema. Cada uma muda junto com o item, sem esperar a revisão geral:
-
-| Arquivo em `back/.claude/` | O que ensina hoje | Muda com |
-| --- | --- | --- |
-| `skills/scaffold-entity/SKILL.md:46` | o método `Validate*` da descrição na entidade | R07 |
+- As skills do back ensinam padrões que esta revisão muda, e seguir uma delas recriaria o problema. Cada uma muda junto com o item, sem esperar a revisão geral.
+- A skill `scaffold-entity` manda aplicar a migration no banco local logo depois de criá-la (linhas 93 a 101). Com dados reais nesse banco, uma migration ainda em revisão pode mudá-los sem volta. Sugestão: testar em banco descartável e só aplicar na entrega, depois de uma cópia de segurança.
 
 ## Para decidir ao longo da revisão
 
@@ -86,4 +73,4 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 - **Entrada e saída pelo sinal do valor:** o saldo é uma soma simples e não há como o tipo contradizer o valor.
 - **Saldo calculado, e não armazenado:** ele nunca diverge das transações, e a soma é feita no banco. Rever só se uma medição passar da meta de 200 ms do SC-005 da spec 004; antes de armazenar, tentar um índice por conta e data.
 - **Um só `Update`:** corrigir a transação é uma única intenção. Um método próprio só quando houver um caso de uso próprio, como recategorizar em massa.
-- **Sem dividir a entidade em `partial`:** isso separa o arquivo, e não a responsabilidade. Os value objects (`Money`, `Name` e depois o R07) tratam a causa.
+- **Sem dividir a entidade em `partial`:** isso separa o arquivo, e não a responsabilidade. Os value objects (`Money`, `Name` e `Description`) tratam a causa.

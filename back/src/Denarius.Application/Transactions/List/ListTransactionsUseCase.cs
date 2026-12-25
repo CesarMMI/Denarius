@@ -1,3 +1,4 @@
+using Denarius.Application.Shared;
 using Denarius.Domain.Transactions;
 
 namespace Denarius.Application.Transactions.List;
@@ -6,13 +7,13 @@ internal class ListTransactionsUseCase(ITransactionRepository transactionReposit
 {
     public async Task<ListTransactionsOutput> Execute(ListTransactionsInput input)
     {
-        var monthStart = input.DateRef is { } dateRef ? new DateTime(dateRef.Year, dateRef.Month, 1, 0, 0, 0, DateTimeKind.Utc) : (DateTime?)null;
+        var month = input.DateRef is { } dateRef ? new YearMonth(dateRef.Year, dateRef.Month) : (YearMonth?)null;
 
         var query = new TransactionListQuery
         {
             Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim(),
-            From = monthStart,
-            To = monthStart?.AddMonths(1),
+            From = month?.FirstDay,
+            To = month?.LastDay,
             Type = input.Type switch
             {
                 TransactionType.In => TransactionKind.In,

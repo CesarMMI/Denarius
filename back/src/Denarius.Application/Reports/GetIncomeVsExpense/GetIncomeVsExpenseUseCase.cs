@@ -10,7 +10,7 @@ internal class GetIncomeVsExpenseUseCase(ITransactionRepository transactionRepos
         var lastMonth = input.Month ?? YearMonth.FromDate(timeProvider.GetTodayInSaoPaulo());
         var firstMonth = lastMonth.AddMonths(1 - input.Months);
 
-        var totals = (await transactionRepository.SumByMonthAsync(firstMonth.FirstDay, lastMonth.AddMonths(1).FirstDay))
+        var totals = (await transactionRepository.SumByMonthAsync(firstMonth.FirstDay, lastMonth.LastDay))
             .ToDictionary(t => new YearMonth(t.Year, t.Month), t => (t.Income, t.Expense));
 
         // A month without transactions has nothing to sum, so the series fills it in with zeros.

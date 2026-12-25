@@ -20,8 +20,9 @@ public class CategoryRepository(DenariusDbContext context) : Repository<Category
         var inRange = transactions.AsQueryable();
         if (query.From is { } from)
             inRange = inRange.Where(t => t.Date >= from);
+
         if (query.To is { } to)
-            inRange = inRange.Where(t => t.Date < to);
+            inRange = inRange.Where(t => t.Date <= to);
 
         // The count and the balance are correlated subqueries in the same command, so the filter by use and the
         // ordering by them run in the database too. Whether a category has transactions ignores the range.

@@ -9,14 +9,15 @@ internal class ListAccountsUseCase(IAccountRepository accountRepository, TimePro
     {
         var today = timeProvider.GetTodayInSaoPaulo();
         // Only the year and the month of the date count, whatever its kind.
-        var monthStart = input.DateRef is { } dateRef ? new DateOnly(dateRef.Year, dateRef.Month, 1) : new DateOnly(today.Year, today.Month, 1);
+        var month = input.DateRef is { } dateRef ? new YearMonth(dateRef.Year, dateRef.Month) : YearMonth.FromDate(today);
 
         var name = input.Name?.Trim();
 
         var accounts = await accountRepository.ListWithBalancesAsync(new AccountListQuery
         {
-            MonthStart = monthStart,
-            Tomorrow = today.AddDays(1),
+            MonthStart = month.FirstDay,
+            MonthEnd = month.LastDay,
+            Today = today,
             Name = string.IsNullOrEmpty(name) ? null : name,
             WithTransaction = input.WithTransaction,
             BalanceSign = input.BalanceSign switch

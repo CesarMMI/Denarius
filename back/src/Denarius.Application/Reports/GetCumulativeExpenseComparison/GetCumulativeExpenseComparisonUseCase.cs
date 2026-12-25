@@ -11,7 +11,7 @@ internal class GetCumulativeExpenseComparisonUseCase(ITransactionRepository tran
         var month = input.Month ?? YearMonth.FromDate(today);
         var previousMonth = month.AddMonths(-1);
 
-        var expenses = (await transactionRepository.SumExpensesByDayAsync(previousMonth.FirstDay, month.AddMonths(1).FirstDay))
+        var expenses = (await transactionRepository.SumExpensesByDayAsync(previousMonth.FirstDay, month.LastDay))
             .ToDictionary(e => e.Date, e => e.Expense);
 
         return new GetCumulativeExpenseComparisonOutput(

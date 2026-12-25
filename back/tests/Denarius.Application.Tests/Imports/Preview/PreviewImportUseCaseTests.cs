@@ -15,7 +15,7 @@ namespace Denarius.Application.Tests.Imports.Preview;
 
 public class PreviewImportUseCaseTests
 {
-    private static readonly DateTime Day = new(2026, 11, 5, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateOnly Day = new(2026, 11, 5);
 
     private readonly ITransactionRepository _transactionRepository = Substitute.For<ITransactionRepository>();
     private readonly FakeReader _reader = new();
@@ -34,7 +34,7 @@ public class PreviewImportUseCaseTests
                 var (accounts, from, to, values) = (call.ArgAt<IReadOnlyCollection<Guid>>(0), call.ArgAt<DateOnly>(1), call.ArgAt<DateOnly>(2), call.ArgAt<IReadOnlyCollection<decimal>>(3));
                 IReadOnlyList<Transaction> found = _registered
                     .Where(t => accounts.Contains(t.AccountId) && values.Contains(t.Value.Amount))
-                    .Where(t => DateOnly.FromDateTime(t.Date) >= from && DateOnly.FromDateTime(t.Date) <= to)
+                    .Where(t => t.Date >= from && t.Date <= to)
                     .ToList();
                 return Task.FromResult(found);
             });
@@ -60,9 +60,9 @@ public class PreviewImportUseCaseTests
     private Task<PreviewImportOutput> Execute(Stream? file = null, ImportReadingInput? reading = null, Guid? account = null)
         => _useCase.Execute(new PreviewImportInput(file ?? File(), reading ?? Reading(), account));
 
-    private Transaction Register(string? description, DateTime date, decimal value, Guid? account = null)
+    private Transaction Register(string? description, DateOnly date, decimal value, Guid? account = null)
     {
-        var transaction = new Transaction(description, date, new Money(value), _category, account ?? _account, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        var transaction = new Transaction(new Description(description), date, new Money(value), _category, account ?? _account, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         _registered.Add(transaction);
         return transaction;
     }
@@ -92,8 +92,7 @@ public class PreviewImportUseCaseTests
         Assert.Equal([1, 3, 4, 7], output.Lines.Select(l => l.Line));
 
         var valid = output.Lines[0];
-        Assert.Equal(new DateTime(2026, 11, 5), valid.Date);
-        Assert.Equal(DateTimeKind.Unspecified, valid.Date!.Value.Kind);
+        Assert.Equal(new DateOnly(2026, 11, 5), valid.Date);
         Assert.Equal("FARMACIA", valid.Description);
         Assert.Equal(-42.90m, valid.Value);
         Assert.Null(valid.Error);
@@ -110,6 +109,25 @@ public class PreviewImportUseCaseTests
 
         Assert.True(output.Lines[2].LooksLikeBalance);
         Assert.Equal(1234.56m, output.Lines[3].Value);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\r\n")]
+    public async Task Execute_BlankDescriptionCell_ReturnsTheLineAsInvalidByTheDescriptionRule(string description)
+    {
+        _reader.Records = [Record(1, description: description), Record(2)];
+
+        var output = await Execute();
+
+        var invalid = output.Lines[0];
+        Assert.Equal("A descrição da transação é obrigatória.", invalid.Error);
+        Assert.Null(invalid.Date);
+        Assert.Null(invalid.Description);
+        Assert.Null(invalid.Value);
+        Assert.Null(invalid.DuplicateOf);
+        Assert.Null(output.Lines[1].Error);
     }
 
     [Fact]

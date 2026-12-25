@@ -23,8 +23,10 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     private static DateTime Utc(int year, int month, int day, int hour = 0, int minute = 0, int second = 0, int millisecond = 0) =>
         new(year, month, day, hour, minute, second, millisecond, DateTimeKind.Utc);
 
-    /// <summary>The month of August 2026, as the list asks for it: from its start (inclusive) to the start of September (exclusive).</summary>
-    private static CategoryListQuery August(CategoryListQuery query) => query with { From = Utc(2026, 8, 1), To = Utc(2026, 9, 1) };
+    /// <summary>The month of August 2026, as the list asks for it: from its first day to its last one, both included.</summary>
+    private static CategoryListQuery August(CategoryListQuery query) => query with { From = new DateOnly(2026, 8, 1), To = new DateOnly(2026, 8, 31) };
+
+    private static DateOnly Day(int year, int month, int day) => new(year, month, day);
 
     private int _created;
     private Account? _account;
@@ -40,7 +42,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
         return category;
     }
 
-    private async Task AddTransactionsAsync(Category category, params (DateTime Date, decimal Value)[] items)
+    private async Task AddTransactionsAsync(Category category, params (DateOnly Date, decimal Value)[] items)
     {
         await using var context = fixture.CreateContext();
 
@@ -51,7 +53,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
         }
 
         foreach (var (date, value) in items)
-            context.Transactions.Add(new Transaction(null, date, new Money(value), category.Id, _account.Id));
+            context.Transactions.Add(new Transaction(new Description("Lançamento"), date, new Money(value), category.Id, _account.Id));
 
         await context.SaveChangesAsync();
     }
@@ -127,7 +129,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     {
         var lazer = await AddCategoryAsync("Lazer");
         await AddCategoryAsync("Mercado", "#00FF00");
-        await AddTransactionsAsync(lazer, (Utc(2026, 8, 5), 1000m), (Utc(2026, 8, 10), -100m));
+        await AddTransactionsAsync(lazer, (Day(2026, 8, 5), 1000m), (Day(2026, 8, 10), -100m));
 
         var output = await ListAsync(new CategoryListQuery());
 
@@ -146,7 +148,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     {
         var lazer = await AddCategoryAsync("Lazer");
         await AddCategoryAsync("Mercado", "#00FF00");
-        await AddTransactionsAsync(lazer, (Utc(2026, 8, 10), -100m));
+        await AddTransactionsAsync(lazer, (Day(2026, 8, 10), -100m));
 
         var output = await ListAsync(new CategoryListQuery { WithTransaction = withTransaction });
 
@@ -158,10 +160,10 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     {
         var lazer = await AddCategoryAsync("Lazer");
         await AddTransactionsAsync(lazer,
-            (Utc(2026, 8, 1), 100m),
-            (Utc(2026, 8, 31), 50m),
-            (Utc(2026, 9, 1), 500m),
-            (Utc(2026, 7, 31), 300m));
+            (Day(2026, 8, 1), 100m),
+            (Day(2026, 8, 31), 50m),
+            (Day(2026, 9, 1), 500m),
+            (Day(2026, 7, 31), 300m));
 
         var output = await ListAsync(August(new CategoryListQuery()));
 
@@ -171,14 +173,14 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     }
 
     [Fact]
-    public async Task ListWithUsageAsync_WithMonth_KeepsTheFirstAndTheLastInstantOfTheMonth()
+    public async Task ListWithUsageAsync_WithMonth_KeepsTheFirstAndTheLastDayOfTheMonth()
     {
         var lazer = await AddCategoryAsync("Lazer");
         await AddTransactionsAsync(lazer,
-            (Utc(2026, 7, 31, 23, 59, 59, 999), 1m),
-            (Utc(2026, 8, 1), 10m),
-            (Utc(2026, 8, 31, 23, 59, 59, 999), 20m),
-            (Utc(2026, 9, 1), 100m));
+            (Day(2026, 7, 31), 1m),
+            (Day(2026, 8, 1), 10m),
+            (Day(2026, 8, 31), 20m),
+            (Day(2026, 9, 1), 100m));
 
         var lazerOutput = Assert.Single(await ListAsync(August(new CategoryListQuery())));
 
@@ -187,11 +189,40 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     }
 
     [Fact]
+    public async Task ListWithUsageAsync_WithTheLastMonthOfTheCalendar_KeepsItsFirstAndLastDays()
+    {
+        var lazer = await AddCategoryAsync("Lazer");
+        await AddTransactionsAsync(lazer,
+            (Day(9999, 11, 30), 1m),
+            (Day(9999, 12, 1), 10m),
+            (Day(9999, 12, 31), 20m),
+            (Day(9999, 12, 31), 40m));
+
+        var output = Assert.Single(await ListAsync(new CategoryListQuery { From = new DateOnly(9999, 12, 1), To = new DateOnly(9999, 12, 31) }));
+
+        Assert.Equal(3, output.TransactionCount);
+        Assert.Equal(70m, output.Balance);
+    }
+
+    [Fact]
+    public async Task ListWithUsageAsync_WithTheFirstDayAccepted_CountsAndSumsIt()
+    {
+        var lazer = await AddCategoryAsync("Lazer");
+        await AddTransactionsAsync(lazer, (Day(1, 1, 2), 10m), (Day(1, 2, 1), 100m), (Day(9999, 12, 31), 1000m));
+
+        var ofItsMonth = Assert.Single(await ListAsync(new CategoryListQuery { From = Day(1, 1, 1), To = Day(1, 1, 31) }));
+        var ofEveryDate = Assert.Single(await ListAsync(new CategoryListQuery()));
+
+        Assert.Equal((1, 10m), (ofItsMonth.TransactionCount, ofItsMonth.Balance));
+        Assert.Equal((3, 1110m), (ofEveryDate.TransactionCount, ofEveryDate.Balance));
+    }
+
+    [Fact]
     public async Task ListWithUsageAsync_HasTransactions_ConsidersTransactionsOfAnyMonth()
     {
         var lazer = await AddCategoryAsync("Lazer");
         await AddCategoryAsync("Mercado", "#00FF00");
-        await AddTransactionsAsync(lazer, (Utc(2026, 9, 1), 500m));
+        await AddTransactionsAsync(lazer, (Day(2026, 9, 1), 500m));
 
         var output = await ListAsync(August(new CategoryListQuery()));
 
@@ -206,8 +237,8 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     {
         var lazer = await AddCategoryAsync("Lazer");
         var mercado = await AddCategoryAsync("Mercado", "#00FF00");
-        await AddTransactionsAsync(lazer, (Utc(2026, 9, 1), 500m));
-        await AddTransactionsAsync(mercado, (Utc(2026, 8, 2), 10m));
+        await AddTransactionsAsync(lazer, (Day(2026, 9, 1), 500m));
+        await AddTransactionsAsync(mercado, (Day(2026, 8, 2), 10m));
 
         Assert.Equal(["Mercado"], await ListNamesAsync(August(new CategoryListQuery { WithTransaction = true })));
         Assert.Equal(["Lazer"], await ListNamesAsync(August(new CategoryListQuery { WithTransaction = false })));
@@ -218,8 +249,8 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     {
         var lazer = await AddCategoryAsync("Lazer");
         var mercado = await AddCategoryAsync("Mercado", "#00FF00");
-        await AddTransactionsAsync(lazer, (Utc(2026, 8, 1), 10m));
-        await AddTransactionsAsync(mercado, (Utc(2026, 8, 2), 10m), (Utc(2026, 8, 3), 10m));
+        await AddTransactionsAsync(lazer, (Day(2026, 8, 1), 10m));
+        await AddTransactionsAsync(mercado, (Day(2026, 8, 2), 10m), (Day(2026, 8, 3), 10m));
 
         var names = await ListNamesAsync(new CategoryListQuery { SortBy = CategorySortField.TransactionCount, Ascending = false });
 
@@ -231,8 +262,8 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     {
         var lazer = await AddCategoryAsync("Lazer");
         var mercado = await AddCategoryAsync("Mercado", "#00FF00");
-        await AddTransactionsAsync(lazer, (Utc(2026, 8, 1), 500m));
-        await AddTransactionsAsync(mercado, (Utc(2026, 8, 2), 100m));
+        await AddTransactionsAsync(lazer, (Day(2026, 8, 1), 500m));
+        await AddTransactionsAsync(mercado, (Day(2026, 8, 2), 100m));
 
         var names = await ListNamesAsync(new CategoryListQuery { SortBy = CategorySortField.Balance, Ascending = true });
 
@@ -258,8 +289,8 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     {
         var lazer = await AddCategoryAsync("Lazer");
         var mercado = await AddCategoryAsync("Mercado");
-        await AddTransactionsAsync(lazer, (Utc(2026, 8, 1), -10m), (Utc(2026, 8, 2), -10m));
-        await AddTransactionsAsync(mercado, (Utc(2026, 8, 1), 5m));
+        await AddTransactionsAsync(lazer, (Day(2026, 8, 1), -10m), (Day(2026, 8, 2), -10m));
+        await AddTransactionsAsync(mercado, (Day(2026, 8, 1), 5m));
 
         Assert.Equal(expected, await ListNamesAsync(new CategoryListQuery { SortBy = sortBy, Ascending = ascending }));
     }
@@ -335,7 +366,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
         })
         {
             var category = await AddCategoryAsync(name);
-            await AddTransactionsAsync(category, values.Select(v => (Utc(2026, 8, 10), v)).Append((Utc(2026, 9, 10), -1m)).ToArray());
+            await AddTransactionsAsync(category, values.Select(v => (Day(2026, 8, 10), v)).Append((Day(2026, 9, 10), -1m)).ToArray());
         }
         var query = August(new CategoryListQuery { SortBy = sortBy, Ascending = ascending });
         await using var context = fixture.CreateContext();
@@ -361,9 +392,9 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     public async Task ListWithUsageAsync_WithFilters_TotalCountsOnlyTheMatchingCategories()
     {
         foreach (var name in new[] { "Lazer 1", "Lazer 2", "Lazer 3", "Lazer 4" })
-            await AddTransactionsAsync(await AddCategoryAsync(name), (Utc(2026, 8, 1), -10m));
+            await AddTransactionsAsync(await AddCategoryAsync(name), (Day(2026, 8, 1), -10m));
         await AddCategoryAsync("Lazer vazia");
-        await AddTransactionsAsync(await AddCategoryAsync("Mercado"), (Utc(2026, 8, 1), -10m));
+        await AddTransactionsAsync(await AddCategoryAsync("Mercado"), (Day(2026, 8, 1), -10m));
         await using var context = fixture.CreateContext();
 
         var page = await new CategoryRepository(context).ListWithUsageAsync(new CategoryListQuery { Name = "lazer", WithTransaction = true }, new Page(2, 3));
@@ -392,7 +423,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     {
         var lazer = await AddCategoryAsync("Lazer");
         await AddCategoryAsync("Mercado");
-        await AddTransactionsAsync(lazer, (Utc(2026, 8, 1), -10m), (Utc(2026, 8, 2), -20m));
+        await AddTransactionsAsync(lazer, (Day(2026, 8, 1), -10m), (Day(2026, 8, 2), -20m));
         var commands = new List<string>();
         await using var context = fixture.CreateContext(commands.Add);
 

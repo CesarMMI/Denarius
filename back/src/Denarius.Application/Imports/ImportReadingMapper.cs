@@ -25,18 +25,21 @@ internal static class ImportReadingMapper
         }
     }
 
-    /// <summary>The definition as the API shows it, with the fields by position, as the database does not keep their order.</summary>
-    public static ImportReadingInput ToInput(this DomainImports.ImportReading reading)
+    /// <summary>
+    /// The definition of a saved layout as the API shows it, with the fields by position, as the database does not keep their order.
+    /// It comes as saved, without going through the rules of a reading: a layout saved before a rule is still shown.
+    /// </summary>
+    public static ImportReadingInput ToInput(this DomainImports.ImportLayout layout)
     {
-        var fields = reading.Fields.OrderBy(f => f.Position).Select(ToInput).ToList();
+        var fields = layout.Fields.OrderBy(f => f.Position).Select(ToInput).ToList();
 
-        return reading switch
+        return layout switch
         {
-            DomainImports.DelimitedTextReading delimitedText => new ImportReadingInput(
+            DomainImports.DelimitedTextImportLayout delimitedText => new ImportReadingInput(
                 ImportFormat.DelimitedText,
                 new DelimitedTextOptionsInput(delimitedText.Separator, delimitedText.ColumnCount),
-                reading.SkippedLines, reading.HasHeader, reading.InvertSign, fields),
-            _ => throw new ArgumentOutOfRangeException(nameof(reading), reading.Format, "Unknown import format.")
+                layout.SkippedLines, layout.HasHeader, layout.InvertSign, fields),
+            _ => throw new ArgumentOutOfRangeException(nameof(layout), layout.Format, "Unknown import format.")
         };
     }
 

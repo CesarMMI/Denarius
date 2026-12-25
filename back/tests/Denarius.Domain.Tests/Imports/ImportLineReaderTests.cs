@@ -11,21 +11,20 @@ public class ImportLineReaderTests
     private const string ZeroMessage = "O valor da transação não pode ser zero.";
     private const string DecimalsMessage = "O valor da transação não pode ter mais que duas casas decimais.";
     private const string LimitMessage = "O valor da transação não pode passar de 9.999.999.999.999,99, para mais ou para menos.";
+    private const string RequiredDescriptionMessage = "A descrição da transação é obrigatória.";
     private const string DescriptionMessage = "A descrição da transação não pode ter mais que 255 caracteres.";
 
     private static ImportLineReader Reader(
         ImportDateFormat dateFormat = ImportDateFormat.DayMonthYear,
         ImportValueFormat valueFormat = ImportValueFormat.CommaDecimal,
-        bool invertSign = false,
-        bool withDescription = true)
+        bool invertSign = false)
     {
-        var fields = new List<ImportLayoutField>
-        {
+        ImportLayoutField[] fields =
+        [
             new(1, ImportFieldDestination.Date, dateFormat),
-            new(3, ImportFieldDestination.Value, valueFormat: valueFormat),
-        };
-        if (withDescription)
-            fields.Add(new(2, ImportFieldDestination.Description));
+            new(2, ImportFieldDestination.Description),
+            new(3, ImportFieldDestination.Value, valueFormat: valueFormat)
+        ];
 
         return new ImportLineReader(new DelimitedTextReading(";", 3, 0, false, invertSign, fields));
     }
@@ -45,8 +44,7 @@ public class ImportLineReaderTests
 
         Assert.True(line.IsValid);
         Assert.Equal(7, line.LineNumber);
-        Assert.Equal(new DateTime(2026, 11, 5), line.Date);
-        Assert.Equal(DateTimeKind.Unspecified, line.Date!.Value.Kind);
+        Assert.Equal(new DateOnly(2026, 11, 5), line.Date);
         Assert.Equal("PADARIA SÃO JOÃO", line.Description);
         Assert.Equal(-42.90m, line.Value?.Amount);
         Assert.Null(line.Error);
@@ -72,12 +70,12 @@ public class ImportLineReaderTests
     public void Read_UnmappedAndTrailingEmptyColumns_AreIgnored()
     {
         var reader = new ImportLineReader(new DelimitedTextReading(";", 5, 0, false, false,
-            [new(1, ImportFieldDestination.Date, ImportDateFormat.DayMonthYear), new(3, ImportFieldDestination.Value, valueFormat: ImportValueFormat.CommaDecimal)]));
+            [new(1, ImportFieldDestination.Date, ImportDateFormat.DayMonthYear), new(3, ImportFieldDestination.Value, valueFormat: ImportValueFormat.CommaDecimal), new(4, ImportFieldDestination.Description)]));
 
-        var line = reader.Read(Record("05/11/2026", "lixo", "-42,90", "", ""));
+        var line = reader.Read(Record("05/11/2026", "lixo", "-42,90", "PADARIA", ""));
 
         Assert.True(line.IsValid);
-        Assert.Null(line.Description);
+        Assert.Equal("PADARIA", line.Description);
     }
 
     [Theory]
@@ -90,30 +88,18 @@ public class ImportLineReaderTests
     public void Read_MissingDateColumn_IsIncomplete()
     {
         var reader = new ImportLineReader(new DelimitedTextReading(";", 3, 0, false, false,
-            [new(2, ImportFieldDestination.Date, ImportDateFormat.DayMonthYear), new(1, ImportFieldDestination.Value, valueFormat: ImportValueFormat.CommaDecimal)]));
+            [new(3, ImportFieldDestination.Date, ImportDateFormat.DayMonthYear), new(1, ImportFieldDestination.Value, valueFormat: ImportValueFormat.CommaDecimal), new(2, ImportFieldDestination.Description)]));
 
-        Assert.Equal(Incomplete, reader.Read(Record("1,00")).Error);
+        Assert.Equal(Incomplete, reader.Read(Record("1,00", "X")).Error);
     }
 
     [Fact]
-    public void Read_MissingDescriptionColumn_ReadsWithoutDescription()
+    public void Read_MissingDescriptionColumn_IsIncomplete()
     {
         var reader = new ImportLineReader(new DelimitedTextReading(";", 3, 0, false, false,
             [new(1, ImportFieldDestination.Date, ImportDateFormat.DayMonthYear), new(2, ImportFieldDestination.Value, valueFormat: ImportValueFormat.CommaDecimal), new(3, ImportFieldDestination.Description)]));
 
-        var line = reader.Read(Record("05/11/2026", "1,00"));
-
-        Assert.True(line.IsValid);
-        Assert.Null(line.Description);
-    }
-
-    [Fact]
-    public void Read_LayoutWithoutDescriptionField_ReadsWithoutDescription()
-    {
-        var line = Reader(withDescription: false).Read(Record("05/11/2026", "PADARIA", "1,00"));
-
-        Assert.True(line.IsValid);
-        Assert.Null(line.Description);
+        Assert.Equal(Incomplete, reader.Read(Record("05/11/2026", "1,00")).Error);
     }
 
     [Fact]
@@ -131,6 +117,10 @@ public class ImportLineReaderTests
         Assert.Equal(InvalidValue, reader.Read(Record("05/11/2026", "a", "yy")).Error);
         Assert.Equal(ZeroMessage, reader.Read(Record("05/11/2026", new string('a', 256), "0,00")).Error);
         Assert.Equal(DescriptionMessage, reader.Read(Record("05/11/2026", new string('a', 256), "1,00")).Error);
+        Assert.Equal(InvalidDate, reader.Read(Record("xx", " ", "1,00")).Error);
+        Assert.Equal(InvalidValue, reader.Read(Record("05/11/2026", " ", "yy")).Error);
+        Assert.Equal(ZeroMessage, reader.Read(Record("05/11/2026", " ", "0,00")).Error);
+        Assert.Equal(RequiredDescriptionMessage, reader.Read(Record("05/11/2026", " ", "1,00")).Error);
     }
 
     // Blank
@@ -168,13 +158,13 @@ public class ImportLineReaderTests
     [InlineData("01/01/1900", 1900, 1, 1)]
     [InlineData("31/12/2999", 2999, 12, 31)]
     public void Read_DayMonthYear_ReadsDate(string text, int year, int month, int day)
-        => Assert.Equal(new DateTime(year, month, day), ReadDate(text).Date);
+        => Assert.Equal(new DateOnly(year, month, day), ReadDate(text).Date);
 
     [Theory]
     [InlineData("11/05/2026", 2026, 11, 5)]
     [InlineData("11-5-26", 2026, 11, 5)]
     public void Read_MonthDayYear_ReadsDate(string text, int year, int month, int day)
-        => Assert.Equal(new DateTime(year, month, day), ReadDate(text, ImportDateFormat.MonthDayYear).Date);
+        => Assert.Equal(new DateOnly(year, month, day), ReadDate(text, ImportDateFormat.MonthDayYear).Date);
 
     [Theory]
     [InlineData("2026-11-05", 2026, 11, 5)]
@@ -182,7 +172,7 @@ public class ImportLineReaderTests
     [InlineData("2026.11.5", 2026, 11, 5)]
     [InlineData("26/11/05", 2026, 11, 5)]
     public void Read_YearMonthDay_ReadsDate(string text, int year, int month, int day)
-        => Assert.Equal(new DateTime(year, month, day), ReadDate(text, ImportDateFormat.YearMonthDay).Date);
+        => Assert.Equal(new DateOnly(year, month, day), ReadDate(text, ImportDateFormat.YearMonthDay).Date);
 
     [Theory]
     [InlineData("")]
@@ -368,8 +358,15 @@ public class ImportLineReaderTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("\t\r\n")]
-    public void Read_BlankDescription_BecomesNull(string text)
-        => Assert.Null(Reader().Read(Record("05/11/2026", text, "1,00")).Description);
+    public void Read_BlankDescription_IsInvalidByTheTransactionRule(string text)
+    {
+        var line = Reader().Read(Record("05/11/2026", text, "1,00"));
+
+        Assert.Equal(RequiredDescriptionMessage, line.Error);
+        Assert.Null(line.Date);
+        Assert.Null(line.Description);
+        Assert.Null(line.Value);
+    }
 
     [Fact]
     public void Read_Description255Characters_IsValid()
@@ -411,8 +408,13 @@ public class ImportLineReaderTests
         => Assert.False(Reader().Read(Record("04/11/2026", description, "1,00")).LooksLikeBalance);
 
     [Fact]
-    public void Read_BalanceWithoutDescriptionField_DoesNotWarn()
-        => Assert.False(Reader(withDescription: false).Read(Record("04/11/2026", "SALDO", "1,00")).LooksLikeBalance);
+    public void Read_BalanceOutsideTheDescriptionColumn_DoesNotWarn()
+    {
+        var reader = new ImportLineReader(new DelimitedTextReading(";", 4, 0, false, false,
+            [new(1, ImportFieldDestination.Date, ImportDateFormat.DayMonthYear), new(3, ImportFieldDestination.Value, valueFormat: ImportValueFormat.CommaDecimal), new(4, ImportFieldDestination.Description)]));
+
+        Assert.False(reader.Read(Record("04/11/2026", "SALDO", "1,00", "PADARIA")).LooksLikeBalance);
+    }
 
     [Fact]
     public void Read_InvalidBalanceLine_HasNoWarning()

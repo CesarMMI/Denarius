@@ -9,7 +9,7 @@ public record UpdateTransactionInput
     public Guid Id { get; init; }
 
     public string? Description { get; init; }
-    /// <summary>The day and time as written; the offset, if any, is ignored (see <c>Transaction.ValidateDate</c>).</summary>
+    /// <summary>Only the day as written counts: the time and the offset, if any, are ignored.</summary>
     public DateTimeOffset Date { get; init; }
     public decimal Value { get; init; }
     public Guid CategoryId { get; init; }

@@ -19,7 +19,7 @@ Reference implementation: `src/Denarius.Domain/Shared/Money.cs` (and `Color.cs`,
 
    **Private parameterless constructor**, with no validation, for EF Core to read a saved value (`Money.cs`): without it, a rule added later breaks the reading of older rows.
 
-   **`TryCreate`**, only when a caller needs the reason without an exception, as the file reading does with `Money`. The constructor and `TryCreate` share one private method that finds the error, so the rule is written once.
+   **`TryCreate`**, only when a caller needs the reason without an exception, as the file reading does with `Money` and `Description`. The constructor and `TryCreate` share one private method that finds the error, so the rule is written once.
 
 4. **Override `ToString()`** if the value object commonly needs to round-trip to a string (e.g. for output DTOs or EF conversions).
 

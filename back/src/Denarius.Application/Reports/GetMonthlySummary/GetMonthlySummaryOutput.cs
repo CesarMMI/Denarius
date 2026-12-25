@@ -1,3 +1,5 @@
+using Denarius.Application.Shared;
+
 namespace Denarius.Application.Reports.GetMonthlySummary;
 
 /// <summary>Money out is a positive amount; percentages are on a 0–100 scale, null where they don't apply.</summary>

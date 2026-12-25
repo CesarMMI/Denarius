@@ -251,6 +251,74 @@ public class OpenApiDocumentTests
         });
     }
 
+    /// <summary>The schema of one item of the response or of the request: the path goes through the properties and into their items.</summary>
+    private static JsonNode Follow(JsonNode document, JsonNode schema, string path)
+    {
+        foreach (var segment in path.Split('.', StringSplitOptions.RemoveEmptyEntries))
+        {
+            schema = Resolve(document, schema);
+            schema = segment is "[]" ? schema["items"]! : schema["properties"]![segment]!;
+        }
+
+        return Resolve(document, schema);
+    }
+
+    [Theory]
+    [InlineData("post", "/api/transactions", "date")]
+    [InlineData("put", "/api/transactions/{id}", "date")]
+    [InlineData("get", "/api/transactions", "items.[].date")]
+    [InlineData("get", "/api/reports/transactions", "[].date")]
+    [InlineData("post", "/api/imports/preview", "lines.[].date")]
+    public async Task DatesOfTheResponses_AreDaysWithNoTime(string method, string path, string property)
+    {
+        var document = await GetDocumentAsync();
+
+        var date = Follow(document, SuccessSchema(document, path, method), property);
+
+        Assert.Equal("date", date["format"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("post", "/api/transactions", "date")]
+    [InlineData("put", "/api/transactions/{id}", "date")]
+    [InlineData("post", "/api/transactions/batch", "items.[].date")]
+    [InlineData("post", "/api/transactions/batch/duplicates", "items.[].date")]
+    public async Task DatesOfTheRequests_KeepTheDateAndTimeFormat(string method, string path, string property)
+    {
+        var document = await GetDocumentAsync();
+
+        var date = Follow(document, document["paths"]![path]![method]!["requestBody"]!["content"]!["application/json"]!["schema"]!, property);
+
+        Assert.Equal("date-time", date["format"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("post", "/api/transactions", "description")]
+    [InlineData("put", "/api/transactions/{id}", "description")]
+    [InlineData("get", "/api/transactions", "items.[].description")]
+    [InlineData("get", "/api/reports/transactions", "[].description")]
+    [InlineData("post", "/api/transactions/batch/duplicates", "duplicates.[].description")]
+    public async Task DescriptionsOfTheResponses_AreNeverNull(string method, string path, string property)
+    {
+        var document = await GetDocumentAsync();
+
+        var description = Follow(document, SuccessSchema(document, path, method), property);
+
+        Assert.Equal("\"string\"", description["type"]!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task DescriptionsOfAReadFile_AreNullOnlyInTheLineItself()
+    {
+        var document = await GetDocumentAsync();
+
+        var line = Follow(document, SuccessSchema(document, "/api/imports/preview", "post"), "lines.[].description");
+        var duplicate = document["components"]!["schemas"]!["ImportPreviewDuplicateOutput"]!["properties"]!["description"]!;
+
+        Assert.Equal("""["null","string"]""", line["type"]!.ToJsonString());
+        Assert.Equal("\"string\"", duplicate["type"]!.ToJsonString());
+    }
+
     private static IEnumerable<(string Name, JsonObject Responses)> Operations(JsonNode document) =>
         from path in document["paths"]!.AsObject()
         from operation in path.Value!.AsObject()

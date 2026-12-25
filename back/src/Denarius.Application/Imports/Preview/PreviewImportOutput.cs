@@ -4,12 +4,12 @@ namespace Denarius.Application.Imports.Preview;
 public record PreviewImportOutput(IReadOnlyList<ImportPreviewLineOutput> Lines);
 
 /// <summary>
-/// A valid line has the date and the value and no error; an invalid one has only <paramref name="Line"/> and <paramref name="Error"/>.
-/// The date is the calendar day at midnight with no kind, as in a registered transaction.
+/// A valid line has the date, the description and the value and no error; an invalid one has only <paramref name="Line"/> and <paramref name="Error"/>.
+/// The date is a calendar day, as in a registered transaction.
 /// </summary>
 public record ImportPreviewLineOutput(
     int Line,
-    DateTime? Date,
+    DateOnly? Date,
     string? Description,
     decimal? Value,
     string? Error,
@@ -17,4 +17,4 @@ public record ImportPreviewLineOutput(
     ImportPreviewDuplicateOutput? DuplicateOf);
 
 /// <summary>The registered transaction a line may duplicate.</summary>
-public record ImportPreviewDuplicateOutput(Guid TransactionId, string? Description);
+public record ImportPreviewDuplicateOutput(Guid TransactionId, string Description);

@@ -1,5 +1,6 @@
 using Denarius.Domain.Accounts;
 using Denarius.Domain.Categories;
+using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -14,8 +15,11 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
 
         builder.HasKey(t => t.Id);
 
-        builder.Property(t => t.Description)
-            .HasMaxLength(Transaction.DescriptionMaxLength);
+        // A complex property, and not a conversion, so that the search and the ordering by the text run in the database.
+        builder.ComplexProperty(t => t.Description, description => description.Property(d => d.Value)
+            .HasColumnName("Description")
+            .HasMaxLength(Description.MaxLength)
+            .IsRequired());
 
         builder.Property(t => t.Date)
             .IsRequired();
