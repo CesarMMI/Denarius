@@ -325,24 +325,28 @@ public class ImportLayoutsControllerTests
         Assert.Equal(["A", "B"], json["items"]!.AsArray().Select(i => i!["name"]!.GetValue<string>()));
     }
 
-    [Fact]
-    public async Task List_WithPageAndPageSize_PassesThemToTheUseCase()
+    [Theory]
+    [InlineData("page=3&pageSize=25")]
+    [InlineData("Page=3&PageSize=25")]
+    public async Task List_WithPageAndPageSize_PassesThemToTheUseCase(string query)
     {
         var calls = new Calls();
         using var host = await CreateLayoutsHostAsync(calls);
 
-        var response = await host.GetTestClient().GetAsync("/api/imports/layouts?page=3&pageSize=25");
+        var response = await host.GetTestClient().GetAsync($"/api/imports/layouts?{query}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(new ListImportLayoutsInput { Page = 3, PageSize = 25 }, Assert.Single(calls.Listed));
     }
 
     [Theory]
-    [InlineData("page=0")]
-    [InlineData("pageSize=0")]
-    [InlineData("pageSize=101")]
-    [InlineData("page=abc")]
-    public async Task List_PagingOutOfRange_Returns400(string query)
+    [InlineData("page=0", "page")]
+    [InlineData("page=", "page")]
+    [InlineData("page=abc", "page")]
+    [InlineData("pageSize=0", "pageSize")]
+    [InlineData("pageSize=101", "pageSize")]
+    [InlineData("pageSize=abc", "pageSize")]
+    public async Task List_PagingOutOfRange_Returns400NamingItAsTheContract(string query, string key)
     {
         var calls = new Calls();
         using var host = await CreateLayoutsHostAsync(calls);
@@ -351,6 +355,9 @@ public class ImportLayoutsControllerTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(0, calls.Total);
+        var errors = (await ReadJsonAsync(response))["errors"]!.AsObject();
+        Assert.Equal([key], errors.Select(e => e.Key));
+        Assert.DoesNotContain("Page", errors[key]!.ToJsonString(), StringComparison.Ordinal);
     }
 
     // --- Update ---

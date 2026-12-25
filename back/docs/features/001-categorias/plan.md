@@ -37,7 +37,7 @@ Detalhes e alternativas em [research.md](./research.md).
 ## Verificação
 
 1. `dotnet test` com as suítes verdes.
-2. Com a API no ar: `POST /api/categories` devolve `201` e `Location`, com `transactionCount` e `balance` zerados; `GET` lista ordenado por nome; `PUT` com cor `#0F0` devolve `#00FF00`; `DELETE` devolve `204`.
+2. Com a API no ar: `POST /api/categories` devolve `201` e `Location`, só com o que é da categoria (3.0.0); `GET` lista ordenado por nome; `PUT` com cor `#0F0` devolve `#00FF00`; `DELETE` devolve `204`.
 3. Nome vazio ou cor inválida devolve `400` com `ProblemDetails`; excluir categoria com transação devolve `400`.
 4. `GET /api/categories?dateRef=<mês>` conta só as transações do mês.
 
@@ -114,3 +114,41 @@ As tarefas abaixo dependem das peças comuns da 005 (T002, T004, T006 e T009 de 
 - **T008:** 597 testes verdes (Domain 80, Application 190, Infrastructure 196, WebAPI 131). O único aviso de build, CS8765 em `ValueObject.cs:18`, já existia.
 - **T009 (SC-007):** num PostgreSQL descartável (Docker, porta 5499, sem tocar em `back/.data`), com as migrations aplicadas pelo serviço `migrate` e 50 categorias (5 sem transações), 20 contas e 10.000 transações espalhadas pelos 12 meses de 2026. API em `Release` no host. Mediana de 20 requisições, depois de 5 de aquecimento. A versão anterior (`fb50e15`, num worktree temporário) e a nova, lado a lado no mesmo banco, deram a mesma quantidade, o mesmo saldo e o mesmo `canDelete` para todas as categorias, sem mês, com março de 2026, só as em uso e só as sem uso em março. A nova foi percorrida de 10 em 10, sem repetição.
 - **T011 (SC-006):** no mesmo banco, a página de 10 respondeu entre 5,1 e 8,8 ms de mediana (máximo de 20,6 ms) em cada ordenação, com e sem mês, contra 16,4 a 21,0 ms da lista inteira da versão anterior. A meta de 200 ms está cumprida, e o índice composto não foi necessário.
+
+## Alteração de 2026-12-25: criar e editar devolvem só o que é da categoria
+
+**Spec**: FR-019, FR-020, cenário 11, SC-008 · **Contrato**: [contracts/categories-api.yaml](./contracts/categories-api.yaml) (3.0.0)
+
+### Conferência com as regras
+
+- Camadas (B1): mudam só `CreateCategoryOutput` e `UpdateCategoryOutput`, no `Application`. Casos de uso, controller e consultas ficam como estão.
+- Compatibilidade da API (B2): **incompatível**. As respostas do `POST` e do `PUT` de `api/categories` perdem `transactionCount`, `balance` e `canDelete`. Exceção à B2 aprovada pelo usuário em 2026-12-25: sai sem versionar a rota, e o caminho de migração é o consumidor ler esses valores na listagem.
+- Performance (III): nenhuma consulta nova nem alterada.
+
+### Mudanças
+
+- **Aplicação**: `CreateCategoryOutput` e `UpdateCategoryOutput` ficam com `Id`, `CreatedAt`, `UpdatedAt`, `Name` e `Color`. `ListCategoriesItemOutput` não muda.
+- **API**: só o corpo dessas duas respostas e os schemas delas no OpenAPI.
+
+### Decisões
+
+- **Tirar os campos, e não calcular os valores certos:** calcular pediria mais uma consulta em cada edição, para um dado que a listagem já dá.
+- **Tirar também na criação**, onde os zeros são verdadeiros: manter os campos só nela daria duas formas para a mesma categoria e um valor que deixa de valer na primeira transação.
+- **Um `Output` para cada caso de uso**, embora os dois fiquem iguais: é a regra do projeto, para uma mudança num não alterar o JSON do outro.
+
+### Testes previstos
+
+| Camada | Testes |
+| --- | --- |
+| WebAPI | `CategoriesControllerTests`: o JSON da criação e o da edição têm exatamente `id`, `createdAt`, `updatedAt`, `name` e `color` (FR-019), e o do item da lista continua com os três campos (SC-008). `OpenApiDocumentTests`: o mesmo nos schemas gerados |
+
+### Riscos
+
+- **Um consumidor que leia esses campos** na resposta passa a não encontrá-los (exceção à B2). Eles já não diziam a verdade depois de uma edição.
+
+### Tarefas
+
+- [X] T013 Teste: `CategoriesControllerTests` e `OpenApiDocumentTests`, vistos falhar (FR-019, SC-008)
+- [X] T014 Implementar: `CreateCategoryOutput` e `UpdateCategoryOutput`
+- [X] T015 Suíte completa verde, build sem avisos e nenhuma migration pendente
+- [X] T016 Atualizar os documentos vivos (obrigatória): em `docs/api.md`, a regra sobre as respostas do `POST` e do `PUT` e a exceção em "Compatibilidade". `docs/dominio/` não muda, porque o que a resposta traz não é regra da entidade

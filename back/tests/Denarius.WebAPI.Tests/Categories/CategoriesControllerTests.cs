@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Denarius.Application.Categories.Create;
 using Denarius.Application.Categories.Delete;
 using Denarius.Application.Categories.List;
@@ -83,6 +84,9 @@ public class CategoriesControllerTests
     private static async Task<List<CategoryResponseBody>> ReadCategoriesAsync(HttpResponseMessage response) =>
         (await ReadPageAsync(response)).Items;
 
+    private static async Task<IEnumerable<string>> ReadKeysAsync(HttpResponseMessage response) =>
+        JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject().Select(property => property.Key);
+
     private static async Task<ProblemDetails> ReadProblemDetailsAsync(HttpResponseMessage response)
     {
         var body = await response.Content.ReadAsStringAsync();
@@ -109,6 +113,7 @@ public class CategoriesControllerTests
         Assert.Equal("#FF0000", received.Color);
         var body = await ReadCategoryAsync(response);
         Assert.Equal(output.Id, body.Id);
+        Assert.Equal(["id", "createdAt", "updatedAt", "name", "color"], await ReadKeysAsync(response));
     }
 
     [Fact]
@@ -146,6 +151,7 @@ public class CategoriesControllerTests
         var body = await ReadCategoryAsync(response);
         Assert.Equal("Diversão", body.Name);
         Assert.Equal("#00FF00", body.Color);
+        Assert.Equal(["id", "createdAt", "updatedAt", "name", "color"], await ReadKeysAsync(response));
     }
 
     [Fact]
@@ -287,6 +293,38 @@ public class CategoriesControllerTests
     }
 
     [Fact]
+    public async Task List_ItemsBringTheUsageAndWhetherTheCategoryCanBeDeleted()
+    {
+        using var host = await CreateHostAsync(list: _ => Paged(MakeItem()));
+
+        var response = await host.GetTestClient().GetAsync("/api/categories");
+
+        var item = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["items"]![0]!.AsObject();
+        Assert.Equal(["id", "createdAt", "updatedAt", "name", "color", "transactionCount", "balance", "canDelete"], item.Select(property => property.Key));
+    }
+
+    [Theory]
+    [InlineData("page=0", "page")]
+    [InlineData("page=", "page")]
+    [InlineData("page=abc", "page")]
+    [InlineData("pageSize=101", "pageSize")]
+    [InlineData("pageSize=abc", "pageSize")]
+    [InlineData("orderBy=x", "orderBy")]
+    [InlineData("asc=x", "asc")]
+    public async Task List_InvalidQueryParameter_NamesItAsTheContract(string query, string key)
+    {
+        using var host = await CreateHostAsync();
+        var client = host.GetTestClient();
+
+        var response = await client.GetAsync($"/api/categories?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = JsonSerializer.Deserialize<ValidationProblemDetails>(await response.Content.ReadAsStringAsync())!;
+        Assert.Equal([key], problem.Errors.Keys);
+        Assert.All(problem.Errors[key], message => Assert.DoesNotContain("Page", message, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task List_ReturnsTheItemsAndTheTotalTheUseCaseGives()
     {
         using var host = await CreateHostAsync(list: _ => new ListCategoriesOutput([MakeItem(name: "Lazer")], 27));
@@ -303,6 +341,7 @@ public class CategoriesControllerTests
     [Theory]
     [InlineData("", 1, 10)]
     [InlineData("?page=3&pageSize=25", 3, 25)]
+    [InlineData("?Page=2&PageSize=25", 2, 25)]
     public async Task List_PassesThePageToUseCase(string query, int number, int size)
     {
         ListCategoriesInput? captured = null;

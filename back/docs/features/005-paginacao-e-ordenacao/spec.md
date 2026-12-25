@@ -13,6 +13,7 @@ Definir, num lugar só, como uma listagem da API é paginada e ordenada, para qu
 5. **Dado** itens com valores iguais em todos os critérios de ordenação da lista, **quando** o consumidor percorre as páginas, **então** cada item aparece em exatamente uma página, sempre na mesma posição.
 6. **Dado** textos "Banana", "Água", "agua", "água" e "Agua", **quando** a lista é ordenada por esse texto em ordem crescente, **então** a ordem é "agua", "Agua", "água", "Água", "Banana", e a decrescente é a inversa, em qualquer ambiente.
 7. **Dado** um campo de ordenação que a lista não oferece, **quando** a lista é pedida, **então** a solicitação é rejeitada com explicação, e não ignorada.
+8. **Dado** um valor inválido em `page`, `pageSize`, `orderBy` ou `asc`, **quando** a lista é pedida, **então** a chave do erro é o nome do parâmetro no contrato, e a descrição da API gerada usa o mesmo nome.
 
 ## Requisitos
 
@@ -31,6 +32,11 @@ Definir, num lugar só, como uma listagem da API é paginada e ordenada, para qu
 - **FR-008**: A ordem alfabética de textos DEVE ser a do português do Brasil e a mesma em qualquer ambiente, sem depender da configuração da máquina. Compara-se primeiro sem acentos e sem diferenciar maiúsculas; depois, a letra sem acento vem antes da acentuada; por fim, a minúscula vem antes da maiúscula.
 - **FR-009**: A ordenação DEVE acontecer na fonte dos dados, inclusive por valores calculados (somas e contagens), para que a paginação a respeite.
 
+### Nomes dos parâmetros
+
+- **FR-012**: A chave de cada erro em `errors` e o nome do parâmetro na descrição da API gerada (OpenAPI) DEVEM ser os do contrato: `page`, `pageSize`, `orderBy` e `asc`. O texto do erro, quando cita o parâmetro, usa o mesmo nome. Vale para toda lista paginada conforme o `docs/api.md`. Até 2026-12-25, os dois primeiros apareciam como `Page` e `PageSize`. Na consulta, os nomes continuam aceitos sem diferenciar maiúsculas.
+- **FR-013**: A mudança da chave `Page` para `page` e de `PageSize` para `pageSize` nos erros é incompatível para quem lê essas chaves e sai sem versionar as rotas, por exceção à B2 aprovada pelo usuário em 2026-12-25; o caminho de migração é o consumidor ler as chaves do contrato. O contrato comum é republicado em `contracts/` (2.0.0), agora dizendo quais são as chaves.
+
 ### Adoção
 
 - **FR-010**: Uma lista adota este padrão declarando, na sua própria spec, que é paginada e/ou ordenada conforme esta feature, com os seus campos, a sua ordem padrão e os seus desempates. O contrato comum (parâmetros e envelope) fica em `contracts/` desta feature, e o contrato de cada lista o referencia. Adotar o padrão NÃO DEVE exigir mudança nesta feature.
@@ -46,8 +52,10 @@ Definir, num lugar só, como uma listagem da API é paginada e ordenada, para qu
 - **SC-001**: Em toda lista que adota o padrão, para cada combinação de filtro e ordenação coberta pelos testes, percorrer todas as páginas devolve exatamente os itens da lista completa, na mesma ordem, sem repetição nem omissão.
 - **SC-002**: Numa lista com 10.000 itens, a consulta de uma página lê do banco só os itens da página, mais a contagem do total, sem trazer os demais itens para a API.
 - **SC-003**: Uma lista nova passa nos testes do SC-001 sem nenhuma mudança nesta feature.
+- **SC-004**: Em toda lista paginada, as chaves dos erros e os nomes no OpenAPI são exatamente os do contrato.
 
 ## Fora de escopo
 
 - Quais listas adotam o padrão, os seus campos de ordenação e as metas de desempenho de cada uma: ficam na spec de cada lista.
+- Os valores que o OpenAPI mostra para `orderBy`, que em algumas listas saem como número, e as chaves dos erros do corpo de uma requisição: ficam como estão.
 - Paginação por cursor e ordenação por mais de um campo pedido pelo consumidor.

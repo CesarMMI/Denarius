@@ -18,7 +18,8 @@ Criar, listar, editar e excluir categorias (nome e cor) e ver, em cada uma, quan
 8. **Dado** várias categorias, **quando** o usuário busca por parte do nome, filtra por "em uso" ou "sem uso" ou ordena, **então** a lista reflete a escolha.
 9. **Dado** categorias com os nomes "Banana", "Água", "agua", "água" e "Agua", **quando** o usuário ordena por nome crescente, **então** a ordem é "agua", "Agua", "água", "Água", "Banana", e a decrescente é a inversa (regra de [005-paginacao-e-ordenacao](../005-paginacao-e-ordenacao/spec.md), verificada aqui porque a ordem das categorias mudou).
 10. **Dado** uma categoria com transações, **quando** o consumidor a encontra em qualquer página da lista, com ou sem mês, **então** ela mostra a mesma quantidade, o mesmo saldo e a mesma possibilidade de exclusão que na lista completa.
-11. Casos-limite: busca ou filtro sem resultado devolve lista vazia, e não erro; transação no primeiro ou no último instante do mês entra nos totais desse mês; espaços nas pontas do nome são removidos.
+11. **Dado** uma categoria, com ou sem transações, **quando** o consumidor a cria, renomeia ou muda a cor, **então** a resposta traz o identificador, as datas de criação e de última alteração, o nome e a cor, e nada sobre as transações. A quantidade, o saldo e a possibilidade de exclusão continuam na lista, com os valores certos.
+12. Casos-limite: busca ou filtro sem resultado devolve lista vazia, e não erro; transação no primeiro ou no último instante do mês entra nos totais desse mês; espaços nas pontas do nome são removidos.
 
 ## Requisitos
 
@@ -39,6 +40,8 @@ Criar, listar, editar e excluir categorias (nome e cor) e ver, em cada uma, quan
 - **FR-016**: A lista DEVE ser paginada e ordenada conforme [005-paginacao-e-ordenacao](../005-paginacao-e-ordenacao/spec.md), com os campos, a ordem padrão e os desempates do FR-015.
 - **FR-017**: A quantidade, o saldo, os filtros, a ordenação e a paginação DEVEM acontecer na fonte dos dados, sem carregar as transações nem todas as categorias para calcular uma página.
 - **FR-018**: O formato da resposta da lista muda de uma lista de categorias para o envelope da paginação. A mudança é incompatível e sai sem versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-11-13; o caminho de migração é o consumidor passar a ler os itens do envelope. O contrato é republicado em `contracts/` (2.0.0).
+- **FR-019**: A resposta da criação e da edição DEVE trazer só o que é da própria categoria: identificador, datas de criação e de última alteração, nome e cor. A quantidade de transações, o saldo e a possibilidade de exclusão NÃO DEVEM aparecer nela, nem zerados, e a descrição da API gerada (OpenAPI) não os anuncia ali. Só a lista os informa (FR-011), e os itens dela não mudam.
+- **FR-020**: O FR-019 tira campos de uma resposta. A mudança é incompatível e sai sem versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-12-25; o caminho de migração é o consumidor ler esses valores na lista, como já precisava fazer para ter os valores certos depois de uma edição. O contrato é republicado em `contracts/` (3.0.0).
 
 ## Regras de negócio e erros
 
@@ -57,6 +60,7 @@ Criar, listar, editar e excluir categorias (nome e cor) e ver, em cada uma, quan
 - **SC-005**: O usuário aponta a categoria mais ou menos ativa, em um mês ou em todo o período, com uma única ação de ordenação.
 - **SC-006**: Com 50 categorias e 10.000 transações, uma página de 10 responde em até 200 ms (mediana de 20 requisições, ambiente local de desenvolvimento), com ou sem mês e em qualquer ordenação.
 - **SC-007**: Para cada combinação de filtro coberta pelos testes, a quantidade, o saldo e a possibilidade de exclusão de cada categoria são os mesmos de antes de 2026-11-13, quando eram calculados em memória.
+- **SC-008**: Nenhuma resposta de criação ou de edição traz quantidade, saldo ou possibilidade de exclusão, nem no OpenAPI; todos os itens da lista continuam a trazer os três.
 
 ## Fora de escopo
 

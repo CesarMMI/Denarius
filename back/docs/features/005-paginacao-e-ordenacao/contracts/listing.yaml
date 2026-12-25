@@ -12,8 +12,13 @@ info:
     - filtros, ordenação, contagem e paginação acontecem no banco.
     Parâmetros inválidos (page ou pageSize fora da faixa ou não inteiros, orderBy não oferecido pela lista,
     inclusive um número fora do enum, asc que não seja booleano) respondem 400 com ProblemDetails, pela validação
-    do model binding do [ApiController].
-  version: "1.0.0"
+    do model binding do [ApiController]. Em errors, a chave é o nome do parâmetro como está aqui: page, pageSize,
+    orderBy ou asc. Na consulta, os nomes são aceitos sem diferenciar maiúsculas.
+    A 2.0.0 (2026-12-25, alteração da feature 005) define essas chaves. É INCOMPATÍVEL para quem lê errors.Page e
+    errors.PageSize, como as respostas vinham até então; orderBy e asc não mudam. Sai sem versionar as rotas, por
+    exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é o consumidor ler page e
+    pageSize.
+  version: "2.0.0"
 paths: {}
 components:
   parameters:

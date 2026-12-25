@@ -178,3 +178,43 @@ As tarefas abaixo dependem das peças comuns da 005 (T002, T004, T006 e T009 de 
 - **Desempate pelo id:** o teste de empate total grava uma conta por vez, do maior id para o menor, porque com um lote o EF já as insere na ordem da chave e o teste passava sem `ThenById`. Com a mudança, a mutação sem `ThenById` faz os casos de empate falharem.
 - **Teste de SQL:** `ListWithBalancesAsync_RunsTheBalancesFiltersAndOrderingInOneDatabaseCommand` passou a ver dois comandos, a contagem e a página. As asserções de antes valem para o comando da página, e a contagem também não leva o nome buscado.
 - **T029 (SC-007):** num PostgreSQL descartável (Docker, porta 5499, sem tocar em `back/.data`), com as migrations aplicadas pelo serviço `migrate` e 50 categorias (5 sem transações), 20 contas e 10.000 transações espalhadas pelos 12 meses de 2026. API em `Release` no host. Mediana de 20 requisições, depois de 5 de aquecimento. A página de 10 respondeu em 8,0 ms de mediana (máximo de 8,9 ms) na ordem por nome e em 8,5 ms (máximo de 16,1 ms) na ordem por saldo com o filtro de saldo positivo, contra 10,5 e 9,8 ms da lista inteira da versão anterior. A meta de 200 ms está cumprida.
+
+## Alteração de 2026-12-25: criar e editar devolvem só o que é da conta
+
+**Spec**: FR-023, FR-024, cenário 13, SC-008 · **Contrato**: [contracts/accounts-api.yaml](./contracts/accounts-api.yaml) (3.0.0)
+
+### Conferência com as regras
+
+- Camadas (B1): mudam só `CreateAccountOutput` e `UpdateAccountOutput`, no `Application`. Casos de uso, controller e consultas ficam como estão.
+- Compatibilidade da API (B2): **incompatível**. As respostas do `POST` e do `PUT` de `api/accounts` perdem `balance`, `monthBalance`, `currentBalance` e `canDelete`. Exceção à B2 aprovada pelo usuário em 2026-12-25: sai sem versionar a rota, e o caminho de migração é o consumidor ler esses valores na listagem.
+- Performance (III): nenhuma consulta nova nem alterada.
+
+### Mudanças
+
+- **Aplicação**: `CreateAccountOutput` e `UpdateAccountOutput` ficam com `Id`, `CreatedAt`, `UpdatedAt`, `Name` e `Color`. `ListAccountsItemOutput` não muda.
+- **API**: só o corpo dessas duas respostas e os schemas delas no OpenAPI.
+
+### Decisões
+
+- **Tirar os campos, e não calcular os valores certos:** calcular pediria mais uma consulta em cada edição, para um dado que a listagem já dá e que depende do mês pedido.
+- **Tirar também na criação**, onde os zeros são verdadeiros: manter os campos só nela daria duas formas para a mesma conta e um valor que deixa de valer na primeira transação.
+- **Um `Output` para cada caso de uso**, embora os dois fiquem iguais: é a regra do projeto, para uma mudança num não alterar o JSON do outro.
+- **Verificações trocadas, e não apagadas:** `CreateAccountUseCaseTests` e `AccountsControllerTests` conferiam os zeros e o `canDelete` da criação, que deixam de existir. No lugar, o teste da API confere que o JSON não traz esses campos. Que uma conta nova tem saldo zero (FR-004) continua verificado na listagem, por `AccountRepositoryTests.ListWithBalancesAsync_AccountWithoutTransactions_HasZeroBalances`.
+
+### Testes previstos
+
+| Camada | Testes |
+| --- | --- |
+| Application | `CreateAccountUseCaseTests`: continua conferindo id, nome, cor e gravação, sem os campos que saem |
+| WebAPI | `AccountsControllerTests`: o JSON da criação e o da edição têm exatamente `id`, `createdAt`, `updatedAt`, `name` e `color` (FR-023), inclusive com um saldo no corpo do pedido (cenário 3); o do item da lista continua com os quatro campos (SC-008). `OpenApiDocumentTests`: o mesmo nos schemas gerados |
+
+### Riscos
+
+- **Um consumidor que leia esses campos** na resposta passa a não encontrá-los (exceção à B2). Eles já não diziam a verdade depois de uma edição.
+
+### Tarefas
+
+- [X] T031 Teste: `AccountsControllerTests` e `OpenApiDocumentTests`, vistos falhar (FR-023, SC-008)
+- [X] T032 Implementar: `CreateAccountOutput` e `UpdateAccountOutput`, com `CreateAccountUseCaseTests` adaptado: `Execute_ValidInput_PersistsAccountWithZeroBalances` passa a `Execute_ValidInput_PersistsAccountAndReturnsOutput`, como em categorias
+- [X] T033 Suíte completa verde, build sem avisos e nenhuma migration pendente
+- [X] T034 Atualizar os documentos vivos (obrigatória): em `docs/api.md`, a regra sobre as respostas do `POST` e do `PUT` e a exceção em "Compatibilidade". `docs/dominio/` não muda, porque o que a resposta traz não é regra da entidade

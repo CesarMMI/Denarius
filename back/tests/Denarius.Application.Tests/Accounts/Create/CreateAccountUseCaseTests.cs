@@ -17,17 +17,13 @@ public class CreateAccountUseCaseTests
     }
 
     [Fact]
-    public async Task Execute_ValidInput_PersistsAccountWithZeroBalances()
+    public async Task Execute_ValidInput_PersistsAccountAndReturnsOutput()
     {
         var output = await _useCase.Execute(new CreateAccountInput("  Carteira  ", "#0f0"));
 
         Assert.NotEqual(Guid.Empty, output.Id);
         Assert.Equal("Carteira", output.Name);
         Assert.Equal("#00FF00", output.Color);
-        Assert.Equal(0m, output.Balance);
-        Assert.Equal(0m, output.MonthBalance);
-        Assert.Equal(0m, output.CurrentBalance);
-        Assert.True(output.CanDelete);
         await _accountRepository.Received(1).AddAsync(Arg.Is<Account>(a => a.Id == output.Id && a.Name.Value == "Carteira"));
         await _unitOfWork.Received(1).SaveChangesAsync();
     }

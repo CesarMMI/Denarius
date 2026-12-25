@@ -13,7 +13,11 @@ info:
     por exceção à B2 aprovada pelo usuário em 2026-11-13. O caminho de migração é o consumidor ler items e, se
     precisar da lista completa, percorrer as páginas. As adições são os parâmetros page e pageSize e o id como
     último desempate da ordem.
-  version: "2.0.0"
+    A 3.0.0 (2026-12-25, alteração da feature 004) tira balance, monthBalance, currentBalance e canDelete das
+    respostas do POST e do PUT, onde vinham sempre zerados e verdadeiro, mesmo com transações. É INCOMPATÍVEL. Sai
+    sem versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é
+    o consumidor ler esses valores na listagem, que não muda.
+  version: "3.0.0"
 paths:
   /api/accounts:
     get:
@@ -80,7 +84,7 @@ paths:
                       items:
                         type: array
                         items:
-                          $ref: '#/components/schemas/AccountOutput'
+                          $ref: '#/components/schemas/AccountListItem'
         '400':
           description: >
             Valor desconhecido de balanceSign ou orderBy (inclusive um número fora do enum), dateRef ou
@@ -101,7 +105,7 @@ paths:
               $ref: '#/components/schemas/AccountInput'
       responses:
         '201':
-          description: Conta criada, com os saldos zerados e canDelete verdadeiro.
+          description: Conta criada, só com o que é dela. Os saldos estão na listagem.
           headers:
             Location:
               schema:
@@ -131,9 +135,7 @@ paths:
               $ref: '#/components/schemas/AccountInput'
       responses:
         '200':
-          description: >
-            Conta atualizada. Como na categoria, só a listagem calcula os saldos: aqui eles vêm zerados
-            e canDelete verdadeiro, sem refletir as transações.
+          description: Conta atualizada, só com o que é dela. Os saldos estão na listagem.
           content:
             application/json:
               schema:
@@ -196,6 +198,7 @@ components:
       description: O binding não diferencia maiúsculas de minúsculas.
     AccountOutput:
       type: object
+      description: Resposta do POST e do PUT.
       properties:
         id:
           type: string
@@ -212,26 +215,33 @@ components:
           type: string
           pattern: '^#[0-9A-F]{6}$'
           description: Sempre "#RRGGBB" em maiúsculas.
-        balance:
-          type: number
-          format: decimal
-          description: >
-            Soma das transações com data até o último dia do mês pedido, inclusive as futuras: o saldo
-            esperado ao fim do mês, ou, num mês passado, o saldo com que a conta fechou.
-        monthBalance:
-          type: number
-          format: decimal
-          description: Soma só das transações com data dentro do mês pedido.
-        currentBalance:
-          type: number
-          format: decimal
-          description: >
-            Soma das transações com data até hoje (America/Sao_Paulo), sem as futuras; não depende do mês
-            pedido.
-        canDelete:
-          type: boolean
-          description: Falso quando a conta tem alguma transação, de qualquer data; não depende do mês pedido.
-      required: [id, createdAt, updatedAt, name, color, balance, monthBalance, currentBalance, canDelete]
+      required: [id, createdAt, updatedAt, name, color]
+    AccountListItem:
+      description: Item da listagem.
+      allOf:
+        - $ref: '#/components/schemas/AccountOutput'
+        - type: object
+          properties:
+            balance:
+              type: number
+              format: decimal
+              description: >
+                Soma das transações com data até o último dia do mês pedido, inclusive as futuras: o saldo
+                esperado ao fim do mês, ou, num mês passado, o saldo com que a conta fechou.
+            monthBalance:
+              type: number
+              format: decimal
+              description: Soma só das transações com data dentro do mês pedido.
+            currentBalance:
+              type: number
+              format: decimal
+              description: >
+                Soma das transações com data até hoje (America/Sao_Paulo), sem as futuras; não depende do mês
+                pedido.
+            canDelete:
+              type: boolean
+              description: Falso quando a conta tem alguma transação, de qualquer data; não depende do mês pedido.
+          required: [balance, monthBalance, currentBalance, canDelete]
     AccountInput:
       type: object
       description: >

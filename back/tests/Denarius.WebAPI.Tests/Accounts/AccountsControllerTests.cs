@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Denarius.Application.Accounts.Create;
 using Denarius.Application.Accounts.Delete;
 using Denarius.Application.Accounts.List;
@@ -73,6 +74,9 @@ public class AccountsControllerTests
         return JsonSerializer.Deserialize<T>(body, JsonOptions)!;
     }
 
+    private static async Task<IEnumerable<string>> ReadKeysAsync(HttpResponseMessage response) =>
+        JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject().Select(property => property.Key);
+
     private static async Task<ProblemDetails> ReadProblemDetailsAsync(HttpResponseMessage response)
     {
         var body = await response.Content.ReadAsStringAsync();
@@ -99,10 +103,7 @@ public class AccountsControllerTests
         Assert.Equal("#FF0000", received.Color);
         var body = await ReadAsync<AccountResponseBody>(response);
         Assert.Equal(output.Id, body.Id);
-        Assert.Equal(0m, body.Balance);
-        Assert.Equal(0m, body.MonthBalance);
-        Assert.Equal(0m, body.CurrentBalance);
-        Assert.True(body.CanDelete);
+        Assert.Equal(["id", "createdAt", "updatedAt", "name", "color"], await ReadKeysAsync(response));
     }
 
     [Fact]
@@ -114,7 +115,7 @@ public class AccountsControllerTests
         var response = await client.PostAsJsonAsync("/api/accounts", new { name = "Carteira", color = "#FF0000", balance = 1000m, currentBalance = 1000m });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal(0m, (await ReadAsync<AccountResponseBody>(response)).Balance);
+        Assert.Equal(["id", "createdAt", "updatedAt", "name", "color"], await ReadKeysAsync(response));
     }
 
     [Fact]
@@ -150,6 +151,7 @@ public class AccountsControllerTests
         var body = await ReadAsync<AccountResponseBody>(response);
         Assert.Equal("Banco", body.Name);
         Assert.Equal("#00FF00", body.Color);
+        Assert.Equal(["id", "createdAt", "updatedAt", "name", "color"], await ReadKeysAsync(response));
     }
 
     [Fact]
@@ -343,6 +345,38 @@ public class AccountsControllerTests
     }
 
     [Fact]
+    public async Task List_ItemsBringTheBalancesAndWhetherTheAccountCanBeDeleted()
+    {
+        using var host = await CreateHostAsync(list: _ => Paged(MakeItem()));
+
+        var response = await host.GetTestClient().GetAsync("/api/accounts");
+
+        var item = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["items"]![0]!.AsObject();
+        Assert.Equal(["id", "createdAt", "updatedAt", "name", "color", "balance", "monthBalance", "currentBalance", "canDelete"], item.Select(property => property.Key));
+    }
+
+    [Theory]
+    [InlineData("page=0", "page")]
+    [InlineData("page=", "page")]
+    [InlineData("page=abc", "page")]
+    [InlineData("pageSize=101", "pageSize")]
+    [InlineData("pageSize=abc", "pageSize")]
+    [InlineData("orderBy=x", "orderBy")]
+    [InlineData("asc=x", "asc")]
+    public async Task List_InvalidQueryParameter_NamesItAsTheContract(string query, string key)
+    {
+        using var host = await CreateHostAsync();
+        var client = host.GetTestClient();
+
+        var response = await client.GetAsync($"/api/accounts?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = JsonSerializer.Deserialize<ValidationProblemDetails>(await response.Content.ReadAsStringAsync())!;
+        Assert.Equal([key], problem.Errors.Keys);
+        Assert.All(problem.Errors[key], message => Assert.DoesNotContain("Page", message, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task List_ReturnsTheItemsAndTheTotalTheUseCaseGives()
     {
         using var host = await CreateHostAsync(list: _ => new ListAccountsOutput([MakeItem(name: "Banco")], 13));
@@ -359,6 +393,7 @@ public class AccountsControllerTests
     [Theory]
     [InlineData("", 1, 10)]
     [InlineData("?page=3&pageSize=25", 3, 25)]
+    [InlineData("?Page=2&PageSize=25", 2, 25)]
     public async Task List_PassesThePageToUseCase(string query, int number, int size)
     {
         ListAccountsInput? captured = null;

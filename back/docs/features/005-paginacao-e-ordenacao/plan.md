@@ -77,3 +77,38 @@ O SC-003 (uma lista nova sem mudar esta feature) é verificado na revisão final
 
 - **`orderBy` fora do enum:** a revisão do plan supôs que o binding aceitava `orderBy=99` e propôs `[EnumDataType]`. A mutação em T008 mostrou que, sem o atributo, `PageQueryTests.List_InvalidParameter_Returns400NamingIt` com `orderBy=99` já responde 400. O atributo não foi adotado. As listas mantêm o teste `orderBy=99` como garantia.
 - **Captura do SQL (SC-002):** feita com `LogTo` no `ListingDbFixture`, como o `PostgreSqlFixture` já faz, e não com um `DbCommandInterceptor`.
+
+## Alteração de 2026-12-25: nomes dos parâmetros nos erros e no OpenAPI
+
+**Spec**: FR-012, FR-013, cenário 8, SC-004 · **Contrato**: [contracts/listing.yaml](./contracts/listing.yaml) (2.0.0)
+
+### Conferência com as regras
+
+- Camadas (B1): muda só o `WebAPI`. O `PageInput`, no `Application`, continua sem saber da consulta HTTP.
+- Compatibilidade da API (B2): **incompatível** para quem lê as chaves `Page` e `PageSize` de `errors`, que passam a `page` e `pageSize`. Vale para as quatro listas que recebem um `PageInput`. Exceção à B2 aprovada pelo usuário em 2026-12-25: sai sem versionar as rotas. O status, o formato do erro e os parâmetros aceitos não mudam.
+
+### Mudanças
+
+- **API**: `CamelCaseQueryMetadataProvider` deixa de pular as propriedades declaradas em `PageInput`. O OpenAPI e as mensagens usam os mesmos metadados e mudam junto.
+
+### Decisões
+
+- **Mudar o código, e não o contrato:** o contrato, o `docs/api.md` e os outros parâmetros já usam camelCase; `Page` e `PageSize` eram o nome das propriedades em C#.
+- **Tratada como incompatível**, embora o contrato 1.0.0 não dissesse quais eram as chaves: um consumidor pode ter se baseado na resposta real.
+- **Só o contrato comum muda de versão:** os contratos das listas não dizem quais são as chaves; a regra fica no `listing.yaml` e no `docs/api.md`, que elas seguem.
+- **O texto padrão do MVC fica como está:** com `page=` ou `orderBy=99`, ele não cita parâmetro nenhum ("The value '99' is invalid."). A chave basta para saber qual é.
+
+### Testes previstos
+
+| Camada | Testes |
+| --- | --- |
+| WebAPI | Em cada uma das quatro listas paginadas, `page=0`, `page=`, `page=abc`, `pageSize=101` e `pageSize=abc` devolvem exatamente a chave `page` ou `pageSize`, e nenhum texto diz `Page` ou `PageSize` (FR-012). Em contas e em categorias, `orderBy=x` e `asc=x` devolvem exatamente a chave `orderBy` ou `asc`, como o teste de transações já confere; a lista de layouts não recebe esses dois. `Page=2&PageSize=25` continua aceito, também testado nas listas reais: o controller de `PageInputBindingTests` fica fora do alcance do `CamelCaseQueryMetadataProvider`. `OpenApiDocumentTests.QueryParameters_HaveTheNamesAndTheDefaultsOfTheContract`: os nomes passam a `page` e `pageSize`, com os mesmos padrões (SC-004) |
+
+`TransactionsControllerTests.List_InvalidQueryParameter_KeepsTheNameOfTheErrorOfTheContract` e o teste do OpenAPI registram hoje `Page` e `PageSize`; os valores esperados mudam com o FR-012.
+
+### Tarefas
+
+- [X] T012 Teste: chaves e textos dos erros de `page` e `pageSize` nas quatro listas, chaves de `orderBy` e `asc` em contas e categorias (já corretas hoje, só faltava o teste), nomes sem diferenciar maiúsculas na consulta e nomes no OpenAPI, vistos falhar (FR-012, SC-004)
+- [X] T013 Implementar: `CamelCaseQueryMetadataProvider` sem a exceção do `PageInput`
+- [X] T014 Suíte completa verde, build sem avisos e nenhuma migration pendente
+- [X] T015 Atualizar os documentos vivos (obrigatória): em `docs/api.md`, a chave dos erros de parâmetro nas seções "Paginação" e "Erros" e a exceção em "Compatibilidade"

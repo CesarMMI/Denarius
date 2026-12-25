@@ -2,7 +2,7 @@ using Denarius.Domain.Categories;
 
 namespace Denarius.Application.Categories.Update;
 
-/// <summary>The category updated. Only the list reads the transactions: here the count and the balance are always zero, and <see cref="CanDelete"/> is always true.</summary>
+/// <summary>The category updated, with only what is its own: what comes from the transactions is in the list.</summary>
 public record UpdateCategoryOutput
 {
     public Guid Id { get; init; }
@@ -10,9 +10,6 @@ public record UpdateCategoryOutput
     public DateTime UpdatedAt { get; init; }
     public string Name { get; init; }
     public string Color { get; init; }
-    public int TransactionCount { get; init; }
-    public decimal Balance { get; init; }
-    public bool CanDelete { get; init; } = true;
 
     public UpdateCategoryOutput(Category category)
     {

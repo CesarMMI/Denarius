@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Text.Json;
-using Denarius.Application.Shared;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 
@@ -33,12 +32,8 @@ internal sealed class CamelCaseQueryMetadataProvider : IBindingMetadataProvider,
             context.DisplayMetadata.DisplayName = () => name;
     }
 
-    private static string? QueryName(ModelMetadataIdentity key)
-    {
-        if (key.ContainerType is not { } container || key.PropertyInfo is not { } property || !QueryInputs.Contains(container))
-            return null;
-
-        // The errors of the page have always named it "Page" and "PageSize": changing them would change the contract.
-        return property.DeclaringType == typeof(PageInput) ? null : JsonNamingPolicy.CamelCase.ConvertName(property.Name);
-    }
+    private static string? QueryName(ModelMetadataIdentity key) =>
+        key.ContainerType is { } container && key.PropertyInfo is { } property && QueryInputs.Contains(container)
+            ? JsonNamingPolicy.CamelCase.ConvertName(property.Name)
+            : null;
 }

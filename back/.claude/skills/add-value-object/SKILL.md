@@ -29,7 +29,7 @@ Reference implementation: `src/Denarius.Domain/Shared/Money.cs` (and `Color.cs`,
 
    Exception: EF Core 10 throws "Sequence contains more than one element" when it queries a complex property of an entity mapped with a table per type. There, use `OwnsOne` with a required navigation (see `Name` in `ImportLayoutConfiguration.cs`), and never share one instance between two entities.
 
-7. **Application layer boundary**: Input/Output records still use the raw primitive type (`string`, not the Value Object) — the use case constructs the Value Object from the primitive, and the Output record flattens it back (see `CreateCategoryInput.Color: string` and `CategoryOutput.Color: string` around `new Color(input.Color)` / `category.Color.HexCode`).
+7. **Application layer boundary**: Input/Output records still use the raw primitive type (`string`, not the Value Object) — the use case constructs the Value Object from the primitive, and the Output record flattens it back (see `CreateCategoryInput.Color: string` and `CreateCategoryOutput.Color: string` around `new Color(input.Color)` / `category.Color.HexCode`).
 
 ## Testing
 

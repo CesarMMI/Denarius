@@ -12,8 +12,8 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | --- | --- |
 | 3. Consultas e relatórios | As consultas do `TransactionRepository` e os relatórios |
 | 4. Importação | Tudo, inclusive os layouts sem campo de descrição (R06) e o documento do layout, que ainda descreve a leitura do arquivo e a listagem |
-| 5. Contrato | `api.md`, erros e DTOs |
-| 6. Front | Serviços, estado e regras |
+| 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6 |
+| 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais |
 | 7. Harness | `AGENTS.md`, skills, agentes e templates (R14) |
 
 Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
@@ -22,7 +22,7 @@ Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. 
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| C. Arrumar os casos de uso e a API antes de mudar as regras | R15, R16, R19 | Feature (refatoração) |
+| C. Arrumar os casos de uso e a API antes de mudar as regras | R16, R19 | Feature (refatoração) |
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13, depois do R19 | Feature grande: back primeiro, depois front |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
@@ -66,15 +66,11 @@ As mesmas duas opções e as mesmas regras do R12, na spec 001 (FR-009 e SC-003,
 **R10. Métodos de repositório sem uso** (proposto)
 Só um teste chama o `GetAllAsync` de `ITransactionRepository`. Nada chama as versões síncronas de `IRepository` (`GetById`, `Add`, `Update`, `Delete`) nem o `SaveChanges` de `IUnitOfWork`. Remover todos, e o teste.
 
-**R15. Resposta de criar e editar conta e categoria só com o que é dela** (proposto)
-Cada caso de uso já tem o seu `Input` e o seu `Output`, mas a resposta de criar e editar ainda repete os campos da listagem. Os saldos e a contagem vêm sempre zerados e o `canDelete`, sempre verdadeiro, mesmo quando há transações.
-- Tirar esses campos é incompatível (B2) e pede aprovação, embora o front ignore essa resposta e recarregue a lista.
-- Nas listagens, o OpenAPI e os erros da página dizem `Page` e `PageSize`, e o contrato diz `page` e `pageSize` (`back/docs/features/005-paginacao-e-ordenacao/contracts/listing.yaml`). Corrigir junto: basta tirar a exceção do `CamelCaseQueryMetadataProvider`.
-
 **R16. Status e erros no OpenAPI** (proposto)
 O OpenAPI gerado só declara 200, inclusive nos endpoints que respondem 201 e 204, e não mostra os erros. O `api.md` diz que os status estão nele. A falha já aparecia no plan 006 (T012).
 - Declarar os status com `[ProducesResponseType]`, inclusive os erros com `ProblemDetails`, e cobrir com testes em `OpenApiDocumentTests`.
 - Manter `ActionResult<T>`: com ele o OpenAPI descobre o tipo da resposta pela assinatura; com `IActionResult`, o 201 sai sem o corpo (testado).
+- O `orderBy` de contas e de categorias e o `balanceSign` saem como inteiro, com padrão 0, e os contratos dizem os nomes (`name`, `balance`). Em transações já saem os nomes, porque `TransactionOrderField` tem o `JsonStringEnumConverter`.
 - A decidir: o 201 de transação, conta e categoria traz um `Location` que responde 405, porque não há consulta por id. Sugestão: tirar o cabeçalho enquanto não houver esse endpoint; com ele, usar `CreatedAtAction`.
 
 **R19. `IUnitOfWork` e `UpdateAsync`** (proposto)

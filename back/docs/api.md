@@ -22,7 +22,7 @@ Vale para toda lista paginada (feature [005-paginacao-e-ordenacao](features/005-
 - **Parâmetros** opcionais na consulta: `page`, de 1 a 2147483647, e `pageSize`, de 1 a 100. Sem eles, valem `page=1` e `pageSize=10`.
 - **Resposta**: um envelope `{ "items": [...], "total": n }`. `items` são os itens da página, na ordem pedida, e `total` é a quantidade de itens que atendem a todos os filtros, somando todas as páginas. O total não depende da página pedida.
 - **Página além da última**, inclusive a maior aceita: `items` vazio, `total` correto e status 200.
-- **Parâmetros inválidos** (`page` ou `pageSize` fora da faixa ou valor que não seja um número inteiro): 400, com a validação padrão do MVC.
+- **Parâmetros inválidos** (`page` ou `pageSize` fora da faixa ou valor que não seja um número inteiro): 400, com a validação padrão do MVC e a chave `page` ou `pageSize` em `errors`.
 - **Ordem**: a página respeita a [ordenação](#ordenação), que é total; assim, para os mesmos dados, filtros e ordem, cada item aparece em exatamente uma página.
 - **Na fonte**: filtros, ordenação, contagem e paginação acontecem no banco; a API não carrega a lista inteira para devolver uma página.
 - **Lista completa**: um consumidor que precise de todos os itens percorre as páginas com `pageSize=100` até chegar ao `total`.
@@ -40,7 +40,7 @@ Vale para toda lista ordenável (feature [005-paginacao-e-ordenacao](features/00
 
 ## Erros
 
-O formato é `ProblemDetails` (`GlobalExceptionHandler`). Um lote com itens inválidos usa o `HttpValidationProblemDetails`, o mesmo formato da validação do MVC: um `ProblemDetails` com `errors`, cujas chaves são as posições na lista (`items[i]` nos lotes de transações, `ids[i]` na exclusão em massa, a partir de 0) e cujos valores são os motivos.
+O formato é `ProblemDetails` (`GlobalExceptionHandler`). Um lote com itens inválidos usa o `HttpValidationProblemDetails`, o mesmo formato da validação do MVC: um `ProblemDetails` com `errors`, cujas chaves são as posições na lista (`items[i]` nos lotes de transações, `ids[i]` na exclusão em massa, a partir de 0) e cujos valores são os motivos. Para um parâmetro da consulta, a chave é o nome dele no contrato, em camelCase (`page`, `orderBy`).
 
 | Origem | Status | `detail` |
 | --- | --- | --- |
@@ -61,7 +61,8 @@ O formato é `ProblemDetails` (`GlobalExceptionHandler`). Um lote com itens inv�
 - Excluir uma categoria ou uma conta com transações é recusado (400), porque toda [transação](dominio/transacao.md) pertence a uma conta e a uma categoria existentes. Excluída, ela sai dos layouts de importação que a têm como padrão, que continuam existindo sem ele.
 - A leitura de um arquivo (`POST api/imports/preview`) não grava nada: nem transações, nem o arquivo, que fica só na memória e não vai para o disco nem para os logs. O registro continua sendo `POST api/transactions/batch`, e as possíveis duplicadas da leitura seguem as regras de `batch/duplicates`.
 - Toda transação tem categoria e conta: `categoryId` e `accountId` são obrigatórios no `POST` e no `PUT` de `api/transactions` (ausente ou vazio: 400; inexistente: 404). Num lote, categoria ou conta inexistente é um erro do item (400), e não 404, porque o recurso pedido é o lote.
-- O saldo de uma conta é sempre a soma das transações dela e não pode ser informado. `api/accounts` devolve três saldos do mês pedido: ao fim do mês (com as transações futuras do mês), o movimento do mês e o de hoje. Só a listagem calcula os saldos; as respostas do `POST` e do `PUT` de uma conta os trazem zerados, como as de categoria.
+- O saldo de uma conta é sempre a soma das transações dela e não pode ser informado. `api/accounts` devolve três saldos do mês pedido: ao fim do mês (com as transações futuras do mês), o movimento do mês e o de hoje.
+- As respostas do `POST` e do `PUT` de uma conta ou de uma categoria trazem só o que é dela: `id`, `createdAt`, `updatedAt`, `name` e `color`. O que vem das transações (os saldos, a contagem e o `canDelete`) está só na listagem.
 - Os relatórios leem só os meses que cobrem e fazem as somas no banco. Mês sem movimentação devolve zeros ou listas vazias, nunca erro.
 - O relatório "transações do mês" devolve todas as transações do mês, da data mais recente para a mais antiga (na mesma data, a registrada por último primeiro), com o valor em módulo e o tipo à parte, e com a cor atual da categoria.
 - "Despesas por categoria" lista as 7 maiores individualmente e soma o resto numa entrada final "Outras", sem identificador nem cor, quando há mais de 8 categorias com despesa.
@@ -74,6 +75,8 @@ O formato é `ProblemDetails` (`GlobalExceptionHandler`). Um lote com itens inv�
 - **Exceção registrada:** o envelope da [paginação](#paginação) nas listas de contas (2.0.0), categorias (2.0.0) e transações (3.0.0) saiu sem versionar as rotas, por decisão do usuário em 2026-11-13 (features 001-categorias, 002-transacoes e 004-contas). O caminho de migração é o consumidor ler `items` e, se precisar da lista completa, percorrer as páginas.
 - **Exceção registrada:** a obrigatoriedade de `accountId` nas transações (contrato de transações 2.0.0, feature [004-contas](features/004-contas/plan.md)) saiu sem versionar a rota, por decisão do usuário em 2026-11-10. O caminho de migração é o consumidor passar a enviar `accountId`; até lá, ele não consegue criar nem editar transações.
 - **Exceção registrada:** a transação com `categoryId` ausente ou vazio passou de 404 a 400 (contrato de transações 4.0.0, [categoria-vazia-responde-404](bugs/categoria-vazia-responde-404.md)) sem versionar a rota, por decisão do usuário em 2026-12-25. O caminho de migração é o consumidor tratar a categoria ausente como 400.
+- **Exceção registrada:** as respostas do `POST` e do `PUT` de contas (3.0.0) e de categorias (3.0.0) deixaram de trazer os saldos, a contagem e o `canDelete`, sempre zerados e verdadeiro, sem versionar as rotas, por decisão do usuário em 2026-12-25 (features [001-categorias](features/001-categorias/plan.md) e [004-contas](features/004-contas/plan.md)). O caminho de migração é o consumidor ler esses valores na listagem.
+- **Exceção registrada:** nas listas paginadas, as chaves `Page` e `PageSize` de `errors` passaram a `page` e `pageSize` (contrato comum 2.0.0, feature [005-paginacao-e-ordenacao](features/005-paginacao-e-ordenacao/plan.md)) sem versionar as rotas, por decisão do usuário em 2026-12-25. O caminho de migração é o consumidor ler as chaves novas.
 - As rotas de importação (`api/imports/layouts` e `api/imports/preview`, contrato 1.0.0 da feature [006-importacao-de-transacoes](features/006-importacao-de-transacoes/contracts/import-api.yaml)) são aditivas: nenhuma rota, corpo ou status existente mudou.
 - A exclusão em massa (`POST api/transactions/batch/delete`, contrato de transações 3.3.0 da feature [002-transacoes](features/002-transacoes/contracts/transactions-api.yaml)) é aditiva: nenhuma rota, corpo, status ou erro existente mudou.
 - O CORS aceita só as origens da seção `Cors` do `appsettings`.

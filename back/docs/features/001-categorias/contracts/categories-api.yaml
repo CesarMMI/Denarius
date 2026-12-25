@@ -13,7 +13,11 @@ info:
     igual em qualquer ambiente, com desempates. Sai sem versionar a rota, por exceção à B2 aprovada pelo usuário em
     2026-11-13. O caminho de migração é o consumidor ler items e, se precisar da lista completa, percorrer as
     páginas. As adições são os parâmetros page e pageSize.
-  version: "2.0.0"
+    A 3.0.0 (2026-12-25, alteração da feature 001) tira transactionCount, balance e canDelete das respostas do POST e do
+    PUT, onde vinham sempre zerados e verdadeiro, mesmo com transações. É INCOMPATÍVEL. Sai sem versionar a rota, por
+    exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é o consumidor ler esses
+    valores na listagem, que não muda.
+  version: "3.0.0"
 paths:
   /api/categories:
     get:
@@ -73,7 +77,7 @@ paths:
                       items:
                         type: array
                         items:
-                          $ref: '#/components/schemas/CategoryOutput'
+                          $ref: '#/components/schemas/CategoryListItem'
         '400':
           description: >
             Valor desconhecido de orderBy (inclusive um número fora do enum), dateRef ou withTransaction malformados, ou
@@ -93,7 +97,7 @@ paths:
               $ref: '#/components/schemas/CreateCategoryInput'
       responses:
         '201':
-          description: Categoria criada.
+          description: Categoria criada, só com o que é dela. Os números das transações estão na listagem.
           headers:
             Location:
               schema:
@@ -123,7 +127,7 @@ paths:
               $ref: '#/components/schemas/UpdateCategoryInput'
       responses:
         '200':
-          description: Categoria atualizada.
+          description: Categoria atualizada, só com o que é dela. Os números das transações estão na listagem.
           content:
             application/json:
               schema:
@@ -177,6 +181,7 @@ components:
       enum: [name, transactionCount, balance]
     CategoryOutput:
       type: object
+      description: Resposta do POST e do PUT.
       properties:
         id:
           type: string
@@ -192,15 +197,22 @@ components:
         color:
           type: string
           description: Cor hexadecimal normalizada, por exemplo "#FF0000".
-        transactionCount:
-          type: integer
-        balance:
-          type: number
-          format: decimal
-        canDelete:
-          type: boolean
-          description: É false quando a categoria tem transações em algum mês, independentemente do dateRef.
-      required: [id, createdAt, updatedAt, name, color, transactionCount, balance, canDelete]
+      required: [id, createdAt, updatedAt, name, color]
+    CategoryListItem:
+      description: Item da listagem.
+      allOf:
+        - $ref: '#/components/schemas/CategoryOutput'
+        - type: object
+          properties:
+            transactionCount:
+              type: integer
+            balance:
+              type: number
+              format: decimal
+            canDelete:
+              type: boolean
+              description: É false quando a categoria tem transações em algum mês, independentemente do dateRef.
+          required: [transactionCount, balance, canDelete]
     CreateCategoryInput:
       type: object
       properties:

@@ -332,8 +332,11 @@ public class TransactionsControllerTests
     [InlineData("dateRef=x", "dateRef")]
     [InlineData("categoryId=abc", "categoryId")]
     [InlineData("asc=x", "asc")]
-    [InlineData("page=0", "Page")]
-    [InlineData("pageSize=101", "PageSize")]
+    [InlineData("page=0", "page")]
+    [InlineData("page=", "page")]
+    [InlineData("page=abc", "page")]
+    [InlineData("pageSize=101", "pageSize")]
+    [InlineData("pageSize=abc", "pageSize")]
     public async Task List_InvalidQueryParameter_KeepsTheNameOfTheErrorOfTheContract(string query, string key)
     {
         using var host = await CreateHostAsync();
@@ -344,6 +347,7 @@ public class TransactionsControllerTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = JsonSerializer.Deserialize<ValidationProblemDetails>(await response.Content.ReadAsStringAsync())!;
         Assert.Equal([key], problem.Errors.Keys);
+        Assert.All(problem.Errors[key], message => Assert.DoesNotContain("Page", message, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -472,8 +476,10 @@ public class TransactionsControllerTests
         Assert.Equal(31, page.Total);
     }
 
-    [Fact]
-    public async Task List_WithPageParameters_PassesThePageToUseCase()
+    [Theory]
+    [InlineData("page=3&pageSize=25")]
+    [InlineData("Page=3&PageSize=25")]
+    public async Task List_WithPageParameters_PassesThePageToUseCase(string query)
     {
         ListTransactionsInput? captured = null;
         using var host = await CreateHostAsync(list: input =>
@@ -483,7 +489,7 @@ public class TransactionsControllerTests
         });
         var client = host.GetTestClient();
 
-        await client.GetAsync("/api/transactions?page=3&pageSize=25");
+        await client.GetAsync($"/api/transactions?{query}");
 
         Assert.Equal((3, 25), (captured!.Page, captured.PageSize));
     }

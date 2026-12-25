@@ -18,6 +18,7 @@ Registrar onde o dinheiro está (conta corrente, carteira, poupança) e saber o 
 10. **Dado** transações em várias contas, **quando** o usuário filtra a lista de transações por uma conta, **então** só as transações dela aparecem, combinadas com os outros filtros; filtrando por uma conta inexistente, a lista vem vazia, como no filtro por categoria.
 11. **Dado** transações registradas antes desta feature, **quando** a atualização é aplicada, **então** todas passam a pertencer a uma conta criada para elas ("Conta principal"), cujo saldo é a soma delas; num banco sem transações, nenhuma conta é criada.
 12. **Dado** 30 contas que atendem aos filtros, **quando** o usuário pede a página 2 com 25 por página, **então** recebe as contas 26 a 30 da ordem pedida, com os mesmos saldos da lista completa, e o total 30.
+13. **Dado** uma conta, com ou sem transações, **quando** o consumidor a cria, renomeia ou muda a cor, **então** a resposta traz o identificador, as datas de criação e de última alteração, o nome e a cor, e nada sobre as transações. Os saldos e a possibilidade de exclusão continuam na lista, com os valores certos.
 
 ## Requisitos
 
@@ -43,6 +44,8 @@ Registrar onde o dinheiro está (conta corrente, carteira, poupança) e saber o 
 - **FR-015**: Os saldos e o filtro por conta DEVEM ser calculados na fonte dos dados, sem carregar as transações para somá-las.
 - **FR-021**: A lista de contas DEVE ser paginada e ordenada conforme [005-paginacao-e-ordenacao](../005-paginacao-e-ordenacao/spec.md), com os campos, a ordem padrão e os desempates do FR-019. Os saldos de cada conta não dependem da página.
 - **FR-022**: O formato da resposta da lista muda de uma lista de contas para o envelope da paginação. A mudança é incompatível e sai sem versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-11-13; o caminho de migração é o consumidor passar a ler os itens do envelope. O contrato é republicado em `contracts/` (2.0.0).
+- **FR-023**: A resposta da criação e da edição DEVE trazer só o que é da própria conta: identificador, datas de criação e de última alteração, nome e cor. Os saldos e a possibilidade de exclusão NÃO DEVEM aparecer nela, nem zerados, e a descrição da API gerada (OpenAPI) não os anuncia ali. Só a lista os informa (FR-005 e FR-007), e os itens dela não mudam. O saldo zero de uma conta nova (FR-004) aparece na lista.
+- **FR-024**: O FR-023 tira campos de uma resposta. A mudança é incompatível e sai sem versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-12-25; o caminho de migração é o consumidor ler esses valores na lista, como já precisava fazer para ter os valores certos depois de uma edição. O contrato é republicado em `contracts/` (3.0.0).
 
 ## Regras de negócio e erros
 
@@ -61,6 +64,7 @@ Registrar onde o dinheiro está (conta corrente, carteira, poupança) e saber o 
 - **SC-005**: Com 20 contas e 10.000 transações, a lista de contas responde em até 200 ms (mediana de 20 requisições, ambiente local de desenvolvimento), e a lista de transações filtrada por uma conta com 200 transações não tem o tempo dependente das transações das outras contas.
 - **SC-006**: A atualização dos dados tem um caminho de volta verificado: revertida, as transações continuam todas lá, com os mesmos dados de antes, e as contas (inclusive as criadas depois da atualização) e a ligação das transações a elas deixam de existir.
 - **SC-007**: Com 20 contas e 10.000 transações, uma página de 10 continua respondendo em até 200 ms, como no SC-005.
+- **SC-008**: Nenhuma resposta de criação ou de edição traz saldo ou possibilidade de exclusão, nem no OpenAPI; todos os itens da lista continuam a trazer os três saldos e a possibilidade de exclusão.
 
 ## Fora de escopo
 

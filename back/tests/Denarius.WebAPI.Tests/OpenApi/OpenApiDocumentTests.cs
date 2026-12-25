@@ -107,10 +107,10 @@ public class OpenApiDocumentTests
     }
 
     [Theory]
-    [InlineData("/api/accounts", "name, dateRef, withTransaction, balanceSign=0, orderBy=0, asc=true, Page=1, PageSize=10")]
-    [InlineData("/api/categories", "name, withTransaction, dateRef, orderBy=0, asc=true, Page=1, PageSize=10")]
-    [InlineData("/api/transactions", "description, dateRef, categoryId, accountId, type=\"all\", orderBy=\"date\", asc=false, Page=1, PageSize=10")]
-    [InlineData("/api/imports/layouts", "Page=1, PageSize=10")]
+    [InlineData("/api/accounts", "name, dateRef, withTransaction, balanceSign=0, orderBy=0, asc=true, page=1, pageSize=10")]
+    [InlineData("/api/categories", "name, withTransaction, dateRef, orderBy=0, asc=true, page=1, pageSize=10")]
+    [InlineData("/api/transactions", "description, dateRef, categoryId, accountId, type=\"all\", orderBy=\"date\", asc=false, page=1, pageSize=10")]
+    [InlineData("/api/imports/layouts", "page=1, pageSize=10")]
     [InlineData("/api/reports/summary", "month")]
     [InlineData("/api/reports/expensesByCategory", "month")]
     [InlineData("/api/reports/incomeVsExpense", "month, months=12")]
@@ -141,6 +141,39 @@ public class OpenApiDocumentTests
         Assert.Equal(["path"], put["parameters"]!.AsArray().Where(p => p!["name"]!.GetValue<string>() == "id").Select(p => p!["in"]!.GetValue<string>()));
         Assert.DoesNotContain("id", body["properties"]!.AsObject().Select(p => p.Key));
     }
+
+    [Theory]
+    [InlineData("/api/accounts", "post")]
+    [InlineData("/api/accounts/{id}", "put")]
+    [InlineData("/api/categories", "post")]
+    [InlineData("/api/categories/{id}", "put")]
+    public async Task CreateAndUpdate_DescribeOnlyTheEntityItself(string path, string method)
+    {
+        var document = await GetDocumentAsync();
+
+        Assert.Equal(["id", "createdAt", "updatedAt", "name", "color"], Properties(SuccessSchema(document, path, method)));
+    }
+
+    [Theory]
+    [InlineData("/api/accounts", "balance, monthBalance, currentBalance, canDelete")]
+    [InlineData("/api/categories", "transactionCount, balance, canDelete")]
+    public async Task Lists_DescribeWhatComesFromTheTransactions(string path, string expected)
+    {
+        var document = await GetDocumentAsync();
+
+        var items = Resolve(document, SuccessSchema(document, path, "get")["properties"]!["items"]!);
+        var item = Resolve(document, items["items"]!);
+
+        Assert.Equal($"id, createdAt, updatedAt, name, color, {expected}", string.Join(", ", Properties(item)));
+    }
+
+    private static JsonNode SuccessSchema(JsonNode document, string path, string method)
+    {
+        var success = document["paths"]![path]![method]!["responses"]!.AsObject().Single(response => response.Key.StartsWith('2')).Value!;
+        return Resolve(document, success["content"]!["application/json"]!["schema"]!);
+    }
+
+    private static IEnumerable<string> Properties(JsonNode schema) => schema["properties"]!.AsObject().Select(property => property.Key);
 
     private static JsonNode Resolve(JsonNode document, JsonNode schema)
     {
