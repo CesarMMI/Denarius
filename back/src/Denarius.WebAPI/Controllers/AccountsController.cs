@@ -1,9 +1,9 @@
-using Denarius.Application.IO;
-using Denarius.Application.IO.Accounts;
-using Denarius.Application.UseCases.Accounts.Create;
-using Denarius.Application.UseCases.Accounts.Delete;
-using Denarius.Application.UseCases.Accounts.List;
-using Denarius.Application.UseCases.Accounts.Update;
+using Denarius.Application.Accounts;
+using Denarius.Application.Accounts.Create;
+using Denarius.Application.Accounts.Delete;
+using Denarius.Application.Accounts.List;
+using Denarius.Application.Accounts.Update;
+using Denarius.Application.Shared;
 using Denarius.WebAPI.Listing;
 using Microsoft.AspNetCore.Mvc;
 

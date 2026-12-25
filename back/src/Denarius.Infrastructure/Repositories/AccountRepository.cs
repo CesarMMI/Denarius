@@ -1,5 +1,6 @@
-using Denarius.Domain.Entities;
-using Denarius.Domain.Repositories;
+using Denarius.Domain.Accounts;
+using Denarius.Domain.Shared;
+using Denarius.Domain.Transactions;
 using Denarius.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 

@@ -24,7 +24,7 @@ As partes 3 a 7 continuam depois das primeiras etapas abaixo, já com os resulta
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| A. Reagrupar as pastas por contexto e, depois, enxugar os documentos de domínio | R21, R01 | R21: a confirmar; R01: trivial |
+| A. Enxugar os documentos de domínio | R01 | Trivial |
 | B. Preparar as entidades, sem mudar regras, contrato nem banco (só o texto dos erros de nome muda) | R02, R03, R04, R05, R11 | Feature (refatoração) |
 | C. Arrumar os casos de uso e a API antes de mudar as regras | R09, R15, R16, R17, R19 | Bug (R09) e feature (refatoração) |
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
@@ -33,25 +33,6 @@ As partes 3 a 7 continuam depois das primeiras etapas abaixo, já com os resulta
 | Independentes | R10, R20 | Trivial |
 
 ## Itens
-
-### Estrutura
-
-**R21. Pastas por contexto no `Domain` e no `Application`** (decidido)
-Hoje só `Domain/Imports` agrupa por contexto. O resto agrupa por tipo, e o que é da conta fica em `Domain/Entities`, `Domain/Repositories`, `Application/IO/Accounts` e `Application/UseCases/Accounts`. Vem antes dos outros itens, porque quase todos criam ou alteram arquivos nessas pastas. Os testes dos dois projetos acompanham; `Infrastructure` e `WebAPI` ficam para depois e só trocam os `using`. Sugestão de estrutura:
-
-| Pasta | Conteúdo |
-| --- | --- |
-| `Domain/Accounts`, `Categories`, `Transactions` | a entidade, a interface do repositório e os tipos das consultas dela |
-| `Domain/Imports` | o que já tem, mais `IImportLayoutRepository` |
-| `Domain/Shared` | `Entity`, `IRepository`, `IUnitOfWork`, `Page`, `PagedResult`, `DomainException`, `Color` e `ValueObject` |
-| `Application/<Contexto>/<Operação>` | o caso de uso, a interface, o `Input` e o `Output` (`Application/Transactions/Create`) |
-| `Application/<Contexto>` | o que várias operações usam, como os `Output` de hoje, até o R15 |
-| `Application/Shared` | `IUseCase`, `PageInput`, `PagedOutput`, `TimeProviderExtensions` e as exceções |
-
-- Dentro do contexto, separar por tipo só quando houver arquivos demais. No `Application`, separar por operação, porque o R15 liga cada `Input` e `Output` ao seu caso de uso.
-- Não precisa de migration: numa cópia com `Account`, `Category` e `Transaction` em namespaces novos, o EF Core não viu mudança no modelo.
-- O JSON, as rotas e o banco não mudam.
-- Atualizar os caminhos no `back/AGENTS.md`, nos documentos de domínio, nas skills e nos templates. Specs e plans antigos ficam como estão.
 
 ### Documentação
 
@@ -78,7 +59,7 @@ O construtor privado feito para o EF Core nunca é usado: o EF escolhe o de meno
 - Um construtor público, com `createdAt` opcional, e um privado sem parâmetros, que o EF passa a escolher.
 
 **R03. `Update` atribui enquanto valida** (proposto)
-Em `back/src/Denarius.Domain/Entities/Transaction.cs:42`, um valor inválido é recusado depois de a descrição e a data já terem mudado em memória. Validar tudo antes de atribuir.
+Em `back/src/Denarius.Domain/Transactions/Transaction.cs:42`, um valor inválido é recusado depois de a descrição e a data já terem mudado em memória. Validar tudo antes de atribuir.
 
 **R04. Value object `Money` para o valor da transação** (decidido)
 As regras de `Value` vivem em métodos estáticos da entidade, e a importação as chama sem ter uma transação (`back/src/Denarius.Domain/Imports/ImportLineReader.cs:56`). Pior, ela passa valores fictícios (`0`, `0.001`, `decimal.MaxValue`) só para obter a mensagem de erro (linhas 260 a 272).
@@ -94,7 +75,7 @@ As regras de `Value` vivem em métodos estáticos da entidade, e a importação 
 Muda os FR-001 e FR-006 da spec 002, os FR-020 e FR-030 da spec 006, o contrato, os dados e o front.
 - Transações antigas sem descrição recebem o nome da categoria. Desfazer a migration não as distingue das demais: o `Down()` só volta a aceitar a ausência.
 - Na importação, a descrição passa a ser tratada como o valor: o layout deve ter exatamente um campo de descrição, a linha sem essa coluna é "Linha incompleta." e a célula em branco torna a linha inválida, com o motivo.
-- Os layouts já salvos sem campo de descrição são mantidos por enquanto; rever na parte 4 da revisão (importação). A listagem valida cada layout de novo (`back/src/Denarius.Application/IO/Imports/ImportLayoutOutput.cs:24`), então um só deles faria a lista inteira responder 400. Por isso, devem ser devolvidos sem essa validação e recusados só ao salvar e ao importar, quando o usuário escolhe a coluna.
+- Os layouts já salvos sem campo de descrição são mantidos por enquanto; rever na parte 4 da revisão (importação). A listagem valida cada layout de novo (`back/src/Denarius.Application/Imports/Layouts/ImportLayoutOutput.cs:24`), então um só deles faria a lista inteira responder 400. Por isso, devem ser devolvidos sem essa validação e recusados só ao salvar e ao importar, quando o usuário escolhe a coluna.
 - A migration precisa preencher os registros antigos antes de a regra valer na leitura.
 
 **R07. Value object `Description` para a descrição da transação** (decidido)
@@ -103,7 +84,7 @@ Pelo mesmo motivo do R04. Fica na etapa D porque, com a descrição obrigatória
 **R08. Data como `DateOnly`** (proposto)
 A regra diz que a data é um dia do calendário, mas ela é `DateTime` na entidade, `DateTimeOffset` na entrada da API e data com hora e fuso no banco. O front cola `T00:00:00.000Z` em cada data que envia (`front/src/app/shared/date/utils/date-utils.ts:6`).
 - `DateOnly` na entidade e na API, `date` no banco. Muda o formato da data nas respostas.
-- O comentário de `back/src/Denarius.Infrastructure/Repositories/TransactionRepository.cs:173` diz que a hora é sempre meia-noite, o que a entidade não garante; ele deixa de ser necessário.
+- O comentário de `back/src/Denarius.Infrastructure/Repositories/TransactionRepository.cs:175` diz que a hora é sempre meia-noite, o que a entidade não garante; ele deixa de ser necessário.
 
 ### Entidades `Account`, `Category` e `ImportLayout`
 
@@ -127,7 +108,7 @@ As mesmas duas opções e as mesmas regras do R12, na spec 001 (FR-009 e SC-003,
 ### Aplicação e infraestrutura
 
 **R09. Categoria vazia responde 404** (proposto)
-Na criação e na edição, categoria vazia dá "não encontrada" (404), enquanto `transacao.md` pede 400, como já fazem a conta vazia e o lote (`CreateTransactionUseCase.cs:12`, `UpdateTransactionUseCase.cs:14`). Corrigir o código muda um status code.
+Na criação e na edição, categoria vazia dá "não encontrada" (404), enquanto `transacao.md` pede 400, como já fazem a conta vazia e o lote (`CreateTransactionUseCase.cs:13`, `UpdateTransactionUseCase.cs:16`). Corrigir o código muda um status code.
 - A regra fica no método comum do R17, e não repetida em cada caso de uso.
 
 **R10. Métodos de repositório sem uso** (proposto)
@@ -168,18 +149,17 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 
 | Arquivo em `back/.claude/` | O que ensina hoje | Muda com |
 | --- | --- | --- |
-| `skills/scaffold-entity/SKILL.md:45` e `:133` | o construtor privado com todos os campos, que o EF não usa | R02 |
-| `skills/scaffold-entity/SKILL.md:44` | métodos `Validate*` na entidade | R04, R07, R11 |
-| `skills/add-use-case/SKILL.md:20`, `:21` e `:61`, `skills/scaffold-entity/SKILL.md:68` | tupla e `Guid` como entrada, e um só `Output` por entidade | R15 |
-| `skills/*/SKILL.md` (as quatro) e `templates/plan.md:21` | pastas por tipo (`Entities/`, `IO/`, `UseCases/`) | R21 |
-| `skills/scaffold-entity/SKILL.md:106` | endpoints sem declarar os status | R16 |
+| `skills/scaffold-entity/SKILL.md:47` e `:135` | o construtor privado com todos os campos, que o EF não usa | R02 |
+| `skills/scaffold-entity/SKILL.md:46` | métodos `Validate*` na entidade | R04, R07, R11 |
+| `skills/add-use-case/SKILL.md:20`, `:21` e `:61`, `skills/scaffold-entity/SKILL.md:70` | tupla e `Guid` como entrada, e um só `Output` por entidade | R15 |
+| `skills/scaffold-entity/SKILL.md:108` | endpoints sem declarar os status | R16 |
 | `skills/add-value-object/SKILL.md:14` | herdar de `ValueObject` | R05 |
 | `skills/add-value-object/SKILL.md:31` e `:44` | mapear com `HasConversion` | R04 |
 | `templates/spec.md:21` e `templates/plan.md:49` | levar as regras permanentes para `docs/dominio/`, sem o critério do que é da entidade | R01 |
 
 ## Para decidir ao longo da revisão
 
-- **Paginação e ordenação no `Domain`:** `Domain/Repositories` guarda `Page`, `PagedResult` e os campos de ordenação das telas. Ficam no `Domain` por enquanto (R21); avaliar depois se pertencem ao `Application`.
+- **Paginação e ordenação no `Domain`:** `Page`, `PagedResult` e os campos de ordenação das telas ficam no `Domain` por enquanto; avaliar depois se pertencem ao `Application`.
 - **Transferências e estornos:** hoje contam como receita ou despesa nos relatórios. Se importar, pedem um conceito próprio no domínio.
 - **Autenticação:** a aplicação supõe um único usuário e não tem login. Tratar antes de uma demo pública.
 

@@ -18,7 +18,7 @@
 ## Mudanças
 
 - **Domínio**: entidades, value objects e regras que mudam.
-- **Aplicação**: casos de uso e `IO/`.
+- **Aplicação**: casos de uso, com os `Input` e `Output`.
 - **Infraestrutura**: repositórios, consultas e migrations.
 - **API**: endpoints e contrato (adições e o que fica como está). O contrato de uma feature vai em `contracts/` na pasta da feature, e o `docs/api.md` só ganha o que for convenção ou regra nova.
 

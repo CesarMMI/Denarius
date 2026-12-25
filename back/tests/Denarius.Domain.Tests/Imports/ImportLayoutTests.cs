@@ -1,5 +1,5 @@
-using Denarius.Domain.Exceptions;
 using Denarius.Domain.Imports;
+using Denarius.Domain.Shared;
 
 namespace Denarius.Domain.Tests.Imports;
 

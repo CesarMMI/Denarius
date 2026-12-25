@@ -1,6 +1,6 @@
 # Categoria
 
-Rótulo definido pelo usuário para agrupar transações, com um nome e uma cor. Pode existir sem nenhuma transação. Código: `Denarius.Domain/Entities/Category.cs`.
+Rótulo definido pelo usuário para agrupar transações, com um nome e uma cor. Pode existir sem nenhuma transação. Código: `Denarius.Domain/Categories/Category.cs`.
 
 ## Campos
 

@@ -1,5 +1,5 @@
-using Denarius.Domain.Entities;
-using Denarius.Domain.Exceptions;
+using Denarius.Domain.Shared;
+using Denarius.Domain.Transactions;
 
 namespace Denarius.Domain.Imports;
 

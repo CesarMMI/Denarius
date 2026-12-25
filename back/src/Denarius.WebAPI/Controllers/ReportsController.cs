@@ -1,10 +1,10 @@
 using System.ComponentModel.DataAnnotations;
-using Denarius.Application.IO.Reports;
-using Denarius.Application.UseCases.Reports.GetCumulativeExpenseComparison;
-using Denarius.Application.UseCases.Reports.GetExpensesByCategory;
-using Denarius.Application.UseCases.Reports.GetIncomeVsExpense;
-using Denarius.Application.UseCases.Reports.GetMonthlySummary;
-using Denarius.Application.UseCases.Reports.ListMonthlyTransactions;
+using Denarius.Application.Reports;
+using Denarius.Application.Reports.GetCumulativeExpenseComparison;
+using Denarius.Application.Reports.GetExpensesByCategory;
+using Denarius.Application.Reports.GetIncomeVsExpense;
+using Denarius.Application.Reports.GetMonthlySummary;
+using Denarius.Application.Reports.ListMonthlyTransactions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Denarius.WebAPI.Controllers;

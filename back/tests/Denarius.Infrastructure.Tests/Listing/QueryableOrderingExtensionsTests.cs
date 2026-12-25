@@ -1,4 +1,4 @@
-using Denarius.Domain.Repositories;
+using Denarius.Domain.Shared;
 using Denarius.Infrastructure.Persistence;
 using Denarius.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;

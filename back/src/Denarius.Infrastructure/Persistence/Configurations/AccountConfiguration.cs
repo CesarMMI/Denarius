@@ -1,5 +1,5 @@
-using Denarius.Domain.Entities;
-using Denarius.Domain.ValueObjects;
+using Denarius.Domain.Accounts;
+using Denarius.Domain.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

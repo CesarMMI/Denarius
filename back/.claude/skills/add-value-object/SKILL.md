@@ -7,13 +7,13 @@ description: Use when introducing a new Value Object in Denarius.Domain (e.g. Mo
 
 ## Overview
 
-Reference implementation: `src/Denarius.Domain/ValueObjects/Color.cs` (base class `ValueObject.cs` in the same folder). Use this whenever a domain field is more than a bare primitive — it has validation rules, normalization, or should compare by value instead of reference.
+Reference implementation: `src/Denarius.Domain/Shared/Color.cs` (base class `ValueObject.cs` in the same folder). Use this whenever a domain field is more than a bare primitive — it has validation rules, normalization, or should compare by value instead of reference.
 
 ## Steps
 
-1. **Class** in `Domain/ValueObjects/{Name}.cs`, inherits `ValueObject`. Mark `partial` only if using `[GeneratedRegex]` like `Color` does.
+1. **Class** in the folder of its context (`Domain/{Context}/{Name}.cs`), or in `Domain/Shared/` when several contexts use it, inherits `ValueObject`. Mark `partial` only if using `[GeneratedRegex]` like `Color` does.
 
-2. **Constructor validates and normalizes**, throwing `DomainException` (`Denarius.Domain.Exceptions`, mapped to 400 by the `GlobalExceptionHandler`) with a **pt-BR message** on invalid input (match `Color`'s tone, `Color.cs:12-18`). Store only the normalized value.
+2. **Constructor validates and normalizes**, throwing `DomainException` (`Denarius.Domain.Shared`, mapped to 400 by the `GlobalExceptionHandler`) with a **pt-BR message** on invalid input (match `Color`'s tone, `Color.cs:11-17`). Store only the normalized value.
 
 3. **Implement `GetEqualityComponents()`**:
    ```csharp

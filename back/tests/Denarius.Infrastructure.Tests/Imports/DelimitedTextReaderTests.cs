@@ -1,5 +1,5 @@
 using System.Text;
-using Denarius.Application.Exceptions;
+using Denarius.Application.Shared;
 using Denarius.Domain.Imports;
 using Denarius.Infrastructure.Imports;
 using Xunit.Abstractions;

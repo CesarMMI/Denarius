@@ -1,9 +1,9 @@
-using Denarius.Application.IO;
-using Denarius.Application.IO.Categories;
-using Denarius.Application.UseCases.Categories.Create;
-using Denarius.Application.UseCases.Categories.Delete;
-using Denarius.Application.UseCases.Categories.List;
-using Denarius.Application.UseCases.Categories.Update;
+using Denarius.Application.Categories;
+using Denarius.Application.Categories.Create;
+using Denarius.Application.Categories.Delete;
+using Denarius.Application.Categories.List;
+using Denarius.Application.Categories.Update;
+using Denarius.Application.Shared;
 using Denarius.WebAPI.Listing;
 using Microsoft.AspNetCore.Mvc;
 

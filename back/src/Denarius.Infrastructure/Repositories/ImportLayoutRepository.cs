@@ -1,5 +1,5 @@
 using Denarius.Domain.Imports;
-using Denarius.Domain.Repositories;
+using Denarius.Domain.Shared;
 using Denarius.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 

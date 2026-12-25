@@ -7,9 +7,11 @@ API REST em .NET 10 (`net10.0`), com Clean Architecture, EF Core (code-first) e 
 Quatro projetos em `src/`, com dependências em um só sentido:
 
 - `Denarius.Domain`: entidades, value objects e interfaces de repositório. Não depende de outro projeto nem de pacote de terceiros.
-- `Denarius.Application`: casos de uso e contratos de entrada e saída (`IO/`). Depende só do `Domain`.
+- `Denarius.Application`: casos de uso e seus contratos de entrada e saída. Depende só do `Domain`.
 - `Denarius.Infrastructure`: persistência com EF Core, repositórios e migrations. Depende do `Domain` e do `Application`.
 - `Denarius.WebAPI`: controllers, middleware, CORS e composição por injeção de dependência. Depende do `Application` e do `Infrastructure`.
+
+No `Domain` e no `Application`, as pastas e os namespaces seguem o contexto (`Accounts`, `Categories`, `Transactions`, `Imports` e, no `Application`, `Reports`), e não o tipo do arquivo; o que vários contextos usam fica em `Shared`. No `Application`, cada operação tem a sua pasta (`Transactions/Create`), com o caso de uso, a interface e os tipos de entrada e saída dela; o que várias operações do contexto usam fica na raiz dele. Os testes desses dois projetos seguem a mesma estrutura.
 
 Cada um tem o seu projeto xUnit em `tests/` (`Denarius.Domain.Tests`, `Denarius.Application.Tests`, `Denarius.Infrastructure.Tests` e `Denarius.WebAPI.Tests`). O `Denarius.WebAPI.Tests` usa `Microsoft.AspNetCore.TestHost` para testes de integração, e o `Denarius.Infrastructure.Tests` testa os repositórios e as migrations num PostgreSQL descartável (Testcontainers), por isso o `dotnet test` exige o Docker em execução.
 

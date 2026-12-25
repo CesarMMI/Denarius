@@ -1,4 +1,6 @@
-using Denarius.Domain.Entities;
+using Denarius.Domain.Accounts;
+using Denarius.Domain.Categories;
+using Denarius.Domain.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

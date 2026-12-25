@@ -1,9 +1,9 @@
-using Denarius.Domain.Exceptions;
+using Denarius.Domain.Shared;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using AppException = Denarius.Application.Exceptions.AppException;
-using BatchValidationException = Denarius.Application.Exceptions.BatchValidationException;
-using NotFoundException = Denarius.Application.Exceptions.NotFoundException;
+using AppException = Denarius.Application.Shared.AppException;
+using BatchValidationException = Denarius.Application.Shared.BatchValidationException;
+using NotFoundException = Denarius.Application.Shared.NotFoundException;
 
 namespace Denarius.WebAPI.Middleware;
 

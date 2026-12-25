@@ -8,8 +8,8 @@ description: Use when writing tests for Denarius entities, value objects, use ca
 ## Overview
 
 Denarius uses **xUnit** + **NSubstitute**, plain `Assert.*` (no FluentAssertions). One test project per `src/` project needing coverage, mirroring its folder structure. Reference implementations — read these before writing new tests:
-- `tests/Denarius.Domain.Tests/Entities/AccountTests.cs`, `ValueObjects/ColorTests.cs`
-- `tests/Denarius.Application.Tests/UseCases/Accounts/*` (`UpdateAccountUseCaseTests` has the not-found case)
+- `tests/Denarius.Domain.Tests/Accounts/AccountTests.cs`, `Shared/ColorTests.cs`
+- `tests/Denarius.Application.Tests/Accounts/*` (`UpdateAccountUseCaseTests` has the not-found case)
 - `tests/Denarius.WebAPI.Tests/Accounts/AccountsControllerTests.cs`
 - `tests/Denarius.Infrastructure.Tests/Repositories/AccountRepositoryTests.cs`
 
@@ -27,7 +27,7 @@ If the project under test has `internal` use-case implementation classes (it doe
 
 ## Naming and Structure
 
-- Test class: `{TypeUnderTest}Tests.cs`, placed in the same relative folder as the source file (`Entities/CategoryTests.cs` mirrors `Entities/Category.cs`).
+- Test class: `{TypeUnderTest}Tests.cs`, placed in the same relative folder as the source file (`Categories/CategoryTests.cs` mirrors `Categories/Category.cs`).
 - Test method: `MethodUnderTest_Scenario_ExpectedResult` (e.g. `Constructor_EmptyOrWhitespaceName_ThrowsDomainException`, `Execute_AccountNotFound_ThrowsNotFoundExceptionAndDoesNotPersist`).
 - Use `[Theory]`/`[InlineData]` for validation edge cases (empty/whitespace/null/too-long) instead of repeating near-identical `[Fact]`s.
 - Arrange/Act/Assert, no comments marking the sections — the blank lines and code shape make it obvious.
@@ -69,7 +69,7 @@ Always assert both sides of a mutation: the output value **and** that persistenc
 
 ## Testing Controllers (`Denarius.WebAPI.Tests`)
 
-Integration tests through `TestServer`: the host registers fake use cases plus `GlobalExceptionHandler` and `AddProblemDetails`, as `Program.cs` does (`AccountsControllerTests.CreateHostAsync`, `AccountsControllerTests.cs:33-67`). Cover each action's success status and, with a fake that throws `DomainException` or `NotFoundException`, the 400/404 and the `ProblemDetails.Detail` (`Create_UseCaseThrowsDomainException_Returns400`, `Update_UnknownAccount_Returns404`). The mapping itself is covered once, in `Middleware/GlobalExceptionHandlerTests.cs`.
+Integration tests through `TestServer`: the host registers fake use cases plus `GlobalExceptionHandler` and `AddProblemDetails`, as `Program.cs` does (`AccountsControllerTests.CreateHostAsync`, `AccountsControllerTests.cs:31-65`). Cover each action's success status and, with a fake that throws `DomainException` or `NotFoundException`, the 400/404 and the `ProblemDetails.Detail` (`Create_UseCaseThrowsDomainException_Returns400`, `Update_UnknownAccount_Returns404`). The mapping itself is covered once, in `Middleware/GlobalExceptionHandlerTests.cs`.
 
 ## Running Tests
 

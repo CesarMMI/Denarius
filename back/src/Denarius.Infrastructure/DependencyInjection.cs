@@ -1,5 +1,9 @@
-using Denarius.Application.UseCases.Imports;
-using Denarius.Domain.Repositories;
+using Denarius.Application.Imports;
+using Denarius.Domain.Accounts;
+using Denarius.Domain.Categories;
+using Denarius.Domain.Imports;
+using Denarius.Domain.Shared;
+using Denarius.Domain.Transactions;
 using Denarius.Infrastructure.Imports;
 using Denarius.Infrastructure.Persistence;
 using Denarius.Infrastructure.Repositories;

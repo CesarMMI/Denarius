@@ -1,12 +1,12 @@
-using Denarius.Application.IO;
-using Denarius.Application.IO.Transactions;
-using Denarius.Application.UseCases.Transactions.CheckBatch;
-using Denarius.Application.UseCases.Transactions.Create;
-using Denarius.Application.UseCases.Transactions.CreateBatch;
-using Denarius.Application.UseCases.Transactions.Delete;
-using Denarius.Application.UseCases.Transactions.DeleteBatch;
-using Denarius.Application.UseCases.Transactions.List;
-using Denarius.Application.UseCases.Transactions.Update;
+using Denarius.Application.Shared;
+using Denarius.Application.Transactions;
+using Denarius.Application.Transactions.CheckBatch;
+using Denarius.Application.Transactions.Create;
+using Denarius.Application.Transactions.CreateBatch;
+using Denarius.Application.Transactions.Delete;
+using Denarius.Application.Transactions.DeleteBatch;
+using Denarius.Application.Transactions.List;
+using Denarius.Application.Transactions.Update;
 using Denarius.WebAPI.Listing;
 using Microsoft.AspNetCore.Mvc;
 

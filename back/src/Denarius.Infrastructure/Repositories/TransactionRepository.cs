@@ -1,7 +1,9 @@
-using Denarius.Domain.Entities;
-using Denarius.Domain.Repositories;
-using Denarius.Infrastructure.Persistence;
 using System.Linq.Expressions;
+using Denarius.Domain.Accounts;
+using Denarius.Domain.Categories;
+using Denarius.Domain.Shared;
+using Denarius.Domain.Transactions;
+using Denarius.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Denarius.Infrastructure.Repositories;

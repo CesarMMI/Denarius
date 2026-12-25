@@ -1,5 +1,7 @@
-using Denarius.Domain.Entities;
+using Denarius.Domain.Accounts;
+using Denarius.Domain.Categories;
 using Denarius.Domain.Imports;
+using Denarius.Domain.Transactions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Denarius.Infrastructure.Persistence;

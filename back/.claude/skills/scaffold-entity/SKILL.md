@@ -10,10 +10,12 @@ description: Use when adding a new domain entity to Denarius (e.g. Account, Tran
 Denarius is a .NET 10 Clean Architecture solution (`Denarius.Domain` → `Denarius.Application` → `Denarius.Infrastructure` → `Denarius.WebAPI`) with a strict one-class-per-use-case pattern. Every entity repeats the same file skeleton across all four projects. `Account` (see files below) is the reference implementation, with `Category` as its twin — copy their shape, don't invent a new one.
 
 Reference files to read before starting:
-- `src/Denarius.Domain/Entities/Account.cs`, `Entity.cs`, `Exceptions/DomainException.cs`
-- `src/Denarius.Application/IO/Accounts/*`, `UseCases/Accounts/*`, `Exceptions/*`
+- `src/Denarius.Domain/Accounts/*`, `Shared/Entity.cs`, `Shared/DomainException.cs`
+- `src/Denarius.Application/Accounts/*`, `Shared/*Exception.cs`
 - `src/Denarius.Infrastructure/Persistence/Configurations/AccountConfiguration.cs`, `Repositories/AccountRepository.cs`
 - `src/Denarius.WebAPI/Controllers/AccountsController.cs`, `Middleware/GlobalExceptionHandler.cs`
+
+Domain and Application are grouped by context (`Accounts/`, `Categories/`, ...), not by kind of file; what several contexts use is in `Shared/`. In Application, each operation has its own folder. Namespaces follow the folders (`Denarius.Application.Accounts.Create`).
 
 ## Errors
 
@@ -21,9 +23,9 @@ Nothing catches exceptions in a controller: they reach `GlobalExceptionHandler` 
 
 | Throw | Where | Status |
 |---|---|---|
-| `DomainException` (`Denarius.Domain.Exceptions`) | a domain rule: entity/value object validation, or a rule a use case checks against the repository (`DeleteAccountUseCase.cs:14-15`) | 400 |
-| `NotFoundException` (`Denarius.Application.Exceptions`) | a use case whose `GetByIdAsync` returns `null` (`UpdateAccountUseCase.cs:13-14`) | 404 |
-| `AppException` (same namespace) | invalid input that is not a domain rule (`CheckTransactionBatchUseCase.cs:14`) | 400 |
+| `DomainException` (`Denarius.Domain.Shared`) | a domain rule: entity/value object validation, or a rule a use case checks against the repository (`DeleteAccountUseCase.cs:15-16`) | 400 |
+| `NotFoundException` (`Denarius.Application.Shared`) | a use case whose `GetByIdAsync` returns `null` (`UpdateAccountUseCase.cs:12-13`) | 404 |
+| `AppException` (same namespace) | invalid input that is not a domain rule (`CheckTransactionBatchUseCase.cs:13`) | 400 |
 | anything else | — | 500, generic message |
 
 Messages are pt-BR (they go to the client as `detail`) and carry no financial data, since exceptions are logged (see `BatchValidationException.cs:3-6`). A new exception type or status code is a contract change (B2): ask the user first.
@@ -39,35 +41,35 @@ Confirm with the user (don't guess):
 
 ### 1. Domain (`Denarius.Domain`)
 
-`Entities/{Entity}.cs`:
+`{Entity}s/{Entity}.cs`:
 - Inherits `Entity` (`Id`, `CreatedAt`, `UpdatedAt` already provided).
-- Public constructor: `: base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)`, validates every field via private static `Validate*` helpers that throw `DomainException` with **pt-BR messages** (match the tone of `Account.ValidateName`, `Account.cs:33-44`).
+- Public constructor: `: base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)`, validates every field via private static `Validate*` helpers that throw `DomainException` with **pt-BR messages** (match the tone of `Account.ValidateName`, `Account.cs:32-43`).
 - Private constructor `(Guid id, DateTime createdAt, DateTime updatedAt, ...allFieldsInDeclarationOrder)` with **no validation** — this exists purely so EF Core can materialize rows via constructor binding. Parameter names must match the property names (case-insensitive) and include every persisted property.
 - `public void Update(...)` re-validates and calls `MarkAsUpdated()` at the end.
 
-`Repositories/I{Entity}Repository.cs`:
+`{Entity}s/I{Entity}Repository.cs`:
 ```csharp
 public interface I{Entity}Repository : IRepository<{Entity}>
 {
 }
 ```
-Add custom query signatures here only if the use case needs more than the base CRUD in `IRepository<T>` (a paged `List` does: see `IAccountRepository.ListWithBalancesAsync`).
+Add custom query signatures here only if the use case needs more than the base CRUD in `IRepository<T>` (a paged `List` does: see `IAccountRepository.ListWithBalancesAsync`); the types of those queries (`AccountListQuery`, `AccountSortField`) go in the same folder.
 
 ### 2. Application (`Denarius.Application`)
 
-`IO/{Entity}s/{Entity}Output.cs` — record, constructor takes the entity and flattens any Value Object to its primitive (e.g. `Color` → `.HexCode`).
+`{Entity}s/{Entity}Output.cs` — record, at the root of the context because several operations return it; constructor takes the entity and flattens any Value Object to its primitive (e.g. `Color` → `.HexCode`).
 
-`IO/{Entity}s/{Verb}{Entity}Input.cs` — record per use case that needs input (e.g. `Create{Entity}Input`, `Update{Entity}Input`).
+`{Entity}s/{Verb}/{Verb}{Entity}Input.cs` — record per use case that needs input (e.g. `Create{Entity}Input`, `Update{Entity}Input`).
 
-`UseCases/{Entity}s/{Verb}/I{Verb}{Entity}UseCase.cs`:
+`{Entity}s/{Verb}/I{Verb}{Entity}UseCase.cs`:
 ```csharp
 public interface I{Verb}{Entity}UseCase : IUseCase<{Verb}{Entity}Input, Task<{Entity}Output>>
 {
 }
 ```
-That is `Create`'s shape; `Update` takes `(Guid Id, Update{Entity}Input Input)`, `Delete` takes a `Guid` and returns `Task`, and `List` returns `Task<PagedOutput<{Entity}Output>>` (see the interfaces in `UseCases/Accounts/*`).
+That is `Create`'s shape; `Update` takes `(Guid Id, Update{Entity}Input Input)`, `Delete` takes a `Guid` and returns `Task`, and `List` returns `Task<PagedOutput<{Entity}Output>>` (see the interfaces in `Accounts/*`).
 
-`UseCases/{Entity}s/{Verb}/{Verb}{Entity}UseCase.cs` — class is `internal`, interface is `public`; primary-constructor DI of `I{Entity}Repository` and `IUnitOfWork`; always ends a mutation with `await unitOfWork.SaveChangesAsync()`. A use case that loads by id throws `NotFoundException` when the repository returns `null` (see "Errors").
+`{Entity}s/{Verb}/{Verb}{Entity}UseCase.cs` — class is `internal`, interface is `public`; primary-constructor DI of `I{Entity}Repository` and `IUnitOfWork`; always ends a mutation with `await unitOfWork.SaveChangesAsync()`. A use case that loads by id throws `NotFoundException` when the repository returns `null` (see "Errors").
 
 Register **every** new use case in `Denarius.Application/DependencyInjection.cs`:
 ```csharp
@@ -109,11 +111,11 @@ docker compose run --rm migrate
 
 | Layer | File | Notes |
 |---|---|---|
-| Domain | `Entities/{Entity}.cs` | public ctor + private EF ctor + `Update()` |
-| Domain | `Repositories/I{Entity}Repository.cs` | extends `IRepository<T>` |
-| Application | `IO/{Entity}s/{Entity}Output.cs` | flattens value objects |
-| Application | `IO/{Entity}s/{Verb}{Entity}Input.cs` | one per use case with input |
-| Application | `UseCases/{Entity}s/{Verb}/I{Verb}{Entity}UseCase.cs` + impl | `internal` impl class |
+| Domain | `{Entity}s/{Entity}.cs` | public ctor + private EF ctor + `Update()` |
+| Domain | `{Entity}s/I{Entity}Repository.cs` | extends `IRepository<T>` |
+| Application | `{Entity}s/{Entity}Output.cs` | flattens value objects |
+| Application | `{Entity}s/{Verb}/{Verb}{Entity}Input.cs` | one per use case with input |
+| Application | `{Entity}s/{Verb}/I{Verb}{Entity}UseCase.cs` + impl | `internal` impl class |
 | Application | `DependencyInjection.cs` | `AddScoped` per use case |
 | Infrastructure | `Persistence/Configurations/{Entity}Configuration.cs` | maxlength/required/conversions |
 | Infrastructure | `Repositories/{Entity}Repository.cs` | one-liner |

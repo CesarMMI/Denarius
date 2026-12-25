@@ -1,4 +1,4 @@
-using Denarius.Application.Exceptions;
+using Denarius.Application.Shared;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace Denarius.WebAPI.Binding;

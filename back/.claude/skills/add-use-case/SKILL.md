@@ -7,20 +7,20 @@ description: Use when adding a single new operation (Update, Delete, GetById, Li
 
 ## Overview
 
-Narrower slice of `scaffold-entity` for when the entity already has its Domain/Infrastructure plumbing (repository, EF configuration, DbSet) and you're only adding one more Application-layer operation plus its WebAPI endpoint. Reference implementation: the `Account` use cases (`Create`, `Update`, `Delete`, `List`) — read `src/Denarius.Application/UseCases/Accounts/*`, `src/Denarius.Application/IO/Accounts/*`, and `src/Denarius.WebAPI/Controllers/AccountsController.cs` first. Errors follow the table in `scaffold-entity` ("Errors"): `DomainException` → 400, `NotFoundException` → 404, `AppException` → 400, mapped by `GlobalExceptionHandler`.
+Narrower slice of `scaffold-entity` for when the entity already has its Domain/Infrastructure plumbing (repository, EF configuration, DbSet) and you're only adding one more Application-layer operation plus its WebAPI endpoint. Reference implementation: the `Account` use cases (`Create`, `Update`, `Delete`, `List`) — read `src/Denarius.Application/Accounts/*` and `src/Denarius.WebAPI/Controllers/AccountsController.cs` first. Errors follow the table in `scaffold-entity` ("Errors"): `DomainException` → 400, `NotFoundException` → 404, `AppException` → 400, mapped by `GlobalExceptionHandler`.
 
 ## Before Starting
 
-- If the operation targets one entity by id (`GetById`, `Update`, `Delete`), a missing id throws `NotFoundException` with a pt-BR message, as in `UpdateAccountUseCase.cs:13-14`. Any other exception type or status code is a contract change: ask the user.
+- If the operation targets one entity by id (`GetById`, `Update`, `Delete`), a missing id throws `NotFoundException` with a pt-BR message, as in `UpdateAccountUseCase.cs:12-13`. Any other exception type or status code is a contract change: ask the user.
 - If the operation mutates the entity, check whether `{Entity}.cs` already exposes a method for it (e.g. `Update(...)`). If not, add that domain method first — use cases should not mutate entity state directly, they call entity methods.
 
 ## Steps
 
-1. **Input/Output records** in `Application/IO/{Entity}s/`:
+1. **Input/Output records**: the input in `Application/{Entity}s/{Verb}/`, next to the use case, and an output shared by several operations in `Application/{Entity}s/`:
    - Only add an `{Verb}{Entity}Input.cs` if the operation takes parameters beyond an id (an id-only input is just a `Guid`, as in `IDeleteAccountUseCase`; an id plus a body is a tuple, `(Guid Id, Update{Entity}Input Input)`, as in `IUpdateAccountUseCase`).
    - Reuse the existing `{Entity}Output.cs` for the return shape; don't create a new output record unless the operation returns a genuinely different shape (e.g. `List` returns `PagedOutput<{Entity}Output>`, still the same record).
 
-2. **Use case interface + implementation** in `Application/UseCases/{Entity}s/{Verb}/`:
+2. **Use case interface + implementation** in `Application/{Entity}s/{Verb}/`:
    ```csharp
    public interface I{Verb}{Entity}UseCase : IUseCase<TInput, TOutput>
    {

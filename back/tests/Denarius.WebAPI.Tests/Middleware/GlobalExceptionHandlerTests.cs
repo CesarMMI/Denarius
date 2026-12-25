@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
-using Denarius.Application.Exceptions;
-using Denarius.Domain.Exceptions;
+using Denarius.Application.Shared;
+using Denarius.Domain.Shared;
 using Denarius.WebAPI.Middleware;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using AppException = Denarius.Application.Exceptions.AppException;
+using AppException = Denarius.Application.Shared.AppException;
 
 namespace Denarius.WebAPI.Tests.Middleware;
 

@@ -1,9 +1,9 @@
 using Denarius.Application;
-using Denarius.Application.IO.Transactions;
-using Denarius.Application.UseCases.Transactions.List;
-using Denarius.Domain.Entities;
-using Denarius.Domain.Repositories;
-using Denarius.Domain.ValueObjects;
+using Denarius.Application.Transactions.List;
+using Denarius.Domain.Accounts;
+using Denarius.Domain.Categories;
+using Denarius.Domain.Shared;
+using Denarius.Domain.Transactions;
 using Denarius.Infrastructure.Persistence;
 using Denarius.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;

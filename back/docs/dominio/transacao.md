@@ -1,6 +1,6 @@
 # Transação
 
-Uma movimentação de dinheiro: entrada (valor positivo) ou saída (valor negativo). Código: `Denarius.Domain/Entities/Transaction.cs`.
+Uma movimentação de dinheiro: entrada (valor positivo) ou saída (valor negativo). Código: `Denarius.Domain/Transactions/Transaction.cs`.
 
 ## Campos
 

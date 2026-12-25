@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Denarius.Domain.Exceptions;
+using Denarius.Domain.Shared;
 
 namespace Denarius.Domain.Imports;
 

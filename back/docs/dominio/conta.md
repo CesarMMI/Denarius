@@ -1,6 +1,6 @@
 # Conta
 
-Onde o dinheiro está (conta corrente, carteira, poupança), com um nome e uma cor. Toda [transação](transacao.md) pertence a exatamente uma conta. Código: `Denarius.Domain/Entities/Account.cs`.
+Onde o dinheiro está (conta corrente, carteira, poupança), com um nome e uma cor. Toda [transação](transacao.md) pertence a exatamente uma conta. Código: `Denarius.Domain/Accounts/Account.cs`.
 
 ## Campos
 

@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using Denarius.Application.IO;
+using Denarius.Application.Shared;
 
 namespace Denarius.WebAPI.Listing;
 
