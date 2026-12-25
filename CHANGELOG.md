@@ -13,6 +13,6 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 
 ### Corrigido
 
-- **Cores iguais também são iguais com `==`** (`back`, R05): antes, só o `Equals` comparava pelo valor, e o `==` dava falso para duas cores iguais. O `Color` agora é um `sealed record`, o formato dos próximos value objects, e a classe base `ValueObject` foi removida.
+- **Cores iguais também são iguais com `==`** (`back`, R05, `b90919d`): antes, só o `Equals` comparava pelo valor, e o `==` dava falso para duas cores iguais. O `Color` agora é um `sealed record`, o formato dos próximos value objects, e a classe base `ValueObject` foi removida.
 - **Leitura do banco sem validar de novo** (`back`, R02, `0cf4116`): transações, contas e categorias eram lidas pelo construtor público, que aplica as regras de criação. Um registro antigo que quebrasse uma regra nova daria erro ao ser lido. Agora o EF Core usa um construtor próprio, sem regras, e cada entidade tem um só construtor público.
 - **Edição de transação recusada não muda mais nada** (`back`, R03, `0cf4116`): com um valor inválido, a descrição e a data já tinham mudado em memória quando a edição era recusada. Agora tudo é validado antes de qualquer campo mudar.
