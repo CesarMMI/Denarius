@@ -43,9 +43,9 @@ Confirm with the user (don't guess):
 
 `{Entity}s/{Entity}.cs`:
 - Inherits `Entity` (`Id`, `CreatedAt`, `UpdatedAt` already provided).
-- Public constructor: `: base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)`, validates every field via private static `Validate*` helpers that throw `DomainException` with **pt-BR messages** (match the tone of `Account.ValidateName`, `Account.cs:32-43`).
-- Private constructor `(Guid id, DateTime createdAt, DateTime updatedAt, ...allFieldsInDeclarationOrder)` with **no validation** — this exists purely so EF Core can materialize rows via constructor binding. Parameter names must match the property names (case-insensitive) and include every persisted property.
-- `public void Update(...)` re-validates and calls `MarkAsUpdated()` at the end.
+- Public constructor: `: base(DateTime.UtcNow)` (the base creates the `Id`), validates every field via private static `Validate*` helpers that throw `DomainException` with **pt-BR messages** (match the tone of `Account.ValidateName`, `Account.cs:33-44`).
+- Private **parameterless** constructor, with no validation, for EF Core to read a saved row: it picks the constructor with the fewest parameters and fills the properties itself. Set non-nullable reference properties to `null!` in it (`Account.cs:19-24`).
+- `public void Update(...)` validates every field **before assigning any**, so a refused update changes nothing (`Transaction.cs:34-49`), and calls `MarkAsUpdated()` at the end.
 
 `{Entity}s/I{Entity}Repository.cs`:
 ```csharp
@@ -132,7 +132,7 @@ Once the entity and its use cases exist, use the **write-tests** skill to cover 
 ## Common Mistakes
 
 - Forgetting to register the new use case/repository in **both** `DependencyInjection.cs` files (Application and Infrastructure) — DI resolution fails at startup, not compile time.
-- Skipping the private EF-materialization constructor, or getting its parameter order/names out of sync with the properties.
+- Skipping the private parameterless constructor: EF Core then reads rows through the public one, and a rule added later breaks the reading of older rows.
 - Writing validation exception messages in English — this codebase's domain messages are pt-BR (see `Account.ValidateName`).
 - Throwing `ArgumentException` or another unmapped exception for a rule: the handler answers 500 instead of 400.
 - Catching exceptions in the controller, or inventing an exception type/status code instead of asking the user (see "Errors").

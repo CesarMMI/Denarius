@@ -9,16 +9,17 @@ public class Category : Entity
     public string Name { get; private set; }
     public Color Color { get; private set; }
 
-    public Category(string name, Color color) : base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)
+    public Category(string name, Color color) : base(DateTime.UtcNow)
     {
         Name = ValidateName(name);
         Color = color;
     }
 
-    private Category(Guid id, DateTime createdAt, DateTime updatedAt, string name, Color color) : base(id, createdAt, updatedAt)
+    /// <summary>For the persistence to read a saved category.</summary>
+    private Category()
     {
-        Name = name;
-        Color = color;
+        Name = null!;
+        Color = null!;
     }
 
     public void Update(string name, Color color)

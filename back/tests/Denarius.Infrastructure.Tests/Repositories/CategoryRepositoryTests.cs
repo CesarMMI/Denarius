@@ -433,4 +433,23 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
         Assert.Equal(new HashSet<Guid> { mercado.Id, lazer.Id }, ids);
         Assert.Empty(context.ChangeTracker.Entries());
     }
+
+    [Fact]
+    public async Task GetByIdAsync_RowThatBreaksARuleOfTheEntity_ReturnsItAsSaved()
+    {
+        var added = await AddCategoryAsync("Lazer");
+        var updatedAt = Utc(2026, 2, 3);
+        await using (var setup = fixture.CreateContext())
+            await setup.Database.ExecuteSqlAsync($"""UPDATE "Categories" SET "Name" = '  ', "UpdatedAt" = {updatedAt} WHERE "Id" = {added.Id}""");
+
+        await using var context = fixture.CreateContext();
+        var saved = await new CategoryRepository(context).GetByIdAsync(added.Id);
+
+        Assert.NotNull(saved);
+        Assert.Equal(added.Id, saved.Id);
+        Assert.Equal("  ", saved.Name);
+        Assert.Equal(new Color("#FF0000"), saved.Color);
+        Assert.Equal(added.CreatedAt, saved.CreatedAt);
+        Assert.Equal(updatedAt, saved.UpdatedAt);
+    }
 }

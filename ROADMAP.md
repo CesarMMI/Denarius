@@ -2,29 +2,27 @@
 
 O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de código iniciada em 2026-12-25 e a ordem proposta para tratá-los.
 
-- Um item entregue sai daqui e entra no [CHANGELOG.md](CHANGELOG.md).
+- Um item entregue entra no [CHANGELOG.md](CHANGELOG.md) e sai daqui, com as menções a ele nos outros itens. Aqui só fica o que falta.
 - Cada item segue o fluxo do seu tamanho, descrito no [AGENTS.md](AGENTS.md). Este arquivo não substitui spec, plan nem relatório de bug.
 - **Decidido:** o usuário já escolheu fazer. **Proposto:** espera a decisão dele.
 
-## Andamento da revisão
+## Partes da revisão que faltam
 
-| Parte | Estado |
+| Parte | O que ver |
 | --- | --- |
-| 1. Domínio do back | Entidades e value objects revisados em 2026-12-25 |
-| 2. Transação de ponta a ponta (controller, caso de uso, entidade, repositório) | Revisada em 2026-12-25; o repositório fica como está por enquanto |
-| 3. Consultas do `TransactionRepository` e relatórios | A fazer |
-| 4. Importação, inclusive os layouts sem campo de descrição (R06) e o documento do layout, que ainda descreve a leitura do arquivo e a listagem | A fazer |
-| 5. Contrato: `api.md`, erros e DTOs | A fazer |
-| 6. Front: serviços, estado e regras | A fazer |
-| 7. Harness: `AGENTS.md`, skills, agentes e templates (R14) | A fazer |
+| 3. Consultas e relatórios | As consultas do `TransactionRepository` e os relatórios |
+| 4. Importação | Tudo, inclusive os layouts sem campo de descrição (R06) e o documento do layout, que ainda descreve a leitura do arquivo e a listagem |
+| 5. Contrato | `api.md`, erros e DTOs |
+| 6. Front | Serviços, estado e regras |
+| 7. Harness | `AGENTS.md`, skills, agentes e templates (R14) |
 
-As partes 3 a 7 continuam depois das primeiras etapas abaixo, já com os resultados delas.
+Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
 
 ## Ordem proposta
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| B. Preparar as entidades, sem mudar regras, contrato nem banco (só o texto dos erros de nome muda) | R02, R03, R04, R05, R11 | Feature (refatoração) |
+| B. Preparar as entidades, sem mudar regras, contrato nem banco (só o texto dos erros de nome muda) | R04, R05, R11 | Feature (refatoração) |
 | C. Arrumar os casos de uso e a API antes de mudar as regras | R09, R15, R16, R17, R19 | Bug (R09) e feature (refatoração) |
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13, depois do R19 | Feature grande: back primeiro, depois front |
@@ -34,13 +32,6 @@ As partes 3 a 7 continuam depois das primeiras etapas abaixo, já com os resulta
 ## Itens
 
 ### Entidade `Transaction`
-
-**R02. Construtores** (proposto)
-O construtor privado feito para o EF Core nunca é usado: o EF escolhe o de menos parâmetros, que é o público, e por isso valida cada registro ao ler do banco. Verificado em `Transaction`, `Account` e `Category`; `ImportLayout` está correto.
-- Um construtor público, com `createdAt` opcional, e um privado sem parâmetros, que o EF passa a escolher.
-
-**R03. `Update` atribui enquanto valida** (proposto)
-Em `back/src/Denarius.Domain/Transactions/Transaction.cs:42`, um valor inválido é recusado depois de a descrição e a data já terem mudado em memória. Validar tudo antes de atribuir.
 
 **R04. Value object `Money` para o valor da transação** (decidido)
 As regras de `Value` vivem em métodos estáticos da entidade, e a importação as chama sem ter uma transação (`back/src/Denarius.Domain/Imports/ImportLineReader.cs:56`). Pior, ela passa valores fictícios (`0`, `0.001`, `decimal.MaxValue`) só para obter a mensagem de erro (linhas 260 a 272).
@@ -72,7 +63,7 @@ A regra diz que a data é um dia do calendário, mas ela é `DateTime` na entida
 **R11. Value object `Name`** (decidido)
 `Account`, `Category` e `ImportLayout` repetem a mesma regra de nome: obrigatório, sem espaços nas pontas, até 100 caracteres. O `Name` a guarda num lugar só, mapeado com `ComplexProperty`, porque a busca e a ordenação por nome são feitas no banco.
 - As mensagens passam a ser as mesmas para as três: "O nome não pode ser vazio." e "O nome não pode ter mais que 100 caracteres.". Hoje cada uma cita a entidade ("O nome da conta…"), e o front as mostra ao usuário. Os testes do back que conferem os textos mudam junto; os do front só simulam a resposta e não quebram.
-- A verificar no plan: o construtor que o EF usa em `ImportLayout` recebe o nome como texto e deve precisar do mesmo ajuste do R02.
+- A verificar no plan: o construtor que o EF usa em `ImportLayout` recebe o nome como texto e deve precisar virar um sem parâmetros, como o das outras entidades.
 
 **R12. Excluir uma conta com transações** (decidido)
 Hoje a exclusão é recusada (FR-008 e SC-004 da spec 004, que também descarta "reatribuir e excluir"). O usuário passa a escolher entre excluir todas as transações dela ou movê-las para outra conta. As duas opções são definitivas e tudo ou nada.
@@ -130,7 +121,6 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 
 | Arquivo em `back/.claude/` | O que ensina hoje | Muda com |
 | --- | --- | --- |
-| `skills/scaffold-entity/SKILL.md:47` e `:135` | o construtor privado com todos os campos, que o EF não usa | R02 |
 | `skills/scaffold-entity/SKILL.md:46` | métodos `Validate*` na entidade | R04, R07, R11 |
 | `skills/add-use-case/SKILL.md:20`, `:21` e `:61`, `skills/scaffold-entity/SKILL.md:70` | tupla e `Guid` como entrada, e um só `Output` por entidade | R15 |
 | `skills/scaffold-entity/SKILL.md:108` | endpoints sem declarar os status | R16 |

@@ -408,4 +408,23 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
 
         Assert.Equal(new HashSet<Guid> { carteira.Id }, ids);
     }
+
+    [Fact]
+    public async Task GetByIdAsync_RowThatBreaksARuleOfTheEntity_ReturnsItAsSaved()
+    {
+        var added = await AddAccountAsync("Carteira");
+        var updatedAt = Utc(2026, 2, 3);
+        await using (var setup = fixture.CreateContext())
+            await setup.Database.ExecuteSqlAsync($"""UPDATE "Accounts" SET "Name" = '  ', "UpdatedAt" = {updatedAt} WHERE "Id" = {added.Id}""");
+
+        await using var context = fixture.CreateContext();
+        var saved = await new AccountRepository(context).GetByIdAsync(added.Id);
+
+        Assert.NotNull(saved);
+        Assert.Equal(added.Id, saved.Id);
+        Assert.Equal("  ", saved.Name);
+        Assert.Equal(new Color("#0000FF"), saved.Color);
+        Assert.Equal(added.CreatedAt, saved.CreatedAt);
+        Assert.Equal(updatedAt, saved.UpdatedAt);
+    }
 }

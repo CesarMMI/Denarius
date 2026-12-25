@@ -20,7 +20,7 @@ Uma movimentação de dinheiro: entrada (valor positivo) ou saída (valor negati
 - **Conta e categoria:** toda transação pertence a exatamente uma conta e uma categoria, e as duas existem. Nenhuma operação pode deixá-la sem uma delas; no banco, as chaves estrangeiras garantem isso (`RESTRICT`).
 - **Valor sem arredondamento:** casas decimais a mais são recusadas, e não arredondadas em silêncio, porque a coluna guarda só duas.
 - **Exclusão definitiva:** uma transação excluída não pode ser recuperada.
-- Descrição longa demais, data ausente, valor fora das regras e categoria ou conta vazia são recusados (`DomainException`).
+- Descrição longa demais, data ausente, valor fora das regras e categoria ou conta vazia são recusados (`DomainException`). Uma edição recusada não muda nada na transação.
 
 ## Origem
 

@@ -229,6 +229,34 @@ public class TransactionTests
         Assert.Equal(accountId, transaction.AccountId);
     }
 
+    [Theory]
+    [InlineData("description")]
+    [InlineData("date")]
+    [InlineData("value")]
+    [InlineData("categoryId")]
+    [InlineData("accountId")]
+    public void Update_OneInvalidField_KeepsTheWholeTransaction(string invalidField)
+    {
+        var categoryId = ValidCategoryId;
+        var accountId = ValidAccountId;
+        var createdAt = new DateTime(2026, 8, 15, 0, 0, 0, DateTimeKind.Utc);
+        var transaction = new Transaction("Mercado", ValidDate, 150.75m, categoryId, accountId, createdAt);
+
+        Assert.Throws<DomainException>(() => transaction.Update(
+            invalidField == "description" ? new string('a', Transaction.DescriptionMaxLength + 1) : "Farmácia",
+            invalidField == "date" ? default : ValidDate.AddDays(1),
+            invalidField == "value" ? 0m : 42.5m,
+            invalidField == "categoryId" ? Guid.Empty : Guid.NewGuid(),
+            invalidField == "accountId" ? Guid.Empty : Guid.NewGuid()));
+
+        Assert.Equal("Mercado", transaction.Description);
+        Assert.Equal(ValidDate, transaction.Date);
+        Assert.Equal(150.75m, transaction.Value);
+        Assert.Equal(categoryId, transaction.CategoryId);
+        Assert.Equal(accountId, transaction.AccountId);
+        Assert.Equal(createdAt, transaction.UpdatedAt);
+    }
+
     [Fact]
     public void Constructor_WithCreatedAt_UsesItAsCreationAndUpdateTime()
     {

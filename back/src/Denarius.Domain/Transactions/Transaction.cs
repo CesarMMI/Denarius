@@ -13,15 +13,11 @@ public class Transaction : Entity
     public Guid CategoryId { get; private set; }
     public Guid AccountId { get; private set; }
 
-    public Transaction(string? description, DateTime date, decimal value, Guid categoryId, Guid accountId) : this(description, date, value, categoryId, accountId, DateTime.UtcNow)
-    {
-    }
-
     /// <summary>
-    /// A new transaction registered at <paramref name="createdAt"/>. Transactions registered together use it to keep
-    /// their order, since the creation time breaks ties in the listing.
+    /// A new transaction, registered now or at <paramref name="createdAt"/>. Transactions registered together use it to
+    /// keep their order, since the creation time breaks ties in the listing.
     /// </summary>
-    public Transaction(string? description, DateTime date, decimal value, Guid categoryId, Guid accountId, DateTime createdAt) : base(Guid.NewGuid(), createdAt, createdAt)
+    public Transaction(string? description, DateTime date, decimal value, Guid categoryId, Guid accountId, DateTime? createdAt = null) : base(createdAt ?? DateTime.UtcNow)
     {
         Description = ValidateDescription(description);
         Date = ValidateDate(date);
@@ -30,22 +26,25 @@ public class Transaction : Entity
         AccountId = ValidateAccountId(accountId);
     }
 
-    private Transaction(Guid id, DateTime createdAt, DateTime updatedAt, string? description, DateTime date, decimal value, Guid categoryId, Guid accountId) : base(id, createdAt, updatedAt)
+    /// <summary>For the persistence to read a saved transaction.</summary>
+    private Transaction()
     {
-        Description = description;
-        Date = date;
-        Value = value;
-        CategoryId = categoryId;
-        AccountId = accountId;
     }
 
     public void Update(string? description, DateTime date, decimal value, Guid categoryId, Guid accountId)
     {
-        Description = ValidateDescription(description);
-        Date = ValidateDate(date);
-        Value = ValidateValue(value);
-        CategoryId = ValidateCategoryId(categoryId);
-        AccountId = ValidateAccountId(accountId);
+        // Every field is checked before any of them changes, so a refused update leaves the transaction as it was.
+        var validDescription = ValidateDescription(description);
+        var validDate = ValidateDate(date);
+        var validValue = ValidateValue(value);
+        var validCategoryId = ValidateCategoryId(categoryId);
+        var validAccountId = ValidateAccountId(accountId);
+
+        Description = validDescription;
+        Date = validDate;
+        Value = validValue;
+        CategoryId = validCategoryId;
+        AccountId = validAccountId;
         MarkAsUpdated();
     }
 

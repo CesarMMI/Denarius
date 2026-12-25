@@ -18,7 +18,7 @@ public abstract class ImportLayout : Entity
     public bool InvertSign { get; private set; }
     public IReadOnlyList<ImportLayoutField> Fields => _fields;
 
-    protected ImportLayout(string name, Guid? defaultCategoryId, Guid? defaultAccountId, ImportReading reading) : base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)
+    protected ImportLayout(string name, Guid? defaultCategoryId, Guid? defaultAccountId, ImportReading reading) : base(DateTime.UtcNow)
     {
         Name = ValidateName(name);
         DefaultCategoryId = defaultCategoryId;

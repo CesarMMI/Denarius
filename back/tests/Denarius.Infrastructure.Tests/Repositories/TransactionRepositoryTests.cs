@@ -1264,4 +1264,34 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         var duplicates = await repository.ListForDuplicateCheckAsync([account.Id], new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 5), [-1m, -2m, -3m]);
         Assert.Equal([kept], duplicates.Select(t => t.Id));
     }
+
+    [Fact]
+    public async Task GetByIdAsync_RowThatBreaksARuleOfTheEntity_ReturnsItAsSaved()
+    {
+        var category = await AddCategoryAsync();
+        var account = await AddAccountAsync();
+        var id = (await AddWithIdsAsync(category, account, 1))[0];
+        var date = Utc(2026, 11, 5, 10, 30);
+        var createdAt = Utc(2026, 1, 2);
+        var updatedAt = Utc(2026, 2, 3);
+        await using (var setup = fixture.CreateContext())
+            await setup.Database.ExecuteSqlAsync($"""
+                UPDATE "Transactions"
+                SET "Description" = '  Mercado  ', "Date" = {date}, "Value" = 0, "CreatedAt" = {createdAt}, "UpdatedAt" = {updatedAt}
+                WHERE "Id" = {id}
+                """);
+
+        await using var context = fixture.CreateContext();
+        var saved = await new TransactionRepository(context).GetByIdAsync(id);
+
+        Assert.NotNull(saved);
+        Assert.Equal(id, saved.Id);
+        Assert.Equal("  Mercado  ", saved.Description);
+        Assert.Equal(date, saved.Date);
+        Assert.Equal(0m, saved.Value);
+        Assert.Equal(category.Id, saved.CategoryId);
+        Assert.Equal(account.Id, saved.AccountId);
+        Assert.Equal(createdAt, saved.CreatedAt);
+        Assert.Equal(updatedAt, saved.UpdatedAt);
+    }
 }

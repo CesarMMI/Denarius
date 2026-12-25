@@ -38,10 +38,8 @@ Cover, per entity/value object:
 - Valid construction sets all fields correctly.
 - Each validation rule has its own `[Theory]` (or `[Fact]` if it's a single case) proving it throws `DomainException`, asserting the pt-BR message where it matters (`AccountTests.Constructor_EmptyOrWhitespaceName_ThrowsDomainException`).
 - Normalization behavior (trimming, casing) if the type does any.
-- `Update(...)` methods: valid update changes fields; invalid update throws **and leaves prior state untouched** (test this explicitly — see `AccountTests.Update_EmptyName_ThrowsDomainExceptionAndKeepsOriginalState`).
+- `Update(...)` methods: valid update changes fields; invalid update throws **and leaves prior state untouched** (test this explicitly, checking every field — see `TransactionTests.Update_OneInvalidField_KeepsTheWholeTransaction`).
 - Value Object equality: same normalized value → `Equal`; different value → `NotEqual`.
-
-**Known gotcha:** `Entity`'s public constructor is called as `base(Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow)` — the two `DateTime.UtcNow` calls can differ by a tick, so don't assert `CreatedAt == UpdatedAt` exactly. Assert the difference is within a small tolerance instead (see `AccountTests.Constructor_ValidNameAndColor_CreatesAccount`).
 
 ## Testing Use Cases (`Denarius.Application.Tests`)
 
@@ -82,7 +80,6 @@ docker compose run --rm test                                               # bef
 
 ## Common Mistakes
 
-- Asserting `CreatedAt == UpdatedAt` exactly (see the ticks gotcha above).
 - Forgetting `InternalsVisibleTo` when the type under test is `internal` — compile error, not a helpful test failure.
 - Only asserting the return value of a use case and skipping `Received()`/`DidNotReceive()` checks on the repository/unit of work.
 - Adding FluentAssertions or another assertion library — this project sticks to plain xUnit `Assert`.
