@@ -5,7 +5,7 @@ using Denarius.Domain.Transactions;
 namespace Denarius.Application.Reports.ListMonthlyTransactions;
 
 /// <summary>A transaction as the reports show it: the sign of its value becomes its type, and the amount is positive.</summary>
-public record MonthlyTransactionOutput
+public record ListMonthlyTransactionsItemOutput
 {
     public Guid Id { get; init; }
     public DateTime Date { get; init; }
@@ -16,7 +16,7 @@ public record MonthlyTransactionOutput
     public TransactionType Type { get; init; }
     public decimal Amount { get; init; }
 
-    public MonthlyTransactionOutput(Transaction transaction, Category category)
+    public ListMonthlyTransactionsItemOutput(Transaction transaction, Category category)
     {
         Id = transaction.Id;
         Date = transaction.Date;

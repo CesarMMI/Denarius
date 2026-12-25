@@ -1,19 +1,19 @@
 using Denarius.Domain.Transactions;
 
-namespace Denarius.Application.Transactions;
+namespace Denarius.Application.Transactions.Update;
 
-public record TransactionOutput
+public record UpdateTransactionOutput
 {
     public Guid Id { get; init; }
     public DateTime CreatedAt { get; init; }
-    public DateTime UpdatedAt { get; private set; }
-    public string? Description { get; private set; }
-    public DateTime Date { get; private set; }
-    public decimal Value { get; private set; }
-    public Guid CategoryId { get; private set; }
-    public Guid AccountId { get; private set; }
+    public DateTime UpdatedAt { get; init; }
+    public string? Description { get; init; }
+    public DateTime Date { get; init; }
+    public decimal Value { get; init; }
+    public Guid CategoryId { get; init; }
+    public Guid AccountId { get; init; }
 
-    public TransactionOutput(Transaction transaction)
+    public UpdateTransactionOutput(Transaction transaction)
     {
         Id = transaction.Id;
         CreatedAt = transaction.CreatedAt;

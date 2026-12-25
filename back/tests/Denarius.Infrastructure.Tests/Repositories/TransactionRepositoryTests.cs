@@ -910,7 +910,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         var useCase = scope.ServiceProvider.GetRequiredService<IListTransactionsUseCase>();
         var dateRef = DateTime.SpecifyKind(new DateTime(2026, 3, 15, 12, 0, 0), kind);
 
-        var output = await useCase.Execute(new ListTransactionsInput(dateRef: dateRef));
+        var output = await useCase.Execute(new ListTransactionsInput { DateRef = dateRef });
 
         Assert.Equal(["fim de março", "início de março"], output.Items.Select(t => t.Description));
     }

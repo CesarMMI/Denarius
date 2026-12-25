@@ -5,7 +5,7 @@ namespace Denarius.Application.Reports.GetIncomeVsExpense;
 
 internal class GetIncomeVsExpenseUseCase(ITransactionRepository transactionRepository, TimeProvider timeProvider) : IGetIncomeVsExpenseUseCase
 {
-    public async Task<IEnumerable<IncomeVsExpenseOutput>> Execute(GetIncomeVsExpenseInput input)
+    public async Task<IEnumerable<GetIncomeVsExpenseItemOutput>> Execute(GetIncomeVsExpenseInput input)
     {
         var lastMonth = input.Month ?? YearMonth.FromDate(timeProvider.GetTodayInSaoPaulo());
         var firstMonth = lastMonth.AddMonths(1 - input.Months);
@@ -19,7 +19,7 @@ internal class GetIncomeVsExpenseUseCase(ITransactionRepository transactionRepos
             .Select(month =>
             {
                 var (income, expense) = totals.GetValueOrDefault(month);
-                return new IncomeVsExpenseOutput(month, income, expense, income - expense);
+                return new GetIncomeVsExpenseItemOutput(month, income, expense, income - expense);
             })
             .ToList();
     }

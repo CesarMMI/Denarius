@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-using Denarius.Application.Reports;
 using Denarius.Application.Reports.GetCumulativeExpenseComparison;
 using Denarius.Application.Reports.GetExpensesByCategory;
 using Denarius.Application.Reports.GetIncomeVsExpense;
@@ -20,39 +18,37 @@ public class ReportsController(
     IListMonthlyTransactionsUseCase listMonthlyTransactionsUseCase) : ControllerBase
 {
     [HttpGet("summary")]
-    public async Task<ActionResult<MonthlySummaryOutput>> Summary([FromQuery] YearMonth? month)
+    public async Task<ActionResult<GetMonthlySummaryOutput>> Summary([FromQuery] GetMonthlySummaryInput input)
     {
-        var output = await getMonthlySummaryUseCase.Execute(new GetMonthlySummaryInput(month));
+        var output = await getMonthlySummaryUseCase.Execute(input);
         return Ok(output);
     }
 
     [HttpGet("expensesByCategory")]
-    public async Task<ActionResult<ExpensesByCategoryOutput>> ExpensesByCategory([FromQuery] YearMonth? month)
+    public async Task<ActionResult<GetExpensesByCategoryOutput>> ExpensesByCategory([FromQuery] GetExpensesByCategoryInput input)
     {
-        var output = await getExpensesByCategoryUseCase.Execute(new GetExpensesByCategoryInput(month));
+        var output = await getExpensesByCategoryUseCase.Execute(input);
         return Ok(output);
     }
 
     [HttpGet("incomeVsExpense")]
-    public async Task<ActionResult<IEnumerable<IncomeVsExpenseOutput>>> IncomeVsExpense(
-        [FromQuery] YearMonth? month,
-        [FromQuery, Range(1, 24)] int months = 12)
+    public async Task<ActionResult<IEnumerable<GetIncomeVsExpenseItemOutput>>> IncomeVsExpense([FromQuery] GetIncomeVsExpenseInput input)
     {
-        var output = await getIncomeVsExpenseUseCase.Execute(new GetIncomeVsExpenseInput(month, months));
+        var output = await getIncomeVsExpenseUseCase.Execute(input);
         return Ok(output);
     }
 
     [HttpGet("cumulativeExpenses")]
-    public async Task<ActionResult<CumulativeExpenseComparisonOutput>> CumulativeExpenses([FromQuery] YearMonth? month)
+    public async Task<ActionResult<GetCumulativeExpenseComparisonOutput>> CumulativeExpenses([FromQuery] GetCumulativeExpenseComparisonInput input)
     {
-        var output = await getCumulativeExpenseComparisonUseCase.Execute(new GetCumulativeExpenseComparisonInput(month));
+        var output = await getCumulativeExpenseComparisonUseCase.Execute(input);
         return Ok(output);
     }
 
     [HttpGet("transactions")]
-    public async Task<ActionResult<IEnumerable<MonthlyTransactionOutput>>> Transactions([FromQuery] YearMonth? month)
+    public async Task<ActionResult<IEnumerable<ListMonthlyTransactionsItemOutput>>> Transactions([FromQuery] ListMonthlyTransactionsInput input)
     {
-        var output = await listMonthlyTransactionsUseCase.Execute(new ListMonthlyTransactionsInput(month));
+        var output = await listMonthlyTransactionsUseCase.Execute(input);
         return Ok(output);
     }
 }

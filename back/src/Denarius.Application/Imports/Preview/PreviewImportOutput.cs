@@ -1,11 +1,11 @@
 namespace Denarius.Application.Imports.Preview;
 
 /// <summary>The data lines of the file, in its order.</summary>
-public record ImportPreviewOutput(IReadOnlyList<ImportPreviewLineOutput> Lines);
+public record PreviewImportOutput(IReadOnlyList<ImportPreviewLineOutput> Lines);
 
 /// <summary>
 /// A valid line has the date and the value and no error; an invalid one has only <paramref name="Line"/> and <paramref name="Error"/>.
-/// The date is the calendar day at midnight with no kind, as in <c>TransactionOutput</c>.
+/// The date is the calendar day at midnight with no kind, as in a registered transaction.
 /// </summary>
 public record ImportPreviewLineOutput(
     int Line,

@@ -1,5 +1,4 @@
 using Denarius.Application.Imports.Layouts.List;
-using Denarius.Application.Shared;
 using Denarius.Domain.Imports;
 using Denarius.Domain.Shared;
 using NSubstitute;
@@ -24,7 +23,7 @@ public class ListImportLayoutsUseCaseTests
         var second = ImportLayoutTestData.Layout("B");
         _layoutRepository.ListAsync(Arg.Any<Page>()).Returns(new PagedResult<DomainImports.ImportLayout>([first, second], 25));
 
-        var output = await _useCase.Execute(new PageInput(2, 2));
+        var output = await _useCase.Execute(new ListImportLayoutsInput { Page = 2, PageSize = 2 });
 
         Assert.Equal(25, output.Total);
         Assert.Equal([first.Id, second.Id], output.Items.Select(i => i.Id));
@@ -38,7 +37,7 @@ public class ListImportLayoutsUseCaseTests
     {
         _layoutRepository.ListAsync(Arg.Any<Page>()).Returns(new PagedResult<DomainImports.ImportLayout>([], 0));
 
-        var output = await _useCase.Execute(new PageInput());
+        var output = await _useCase.Execute(new ListImportLayoutsInput());
 
         Assert.Empty(output.Items);
         Assert.Equal(0, output.Total);

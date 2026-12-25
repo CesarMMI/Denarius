@@ -20,7 +20,7 @@ public class OpenApiDocumentTests
                 webHost.UseTestServer();
                 webHost.ConfigureServices(services =>
                 {
-                    services.AddControllers(options => options.UseCamelCaseRoutes()).AddApplicationPart(typeof(ImportsController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(ImportsController).Assembly);
                     services.AddOpenApiDocument();
                 });
                 webHost.Configure(app =>
@@ -67,7 +67,7 @@ public class OpenApiDocumentTests
         var content = document["paths"]!["/api/imports/layouts"]!["post"]!["requestBody"]!["content"]!.AsObject();
 
         Assert.Contains("application/json", content.Select(c => c.Key));
-        Assert.Equal("#/components/schemas/ImportLayoutInput", content["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
+        Assert.Equal("#/components/schemas/CreateImportLayoutInput", content["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
     }
 
     [Fact]
@@ -104,6 +104,42 @@ public class OpenApiDocumentTests
         Assert.Equal(["ids"], input["required"]!.AsArray().Select(r => r!.GetValue<string>()));
         Assert.Equal(["deleted"], output["properties"]!.AsObject().Select(p => p.Key));
         Assert.Contains("integer", output["properties"]!["deleted"]!["type"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("/api/accounts", "name, dateRef, withTransaction, balanceSign=0, orderBy=0, asc=true, Page=1, PageSize=10")]
+    [InlineData("/api/categories", "name, withTransaction, dateRef, orderBy=0, asc=true, Page=1, PageSize=10")]
+    [InlineData("/api/transactions", "description, dateRef, categoryId, accountId, type=\"all\", orderBy=\"date\", asc=false, Page=1, PageSize=10")]
+    [InlineData("/api/imports/layouts", "Page=1, PageSize=10")]
+    [InlineData("/api/reports/summary", "month")]
+    [InlineData("/api/reports/expensesByCategory", "month")]
+    [InlineData("/api/reports/incomeVsExpense", "month, months=12")]
+    [InlineData("/api/reports/cumulativeExpenses", "month")]
+    [InlineData("/api/reports/transactions", "month")]
+    public async Task QueryParameters_HaveTheNamesAndTheDefaultsOfTheContract(string path, string expected)
+    {
+        var document = await GetDocumentAsync();
+
+        var parameters = document["paths"]![path]!["get"]!["parameters"]!.AsArray()
+            .Select(p => (Name: p!["name"]!.GetValue<string>(), Default: p["schema"]!["default"]?.ToJsonString()));
+
+        Assert.Equal(expected, string.Join(", ", parameters.Select(p => p.Default is null ? p.Name : $"{p.Name}={p.Default}")));
+    }
+
+    [Theory]
+    [InlineData("/api/accounts/{id}")]
+    [InlineData("/api/categories/{id}")]
+    [InlineData("/api/transactions/{id}")]
+    [InlineData("/api/imports/layouts/{id}")]
+    public async Task Updates_TakeTheIdFromTheRouteAndNotFromTheBody(string path)
+    {
+        var document = await GetDocumentAsync();
+
+        var put = document["paths"]![path]!["put"]!;
+        var body = Resolve(document, put["requestBody"]!["content"]!["application/json"]!["schema"]!);
+
+        Assert.Equal(["path"], put["parameters"]!.AsArray().Where(p => p!["name"]!.GetValue<string>() == "id").Select(p => p!["in"]!.GetValue<string>()));
+        Assert.DoesNotContain("id", body["properties"]!.AsObject().Select(p => p.Key));
     }
 
     private static JsonNode Resolve(JsonNode document, JsonNode schema)

@@ -35,7 +35,7 @@ public class UpdateImportLayoutUseCaseTests
             new(1, Denarius.Application.Imports.ImportFieldDestination.Value, ValueFormat: Denarius.Application.Imports.ImportValueFormat.DotDecimal)
         ]);
 
-        var output = await _useCase.Execute((_layout.Id, ImportLayoutTestData.Input("Novo", category.Id, null, reading)));
+        var output = await _useCase.Execute(ImportLayoutTestData.UpdateInput(_layout.Id, "Novo", category.Id, null, reading));
 
         Assert.Equal(_layout.Id, output.Id);
         Assert.Equal("Novo", output.Name);
@@ -56,9 +56,9 @@ public class UpdateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_SameReadingAsSent_ReturnsItBack()
     {
-        var input = ImportLayoutTestData.Input();
+        var input = ImportLayoutTestData.UpdateInput(_layout.Id);
 
-        var output = await _useCase.Execute((_layout.Id, input));
+        var output = await _useCase.Execute(input);
 
         ImportLayoutTestData.AssertSameReading(input.Reading, output.Reading);
     }
@@ -69,7 +69,7 @@ public class UpdateImportLayoutUseCaseTests
         var id = Guid.NewGuid();
         _layoutRepository.GetByIdAsync(id).Returns((DomainImports.ImportLayout?)null);
 
-        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute((id, ImportLayoutTestData.Input())));
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.UpdateInput(id)));
 
         Assert.Equal("Layout de importação não encontrado.", exception.Message);
         await _layoutRepository.DidNotReceiveWithAnyArgs().UpdateAsync(default!);
@@ -79,7 +79,7 @@ public class UpdateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_CategoryNotFound_ThrowsNotFoundExceptionAndDoesNotPersist()
     {
-        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute((_layout.Id, ImportLayoutTestData.Input(categoryId: Guid.NewGuid()))));
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.UpdateInput(_layout.Id, categoryId: Guid.NewGuid())));
 
         Assert.Equal("Categoria não encontrada.", exception.Message);
         await _layoutRepository.DidNotReceiveWithAnyArgs().UpdateAsync(default!);
@@ -89,7 +89,7 @@ public class UpdateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_AccountNotFound_ThrowsNotFoundExceptionAndDoesNotPersist()
     {
-        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute((_layout.Id, ImportLayoutTestData.Input(accountId: Guid.NewGuid()))));
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.UpdateInput(_layout.Id, accountId: Guid.NewGuid())));
 
         Assert.Equal("Conta não encontrada.", exception.Message);
         await _layoutRepository.DidNotReceiveWithAnyArgs().UpdateAsync(default!);
@@ -99,7 +99,7 @@ public class UpdateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_EmptyName_ThrowsDomainExceptionAndDoesNotPersist()
     {
-        await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute((_layout.Id, ImportLayoutTestData.Input(name: ""))));
+        await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(ImportLayoutTestData.UpdateInput(_layout.Id, name: "")));
 
         await _layoutRepository.DidNotReceiveWithAnyArgs().UpdateAsync(default!);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
@@ -108,9 +108,9 @@ public class UpdateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_WithoutTheOptionsOfTheFormat_ThrowsDomainExceptionAndLeavesTheLayoutAsItWas()
     {
-        var input = ImportLayoutTestData.Input("Novo", reading: ImportLayoutTestData.Reading() with { DelimitedText = null });
+        var input = ImportLayoutTestData.UpdateInput(_layout.Id, "Novo", reading: ImportLayoutTestData.Reading() with { DelimitedText = null });
 
-        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute((_layout.Id, input)));
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
 
         Assert.Equal("As opções do texto delimitado são obrigatórias.", exception.Message);
         Assert.Equal("Extrato TXT", _layout.Name.Value);

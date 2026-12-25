@@ -24,7 +24,7 @@ public class GetImportLayoutUseCaseTests
         var layout = ImportLayoutTestData.Layout(categoryId: categoryId);
         _layoutRepository.GetByIdAsync(layout.Id).Returns(layout);
 
-        var output = await _useCase.Execute(layout.Id);
+        var output = await _useCase.Execute(new GetImportLayoutInput(layout.Id));
 
         Assert.Equal(layout.Id, output.Id);
         Assert.Equal(layout.CreatedAt, output.CreatedAt);
@@ -45,7 +45,7 @@ public class GetImportLayoutUseCaseTests
         var id = Guid.NewGuid();
         _layoutRepository.GetByIdAsync(id).Returns((DomainImports.ImportLayout?)null);
 
-        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(id));
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(new GetImportLayoutInput(id)));
 
         Assert.Equal("Layout de importação não encontrado.", exception.Message);
     }

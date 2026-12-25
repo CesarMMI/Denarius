@@ -2,7 +2,7 @@ using Denarius.Application.Shared;
 
 namespace Denarius.Application.Accounts.List;
 
-public record ListAccountsInput
+public record ListAccountsInput : PageInput
 {
     public string? Name { get; init; }
 
@@ -10,19 +10,7 @@ public record ListAccountsInput
     public DateTime? DateRef { get; init; }
 
     public bool? WithTransaction { get; init; }
-    public AccountBalanceSign BalanceSign { get; init; }
-    public AccountOrderField OrderBy { get; init; }
-    public bool Ascending { get; init; }
-    public PageInput Page { get; init; }
-
-    public ListAccountsInput(string? name = null, DateTime? dateRef = null, bool? withTransaction = null, AccountBalanceSign balanceSign = AccountBalanceSign.All, AccountOrderField orderBy = AccountOrderField.Name, bool ascending = true, PageInput? page = null)
-    {
-        Name = name;
-        DateRef = dateRef;
-        WithTransaction = withTransaction;
-        BalanceSign = balanceSign;
-        OrderBy = orderBy;
-        Ascending = ascending;
-        Page = page ?? new PageInput();
-    }
+    public AccountBalanceSign BalanceSign { get; init; } = AccountBalanceSign.All;
+    public AccountOrderField OrderBy { get; init; } = AccountOrderField.Name;
+    public bool Asc { get; init; } = true;
 }

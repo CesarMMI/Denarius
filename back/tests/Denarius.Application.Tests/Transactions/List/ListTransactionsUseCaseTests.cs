@@ -1,4 +1,3 @@
-using Denarius.Application.Shared;
 using Denarius.Application.Transactions;
 using Denarius.Application.Transactions.List;
 using Denarius.Domain.Shared;
@@ -59,7 +58,7 @@ public class ListTransactionsUseCaseTests
     [Fact]
     public async Task Execute_WithPage_AsksForThatPage()
     {
-        await _useCase.Execute(new ListTransactionsInput(page: new PageInput(3, 25)));
+        await _useCase.Execute(new ListTransactionsInput { Page = 3, PageSize = 25 });
 
         Assert.Equal(new Page(3, 25), _page);
     }
@@ -70,7 +69,7 @@ public class ListTransactionsUseCaseTests
         var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(-1m), Guid.NewGuid(), Guid.NewGuid());
         _transactionRepository.ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<Transaction>([transaction], 41));
 
-        var output = await _useCase.Execute(new ListTransactionsInput(page: new PageInput(5, 10)));
+        var output = await _useCase.Execute(new ListTransactionsInput { Page = 5, PageSize = 10 });
 
         Assert.Equal(transaction.Id, Assert.Single(output.Items).Id);
         Assert.Equal(41, output.Total);
@@ -96,7 +95,7 @@ public class ListTransactionsUseCaseTests
     [Fact]
     public async Task Execute_WithDescription_PassesItTrimmed()
     {
-        await _useCase.Execute(new ListTransactionsInput(description: " MERCADO "));
+        await _useCase.Execute(new ListTransactionsInput { Description = " MERCADO " });
 
         Assert.Equal("MERCADO", _query?.Description);
     }
@@ -106,7 +105,7 @@ public class ListTransactionsUseCaseTests
     [InlineData("   ")]
     public async Task Execute_WithBlankDescription_DoesNotSearch(string description)
     {
-        await _useCase.Execute(new ListTransactionsInput(description: description));
+        await _useCase.Execute(new ListTransactionsInput { Description = description });
 
         Assert.Null(_query?.Description);
     }
@@ -119,7 +118,7 @@ public class ListTransactionsUseCaseTests
     {
         var dateRef = DateTime.SpecifyKind(new DateTime(2026, 8, 15, 13, 45, 0), kind);
 
-        await _useCase.Execute(new ListTransactionsInput(dateRef: dateRef));
+        await _useCase.Execute(new ListTransactionsInput { DateRef = dateRef });
 
         Assert.Equal(new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), _query?.From);
         Assert.Equal(new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), _query?.To);
@@ -130,7 +129,7 @@ public class ListTransactionsUseCaseTests
     [Fact]
     public async Task Execute_WithDateRefInDecember_AsksForTheMonthUpToJanuaryOfTheNextYear()
     {
-        await _useCase.Execute(new ListTransactionsInput(dateRef: new DateTime(2026, 12, 31, 23, 59, 59)));
+        await _useCase.Execute(new ListTransactionsInput { DateRef = new DateTime(2026, 12, 31, 23, 59, 59) });
 
         Assert.Equal(new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), _query?.From);
         Assert.Equal(new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc), _query?.To);
@@ -142,7 +141,7 @@ public class ListTransactionsUseCaseTests
     [InlineData(TransactionType.Out, TransactionKind.Out)]
     public async Task Execute_WithType_AsksForThatType(TransactionType type, TransactionKind expected)
     {
-        await _useCase.Execute(new ListTransactionsInput(type: type));
+        await _useCase.Execute(new ListTransactionsInput { Type = type });
 
         Assert.Equal(expected, _query?.Type);
     }
@@ -152,7 +151,7 @@ public class ListTransactionsUseCaseTests
     {
         var categoryId = Guid.NewGuid();
 
-        await _useCase.Execute(new ListTransactionsInput(categoryId: categoryId));
+        await _useCase.Execute(new ListTransactionsInput { CategoryId = categoryId });
 
         Assert.Equal(categoryId, _query?.CategoryId);
     }
@@ -170,7 +169,7 @@ public class ListTransactionsUseCaseTests
     [InlineData(TransactionOrderField.AccountName, TransactionSortField.AccountName, false)]
     public async Task Execute_WithOrderBy_AsksForThatFieldAndDirection(TransactionOrderField orderBy, TransactionSortField expected, bool ascending)
     {
-        await _useCase.Execute(new ListTransactionsInput(orderBy: orderBy, ascending: ascending));
+        await _useCase.Execute(new ListTransactionsInput { OrderBy = orderBy, Asc = ascending });
 
         Assert.Equal(expected, _query?.SortBy);
         Assert.Equal(ascending, _query?.Ascending);
@@ -181,7 +180,7 @@ public class ListTransactionsUseCaseTests
     {
         var accountId = Guid.NewGuid();
 
-        await _useCase.Execute(new ListTransactionsInput(accountId: accountId));
+        await _useCase.Execute(new ListTransactionsInput { AccountId = accountId });
 
         Assert.Equal(accountId, _query?.AccountId);
     }

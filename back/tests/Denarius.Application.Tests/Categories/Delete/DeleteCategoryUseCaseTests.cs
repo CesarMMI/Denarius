@@ -26,7 +26,7 @@ public class DeleteCategoryUseCaseTests
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         _transactionRepository.ExistsByCategoryIdAsync(category.Id).Returns(false);
 
-        await _useCase.Execute(category.Id);
+        await _useCase.Execute(new DeleteCategoryInput(category.Id));
 
         await _categoryRepository.Received(1).DeleteAsync(category);
         await _unitOfWork.Received(1).SaveChangesAsync();
@@ -38,7 +38,7 @@ public class DeleteCategoryUseCaseTests
         var id = Guid.NewGuid();
         _categoryRepository.GetByIdAsync(id).Returns((Category?)null);
 
-        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(id));
+        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(new DeleteCategoryInput(id)));
         await _categoryRepository.DidNotReceive().DeleteAsync(Arg.Any<Category>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
@@ -50,7 +50,7 @@ public class DeleteCategoryUseCaseTests
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         _transactionRepository.ExistsByCategoryIdAsync(category.Id).Returns(true);
 
-        await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(category.Id));
+        await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(new DeleteCategoryInput(category.Id)));
         await _categoryRepository.DidNotReceive().DeleteAsync(Arg.Any<Category>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }

@@ -44,7 +44,7 @@ public class ImportsControllerTests
         public List<Received> Received { get; } = [];
     }
 
-    private static Task<IHost> CreateFakeHostAsync(Calls calls, Func<ImportPreviewInput, byte[], ImportPreviewOutput>? handler = null) =>
+    private static Task<IHost> CreateFakeHostAsync(Calls calls, Func<PreviewImportInput, byte[], PreviewImportOutput>? handler = null) =>
         CreateHostAsync(services => services.AddSingleton<IPreviewImportUseCase>(new FakePreview(async input =>
         {
             using var copy = new MemoryStream();
@@ -62,7 +62,7 @@ public class ImportsControllerTests
             services.AddScoped(_ => DispatchProxy.Create<ITransactionRepository, UnusedRepository>());
         }, loggerProvider);
 
-    private static ImportPreviewOutput OneLine() =>
+    private static PreviewImportOutput OneLine() =>
         new([new ImportPreviewLineOutput(2, new DateTime(2026, 9, 15), "Mercado", -150.75m, null, false, null)]);
 
     private static MultipartFormDataContent Form(string? reading = ValidReadingJson, byte[]? file = null, string? fileName = "extrato.csv", Guid? accountId = null, int files = 1)
@@ -502,9 +502,9 @@ public class ImportsControllerTests
     private static async Task<HttpValidationProblemDetails> ReadValidationAsync(HttpResponseMessage response) =>
         JsonSerializer.Deserialize<HttpValidationProblemDetails>(await response.Content.ReadAsStringAsync())!;
 
-    private sealed class FakePreview(Func<ImportPreviewInput, Task<ImportPreviewOutput>> handler) : IPreviewImportUseCase
+    private sealed class FakePreview(Func<PreviewImportInput, Task<PreviewImportOutput>> handler) : IPreviewImportUseCase
     {
-        public Task<ImportPreviewOutput> Execute(ImportPreviewInput input) => handler(input);
+        public Task<PreviewImportOutput> Execute(PreviewImportInput input) => handler(input);
     }
 
     /// <summary>Stands for the repository where the code under test must not use it.</summary>
@@ -578,7 +578,7 @@ public class ImportsControllerBodyLimitTests
 
     private sealed class NoUseCase : IPreviewImportUseCase
     {
-        public Task<ImportPreviewOutput> Execute(ImportPreviewInput input) => throw new InvalidOperationException("Not expected.");
+        public Task<PreviewImportOutput> Execute(PreviewImportInput input) => throw new InvalidOperationException("Not expected.");
     }
 
     private static async Task<HttpResponseMessage> PostWithBodyThatThrowsAsync(Exception onExceeded)

@@ -5,7 +5,7 @@ namespace Denarius.Application.Reports.ListMonthlyTransactions;
 
 internal class ListMonthlyTransactionsUseCase(ITransactionRepository transactionRepository, TimeProvider timeProvider) : IListMonthlyTransactionsUseCase
 {
-    public async Task<IEnumerable<MonthlyTransactionOutput>> Execute(ListMonthlyTransactionsInput input)
+    public async Task<IEnumerable<ListMonthlyTransactionsItemOutput>> Execute(ListMonthlyTransactionsInput input)
     {
         var month = input.Month ?? YearMonth.FromDate(timeProvider.GetTodayInSaoPaulo());
 
@@ -15,7 +15,7 @@ internal class ListMonthlyTransactionsUseCase(ITransactionRepository transaction
         return transactions
             .OrderByDescending(t => t.Transaction.Date)
             .ThenByDescending(t => t.Transaction.CreatedAt)
-            .Select(t => new MonthlyTransactionOutput(t.Transaction, t.Category))
+            .Select(t => new ListMonthlyTransactionsItemOutput(t.Transaction, t.Category))
             .ToList();
     }
 }

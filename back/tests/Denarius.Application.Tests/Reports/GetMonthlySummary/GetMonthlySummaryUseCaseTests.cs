@@ -29,7 +29,7 @@ public class GetMonthlySummaryUseCaseTests
     [Fact]
     public async Task Execute_MonthWithoutTransactions_ReturnsZerosAndNoRates()
     {
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(new YearMonth(2026, 3)));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = new YearMonth(2026, 3) });
 
         Assert.Equal("2026-03", output.Month);
         Assert.Equal(0m, output.TotalIncome);
@@ -47,7 +47,7 @@ public class GetMonthlySummaryUseCaseTests
         var september = new YearMonth(2026, 9);
         Totals(september, (2026, 9, 5000m, 3000m));
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(september));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
         Assert.Equal(5000m, output.TotalIncome);
         Assert.Equal(3000m, output.TotalExpense);
@@ -61,7 +61,7 @@ public class GetMonthlySummaryUseCaseTests
         var september = new YearMonth(2026, 9);
         Totals(september, (2026, 9, 8000m, 0m));
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(september));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
         Assert.Equal(0m, output.TotalExpense);
         Assert.Equal(8000m, output.Balance);
@@ -74,7 +74,7 @@ public class GetMonthlySummaryUseCaseTests
         var september = new YearMonth(2026, 9);
         Totals(september, (2026, 9, 0m, 1200m));
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(september));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
         Assert.Equal(0m, output.TotalIncome);
         Assert.Equal(-1200m, output.Balance);
@@ -90,7 +90,7 @@ public class GetMonthlySummaryUseCaseTests
         var september = new YearMonth(2026, 9);
         Totals(september, (2026, 9, income, expense));
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(september));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
         Assert.Equal(expected, output.SavingsRate);
     }
@@ -101,7 +101,7 @@ public class GetMonthlySummaryUseCaseTests
         var september = new YearMonth(2026, 9);
         Totals(september, (2026, 9, 8000m, 5200m));
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(september));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
         Assert.Equal(5200m, output.ProjectedExpense);
         Assert.Equal(2800m, output.ProjectedBalance);
@@ -116,7 +116,7 @@ public class GetMonthlySummaryUseCaseTests
         Totals(september, (2026, 9, 5000m, 1500m));
         _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 11)).Returns([(2026, 9, 5000m, 900m)]);
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(september));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
         Assert.Equal(1500m, output.TotalExpense);
         Assert.Equal(3300m, output.ProjectedExpense);
@@ -131,7 +131,7 @@ public class GetMonthlySummaryUseCaseTests
         Totals(september, (2026, 9, 5000m, 900m));
         _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 11)).Returns([(2026, 9, 5000m, 900m)]);
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(september));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
         Assert.Equal(2700m, output.ProjectedExpense);
         Assert.Equal(2300m, output.ProjectedBalance);
@@ -145,7 +145,7 @@ public class GetMonthlySummaryUseCaseTests
         Totals(october, (2026, 10, 1000m, 300m));
         _transactionRepository.SumByMonthAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2)).Returns([]);
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(october));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = october });
 
         Assert.Equal(300m, output.ProjectedExpense);
         Assert.Equal(700m, output.ProjectedBalance);
@@ -159,7 +159,7 @@ public class GetMonthlySummaryUseCaseTests
         Totals(september, (2026, 9, 5000m, 1500m));
         _transactionRepository.SumByMonthAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 10, 1)).Returns([(2026, 9, 5000m, 1500m)]);
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(september));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
         Assert.Equal(1500m, output.ProjectedExpense);
         Assert.Equal(3500m, output.ProjectedBalance);
@@ -172,7 +172,7 @@ public class GetMonthlySummaryUseCaseTests
         Totals(october, (2026, 10, 8000m, 100m));
         _transactionRepository.SumByMonthAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 4)).Returns([(2026, 10, 0m, 100m)]);
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(october));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = october });
 
         Assert.Equal(1033.33m, output.ProjectedExpense);
         Assert.Equal(6966.67m, output.ProjectedBalance);
@@ -186,7 +186,7 @@ public class GetMonthlySummaryUseCaseTests
         Totals(october, (2026, 10, 0m, 50m));
         _transactionRepository.SumByMonthAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2)).Returns([(2026, 10, 0m, 50m)]);
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(october));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = october });
 
         Assert.Equal(1550m, output.ProjectedExpense);
         Assert.Equal(-1550m, output.ProjectedBalance);
@@ -198,7 +198,7 @@ public class GetMonthlySummaryUseCaseTests
         var november = new YearMonth(2026, 11);
         Totals(november, (2026, 11, 0m, 500m));
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(november));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = november });
 
         Assert.Equal(500m, output.TotalExpense);
         Assert.Equal(0m, output.ProjectedExpense);
@@ -212,7 +212,7 @@ public class GetMonthlySummaryUseCaseTests
         var september = new YearMonth(2026, 9);
         Totals(september, (2026, 8, 8000m, 4000m), (2026, 9, 8000m, 5200m));
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(september));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
         Assert.Equal(new PreviousMonthSummaryOutput(8000m, 4000m, 4000m, 0m, 30m, -30m), output.PreviousMonth);
     }
@@ -223,7 +223,7 @@ public class GetMonthlySummaryUseCaseTests
         var september = new YearMonth(2026, 9);
         Totals(september, (2026, 8, 0m, 400m), (2026, 9, 1000m, 600m));
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(september));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
         Assert.Null(output.PreviousMonth.TotalIncomeChange);
         Assert.Equal(50m, output.PreviousMonth.TotalExpenseChange);
@@ -238,7 +238,7 @@ public class GetMonthlySummaryUseCaseTests
         var september = new YearMonth(2026, 9);
         Totals(september, (2026, 8, 400m, 500m), (2026, 9, income, expense));
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(september));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = september });
 
         Assert.Equal(-100m, output.PreviousMonth.Balance);
         Assert.Equal(expected, output.PreviousMonth.BalanceChange);
@@ -250,7 +250,7 @@ public class GetMonthlySummaryUseCaseTests
         _transactionRepository.SumByMonthAsync(new DateOnly(2025, 12, 1), new DateOnly(2026, 2, 1))
             .Returns([(2025, 12, 7500m, 2700m), (2026, 1, 7500m, 2800m)]);
 
-        var output = await _useCase.Execute(new GetMonthlySummaryInput(new YearMonth(2026, 1)));
+        var output = await _useCase.Execute(new GetMonthlySummaryInput { Month = new YearMonth(2026, 1) });
 
         Assert.Equal(2800m, output.TotalExpense);
         Assert.Equal(new PreviousMonthSummaryOutput(7500m, 2700m, 4800m, 0m, 3.7m, -2.08m), output.PreviousMonth);

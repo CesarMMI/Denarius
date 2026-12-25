@@ -23,7 +23,7 @@ public class DeleteTransactionUseCaseTests
         var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), Guid.NewGuid(), Guid.NewGuid());
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
 
-        await _useCase.Execute(transaction.Id);
+        await _useCase.Execute(new DeleteTransactionInput(transaction.Id));
 
         await _transactionRepository.Received(1).DeleteAsync(transaction);
         await _unitOfWork.Received(1).SaveChangesAsync();
@@ -35,7 +35,7 @@ public class DeleteTransactionUseCaseTests
         var id = Guid.NewGuid();
         _transactionRepository.GetByIdAsync(id).Returns((Transaction?)null);
 
-        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(id));
+        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(new DeleteTransactionInput(id)));
         await _transactionRepository.DidNotReceive().DeleteAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }

@@ -1,7 +1,7 @@
 namespace Denarius.Application.Reports.GetMonthlySummary;
 
 /// <summary>Money out is a positive amount; percentages are on a 0–100 scale, null where they don't apply.</summary>
-public record MonthlySummaryOutput
+public record GetMonthlySummaryOutput
 {
     public string Month { get; init; }
     public decimal TotalIncome { get; init; }
@@ -13,7 +13,7 @@ public record MonthlySummaryOutput
     public decimal ProjectedBalance { get; init; }
     public PreviousMonthSummaryOutput PreviousMonth { get; init; }
 
-    public MonthlySummaryOutput(YearMonth month, decimal totalIncome, decimal totalExpense, decimal balance, decimal? savingsRate, decimal projectedExpense, decimal projectedBalance, PreviousMonthSummaryOutput previousMonth)
+    public GetMonthlySummaryOutput(YearMonth month, decimal totalIncome, decimal totalExpense, decimal balance, decimal? savingsRate, decimal projectedExpense, decimal projectedBalance, PreviousMonthSummaryOutput previousMonth)
     {
         Month = month.ToString();
         TotalIncome = totalIncome;

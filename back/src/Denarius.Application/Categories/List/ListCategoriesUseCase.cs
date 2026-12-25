@@ -1,11 +1,10 @@
-using Denarius.Application.Shared;
 using Denarius.Domain.Categories;
 
 namespace Denarius.Application.Categories.List;
 
 internal class ListCategoriesUseCase(ICategoryRepository categoryRepository) : IListCategoriesUseCase
 {
-    public async Task<PagedOutput<CategoryOutput>> Execute(ListCategoriesInput input)
+    public async Task<ListCategoriesOutput> Execute(ListCategoriesInput input)
     {
         // Only the year and the month of the date count, whatever its kind.
         var monthStart = input.DateRef is { } dateRef ? new DateTime(dateRef.Year, dateRef.Month, 1, 0, 0, 0, DateTimeKind.Utc) : (DateTime?)null;
@@ -23,10 +22,10 @@ internal class ListCategoriesUseCase(ICategoryRepository categoryRepository) : I
                 CategoryOrderField.Balance => CategorySortField.Balance,
                 _ => CategorySortField.Name
             },
-            Ascending = input.Ascending
-        }, input.Page.ToPage());
+            Ascending = input.Asc
+        }, input.ToPage());
 
         // A category with transactions in any month cannot be deleted, whatever the month asked for.
-        return PagedOutput<CategoryOutput>.From(categories, c => new CategoryOutput(c.Category, c.TransactionCount, c.Balance, canDelete: !c.HasTransactions));
+        return new ListCategoriesOutput(categories.Items.Select(c => new ListCategoriesItemOutput(c.Category, c.TransactionCount, c.Balance, canDelete: !c.HasTransactions)).ToList(), categories.Total);
     }
 }

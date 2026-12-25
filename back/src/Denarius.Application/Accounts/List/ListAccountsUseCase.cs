@@ -5,7 +5,7 @@ namespace Denarius.Application.Accounts.List;
 
 internal class ListAccountsUseCase(IAccountRepository accountRepository, TimeProvider timeProvider) : IListAccountsUseCase
 {
-    public async Task<PagedOutput<AccountOutput>> Execute(ListAccountsInput input)
+    public async Task<ListAccountsOutput> Execute(ListAccountsInput input)
     {
         var today = timeProvider.GetTodayInSaoPaulo();
         // Only the year and the month of the date count, whatever its kind.
@@ -33,9 +33,9 @@ internal class ListAccountsUseCase(IAccountRepository accountRepository, TimePro
                 AccountOrderField.CurrentBalance => AccountSortField.CurrentBalance,
                 _ => AccountSortField.Name
             },
-            Ascending = input.Ascending
-        }, input.Page.ToPage());
+            Ascending = input.Asc
+        }, input.ToPage());
 
-        return PagedOutput<AccountOutput>.From(accounts, a => new AccountOutput(a.Account, a.Balance, a.MonthBalance, a.CurrentBalance, canDelete: !a.HasTransactions));
+        return new ListAccountsOutput(accounts.Items.Select(a => new ListAccountsItemOutput(a.Account, a.Balance, a.MonthBalance, a.CurrentBalance, canDelete: !a.HasTransactions)).ToList(), accounts.Total);
     }
 }

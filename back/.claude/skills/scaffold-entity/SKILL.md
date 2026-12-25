@@ -24,7 +24,7 @@ Nothing catches exceptions in a controller: they reach `GlobalExceptionHandler` 
 | Throw | Where | Status |
 |---|---|---|
 | `DomainException` (`Denarius.Domain.Shared`) | a domain rule: entity/value object validation, or a rule a use case checks against the repository (`DeleteAccountUseCase.cs:15-16`) | 400 |
-| `NotFoundException` (`Denarius.Application.Shared`) | a use case whose `GetByIdAsync` returns `null` (`UpdateAccountUseCase.cs:12-13`) | 404 |
+| `NotFoundException` (`Denarius.Application.Shared`) | a use case whose `GetByIdAsync` returns `null` (`UpdateAccountUseCase.cs:11-12`) | 404 |
 | `AppException` (same namespace) | invalid input that is not a domain rule (`CheckTransactionBatchUseCase.cs:13`) | 400 |
 | anything else | — | 500, generic message |
 
@@ -57,17 +57,15 @@ Add custom query signatures here only if the use case needs more than the base C
 
 ### 2. Application (`Denarius.Application`)
 
-`{Entity}s/{Entity}Output.cs` — record, at the root of the context because several operations return it; constructor takes the entity and flattens any Value Object to its primitive (e.g. `Color` → `.HexCode`).
-
-`{Entity}s/{Verb}/{Verb}{Entity}Input.cs` — record per use case that needs input (e.g. `Create{Entity}Input`, `Update{Entity}Input`).
+`{Entity}s/{Verb}/{Verb}{Entity}Input.cs` and `{Verb}{Entity}Output.cs` — each use case has its own, even when two of them have the same fields. The output's constructor takes the entity and flattens any Value Object to its primitive (e.g. `Color` → `.HexCode`). The details are in the **add-use-case** skill (step 1).
 
 `{Entity}s/{Verb}/I{Verb}{Entity}UseCase.cs`:
 ```csharp
-public interface I{Verb}{Entity}UseCase : IUseCase<{Verb}{Entity}Input, Task<{Entity}Output>>
+public interface I{Verb}{Entity}UseCase : IUseCase<{Verb}{Entity}Input, Task<{Verb}{Entity}Output>>
 {
 }
 ```
-That is `Create`'s shape; `Update` takes `(Guid Id, Update{Entity}Input Input)`, `Delete` takes a `Guid` and returns `Task`, and `List` returns `Task<PagedOutput<{Entity}Output>>` (see the interfaces in `Accounts/*`).
+`Delete` returns only `Task`, and the names of `List` are in the plural: `List{Entity}sInput` and `List{Entity}sOutput` (see the interfaces in `Accounts/*`).
 
 `{Entity}s/{Verb}/{Verb}{Entity}UseCase.cs` — class is `internal`, interface is `public`; primary-constructor DI of `I{Entity}Repository` and `IUnitOfWork`; always ends a mutation with `await unitOfWork.SaveChangesAsync()`. A use case that loads by id throws `NotFoundException` when the repository returns `null` (see "Errors").
 
@@ -105,7 +103,7 @@ docker compose run --rm migrate
 
 ### 4. WebAPI (`Denarius.WebAPI`)
 
-`Controllers/{Entity}sController.cs` — `[ApiController] [Route("api/[controller]")]`, primary constructor injects one use case interface per action, each action calls its use case and returns `Created`/`Ok`/`NoContent` with no `try`/`catch` (errors are the `GlobalExceptionHandler`'s, see "Errors"). Follow `AccountsController.cs:31-50` exactly, including the `Created($"/api/{entity}s/{output.Id}", output)` shape.
+`Controllers/{Entity}sController.cs` — `[ApiController] [Route("api/[controller]")]`, primary constructor injects one use case interface per action, each action calls its use case and returns `Created`/`Ok`/`NoContent` with no `try`/`catch` (errors are the `GlobalExceptionHandler`'s, see "Errors"). Follow `AccountsController.cs:20-39` exactly, including the `Created($"/api/{entity}s/{output.Id}", output)` shape.
 
 ## Checklist
 
@@ -113,8 +111,8 @@ docker compose run --rm migrate
 |---|---|---|
 | Domain | `{Entity}s/{Entity}.cs` | public ctor + private EF ctor + `Update()` |
 | Domain | `{Entity}s/I{Entity}Repository.cs` | extends `IRepository<T>` |
-| Application | `{Entity}s/{Entity}Output.cs` | flattens value objects |
-| Application | `{Entity}s/{Verb}/{Verb}{Entity}Input.cs` | one per use case with input |
+| Application | `{Entity}s/{Verb}/{Verb}{Entity}Input.cs` | one per use case |
+| Application | `{Entity}s/{Verb}/{Verb}{Entity}Output.cs` | one per use case that returns something; flattens value objects |
 | Application | `{Entity}s/{Verb}/I{Verb}{Entity}UseCase.cs` + impl | `internal` impl class |
 | Application | `DependencyInjection.cs` | `AddScoped` per use case |
 | Infrastructure | `Persistence/Configurations/{Entity}Configuration.cs` | maxlength/required/conversions |

@@ -7,9 +7,9 @@ namespace Denarius.Application.Imports.Layouts.Create;
 
 internal class CreateImportLayoutUseCase(IImportLayoutRepository layoutRepository, ICategoryRepository categoryRepository, IAccountRepository accountRepository, IUnitOfWork unitOfWork) : ICreateImportLayoutUseCase
 {
-    public async Task<ImportLayoutOutput> Execute(ImportLayoutInput input)
+    public async Task<CreateImportLayoutOutput> Execute(CreateImportLayoutInput input)
     {
-        await ImportLayoutDefaults.EnsureExistAsync(input, categoryRepository, accountRepository);
+        await ImportLayoutDefaults.EnsureExistAsync(input.DefaultCategoryId, input.DefaultAccountId, categoryRepository, accountRepository);
 
         // Each format is a subclass of the layout; delimited text is the only one so far.
         var layout = input.Reading.ToDomain() switch
@@ -21,6 +21,6 @@ internal class CreateImportLayoutUseCase(IImportLayoutRepository layoutRepositor
         await layoutRepository.AddAsync(layout);
         await unitOfWork.SaveChangesAsync();
 
-        return new ImportLayoutOutput(layout);
+        return new CreateImportLayoutOutput(layout);
     }
 }

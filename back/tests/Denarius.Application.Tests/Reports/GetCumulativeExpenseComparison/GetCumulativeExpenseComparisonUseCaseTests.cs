@@ -28,7 +28,7 @@ public class GetCumulativeExpenseComparisonUseCaseTests
         var september = new YearMonth(2026, 9);
         Expenses(september, (new DateOnly(2026, 9, 3), 100m), (new DateOnly(2026, 9, 10), 250m));
 
-        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput(september));
+        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = september });
 
         var series = output.CurrentMonth.ToList();
         Assert.Equal(Enumerable.Range(1, 30), series.Select(d => d.Day));
@@ -44,7 +44,7 @@ public class GetCumulativeExpenseComparisonUseCaseTests
     [Fact]
     public async Task Execute_MonthWithoutExpenses_ReturnsZeroForEveryDay()
     {
-        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput(new YearMonth(2026, 6)));
+        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = new YearMonth(2026, 6) });
 
         Assert.Equal(30, output.CurrentMonth.Count());
         Assert.Equal(31, output.PreviousMonth.Count());
@@ -62,7 +62,7 @@ public class GetCumulativeExpenseComparisonUseCaseTests
             (new DateOnly(2026, 10, 2), 60m),
             (new DateOnly(2026, 10, 10), 2000m));
 
-        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput(october));
+        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = october });
 
         Assert.Equal(Enumerable.Range(1, 10), output.CurrentMonth.Select(d => d.Day));
         Assert.Equal(new AccumulatedExpenseOutput(1, 150m), output.CurrentMonth.First());
@@ -80,7 +80,7 @@ public class GetCumulativeExpenseComparisonUseCaseTests
         var october = new YearMonth(2026, 10);
         Expenses(october, (new DateOnly(2026, 10, 1), 150m), (new DateOnly(2026, 10, 2), 60m));
 
-        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput(october));
+        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = october });
 
         Assert.Equal(
             [new AccumulatedExpenseOutput(1, 150m), new AccumulatedExpenseOutput(2, 210m), new AccumulatedExpenseOutput(3, 210m)],
@@ -93,7 +93,7 @@ public class GetCumulativeExpenseComparisonUseCaseTests
         var october = new YearMonth(2026, 10);
         Expenses(october, (new DateOnly(2026, 10, 2), 60m), (new DateOnly(2026, 10, 31), 40m));
 
-        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput(october));
+        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = october });
 
         Assert.Equal(31, output.CurrentMonth.Count());
         Assert.Equal(new AccumulatedExpenseOutput(31, 100m), output.CurrentMonth.Last());
@@ -105,7 +105,7 @@ public class GetCumulativeExpenseComparisonUseCaseTests
         var november = new YearMonth(2026, 11);
         Expenses(november, (new DateOnly(2026, 10, 7), 80m), (new DateOnly(2026, 11, 20), 500m));
 
-        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput(november));
+        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = november });
 
         Assert.Empty(output.CurrentMonth);
         Assert.Equal(Enumerable.Range(1, 7), output.PreviousMonth.Select(d => d.Day));
@@ -115,7 +115,7 @@ public class GetCumulativeExpenseComparisonUseCaseTests
     [Fact]
     public async Task Execute_MonthAfterTheCurrentOne_HasNoDaysAndComparesWithTheCurrentMonthUpToToday()
     {
-        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput(new YearMonth(2026, 11)));
+        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = new YearMonth(2026, 11) });
 
         Assert.Empty(output.CurrentMonth);
         Assert.Equal([1, 2, 3], output.PreviousMonth.Select(d => d.Day));
@@ -126,7 +126,7 @@ public class GetCumulativeExpenseComparisonUseCaseTests
     [Fact]
     public async Task Execute_FutureMonths_HaveNoDays()
     {
-        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput(new YearMonth(2028, 2)));
+        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = new YearMonth(2028, 2) });
 
         Assert.Empty(output.CurrentMonth);
         Assert.Empty(output.PreviousMonth);
@@ -140,7 +140,7 @@ public class GetCumulativeExpenseComparisonUseCaseTests
         var january = new YearMonth(2026, 1);
         Expenses(january, (new DateOnly(2025, 12, 20), 800m), (new DateOnly(2026, 1, 15), 900m));
 
-        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput(january));
+        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = january });
 
         Assert.Equal(31, output.CurrentMonth.Count());
         Assert.Equal(31, output.PreviousMonth.Count());
@@ -153,7 +153,7 @@ public class GetCumulativeExpenseComparisonUseCaseTests
     [Fact]
     public async Task Execute_February_HasItsOwnNumberOfDays()
     {
-        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput(new YearMonth(2026, 2)));
+        var output = await _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = new YearMonth(2026, 2) });
 
         Assert.Equal(28, output.CurrentMonth.Count());
         Assert.Equal(28, output.DaysInCurrentMonth);

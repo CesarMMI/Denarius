@@ -9,7 +9,7 @@ namespace Denarius.Application.Transactions.CreateBatch;
 
 internal class CreateTransactionBatchUseCase(ITransactionRepository transactionRepository, ICategoryRepository categoryRepository, IAccountRepository accountRepository, IUnitOfWork unitOfWork, TimeProvider timeProvider) : ICreateTransactionBatchUseCase
 {
-    public async Task<TransactionBatchOutput> Execute(CreateTransactionBatchInput input)
+    public async Task<CreateTransactionBatchOutput> Execute(CreateTransactionBatchInput input)
     {
         var items = input.Items;
         if (items is null || items.Count is 0 or > TransactionBatch.MaxItems)
@@ -66,7 +66,7 @@ internal class CreateTransactionBatchUseCase(ITransactionRepository transactionR
 
         await unitOfWork.SaveChangesAsync();
 
-        return new TransactionBatchOutput(transactions.Count);
+        return new CreateTransactionBatchOutput(transactions.Count);
     }
 
     private static List<Guid> DistinctIds(IEnumerable<CreateTransactionInput?> items, Func<CreateTransactionInput, Guid> id) =>

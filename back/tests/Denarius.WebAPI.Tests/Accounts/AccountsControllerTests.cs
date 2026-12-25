@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Denarius.Application.Accounts;
 using Denarius.Application.Accounts.Create;
 using Denarius.Application.Accounts.Delete;
 using Denarius.Application.Accounts.List;
@@ -25,14 +24,16 @@ public class AccountsControllerTests
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    private static AccountOutput MakeOutput(string name = "Carteira", string color = "#FF0000", decimal balance = 0m, decimal monthBalance = 0m, decimal currentBalance = 0m, bool canDelete = true) =>
-        new(new Account(new Name(name), new Color(color)), balance, monthBalance, currentBalance, canDelete);
+    private static Account MakeAccount(string name = "Carteira", string color = "#FF0000") => new(new Name(name), new Color(color));
+
+    private static ListAccountsItemOutput MakeItem(string name = "Carteira", string color = "#FF0000", decimal balance = 0m, decimal monthBalance = 0m, decimal currentBalance = 0m, bool canDelete = true) =>
+        new(MakeAccount(name, color), balance, monthBalance, currentBalance, canDelete);
 
     private static async Task<IHost> CreateHostAsync(
-        Func<CreateAccountInput, AccountOutput>? create = null,
-        Func<(Guid Id, UpdateAccountInput Input), AccountOutput>? update = null,
-        Action<Guid>? delete = null,
-        Func<ListAccountsInput, PagedOutput<AccountOutput>>? list = null)
+        Func<CreateAccountInput, CreateAccountOutput>? create = null,
+        Func<UpdateAccountInput, UpdateAccountOutput>? update = null,
+        Action<DeleteAccountInput>? delete = null,
+        Func<ListAccountsInput, ListAccountsOutput>? list = null)
     {
         var host = await new HostBuilder()
             .ConfigureWebHost(webHost =>
@@ -50,7 +51,7 @@ public class AccountsControllerTests
                         list ?? (_ => throw new InvalidOperationException("List not configured for this test."))));
                     services.AddExceptionHandler<GlobalExceptionHandler>();
                     services.AddProblemDetails();
-                    services.AddControllers(options => options.UseCamelCaseRoutes()).AddApplicationPart(typeof(AccountsController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(AccountsController).Assembly);
                 });
                 webHost.Configure(app =>
                 {
@@ -64,7 +65,7 @@ public class AccountsControllerTests
         return host;
     }
 
-    private static PagedOutput<AccountOutput> Paged(params AccountOutput[] items) => new(items, items.Length);
+    private static ListAccountsOutput Paged(params ListAccountsItemOutput[] items) => new(items, items.Length);
 
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response)
     {
@@ -81,7 +82,7 @@ public class AccountsControllerTests
     [Fact]
     public async Task Create_ValidInput_Returns201WithLocationHeaderAndBody()
     {
-        var output = MakeOutput();
+        var output = new CreateAccountOutput(MakeAccount());
         CreateAccountInput? received = null;
         using var host = await CreateHostAsync(create: input =>
         {
@@ -107,7 +108,7 @@ public class AccountsControllerTests
     [Fact]
     public async Task Create_WithABalanceInTheBody_IgnoresIt()
     {
-        using var host = await CreateHostAsync(create: _ => MakeOutput());
+        using var host = await CreateHostAsync(create: _ => new CreateAccountOutput(MakeAccount()));
         var client = host.GetTestClient();
 
         var response = await client.PostAsJsonAsync("/api/accounts", new { name = "Carteira", color = "#FF0000", balance = 1000m, currentBalance = 1000m });
@@ -132,23 +133,41 @@ public class AccountsControllerTests
     public async Task Update_ValidInput_Returns200WithUpdatedBody()
     {
         var id = Guid.NewGuid();
-        (Guid Id, UpdateAccountInput Input)? received = null;
+        UpdateAccountInput? received = null;
         using var host = await CreateHostAsync(update: request =>
         {
             received = request;
-            return MakeOutput(name: "Banco", color: "#00FF00");
+            return new UpdateAccountOutput(MakeAccount(name: "Banco", color: "#00FF00"));
         });
         var client = host.GetTestClient();
 
         var response = await client.PutAsJsonAsync($"/api/accounts/{id}", new { name = "Banco", color = "#0F0" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(id, received!.Value.Id);
-        Assert.Equal("Banco", received.Value.Input.Name);
-        Assert.Equal("#0F0", received.Value.Input.Color);
+        Assert.Equal(id, received!.Id);
+        Assert.Equal("Banco", received.Name);
+        Assert.Equal("#0F0", received.Color);
         var body = await ReadAsync<AccountResponseBody>(response);
         Assert.Equal("Banco", body.Name);
         Assert.Equal("#00FF00", body.Color);
+    }
+
+    [Fact]
+    public async Task Update_WithAnotherIdInTheBody_UsesTheOneOfTheRoute()
+    {
+        var id = Guid.NewGuid();
+        UpdateAccountInput? received = null;
+        using var host = await CreateHostAsync(update: input =>
+        {
+            received = input;
+            return new UpdateAccountOutput(MakeAccount());
+        });
+        var client = host.GetTestClient();
+
+        var response = await client.PutAsJsonAsync($"/api/accounts/{id}", new { id = Guid.NewGuid(), name = "Banco", color = "#0F0" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(id, received!.Id);
     }
 
     [Fact]
@@ -168,7 +187,7 @@ public class AccountsControllerTests
     {
         var id = Guid.NewGuid();
         Guid? deletedId = null;
-        using var host = await CreateHostAsync(delete: deletedIdArg => deletedId = deletedIdArg);
+        using var host = await CreateHostAsync(delete: input => deletedId = input.Id);
         var client = host.GetTestClient();
 
         var response = await client.DeleteAsync($"/api/accounts/{id}");
@@ -204,8 +223,8 @@ public class AccountsControllerTests
     [Fact]
     public async Task List_Returns200WithTheBalancesOfEachAccount()
     {
-        var output = MakeOutput(name: "Banco", balance: 100m, monthBalance: -20m, currentBalance: 120m, canDelete: false);
-        using var host = await CreateHostAsync(list: _ => Paged(output, MakeOutput(name: "Carteira")));
+        var output = MakeItem(name: "Banco", balance: 100m, monthBalance: -20m, currentBalance: 120m, canDelete: false);
+        using var host = await CreateHostAsync(list: _ => Paged(output, MakeItem(name: "Carteira")));
         var client = host.GetTestClient();
 
         var response = await client.GetAsync("/api/accounts");
@@ -236,7 +255,7 @@ public class AccountsControllerTests
         Assert.True(captured.WithTransaction);
         Assert.Equal(AccountBalanceSign.Negative, captured.BalanceSign);
         Assert.Equal(AccountOrderField.CurrentBalance, captured.OrderBy);
-        Assert.False(captured.Ascending);
+        Assert.False(captured.Asc);
     }
 
     [Theory]
@@ -295,7 +314,7 @@ public class AccountsControllerTests
         Assert.Null(captured.WithTransaction);
         Assert.Equal(AccountBalanceSign.All, captured.BalanceSign);
         Assert.Equal(AccountOrderField.Name, captured.OrderBy);
-        Assert.True(captured.Ascending);
+        Assert.True(captured.Asc);
     }
 
     [Theory]
@@ -326,7 +345,7 @@ public class AccountsControllerTests
     [Fact]
     public async Task List_ReturnsTheItemsAndTheTotalTheUseCaseGives()
     {
-        using var host = await CreateHostAsync(list: _ => new PagedOutput<AccountOutput>([MakeOutput(name: "Banco")], 13));
+        using var host = await CreateHostAsync(list: _ => new ListAccountsOutput([MakeItem(name: "Banco")], 13));
         var client = host.GetTestClient();
 
         var response = await client.GetAsync("/api/accounts?page=2&pageSize=10");
@@ -352,34 +371,34 @@ public class AccountsControllerTests
 
         await client.GetAsync($"/api/accounts{query}");
 
-        Assert.Equal(new PageInput(number, size), captured!.Page);
+        Assert.Equal((number, size), (captured!.Page, captured.PageSize));
     }
 
     private sealed record PageBody(List<AccountResponseBody> Items, int Total);
 
     private sealed record AccountResponseBody(Guid Id, string Name, string Color, decimal Balance, decimal MonthBalance, decimal CurrentBalance, bool CanDelete);
 
-    private sealed class FakeCreateAccountUseCase(Func<CreateAccountInput, AccountOutput> handler) : ICreateAccountUseCase
+    private sealed class FakeCreateAccountUseCase(Func<CreateAccountInput, CreateAccountOutput> handler) : ICreateAccountUseCase
     {
-        public Task<AccountOutput> Execute(CreateAccountInput input) => Task.FromResult(handler(input));
+        public Task<CreateAccountOutput> Execute(CreateAccountInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeUpdateAccountUseCase(Func<(Guid Id, UpdateAccountInput Input), AccountOutput> handler) : IUpdateAccountUseCase
+    private sealed class FakeUpdateAccountUseCase(Func<UpdateAccountInput, UpdateAccountOutput> handler) : IUpdateAccountUseCase
     {
-        public Task<AccountOutput> Execute((Guid Id, UpdateAccountInput Input) input) => Task.FromResult(handler(input));
+        public Task<UpdateAccountOutput> Execute(UpdateAccountInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeDeleteAccountUseCase(Action<Guid> handler) : IDeleteAccountUseCase
+    private sealed class FakeDeleteAccountUseCase(Action<DeleteAccountInput> handler) : IDeleteAccountUseCase
     {
-        public Task Execute(Guid input)
+        public Task Execute(DeleteAccountInput input)
         {
             handler(input);
             return Task.CompletedTask;
         }
     }
 
-    private sealed class FakeListAccountsUseCase(Func<ListAccountsInput, PagedOutput<AccountOutput>> handler) : IListAccountsUseCase
+    private sealed class FakeListAccountsUseCase(Func<ListAccountsInput, ListAccountsOutput> handler) : IListAccountsUseCase
     {
-        public Task<PagedOutput<AccountOutput>> Execute(ListAccountsInput input) => Task.FromResult(handler(input));
+        public Task<ListAccountsOutput> Execute(ListAccountsInput input) => Task.FromResult(handler(input));
     }
 }

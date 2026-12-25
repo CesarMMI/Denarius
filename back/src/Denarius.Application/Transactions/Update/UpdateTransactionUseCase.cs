@@ -8,18 +8,18 @@ namespace Denarius.Application.Transactions.Update;
 
 internal class UpdateTransactionUseCase(ITransactionRepository transactionRepository, ICategoryRepository categoryRepository, IAccountRepository accountRepository, IUnitOfWork unitOfWork) : IUpdateTransactionUseCase
 {
-    public async Task<TransactionOutput> Execute((Guid Id, UpdateTransactionInput Input) input)
+    public async Task<UpdateTransactionOutput> Execute(UpdateTransactionInput input)
     {
         var transaction = await transactionRepository.GetByIdAsync(input.Id)
             ?? throw new NotFoundException("Transação não encontrada.");
 
-        await TransactionReferences.EnsureExistAsync(input.Input.CategoryId, input.Input.AccountId, categoryRepository, accountRepository);
+        await TransactionReferences.EnsureExistAsync(input.CategoryId, input.AccountId, categoryRepository, accountRepository);
 
-        transaction.Update(input.Input.Description, input.Input.Date.DateTime, new Money(input.Input.Value), input.Input.CategoryId, input.Input.AccountId);
+        transaction.Update(input.Description, input.Date.DateTime, new Money(input.Value), input.CategoryId, input.AccountId);
 
         await transactionRepository.UpdateAsync(transaction);
         await unitOfWork.SaveChangesAsync();
 
-        return new TransactionOutput(transaction);
+        return new UpdateTransactionOutput(transaction);
     }
 }

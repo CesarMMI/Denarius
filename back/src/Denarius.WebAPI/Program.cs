@@ -11,7 +11,7 @@ builder.Services
     .AddApplication()
     .AddInfrastructure(builder.Configuration)
     .AddCorsPolicy(builder.Configuration)
-    .AddControllers(options => options.UseCamelCaseRoutes());
+    .AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries());
 
 builder.Services
     .AddExceptionHandler<GlobalExceptionHandler>()

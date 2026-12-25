@@ -30,7 +30,7 @@ public class GetExpensesByCategoryUseCaseTests
     [Fact]
     public async Task Execute_MonthWithoutExpenses_ReturnsAZeroTotalAndNoItems()
     {
-        var output = await _useCase.Execute(new GetExpensesByCategoryInput(September));
+        var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
 
         Assert.Equal(0m, output.Total);
         Assert.Empty(output.Items);
@@ -44,7 +44,7 @@ public class GetExpensesByCategoryUseCaseTests
         var transporte = Category("Transporte", "#00ACC1");
         Expenses((lazer, 300m), (transporte, 100m), (mercado, 600m));
 
-        var output = await _useCase.Execute(new GetExpensesByCategoryInput(September));
+        var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
 
         Assert.Equal(1000m, output.Total);
         Assert.Equal(
@@ -61,7 +61,7 @@ public class GetExpensesByCategoryUseCaseTests
     {
         Expenses((Category("Transporte"), 100m), (Category("Lazer"), 100m), (Category("Mercado"), 200m));
 
-        var output = await _useCase.Execute(new GetExpensesByCategoryInput(September));
+        var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
 
         Assert.Equal(["Mercado", "Lazer", "Transporte"], output.Items.Select(i => i.CategoryName));
     }
@@ -71,7 +71,7 @@ public class GetExpensesByCategoryUseCaseTests
     {
         Expenses((Category("Lazer"), 100m), (Category("Mercado"), 100m), (Category("Transporte"), 100m));
 
-        var output = await _useCase.Execute(new GetExpensesByCategoryInput(September));
+        var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
 
         Assert.All(output.Items, item => Assert.Equal(33.33m, item.Percentage));
     }
@@ -81,7 +81,7 @@ public class GetExpensesByCategoryUseCaseTests
     {
         Expenses(Enumerable.Range(1, 8).Select(i => (Category($"Categoria {i}"), i * 10m)).ToArray());
 
-        var output = await _useCase.Execute(new GetExpensesByCategoryInput(September));
+        var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
 
         Assert.Equal(8, output.Items.Count());
         Assert.DoesNotContain(output.Items, i => i.CategoryName == "Outras");
@@ -94,7 +94,7 @@ public class GetExpensesByCategoryUseCaseTests
         var categories = Enumerable.Range(1, 10).Select(i => (Category: Category($"Categoria {i:00}"), Expense: i * 100m)).ToArray();
         Expenses(categories);
 
-        var output = await _useCase.Execute(new GetExpensesByCategoryInput(September));
+        var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
 
         var items = output.Items.ToList();
         Assert.Equal(5500m, output.Total);
@@ -111,7 +111,7 @@ public class GetExpensesByCategoryUseCaseTests
         var tail = Enumerable.Range(1, 3).Select(i => (Category($"Pequena {i}"), 90m));
         Expenses(shown.Concat(tail).ToArray());
 
-        var output = await _useCase.Execute(new GetExpensesByCategoryInput(September));
+        var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
 
         var outras = output.Items.Last();
         Assert.Equal("Outras", outras.CategoryName);
@@ -122,7 +122,7 @@ public class GetExpensesByCategoryUseCaseTests
     [Fact]
     public async Task Execute_December_ReadsUpToTheFirstDayOfTheNextYear()
     {
-        await _useCase.Execute(new GetExpensesByCategoryInput(new YearMonth(2026, 12)));
+        await _useCase.Execute(new GetExpensesByCategoryInput { Month = new YearMonth(2026, 12) });
 
         await _transactionRepository.Received(1).SumExpensesByCategoryAsync(new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 1));
     }

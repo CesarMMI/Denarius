@@ -1,5 +1,4 @@
 using Denarius.Application.Accounts.List;
-using Denarius.Application.Shared;
 using Denarius.Domain.Accounts;
 using Denarius.Domain.Shared;
 using NSubstitute;
@@ -62,7 +61,7 @@ public class ListAccountsUseCaseTests
         _accountRepository.ListWithBalancesAsync(Arg.Do<AccountListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
             .Returns(new PagedResult<AccountBalances>([new AccountBalances(bank, 1m, 1m, 1m, true)], 23));
 
-        var output = await _useCase.Execute(new ListAccountsInput(page: new PageInput(3, 10)));
+        var output = await _useCase.Execute(new ListAccountsInput { Page = 3, PageSize = 10 });
 
         Assert.Equal(new Page(3, 10), _page);
         Assert.Equal(bank.Id, Assert.Single(output.Items).Id);
@@ -84,7 +83,7 @@ public class ListAccountsUseCaseTests
     [InlineData(DateTimeKind.Local)]
     public async Task Execute_WithDateRef_UsesItsMonthButKeepsToday(DateTimeKind kind)
     {
-        await _useCase.Execute(new ListAccountsInput(dateRef: DateTime.SpecifyKind(new DateTime(2026, 3, 31, 23, 0, 0), kind)));
+        await _useCase.Execute(new ListAccountsInput { DateRef = DateTime.SpecifyKind(new DateTime(2026, 3, 31, 23, 0, 0), kind) });
 
         Assert.Equal(new DateOnly(2026, 3, 1), _query?.MonthStart);
         Assert.Equal(new DateOnly(2026, 9, 11), _query?.Tomorrow);
@@ -107,7 +106,7 @@ public class ListAccountsUseCaseTests
     [InlineData("   ", null)]
     public async Task Execute_WithName_TrimsIt(string name, string? expected)
     {
-        await _useCase.Execute(new ListAccountsInput(name: name));
+        await _useCase.Execute(new ListAccountsInput { Name = name });
 
         Assert.Equal(expected, _query?.Name);
     }
@@ -117,7 +116,7 @@ public class ListAccountsUseCaseTests
     [InlineData(false)]
     public async Task Execute_WithTransaction_AsksForIt(bool withTransaction)
     {
-        await _useCase.Execute(new ListAccountsInput(withTransaction: withTransaction));
+        await _useCase.Execute(new ListAccountsInput { WithTransaction = withTransaction });
 
         Assert.Equal(withTransaction, _query?.WithTransaction);
     }
@@ -129,7 +128,7 @@ public class ListAccountsUseCaseTests
     [InlineData(AccountBalanceSign.Zero, BalanceSign.Zero)]
     public async Task Execute_WithBalanceSign_AsksForIt(AccountBalanceSign sign, BalanceSign expected)
     {
-        await _useCase.Execute(new ListAccountsInput(balanceSign: sign));
+        await _useCase.Execute(new ListAccountsInput { BalanceSign = sign });
 
         Assert.Equal(expected, _query?.BalanceSign);
     }
@@ -141,7 +140,7 @@ public class ListAccountsUseCaseTests
     [InlineData(AccountOrderField.CurrentBalance, AccountSortField.CurrentBalance, false)]
     public async Task Execute_WithOrder_AsksForIt(AccountOrderField orderBy, AccountSortField expected, bool ascending)
     {
-        await _useCase.Execute(new ListAccountsInput(orderBy: orderBy, ascending: ascending));
+        await _useCase.Execute(new ListAccountsInput { OrderBy = orderBy, Asc = ascending });
 
         Assert.Equal(expected, _query?.SortBy);
         Assert.Equal(ascending, _query?.Ascending);

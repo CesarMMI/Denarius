@@ -8,7 +8,7 @@ internal class GetExpensesByCategoryUseCase(ITransactionRepository transactionRe
     /// <summary>Past eight categories, the smallest are added up into "Outras", so the list never has more than eight items.</summary>
     private const int MaxItems = 8;
 
-    public async Task<ExpensesByCategoryOutput> Execute(GetExpensesByCategoryInput input)
+    public async Task<GetExpensesByCategoryOutput> Execute(GetExpensesByCategoryInput input)
     {
         var month = input.Month ?? YearMonth.FromDate(timeProvider.GetTodayInSaoPaulo());
 
@@ -30,7 +30,7 @@ internal class GetExpensesByCategoryUseCase(ITransactionRepository transactionRe
             items.Add(new CategoryExpenseOutput(null, "Outras", null, others, Percentage(others, total)));
         }
 
-        return new ExpensesByCategoryOutput(total, items);
+        return new GetExpensesByCategoryOutput(total, items);
     }
 
     private static decimal Percentage(decimal part, decimal whole) => Math.Round(part * 100 / whole, 2, MidpointRounding.AwayFromZero);

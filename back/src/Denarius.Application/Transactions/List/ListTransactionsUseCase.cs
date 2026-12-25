@@ -1,11 +1,10 @@
-using Denarius.Application.Shared;
 using Denarius.Domain.Transactions;
 
 namespace Denarius.Application.Transactions.List;
 
 internal class ListTransactionsUseCase(ITransactionRepository transactionRepository) : IListTransactionsUseCase
 {
-    public async Task<PagedOutput<TransactionOutput>> Execute(ListTransactionsInput input)
+    public async Task<ListTransactionsOutput> Execute(ListTransactionsInput input)
     {
         var monthStart = input.DateRef is { } dateRef ? new DateTime(dateRef.Year, dateRef.Month, 1, 0, 0, 0, DateTimeKind.Utc) : (DateTime?)null;
 
@@ -30,11 +29,11 @@ internal class ListTransactionsUseCase(ITransactionRepository transactionReposit
                 TransactionOrderField.AccountName => TransactionSortField.AccountName,
                 _ => TransactionSortField.Date
             },
-            Ascending = input.Ascending
+            Ascending = input.Asc
         };
 
-        var transactions = await transactionRepository.ListAsync(query, input.Page.ToPage());
+        var transactions = await transactionRepository.ListAsync(query, input.ToPage());
 
-        return PagedOutput<TransactionOutput>.From(transactions, transaction => new TransactionOutput(transaction));
+        return new ListTransactionsOutput(transactions.Items.Select(transaction => new ListTransactionsItemOutput(transaction)).ToList(), transactions.Total);
     }
 }

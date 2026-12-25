@@ -1,5 +1,4 @@
 using Denarius.Application.Categories.List;
-using Denarius.Application.Shared;
 using Denarius.Domain.Categories;
 using Denarius.Domain.Shared;
 using NSubstitute;
@@ -35,7 +34,7 @@ public class ListCategoriesUseCaseTests
             new CategoryUsage(lazer, 0, 0m, false)
         ], 2));
 
-        var output = await _useCase.Execute(new ListCategoriesInput(null, null, null));
+        var output = await _useCase.Execute(new ListCategoriesInput());
 
         Assert.Equal([mercado.Id, lazer.Id], output.Items.Select(o => o.Id));
         var first = output.Items[0];
@@ -57,7 +56,7 @@ public class ListCategoriesUseCaseTests
             new CategoryUsage(mercado, 0, 0m, false)
         ], 2));
 
-        var output = await _useCase.Execute(new ListCategoriesInput(null, null, new DateTime(2026, 8, 28)));
+        var output = await _useCase.Execute(new ListCategoriesInput { DateRef = new DateTime(2026, 8, 28) });
 
         Assert.False(output.Items.Single(o => o.Name == "Lazer").CanDelete);
         Assert.True(output.Items.Single(o => o.Name == "Mercado").CanDelete);
@@ -66,7 +65,7 @@ public class ListCategoriesUseCaseTests
     [Fact]
     public async Task Execute_RepositoryReturnsNoMatches_ReturnsEmpty()
     {
-        var output = await _useCase.Execute(new ListCategoriesInput("Inexistente", null, null));
+        var output = await _useCase.Execute(new ListCategoriesInput { Name = "Inexistente" });
 
         Assert.Empty(output.Items);
         Assert.Equal(0, output.Total);
@@ -75,7 +74,7 @@ public class ListCategoriesUseCaseTests
     [Fact]
     public async Task Execute_NoFilters_AsksForEveryCategoryByNameAscendingInAnyMonth()
     {
-        await _useCase.Execute(new ListCategoriesInput(null, null, null));
+        await _useCase.Execute(new ListCategoriesInput());
 
         Assert.Equal(new CategoryListQuery
         {
@@ -91,7 +90,7 @@ public class ListCategoriesUseCaseTests
     [Fact]
     public async Task Execute_WithNameFilter_PassesFilterToRepository()
     {
-        await _useCase.Execute(new ListCategoriesInput("Laz", null, null));
+        await _useCase.Execute(new ListCategoriesInput { Name = "Laz" });
 
         Assert.Equal("Laz", _query?.Name);
     }
@@ -99,7 +98,7 @@ public class ListCategoriesUseCaseTests
     [Fact]
     public async Task Execute_WithNameFilterSurroundedBySpaces_PassesTrimmedFilterToRepository()
     {
-        await _useCase.Execute(new ListCategoriesInput("  Laz  ", null, null));
+        await _useCase.Execute(new ListCategoriesInput { Name = "  Laz  " });
 
         Assert.Equal("Laz", _query?.Name);
     }
@@ -109,7 +108,7 @@ public class ListCategoriesUseCaseTests
     [InlineData("   ")]
     public async Task Execute_WithBlankName_DoesNotSearch(string name)
     {
-        await _useCase.Execute(new ListCategoriesInput(name, null, null));
+        await _useCase.Execute(new ListCategoriesInput { Name = name });
 
         Assert.Null(_query?.Name);
     }
@@ -119,7 +118,7 @@ public class ListCategoriesUseCaseTests
     [InlineData(false)]
     public async Task Execute_WithTransaction_AsksForIt(bool withTransaction)
     {
-        await _useCase.Execute(new ListCategoriesInput(null, withTransaction, null));
+        await _useCase.Execute(new ListCategoriesInput { WithTransaction = withTransaction });
 
         Assert.Equal(withTransaction, _query?.WithTransaction);
     }
@@ -130,7 +129,7 @@ public class ListCategoriesUseCaseTests
     [InlineData(DateTimeKind.Local)]
     public async Task Execute_WithDateRef_AsksForItsWholeMonthInUtc(DateTimeKind kind)
     {
-        await _useCase.Execute(new ListCategoriesInput(null, null, DateTime.SpecifyKind(new DateTime(2026, 8, 28, 15, 0, 0), kind)));
+        await _useCase.Execute(new ListCategoriesInput { DateRef = DateTime.SpecifyKind(new DateTime(2026, 8, 28, 15, 0, 0), kind) });
 
         Assert.Equal(new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), _query?.From);
         Assert.Equal(new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), _query?.To);
@@ -143,7 +142,7 @@ public class ListCategoriesUseCaseTests
     [InlineData(CategoryOrderField.Balance, CategorySortField.Balance, true)]
     public async Task Execute_WithOrder_AsksForIt(CategoryOrderField orderBy, CategorySortField expected, bool ascending)
     {
-        await _useCase.Execute(new ListCategoriesInput(null, null, null, orderBy, ascending));
+        await _useCase.Execute(new ListCategoriesInput { OrderBy = orderBy, Asc = ascending });
 
         Assert.Equal(expected, _query?.SortBy);
         Assert.Equal(ascending, _query?.Ascending);
@@ -152,7 +151,7 @@ public class ListCategoriesUseCaseTests
     [Fact]
     public async Task Execute_WithoutPage_AsksForTheFirstPageWithTheDefaultSize()
     {
-        await _useCase.Execute(new ListCategoriesInput(null, null, null));
+        await _useCase.Execute(new ListCategoriesInput());
 
         Assert.Equal(new Page(1, 10), _page);
     }
@@ -164,7 +163,7 @@ public class ListCategoriesUseCaseTests
         _categoryRepository.ListWithUsageAsync(Arg.Do<CategoryListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
             .Returns(new PagedResult<CategoryUsage>([new CategoryUsage(lazer, 1, 1m, true)], 33));
 
-        var output = await _useCase.Execute(new ListCategoriesInput(null, null, null, page: new PageInput(4, 10)));
+        var output = await _useCase.Execute(new ListCategoriesInput { Page = 4, PageSize = 10 });
 
         Assert.Equal(new Page(4, 10), _page);
         Assert.Equal(lazer.Id, Assert.Single(output.Items).Id);

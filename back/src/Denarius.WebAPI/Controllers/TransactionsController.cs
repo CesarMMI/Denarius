@@ -1,5 +1,3 @@
-using Denarius.Application.Shared;
-using Denarius.Application.Transactions;
 using Denarius.Application.Transactions.CheckBatch;
 using Denarius.Application.Transactions.Create;
 using Denarius.Application.Transactions.CreateBatch;
@@ -7,7 +5,6 @@ using Denarius.Application.Transactions.Delete;
 using Denarius.Application.Transactions.DeleteBatch;
 using Denarius.Application.Transactions.List;
 using Denarius.Application.Transactions.Update;
-using Denarius.WebAPI.Listing;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Denarius.WebAPI.Controllers;
@@ -24,23 +21,14 @@ public class TransactionsController(
     IDeleteTransactionBatchUseCase deleteTransactionBatchUseCase) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<PagedOutput<TransactionOutput>>> List(
-        [FromQuery] string? description,
-        [FromQuery] DateTime? dateRef,
-        [FromQuery] Guid? categoryId,
-        [FromQuery] Guid? accountId,
-        [FromQuery] TransactionType type = TransactionType.All,
-        [FromQuery] TransactionOrderField orderBy = TransactionOrderField.Date,
-        [FromQuery] bool asc = false,
-        [FromQuery] PageQuery? paging = null)
+    public async Task<ActionResult<ListTransactionsOutput>> List([FromQuery] ListTransactionsInput input)
     {
-        var page = (paging ?? new PageQuery()).ToInput();
-        var output = await listTransactionsUseCase.Execute(new ListTransactionsInput(description, dateRef, type, categoryId, orderBy, asc, accountId, page));
+        var output = await listTransactionsUseCase.Execute(input);
         return Ok(output);
     }
 
     [HttpPost]
-    public async Task<ActionResult<TransactionOutput>> Create([FromBody] CreateTransactionInput input)
+    public async Task<ActionResult<CreateTransactionOutput>> Create([FromBody] CreateTransactionInput input)
     {
         var output = await createTransactionUseCase.Execute(input);
         return Created($"/api/transactions/{output.Id}", output);
@@ -51,7 +39,7 @@ public class TransactionsController(
 
     [HttpPost("batch")]
     [RequestSizeLimit(BatchBodyLimit)]
-    public async Task<ActionResult<TransactionBatchOutput>> CreateBatch([FromBody] CreateTransactionBatchInput input)
+    public async Task<ActionResult<CreateTransactionBatchOutput>> CreateBatch([FromBody] CreateTransactionBatchInput input)
     {
         var output = await createTransactionBatchUseCase.Execute(input);
         return StatusCode(StatusCodes.Status201Created, output);
@@ -59,7 +47,7 @@ public class TransactionsController(
 
     [HttpPost("batch/duplicates")]
     [RequestSizeLimit(BatchBodyLimit)]
-    public async Task<ActionResult<TransactionBatchDuplicatesOutput>> CheckBatch([FromBody] CheckTransactionBatchInput input)
+    public async Task<ActionResult<CheckTransactionBatchOutput>> CheckBatch([FromBody] CheckTransactionBatchInput input)
     {
         var output = await checkTransactionBatchUseCase.Execute(input);
         return Ok(output);
@@ -67,23 +55,23 @@ public class TransactionsController(
 
     [HttpPost("batch/delete")]
     [RequestSizeLimit(BatchBodyLimit)]
-    public async Task<ActionResult<TransactionBatchDeleteOutput>> DeleteBatch([FromBody] DeleteTransactionBatchInput input)
+    public async Task<ActionResult<DeleteTransactionBatchOutput>> DeleteBatch([FromBody] DeleteTransactionBatchInput input)
     {
         var output = await deleteTransactionBatchUseCase.Execute(input);
         return Ok(output);
     }
 
     [HttpPut("{id}")]
-    public async Task<ActionResult<TransactionOutput>> Update(Guid id, [FromBody] UpdateTransactionInput input)
+    public async Task<ActionResult<UpdateTransactionOutput>> Update(Guid id, [FromBody] UpdateTransactionInput input)
     {
-        var output = await updateTransactionUseCase.Execute((id, input));
+        var output = await updateTransactionUseCase.Execute(input with { Id = id });
         return Ok(output);
     }
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(Guid id)
     {
-        await deleteTransactionUseCase.Execute(id);
+        await deleteTransactionUseCase.Execute(new DeleteTransactionInput(id));
         return NoContent();
     }
 }

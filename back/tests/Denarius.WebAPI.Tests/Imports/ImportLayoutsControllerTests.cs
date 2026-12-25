@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Denarius.Application.Imports;
-using Denarius.Application.Imports.Layouts;
 using Denarius.Application.Imports.Layouts.Create;
 using Denarius.Application.Imports.Layouts.Delete;
 using Denarius.Application.Imports.Layouts.Get;
@@ -27,7 +26,7 @@ public class ImportLayoutsControllerTests
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    private static ImportLayoutOutput MakeOutput(string name = "Extrato TXT", Guid? categoryId = null, Guid? accountId = null)
+    private static DomainImports.ImportLayout MakeLayout(string name = "Extrato TXT", Guid? categoryId = null, Guid? accountId = null)
     {
         // The fields are given out of order: the use case's output has them by position, and the fake just passes it through.
         var reading = new DomainImports.DelimitedTextReading(";", 3, 1, true, false,
@@ -36,33 +35,33 @@ public class ImportLayoutsControllerTests
             new DomainImports.ImportLayoutField(1, DomainImports.ImportFieldDestination.Date, DomainImports.ImportDateFormat.DayMonthYear),
             new DomainImports.ImportLayoutField(2, DomainImports.ImportFieldDestination.Description)
         ]);
-        return new ImportLayoutOutput(new DomainImports.DelimitedTextImportLayout(new Name(name), categoryId, accountId, reading));
+        return new DomainImports.DelimitedTextImportLayout(new Name(name), categoryId, accountId, reading);
     }
 
     private sealed class Calls
     {
-        public List<ImportLayoutInput> Created { get; } = [];
-        public List<(Guid Id, ImportLayoutInput Input)> Updated { get; } = [];
-        public List<Guid> Got { get; } = [];
-        public List<Guid> Deleted { get; } = [];
-        public List<PageInput> Listed { get; } = [];
+        public List<CreateImportLayoutInput> Created { get; } = [];
+        public List<UpdateImportLayoutInput> Updated { get; } = [];
+        public List<GetImportLayoutInput> Got { get; } = [];
+        public List<DeleteImportLayoutInput> Deleted { get; } = [];
+        public List<ListImportLayoutsInput> Listed { get; } = [];
         public int Total => Created.Count + Updated.Count + Got.Count + Deleted.Count + Listed.Count;
     }
 
     private static Task<IHost> CreateLayoutsHostAsync(
         Calls calls,
-        Func<ImportLayoutInput, ImportLayoutOutput>? create = null,
-        Func<(Guid Id, ImportLayoutInput Input), ImportLayoutOutput>? update = null,
-        Func<Guid, ImportLayoutOutput>? get = null,
-        Action<Guid>? delete = null,
-        Func<PageInput, PagedOutput<ImportLayoutOutput>>? list = null) =>
+        Func<CreateImportLayoutInput, CreateImportLayoutOutput>? create = null,
+        Func<UpdateImportLayoutInput, UpdateImportLayoutOutput>? update = null,
+        Func<GetImportLayoutInput, GetImportLayoutOutput>? get = null,
+        Action<DeleteImportLayoutInput>? delete = null,
+        Func<ListImportLayoutsInput, ListImportLayoutsOutput>? list = null) =>
         CreateHostAsync(services =>
         {
-            services.AddSingleton<ICreateImportLayoutUseCase>(new FakeCreate(input => { calls.Created.Add(input); return (create ?? (_ => MakeOutput()))(input); }));
-            services.AddSingleton<IUpdateImportLayoutUseCase>(new FakeUpdate(input => { calls.Updated.Add(input); return (update ?? (_ => MakeOutput()))(input); }));
-            services.AddSingleton<IGetImportLayoutUseCase>(new FakeGet(id => { calls.Got.Add(id); return (get ?? (_ => MakeOutput()))(id); }));
-            services.AddSingleton<IDeleteImportLayoutUseCase>(new FakeDelete(id => { calls.Deleted.Add(id); delete?.Invoke(id); }));
-            services.AddSingleton<IListImportLayoutsUseCase>(new FakeList(page => { calls.Listed.Add(page); return (list ?? (_ => new PagedOutput<ImportLayoutOutput>([MakeOutput()], 1)))(page); }));
+            services.AddSingleton<ICreateImportLayoutUseCase>(new FakeCreate(input => { calls.Created.Add(input); return (create ?? (_ => new CreateImportLayoutOutput(MakeLayout())))(input); }));
+            services.AddSingleton<IUpdateImportLayoutUseCase>(new FakeUpdate(input => { calls.Updated.Add(input); return (update ?? (_ => new UpdateImportLayoutOutput(MakeLayout())))(input); }));
+            services.AddSingleton<IGetImportLayoutUseCase>(new FakeGet(input => { calls.Got.Add(input); return (get ?? (_ => new GetImportLayoutOutput(MakeLayout())))(input); }));
+            services.AddSingleton<IDeleteImportLayoutUseCase>(new FakeDelete(input => { calls.Deleted.Add(input); delete?.Invoke(input); }));
+            services.AddSingleton<IListImportLayoutsUseCase>(new FakeList(input => { calls.Listed.Add(input); return (list ?? (_ => new ListImportLayoutsOutput([new ListImportLayoutsItemOutput(MakeLayout())], 1)))(input); }));
         });
 
     private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");
@@ -81,7 +80,7 @@ public class ImportLayoutsControllerTests
         var calls = new Calls();
         var categoryId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
-        var output = MakeOutput(categoryId: categoryId, accountId: accountId);
+        var output = new CreateImportLayoutOutput(MakeLayout(categoryId: categoryId, accountId: accountId));
         using var host = await CreateLayoutsHostAsync(calls, create: _ => output);
         var body = With(With(ValidLayoutJson, "defaultCategoryId", categoryId.ToString()), "defaultAccountId", accountId.ToString());
 
@@ -275,14 +274,14 @@ public class ImportLayoutsControllerTests
     [Fact]
     public async Task Get_ExistingLayout_Returns200()
     {
-        var output = MakeOutput();
+        var output = new GetImportLayoutOutput(MakeLayout());
         var calls = new Calls();
         using var host = await CreateLayoutsHostAsync(calls, get: _ => output);
 
         var response = await host.GetTestClient().GetAsync($"/api/imports/layouts/{output.Id}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(output.Id, Assert.Single(calls.Got));
+        Assert.Equal(output.Id, Assert.Single(calls.Got).Id);
         Assert.Equal(output.Id, (await ReadJsonAsync(response))["id"]!.GetValue<Guid>());
     }
 
@@ -315,12 +314,12 @@ public class ImportLayoutsControllerTests
     public async Task List_WithoutParameters_AsksTheFirstPageOf10AndReturnsTheItemsAndTheTotal()
     {
         var calls = new Calls();
-        using var host = await CreateLayoutsHostAsync(calls, list: _ => new PagedOutput<ImportLayoutOutput>([MakeOutput("A"), MakeOutput("B")], 12));
+        using var host = await CreateLayoutsHostAsync(calls, list: _ => new ListImportLayoutsOutput([new ListImportLayoutsItemOutput(MakeLayout("A")), new ListImportLayoutsItemOutput(MakeLayout("B"))], 12));
 
         var response = await host.GetTestClient().GetAsync("/api/imports/layouts");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(new PageInput(1, 10), Assert.Single(calls.Listed));
+        Assert.Equal(new ListImportLayoutsInput { Page = 1, PageSize = 10 }, Assert.Single(calls.Listed));
         var json = await ReadJsonAsync(response);
         Assert.Equal(12, json["total"]!.GetValue<int>());
         Assert.Equal(["A", "B"], json["items"]!.AsArray().Select(i => i!["name"]!.GetValue<string>()));
@@ -335,7 +334,7 @@ public class ImportLayoutsControllerTests
         var response = await host.GetTestClient().GetAsync("/api/imports/layouts?page=3&pageSize=25");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(new PageInput(3, 25), Assert.Single(calls.Listed));
+        Assert.Equal(new ListImportLayoutsInput { Page = 3, PageSize = 25 }, Assert.Single(calls.Listed));
     }
 
     [Theory]
@@ -360,18 +359,31 @@ public class ImportLayoutsControllerTests
     public async Task Update_ValidBody_Returns200WithTheLayoutAndPassesTheIdAndTheInput()
     {
         var calls = new Calls();
-        var output = MakeOutput("Novo nome");
+        var output = new UpdateImportLayoutOutput(MakeLayout("Novo nome"));
         using var host = await CreateLayoutsHostAsync(calls, update: _ => output);
         var id = Guid.NewGuid();
 
         var response = await host.GetTestClient().PutAsync($"/api/imports/layouts/{id}", Json(With(ValidLayoutJson, "name", "Novo nome")));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var (receivedId, input) = Assert.Single(calls.Updated);
-        Assert.Equal(id, receivedId);
+        var input = Assert.Single(calls.Updated);
+        Assert.Equal(id, input.Id);
         Assert.Equal("Novo nome", input.Name);
         Assert.Equal(3, input.Reading.Fields!.Count);
         Assert.Equal("Novo nome", (await ReadJsonAsync(response))["name"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Update_WithAnotherIdInTheBody_UsesTheOneOfTheRoute()
+    {
+        var calls = new Calls();
+        using var host = await CreateLayoutsHostAsync(calls);
+        var id = Guid.NewGuid();
+
+        var response = await host.GetTestClient().PutAsync($"/api/imports/layouts/{id}", Json(With(ValidLayoutJson, "id", Guid.NewGuid().ToString())));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(id, Assert.Single(calls.Updated).Id);
     }
 
     [Theory]
@@ -438,7 +450,7 @@ public class ImportLayoutsControllerTests
         var response = await host.GetTestClient().DeleteAsync($"/api/imports/layouts/{id}");
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal(id, Assert.Single(calls.Deleted));
+        Assert.Equal(id, Assert.Single(calls.Deleted).Id);
     }
 
     [Fact]
@@ -471,32 +483,32 @@ public class ImportLayoutsControllerTests
         Assert.Equal(limit, endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize);
     }
 
-    private sealed class FakeCreate(Func<ImportLayoutInput, ImportLayoutOutput> handler) : ICreateImportLayoutUseCase
+    private sealed class FakeCreate(Func<CreateImportLayoutInput, CreateImportLayoutOutput> handler) : ICreateImportLayoutUseCase
     {
-        public Task<ImportLayoutOutput> Execute(ImportLayoutInput input) => Task.FromResult(handler(input));
+        public Task<CreateImportLayoutOutput> Execute(CreateImportLayoutInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeUpdate(Func<(Guid Id, ImportLayoutInput Input), ImportLayoutOutput> handler) : IUpdateImportLayoutUseCase
+    private sealed class FakeUpdate(Func<UpdateImportLayoutInput, UpdateImportLayoutOutput> handler) : IUpdateImportLayoutUseCase
     {
-        public Task<ImportLayoutOutput> Execute((Guid Id, ImportLayoutInput Input) input) => Task.FromResult(handler(input));
+        public Task<UpdateImportLayoutOutput> Execute(UpdateImportLayoutInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeGet(Func<Guid, ImportLayoutOutput> handler) : IGetImportLayoutUseCase
+    private sealed class FakeGet(Func<GetImportLayoutInput, GetImportLayoutOutput> handler) : IGetImportLayoutUseCase
     {
-        public Task<ImportLayoutOutput> Execute(Guid input) => Task.FromResult(handler(input));
+        public Task<GetImportLayoutOutput> Execute(GetImportLayoutInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeDelete(Action<Guid> handler) : IDeleteImportLayoutUseCase
+    private sealed class FakeDelete(Action<DeleteImportLayoutInput> handler) : IDeleteImportLayoutUseCase
     {
-        public Task Execute(Guid input)
+        public Task Execute(DeleteImportLayoutInput input)
         {
             handler(input);
             return Task.CompletedTask;
         }
     }
 
-    private sealed class FakeList(Func<PageInput, PagedOutput<ImportLayoutOutput>> handler) : IListImportLayoutsUseCase
+    private sealed class FakeList(Func<ListImportLayoutsInput, ListImportLayoutsOutput> handler) : IListImportLayoutsUseCase
     {
-        public Task<PagedOutput<ImportLayoutOutput>> Execute(PageInput input) => Task.FromResult(handler(input));
+        public Task<ListImportLayoutsOutput> Execute(ListImportLayoutsInput input) => Task.FromResult(handler(input));
     }
 }

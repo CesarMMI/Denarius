@@ -11,25 +11,28 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
 
 ## Before Starting
 
-- If the operation targets one entity by id (`GetById`, `Update`, `Delete`), a missing id throws `NotFoundException` with a pt-BR message, as in `UpdateAccountUseCase.cs:12-13`. Any other exception type or status code is a contract change: ask the user.
+- If the operation targets one entity by id (`GetById`, `Update`, `Delete`), a missing id throws `NotFoundException` with a pt-BR message, as in `UpdateAccountUseCase.cs:11-12`. Any other exception type or status code is a contract change: ask the user.
 - If the input references **another** entity by id, check it with `EnsureExistsAsync` (`Application/Shared/ExistenceChecks.cs`; add an overload for a new entity), which asks the database only whether the row exists. An empty id of a required reference goes to the entity, which rejects it as missing (400): see `TransactionReferences.cs`.
 - If the operation mutates the entity, check whether `{Entity}.cs` already exposes a method for it (e.g. `Update(...)`). If not, add that domain method first — use cases should not mutate entity state directly, they call entity methods.
 
 ## Steps
 
-1. **Input/Output records**: the input in `Application/{Entity}s/{Verb}/`, next to the use case, and an output shared by several operations in `Application/{Entity}s/`:
-   - Only add an `{Verb}{Entity}Input.cs` if the operation takes parameters beyond an id (an id-only input is just a `Guid`, as in `IDeleteAccountUseCase`; an id plus a body is a tuple, `(Guid Id, Update{Entity}Input Input)`, as in `IUpdateAccountUseCase`).
-   - Reuse the existing `{Entity}Output.cs` for the return shape; don't create a new output record unless the operation returns a genuinely different shape (e.g. `List` returns `PagedOutput<{Entity}Output>`, still the same record).
+1. **Input/Output records**, in `Application/{Entity}s/{Verb}/`, next to the use case. Each use case has its own: never share one between operations, even when the fields are the same today (`CreateAccountOutput` and `UpdateAccountOutput`), because a change for one would change the JSON of the other.
+   - `{Verb}{Entity}Input.cs`: also when it is only an id (`DeleteAccountInput`). With an id and a body, the id is a `[JsonIgnore]` property that the controller fills from the route (`UpdateAccountInput`).
+   - The input of a query string (`List`, reports) has `init` properties with their defaults and no constructor, because the endpoint binds it with `[FromQuery]`; a paged one inherits `PageInput` (`ListAccountsInput`).
+   - `{Verb}{Entity}Output.cs`: unless the operation returns nothing. A `List` returns `List{Entity}sOutput`, a `PagedOutput` of `List{Entity}sItemOutput`, both in the same file (`ListAccountsOutput.cs`).
+   - Only a type that is a **part** of the input or output of several operations stays at the root of the context (`ImportReadingInput`, `TransactionBatchDuplicateOutput`).
 
 2. **Use case interface + implementation** in `Application/{Entity}s/{Verb}/`:
    ```csharp
-   public interface I{Verb}{Entity}UseCase : IUseCase<TInput, TOutput>
+   // Task instead of Task<...> when it returns nothing
+   public interface I{Verb}{Entity}UseCase : IUseCase<{Verb}{Entity}Input, Task<{Verb}{Entity}Output>>
    {
    }
 
    internal class {Verb}{Entity}UseCase(I{Entity}Repository repository, IUnitOfWork unitOfWork) : I{Verb}{Entity}UseCase
    {
-       public async Task<...> Execute(TInput input)
+       public async Task<{Verb}{Entity}Output> Execute({Verb}{Entity}Input input)
        {
            // fetch via repository.GetByIdAsync when the op targets one entity: ?? throw new NotFoundException("...")
            // a rule checked against the repository throws DomainException (DeleteAccountUseCase)
@@ -48,7 +51,8 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
 4. **Controller action** in `Controllers/{Entity}sController.cs`:
    - Add the new use case interface to the primary constructor parameter list.
    - Add an action following the existing HTTP-verb convention (`[HttpGet("{id}")]`, `[HttpPut("{id}")]`, `[HttpDelete("{id}")]`, `[HttpGet]` for list).
-   - Call the use case and return `Ok`/`NoContent`/`Created`, with no `try`/`catch`: exceptions go to `GlobalExceptionHandler` (see `AccountsController.cs:38-50`).
+   - Take the input whole: `[FromBody]` or `[FromQuery] {Verb}{Entity}Input input`. The id of the route goes in with `input with { Id = id }` or `new Delete{Entity}Input(id)`. The names in the query string come out in camelCase (`CamelCaseQueryMetadataProvider`), and the defaults go to the OpenAPI (`QueryDefaultsTransformer`).
+   - Call the use case and return `Ok`/`NoContent`/`Created`, with no `try`/`catch`: exceptions go to `GlobalExceptionHandler` (see `AccountsController.cs:27-39`).
 
 ## Testing
 
@@ -59,4 +63,4 @@ After wiring the use case, use the **write-tests** skill to add a `{Verb}{Entity
 - Forgetting the `AddScoped` registration — the app builds fine and fails at runtime DI resolution.
 - Mutating entity properties directly from the use case instead of calling an `Update`-style method on the entity (breaks the validation-lives-in-the-entity convention).
 - Skipping `SaveChangesAsync()` on a mutating use case, or calling it unnecessarily on a read-only one.
-- Inventing a new Output/Input record shape when the existing `{Entity}Output` already fits.
+- Returning or receiving the record of another operation because the fields match today.

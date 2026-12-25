@@ -1,10 +1,7 @@
-using Denarius.Application.Accounts;
 using Denarius.Application.Accounts.Create;
 using Denarius.Application.Accounts.Delete;
 using Denarius.Application.Accounts.List;
 using Denarius.Application.Accounts.Update;
-using Denarius.Application.Shared;
-using Denarius.WebAPI.Listing;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Denarius.WebAPI.Controllers;
@@ -14,38 +11,30 @@ namespace Denarius.WebAPI.Controllers;
 public class AccountsController(ICreateAccountUseCase createAccountUseCase, IUpdateAccountUseCase updateAccountUseCase, IDeleteAccountUseCase deleteAccountUseCase, IListAccountsUseCase listAccountsUseCase) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<PagedOutput<AccountOutput>>> List(
-        [FromQuery] string? name,
-        [FromQuery] DateTime? dateRef,
-        [FromQuery] bool? withTransaction,
-        [FromQuery] AccountBalanceSign balanceSign = AccountBalanceSign.All,
-        [FromQuery] AccountOrderField orderBy = AccountOrderField.Name,
-        [FromQuery] bool asc = true,
-        [FromQuery] PageQuery? paging = null)
+    public async Task<ActionResult<ListAccountsOutput>> List([FromQuery] ListAccountsInput input)
     {
-        var page = (paging ?? new PageQuery()).ToInput();
-        var output = await listAccountsUseCase.Execute(new ListAccountsInput(name, dateRef, withTransaction, balanceSign, orderBy, asc, page));
+        var output = await listAccountsUseCase.Execute(input);
         return Ok(output);
     }
 
     [HttpPost]
-    public async Task<ActionResult<AccountOutput>> Create([FromBody] CreateAccountInput input)
+    public async Task<ActionResult<CreateAccountOutput>> Create([FromBody] CreateAccountInput input)
     {
         var output = await createAccountUseCase.Execute(input);
         return Created($"/api/accounts/{output.Id}", output);
     }
 
     [HttpPut("{id}")]
-    public async Task<ActionResult<AccountOutput>> Update(Guid id, [FromBody] UpdateAccountInput input)
+    public async Task<ActionResult<UpdateAccountOutput>> Update(Guid id, [FromBody] UpdateAccountInput input)
     {
-        var output = await updateAccountUseCase.Execute((id, input));
+        var output = await updateAccountUseCase.Execute(input with { Id = id });
         return Ok(output);
     }
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(Guid id)
     {
-        await deleteAccountUseCase.Execute(id);
+        await deleteAccountUseCase.Execute(new DeleteAccountInput(id));
         return NoContent();
     }
 }

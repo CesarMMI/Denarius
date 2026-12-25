@@ -38,7 +38,7 @@ internal static class ImportsTestSupport
                     configure(services);
                     services.AddExceptionHandler<GlobalExceptionHandler>();
                     services.AddProblemDetails();
-                    services.AddControllers(options => options.UseCamelCaseRoutes()).AddApplicationPart(typeof(ImportsController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(ImportsController).Assembly);
                 });
                 webHost.Configure(app =>
                 {

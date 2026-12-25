@@ -12,7 +12,7 @@ internal class PreviewImportUseCase(IDelimitedTextReader reader, TransactionDupl
 {
     private const int ChunkSize = 81920;
 
-    public async Task<ImportPreviewOutput> Execute(ImportPreviewInput input)
+    public async Task<PreviewImportOutput> Execute(PreviewImportInput input)
     {
         // The definition comes first: with an invalid one the file is not even read.
         var reading = (DelimitedTextReading)input.Reading.ToDomain();
@@ -43,7 +43,7 @@ internal class PreviewImportUseCase(IDelimitedTextReader reader, TransactionDupl
 
         var duplicates = await FindDuplicatesAsync(lines, input.AccountId);
 
-        return new ImportPreviewOutput(lines.Select((line, i) => ToOutput(line, duplicates.GetValueOrDefault(i))).ToList());
+        return new PreviewImportOutput(lines.Select((line, i) => ToOutput(line, duplicates.GetValueOrDefault(i))).ToList());
     }
 
     /// <summary>At most <see cref="ImportFile.MaxBytes"/> + 1 bytes are read: one more is enough to know the file is too big.</summary>

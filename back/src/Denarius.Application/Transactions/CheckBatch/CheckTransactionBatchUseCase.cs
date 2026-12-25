@@ -7,7 +7,7 @@ internal class CheckTransactionBatchUseCase(ITransactionRepository transactionRe
 {
     private readonly TransactionDuplicateMatcher matcher = new(transactionRepository);
 
-    public async Task<TransactionBatchDuplicatesOutput> Execute(CheckTransactionBatchInput input)
+    public async Task<CheckTransactionBatchOutput> Execute(CheckTransactionBatchInput input)
     {
         var items = input.Items;
         if (items is null || items.Count is 0 or > TransactionBatch.MaxItems)
@@ -17,7 +17,7 @@ internal class CheckTransactionBatchUseCase(ITransactionRepository transactionRe
 
         var duplicates = await matcher.MatchAsync(keys);
 
-        return new TransactionBatchDuplicatesOutput(duplicates);
+        return new CheckTransactionBatchOutput(duplicates);
     }
 
     /// <summary>What each item is compared by, in the batch order; a batch with incomplete items is refused as a whole.</summary>

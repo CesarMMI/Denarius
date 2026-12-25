@@ -24,7 +24,7 @@ public class DeleteImportLayoutUseCaseTests
         var layout = ImportLayoutTestData.Layout();
         _layoutRepository.GetByIdAsync(layout.Id).Returns(layout);
 
-        await _useCase.Execute(layout.Id);
+        await _useCase.Execute(new DeleteImportLayoutInput(layout.Id));
 
         await _layoutRepository.Received(1).DeleteAsync(layout);
         await _unitOfWork.Received(1).SaveChangesAsync();
@@ -36,7 +36,7 @@ public class DeleteImportLayoutUseCaseTests
         var id = Guid.NewGuid();
         _layoutRepository.GetByIdAsync(id).Returns((DomainImports.ImportLayout?)null);
 
-        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(id));
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(new DeleteImportLayoutInput(id)));
 
         Assert.Equal("Layout de importação não encontrado.", exception.Message);
         await _layoutRepository.DidNotReceiveWithAnyArgs().DeleteAsync(default!);

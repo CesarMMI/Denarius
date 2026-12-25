@@ -27,7 +27,7 @@ public class ImportsController(IPreviewImportUseCase previewUseCase) : Controlle
     // ValueLengthLimit only applies to urlencoded forms: in this multipart, ReadFormOrFail is what refuses a field over 64 KB.
     [RequestFormLimits(MultipartBodyLengthLimit = RequestLimit, MemoryBufferThreshold = RequestLimit + 1, ValueLengthLimit = FieldLimit)]
     [ReadFormOrFail(FieldLimit)]
-    public async Task<ActionResult<ImportPreviewOutput>> Preview(
+    public async Task<ActionResult<PreviewImportOutput>> Preview(
         [FromForm(Name = "reading")][ModelBinder(typeof(JsonFormFieldModelBinder))] ImportReadingInput reading,
         [FromForm] Guid? accountId)
     {
@@ -38,7 +38,7 @@ public class ImportsController(IPreviewImportUseCase previewUseCase) : Controlle
             throw new AppException("Envie um só arquivo.");
 
         await using var stream = files[0].OpenReadStream();
-        var output = await previewUseCase.Execute(new ImportPreviewInput(stream, reading, accountId));
+        var output = await previewUseCase.Execute(new PreviewImportInput(stream, reading, accountId));
         return Ok(output);
     }
 }

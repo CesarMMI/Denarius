@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Denarius.Application.Categories;
 using Denarius.Application.Categories.Create;
 using Denarius.Application.Categories.Delete;
 using Denarius.Application.Categories.List;
@@ -26,14 +25,16 @@ public class CategoriesControllerTests
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    private static CategoryOutput MakeOutput(string name = "Lazer", string color = "#FF0000", int transactionCount = 0, decimal balance = 0m) =>
-        new(new Category(new Name(name), new Color(color)), transactionCount, balance);
+    private static Category MakeCategory(string name = "Lazer", string color = "#FF0000") => new(new Name(name), new Color(color));
+
+    private static ListCategoriesItemOutput MakeItem(string name = "Lazer", string color = "#FF0000", int transactionCount = 0, decimal balance = 0m) =>
+        new(MakeCategory(name, color), transactionCount, balance, canDelete: true);
 
     private static async Task<IHost> CreateHostAsync(
-        Func<CreateCategoryInput, CategoryOutput>? create = null,
-        Func<(Guid Id, UpdateCategoryInput Input), CategoryOutput>? update = null,
-        Action<Guid>? delete = null,
-        Func<ListCategoriesInput, PagedOutput<CategoryOutput>>? list = null)
+        Func<CreateCategoryInput, CreateCategoryOutput>? create = null,
+        Func<UpdateCategoryInput, UpdateCategoryOutput>? update = null,
+        Action<DeleteCategoryInput>? delete = null,
+        Func<ListCategoriesInput, ListCategoriesOutput>? list = null)
     {
         var host = await new HostBuilder()
             .ConfigureWebHost(webHost =>
@@ -51,7 +52,7 @@ public class CategoriesControllerTests
                         list ?? (_ => throw new InvalidOperationException("List not configured for this test."))));
                     services.AddExceptionHandler<GlobalExceptionHandler>();
                     services.AddProblemDetails();
-                    services.AddControllers(options => options.UseCamelCaseRoutes()).AddApplicationPart(typeof(CategoriesController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(CategoriesController).Assembly);
                 });
                 webHost.Configure(app =>
                 {
@@ -71,7 +72,7 @@ public class CategoriesControllerTests
         return JsonSerializer.Deserialize<CategoryResponseBody>(body, JsonOptions)!;
     }
 
-    private static PagedOutput<CategoryOutput> Paged(params CategoryOutput[] items) => new(items, items.Length);
+    private static ListCategoriesOutput Paged(params ListCategoriesItemOutput[] items) => new(items, items.Length);
 
     private static async Task<PageBody> ReadPageAsync(HttpResponseMessage response)
     {
@@ -91,7 +92,7 @@ public class CategoriesControllerTests
     [Fact]
     public async Task Create_ValidInput_Returns201WithLocationHeaderAndBody()
     {
-        var output = MakeOutput();
+        var output = new CreateCategoryOutput(MakeCategory());
         CreateCategoryInput? received = null;
         using var host = await CreateHostAsync(create: input =>
         {
@@ -127,8 +128,8 @@ public class CategoriesControllerTests
     public async Task Update_ValidInput_Returns200WithUpdatedBody()
     {
         var id = Guid.NewGuid();
-        var updated = MakeOutput(name: "Diversão", color: "#00FF00");
-        (Guid Id, UpdateCategoryInput Input)? received = null;
+        var updated = new UpdateCategoryOutput(MakeCategory(name: "Diversão", color: "#00FF00"));
+        UpdateCategoryInput? received = null;
         using var host = await CreateHostAsync(update: request =>
         {
             received = request;
@@ -139,12 +140,30 @@ public class CategoriesControllerTests
         var response = await client.PutAsJsonAsync($"/api/categories/{id}", new { name = "Diversao", color = "#0F0" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(id, received!.Value.Id);
-        Assert.Equal("Diversao", received.Value.Input.Name);
-        Assert.Equal("#0F0", received.Value.Input.Color);
+        Assert.Equal(id, received!.Id);
+        Assert.Equal("Diversao", received.Name);
+        Assert.Equal("#0F0", received.Color);
         var body = await ReadCategoryAsync(response);
         Assert.Equal("Diversão", body.Name);
         Assert.Equal("#00FF00", body.Color);
+    }
+
+    [Fact]
+    public async Task Update_WithAnotherIdInTheBody_UsesTheOneOfTheRoute()
+    {
+        var id = Guid.NewGuid();
+        UpdateCategoryInput? received = null;
+        using var host = await CreateHostAsync(update: input =>
+        {
+            received = input;
+            return new UpdateCategoryOutput(MakeCategory());
+        });
+        var client = host.GetTestClient();
+
+        var response = await client.PutAsJsonAsync($"/api/categories/{id}", new { id = Guid.NewGuid(), name = "Lazer", color = "#0F0" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(id, received!.Id);
     }
 
     [Fact]
@@ -163,7 +182,7 @@ public class CategoriesControllerTests
     {
         var id = Guid.NewGuid();
         Guid? deletedId = null;
-        using var host = await CreateHostAsync(delete: deletedIdArg => deletedId = deletedIdArg);
+        using var host = await CreateHostAsync(delete: input => deletedId = input.Id);
         var client = host.GetTestClient();
 
         var response = await client.DeleteAsync($"/api/categories/{id}");
@@ -189,7 +208,7 @@ public class CategoriesControllerTests
     [Fact]
     public async Task List_NoFilters_Returns200WithArray()
     {
-        var outputs = new[] { MakeOutput(name: "A"), MakeOutput(name: "B") };
+        var outputs = new[] { MakeItem(name: "A"), MakeItem(name: "B") };
         using var host = await CreateHostAsync(list: _ => Paged(outputs));
         var client = host.GetTestClient();
 
@@ -220,7 +239,7 @@ public class CategoriesControllerTests
         Assert.True(captured.WithTransaction);
         Assert.Equal(new DateTime(2026, 9, 1), captured.DateRef!.Value.Date);
         Assert.Equal(CategoryOrderField.Balance, captured.OrderBy);
-        Assert.False(captured.Ascending);
+        Assert.False(captured.Asc);
     }
 
     [Fact]
@@ -240,7 +259,7 @@ public class CategoriesControllerTests
         Assert.Null(captured.WithTransaction);
         Assert.Null(captured.DateRef);
         Assert.Equal(CategoryOrderField.Name, captured.OrderBy);
-        Assert.True(captured.Ascending);
+        Assert.True(captured.Asc);
     }
 
     [Theory]
@@ -270,7 +289,7 @@ public class CategoriesControllerTests
     [Fact]
     public async Task List_ReturnsTheItemsAndTheTotalTheUseCaseGives()
     {
-        using var host = await CreateHostAsync(list: _ => new PagedOutput<CategoryOutput>([MakeOutput(name: "Lazer")], 27));
+        using var host = await CreateHostAsync(list: _ => new ListCategoriesOutput([MakeItem(name: "Lazer")], 27));
         var client = host.GetTestClient();
 
         var response = await client.GetAsync("/api/categories?page=3&pageSize=10");
@@ -296,34 +315,34 @@ public class CategoriesControllerTests
 
         await client.GetAsync($"/api/categories{query}");
 
-        Assert.Equal(new PageInput(number, size), captured!.Page);
+        Assert.Equal((number, size), (captured!.Page, captured.PageSize));
     }
 
     private sealed record PageBody(List<CategoryResponseBody> Items, int Total);
 
     private sealed record CategoryResponseBody(Guid Id, string Name, string Color, int TransactionCount, decimal Balance);
 
-    private sealed class FakeCreateCategoryUseCase(Func<CreateCategoryInput, CategoryOutput> handler) : ICreateCategoryUseCase
+    private sealed class FakeCreateCategoryUseCase(Func<CreateCategoryInput, CreateCategoryOutput> handler) : ICreateCategoryUseCase
     {
-        public Task<CategoryOutput> Execute(CreateCategoryInput input) => Task.FromResult(handler(input));
+        public Task<CreateCategoryOutput> Execute(CreateCategoryInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeUpdateCategoryUseCase(Func<(Guid Id, UpdateCategoryInput Input), CategoryOutput> handler) : IUpdateCategoryUseCase
+    private sealed class FakeUpdateCategoryUseCase(Func<UpdateCategoryInput, UpdateCategoryOutput> handler) : IUpdateCategoryUseCase
     {
-        public Task<CategoryOutput> Execute((Guid Id, UpdateCategoryInput Input) input) => Task.FromResult(handler(input));
+        public Task<UpdateCategoryOutput> Execute(UpdateCategoryInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeDeleteCategoryUseCase(Action<Guid> handler) : IDeleteCategoryUseCase
+    private sealed class FakeDeleteCategoryUseCase(Action<DeleteCategoryInput> handler) : IDeleteCategoryUseCase
     {
-        public Task Execute(Guid input)
+        public Task Execute(DeleteCategoryInput input)
         {
             handler(input);
             return Task.CompletedTask;
         }
     }
 
-    private sealed class FakeListCategoriesUseCase(Func<ListCategoriesInput, PagedOutput<CategoryOutput>> handler) : IListCategoriesUseCase
+    private sealed class FakeListCategoriesUseCase(Func<ListCategoriesInput, ListCategoriesOutput> handler) : IListCategoriesUseCase
     {
-        public Task<PagedOutput<CategoryOutput>> Execute(ListCategoriesInput input) => Task.FromResult(handler(input));
+        public Task<ListCategoriesOutput> Execute(ListCategoriesInput input) => Task.FromResult(handler(input));
     }
 }

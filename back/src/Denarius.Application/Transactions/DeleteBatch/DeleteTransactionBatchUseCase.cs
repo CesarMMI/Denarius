@@ -8,7 +8,7 @@ internal class DeleteTransactionBatchUseCase(ITransactionRepository transactionR
     // The API returns ids as 8-4-4-4-12 hexadecimal digits: 36 characters.
     private const int IdLength = 36;
 
-    public async Task<TransactionBatchDeleteOutput> Execute(DeleteTransactionBatchInput input)
+    public async Task<DeleteTransactionBatchOutput> Execute(DeleteTransactionBatchInput input)
     {
         var ids = input.Ids;
         if (ids is null || ids.Count is 0 or > TransactionBatch.MaxItems)
@@ -46,6 +46,6 @@ internal class DeleteTransactionBatchUseCase(ITransactionRepository transactionR
         // single DELETE is atomic, and a deadlock, if any, is detected by PostgreSQL and rolls one of them back.
         var deleted = await transactionRepository.DeleteByIdsAsync(parsed.Distinct().Order().ToList());
 
-        return new TransactionBatchDeleteOutput(deleted);
+        return new DeleteTransactionBatchOutput(deleted);
     }
 }

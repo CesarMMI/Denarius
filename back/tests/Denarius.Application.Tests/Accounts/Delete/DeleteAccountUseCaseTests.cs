@@ -26,7 +26,7 @@ public class DeleteAccountUseCaseTests
     {
         _transactionRepository.ExistsByAccountIdAsync(_account.Id).Returns(false);
 
-        await _useCase.Execute(_account.Id);
+        await _useCase.Execute(new DeleteAccountInput(_account.Id));
 
         await _accountRepository.Received(1).DeleteAsync(_account);
         await _unitOfWork.Received(1).SaveChangesAsync();
@@ -37,7 +37,7 @@ public class DeleteAccountUseCaseTests
     {
         _transactionRepository.ExistsByAccountIdAsync(_account.Id).Returns(true);
 
-        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(_account.Id));
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(new DeleteAccountInput(_account.Id)));
 
         Assert.Equal("Não é possível excluir uma conta que possui transações associadas.", exception.Message);
         await _accountRepository.DidNotReceive().DeleteAsync(Arg.Any<Account>());
@@ -50,7 +50,7 @@ public class DeleteAccountUseCaseTests
         var id = Guid.NewGuid();
         _accountRepository.GetByIdAsync(id).Returns((Account?)null);
 
-        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(id));
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(new DeleteAccountInput(id)));
 
         Assert.Equal("Conta não encontrada.", exception.Message);
         await _accountRepository.DidNotReceive().DeleteAsync(Arg.Any<Account>());

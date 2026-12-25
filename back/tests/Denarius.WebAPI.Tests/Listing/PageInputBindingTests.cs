@@ -2,7 +2,6 @@ using System.Net;
 using System.Reflection;
 using System.Text.Json;
 using Denarius.Application.Shared;
-using Denarius.WebAPI.Listing;
 using Denarius.WebAPI.Routing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -21,7 +20,7 @@ public enum ListingTestOrderField
     Value
 }
 
-public class PageQueryTests
+public class PageInputBindingTests
 {
     /// <summary>
     /// A list with nothing behind it: it echoes what it received, so the tests check only the binding and the validation.
@@ -32,14 +31,14 @@ public class PageQueryTests
     public class ListingTestController : ControllerBase
     {
         [HttpGet]
-        public ActionResult<object> List(
-            [FromQuery] PageQuery paging,
-            [FromQuery] ListingTestOrderField orderBy = ListingTestOrderField.Name,
-            [FromQuery] bool asc = true)
-        {
-            var page = paging.ToInput();
-            return Ok(new { page.Number, page.Size, OrderBy = orderBy.ToString(), asc });
-        }
+        public ActionResult<object> List([FromQuery] ListingTestInput input) =>
+            Ok(new { Number = input.Page, Size = input.PageSize, OrderBy = input.OrderBy.ToString(), input.Asc });
+    }
+
+    public record ListingTestInput : PageInput
+    {
+        public ListingTestOrderField OrderBy { get; init; } = ListingTestOrderField.Name;
+        public bool Asc { get; init; } = true;
     }
 
     private class OnlyListingTestController : IApplicationFeatureProvider<ControllerFeature>
@@ -62,7 +61,7 @@ public class PageQueryTests
                 webHost.ConfigureServices(services =>
                 {
                     services.AddProblemDetails();
-                    services.AddControllers(options => options.UseCamelCaseRoutes())
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries())
                         .ConfigureApplicationPartManager(manager =>
                         {
                             manager.ApplicationParts.Clear();
@@ -89,9 +88,9 @@ public class PageQueryTests
     [Fact]
     public void Defaults_AreTheFirstPageWithTheDefaultSize()
     {
-        var input = new PageQuery().ToInput();
+        var input = new ListingTestInput();
 
-        Assert.Equal(new PageInput(1, PageInput.DefaultSize), input);
+        Assert.Equal((1, PageInput.DefaultSize), (input.Page, input.PageSize));
     }
 
     [Fact]

@@ -5,13 +5,13 @@ namespace Denarius.Application.Categories.Create;
 
 internal class CreateCategoryUseCase(ICategoryRepository categoryRepository, IUnitOfWork unitOfWork) : ICreateCategoryUseCase
 {
-    public async Task<CategoryOutput> Execute(CreateCategoryInput input)
+    public async Task<CreateCategoryOutput> Execute(CreateCategoryInput input)
     {
         var category = new Category(new Name(input.Name), new Color(input.Color));
 
         await categoryRepository.AddAsync(category);
         await unitOfWork.SaveChangesAsync();
 
-        return new CategoryOutput(category);
+        return new CreateCategoryOutput(category);
     }
 }

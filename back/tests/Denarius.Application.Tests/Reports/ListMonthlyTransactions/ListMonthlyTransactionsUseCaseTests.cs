@@ -35,12 +35,12 @@ public class ListMonthlyTransactionsUseCaseTests
         var feira = new Transaction(null, new DateTime(2026, 9, 3, 0, 0, 0, DateTimeKind.Utc), new Money(-50m), Guid.NewGuid(), Guid.NewGuid());
         Transactions((feira, Mercado), (salario, Salario));
 
-        var output = await _useCase.Execute(new ListMonthlyTransactionsInput(September));
+        var output = await _useCase.Execute(new ListMonthlyTransactionsInput { Month = September });
 
         Assert.Equal(
             [
-                new MonthlyTransactionOutput(salario, Salario),
-                new MonthlyTransactionOutput(feira, Mercado)
+                new ListMonthlyTransactionsItemOutput(salario, Salario),
+                new ListMonthlyTransactionsItemOutput(feira, Mercado)
             ],
             output);
         var expense = output.Last();
@@ -66,7 +66,7 @@ public class ListMonthlyTransactionsUseCaseTests
         var newer = new Transaction("Recente", new DateTime(2026, 9, 28), new Money(-10m), categoryId, Guid.NewGuid()) { CreatedAt = new DateTime(2026, 9, 1) };
         Transactions((older, Mercado), (first, Mercado), (newer, Mercado), (last, Mercado));
 
-        var output = await _useCase.Execute(new ListMonthlyTransactionsInput(September));
+        var output = await _useCase.Execute(new ListMonthlyTransactionsInput { Month = September });
 
         Assert.Equal(["Recente", "Lançada por último", "Lançada primeiro", "Antiga"], output.Select(o => o.Description));
     }
@@ -80,7 +80,7 @@ public class ListMonthlyTransactionsUseCaseTests
             (new Transaction("Padaria", new DateTime(2026, 9, 4), new Money(-10m), categoryId, Guid.NewGuid()), Mercado),
             (new Transaction("Salário", new DateTime(2026, 9, 5), new Money(8000m), categoryId, Guid.NewGuid()), Salario));
 
-        var output = await _useCase.Execute(new ListMonthlyTransactionsInput(September));
+        var output = await _useCase.Execute(new ListMonthlyTransactionsInput { Month = September });
 
         Assert.Equal(["#1E88E5", "#43A047", "#43A047"], output.Select(o => o.Color));
     }
@@ -93,7 +93,7 @@ public class ListMonthlyTransactionsUseCaseTests
             .Select(day => (new Transaction($"Dia {day}", new DateTime(2026, 9, day), new Money(-day), categoryId, Guid.NewGuid()), Mercado))
             .ToArray());
 
-        var output = await _useCase.Execute(new ListMonthlyTransactionsInput(September));
+        var output = await _useCase.Execute(new ListMonthlyTransactionsInput { Month = September });
 
         Assert.Equal(30, output.Count());
     }
@@ -101,7 +101,7 @@ public class ListMonthlyTransactionsUseCaseTests
     [Fact]
     public async Task Execute_MonthWithoutTransactions_ReturnsAnEmptyList()
     {
-        var output = await _useCase.Execute(new ListMonthlyTransactionsInput(September));
+        var output = await _useCase.Execute(new ListMonthlyTransactionsInput { Month = September });
 
         Assert.Empty(output);
     }
@@ -109,7 +109,7 @@ public class ListMonthlyTransactionsUseCaseTests
     [Fact]
     public async Task Execute_December_ReadsUpToTheFirstDayOfTheNextYear()
     {
-        await _useCase.Execute(new ListMonthlyTransactionsInput(new YearMonth(2026, 12)));
+        await _useCase.Execute(new ListMonthlyTransactionsInput { Month = new YearMonth(2026, 12) });
 
         await _transactionRepository.Received(1).GetWithCategoryAsync(new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 1));
     }

@@ -5,7 +5,7 @@ namespace Denarius.Application.Reports.GetMonthlySummary;
 
 internal class GetMonthlySummaryUseCase(ITransactionRepository transactionRepository, TimeProvider timeProvider) : IGetMonthlySummaryUseCase
 {
-    public async Task<MonthlySummaryOutput> Execute(GetMonthlySummaryInput input)
+    public async Task<GetMonthlySummaryOutput> Execute(GetMonthlySummaryInput input)
     {
         var today = timeProvider.GetTodayInSaoPaulo();
         var currentMonth = YearMonth.FromDate(today);
@@ -27,7 +27,7 @@ internal class GetMonthlySummaryUseCase(ITransactionRepository transactionReposi
             _ => await ProjectAsync(month, today, income, expense)
         };
 
-        return new MonthlySummaryOutput(
+        return new GetMonthlySummaryOutput(
             month,
             income,
             expense,

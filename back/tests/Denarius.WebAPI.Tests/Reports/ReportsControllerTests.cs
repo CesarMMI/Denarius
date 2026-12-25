@@ -23,40 +23,40 @@ namespace Denarius.WebAPI.Tests.Reports;
 
 public class ReportsControllerTests
 {
-    private static readonly MonthlySummaryOutput Summary = new(
+    private static readonly GetMonthlySummaryOutput Summary = new(
         new YearMonth(2026, 9), 8000m, 5200m, 2800m, null, 5200m, 2800m,
         new PreviousMonthSummaryOutput(8000m, 4000m, 4000m, 0m, 30m, -30m));
 
-    private static readonly ExpensesByCategoryOutput ExpensesByCategory = new(1000m,
+    private static readonly GetExpensesByCategoryOutput ExpensesByCategory = new(1000m,
     [
         new CategoryExpenseOutput(Guid.NewGuid(), "Mercado", "#43A047", 750m, 75m),
         new CategoryExpenseOutput(null, "Outras", null, 250m, 25m)
     ]);
 
-    private static readonly IEnumerable<IncomeVsExpenseOutput> IncomeVsExpense =
+    private static readonly IEnumerable<GetIncomeVsExpenseItemOutput> IncomeVsExpense =
     [
         new(new YearMonth(2026, 8), 8000m, 4000m, 4000m),
         new(new YearMonth(2026, 9), 0m, 0m, 0m)
     ];
 
-    private static readonly CumulativeExpenseComparisonOutput CumulativeExpenses = new(
+    private static readonly GetCumulativeExpenseComparisonOutput CumulativeExpenses = new(
         [new AccumulatedExpenseOutput(1, 150m), new AccumulatedExpenseOutput(2, 210m)],
         [new AccumulatedExpenseOutput(1, 100m), new AccumulatedExpenseOutput(2, 100m), new AccumulatedExpenseOutput(3, 800m)],
         31,
         30);
 
-    private static readonly IEnumerable<MonthlyTransactionOutput> Transactions =
+    private static readonly IEnumerable<ListMonthlyTransactionsItemOutput> Transactions =
     [
         new(new Transaction("Salário", new DateTime(2026, 9, 5, 0, 0, 0, DateTimeKind.Utc), new Money(8000m), Guid.NewGuid(), Guid.NewGuid()), new Category(new Name("Salário"), new Color("#1E88E5"))),
         new(new Transaction(null, new DateTime(2026, 9, 3, 0, 0, 0, DateTimeKind.Utc), new Money(-50m), Guid.NewGuid(), Guid.NewGuid()), new Category(new Name("Mercado"), new Color("#43A047")))
     ];
 
     private static async Task<IHost> CreateHostAsync(
-        Func<GetMonthlySummaryInput, MonthlySummaryOutput>? summary = null,
-        Func<GetExpensesByCategoryInput, ExpensesByCategoryOutput>? expensesByCategory = null,
-        Func<GetIncomeVsExpenseInput, IEnumerable<IncomeVsExpenseOutput>>? incomeVsExpense = null,
-        Func<GetCumulativeExpenseComparisonInput, CumulativeExpenseComparisonOutput>? cumulativeExpenses = null,
-        Func<ListMonthlyTransactionsInput, IEnumerable<MonthlyTransactionOutput>>? transactions = null)
+        Func<GetMonthlySummaryInput, GetMonthlySummaryOutput>? summary = null,
+        Func<GetExpensesByCategoryInput, GetExpensesByCategoryOutput>? expensesByCategory = null,
+        Func<GetIncomeVsExpenseInput, IEnumerable<GetIncomeVsExpenseItemOutput>>? incomeVsExpense = null,
+        Func<GetCumulativeExpenseComparisonInput, GetCumulativeExpenseComparisonOutput>? cumulativeExpenses = null,
+        Func<ListMonthlyTransactionsInput, IEnumerable<ListMonthlyTransactionsItemOutput>>? transactions = null)
     {
         var host = await new HostBuilder()
             .ConfigureWebHost(webHost =>
@@ -76,7 +76,7 @@ public class ReportsControllerTests
                         transactions ?? (_ => throw new InvalidOperationException("Transactions not configured for this test."))));
                     services.AddExceptionHandler<GlobalExceptionHandler>();
                     services.AddProblemDetails();
-                    services.AddControllers(options => options.UseCamelCaseRoutes()).AddApplicationPart(typeof(ReportsController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(ReportsController).Assembly);
                 });
                 webHost.Configure(app =>
                 {
@@ -438,28 +438,28 @@ public class ReportsControllerTests
         Assert.False(called);
     }
 
-    private sealed class FakeGetMonthlySummaryUseCase(Func<GetMonthlySummaryInput, MonthlySummaryOutput> handler) : IGetMonthlySummaryUseCase
+    private sealed class FakeGetMonthlySummaryUseCase(Func<GetMonthlySummaryInput, GetMonthlySummaryOutput> handler) : IGetMonthlySummaryUseCase
     {
-        public Task<MonthlySummaryOutput> Execute(GetMonthlySummaryInput input) => Task.FromResult(handler(input));
+        public Task<GetMonthlySummaryOutput> Execute(GetMonthlySummaryInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeGetExpensesByCategoryUseCase(Func<GetExpensesByCategoryInput, ExpensesByCategoryOutput> handler) : IGetExpensesByCategoryUseCase
+    private sealed class FakeGetExpensesByCategoryUseCase(Func<GetExpensesByCategoryInput, GetExpensesByCategoryOutput> handler) : IGetExpensesByCategoryUseCase
     {
-        public Task<ExpensesByCategoryOutput> Execute(GetExpensesByCategoryInput input) => Task.FromResult(handler(input));
+        public Task<GetExpensesByCategoryOutput> Execute(GetExpensesByCategoryInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeGetIncomeVsExpenseUseCase(Func<GetIncomeVsExpenseInput, IEnumerable<IncomeVsExpenseOutput>> handler) : IGetIncomeVsExpenseUseCase
+    private sealed class FakeGetIncomeVsExpenseUseCase(Func<GetIncomeVsExpenseInput, IEnumerable<GetIncomeVsExpenseItemOutput>> handler) : IGetIncomeVsExpenseUseCase
     {
-        public Task<IEnumerable<IncomeVsExpenseOutput>> Execute(GetIncomeVsExpenseInput input) => Task.FromResult(handler(input));
+        public Task<IEnumerable<GetIncomeVsExpenseItemOutput>> Execute(GetIncomeVsExpenseInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeGetCumulativeExpenseComparisonUseCase(Func<GetCumulativeExpenseComparisonInput, CumulativeExpenseComparisonOutput> handler) : IGetCumulativeExpenseComparisonUseCase
+    private sealed class FakeGetCumulativeExpenseComparisonUseCase(Func<GetCumulativeExpenseComparisonInput, GetCumulativeExpenseComparisonOutput> handler) : IGetCumulativeExpenseComparisonUseCase
     {
-        public Task<CumulativeExpenseComparisonOutput> Execute(GetCumulativeExpenseComparisonInput input) => Task.FromResult(handler(input));
+        public Task<GetCumulativeExpenseComparisonOutput> Execute(GetCumulativeExpenseComparisonInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeListMonthlyTransactionsUseCase(Func<ListMonthlyTransactionsInput, IEnumerable<MonthlyTransactionOutput>> handler) : IListMonthlyTransactionsUseCase
+    private sealed class FakeListMonthlyTransactionsUseCase(Func<ListMonthlyTransactionsInput, IEnumerable<ListMonthlyTransactionsItemOutput>> handler) : IListMonthlyTransactionsUseCase
     {
-        public Task<IEnumerable<MonthlyTransactionOutput>> Execute(ListMonthlyTransactionsInput input) => Task.FromResult(handler(input));
+        public Task<IEnumerable<ListMonthlyTransactionsItemOutput>> Execute(ListMonthlyTransactionsInput input) => Task.FromResult(handler(input));
     }
 }

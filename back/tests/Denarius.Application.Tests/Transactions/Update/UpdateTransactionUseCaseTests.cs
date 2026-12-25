@@ -35,7 +35,7 @@ public class UpdateTransactionUseCaseTests
         var newDate = DateTime.UtcNow.AddDays(1);
         var input = new UpdateTransactionInput("Farmácia", newDate, 42.5m, category.Id, _account.Id);
 
-        var output = await _useCase.Execute((transaction.Id, input));
+        var output = await _useCase.Execute(input with { Id = transaction.Id });
 
         Assert.Equal(transaction.Id, output.Id);
         Assert.Equal("Farmácia", output.Description);
@@ -54,7 +54,7 @@ public class UpdateTransactionUseCaseTests
         _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var input = new UpdateTransactionInput("Compras", new DateTimeOffset(2026, 1, 2, 22, 0, 0, TimeSpan.FromHours(-3)), 150.75m, category.Id, _account.Id);
 
-        var output = await _useCase.Execute((transaction.Id, input));
+        var output = await _useCase.Execute(input with { Id = transaction.Id });
 
         Assert.Equal(new DateTime(2026, 1, 2, 22, 0, 0), output.Date);
         await _transactionRepository.Received(1).UpdateAsync(Arg.Is<Transaction>(t => t.Date == new DateTime(2026, 1, 2, 22, 0, 0) && t.Date.Kind == DateTimeKind.Utc));
@@ -68,7 +68,7 @@ public class UpdateTransactionUseCaseTests
         _transactionRepository.GetByIdAsync(id).Returns((Transaction?)null);
         var input = new UpdateTransactionInput("Farmácia", DateTime.UtcNow, 42.5m, Guid.NewGuid(), _account.Id);
 
-        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute((id, input)));
+        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input with { Id = id }));
         await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
@@ -82,7 +82,7 @@ public class UpdateTransactionUseCaseTests
         _categoryRepository.ExistsAsync(newCategoryId).Returns(false);
         var input = new UpdateTransactionInput("Farmácia", DateTime.UtcNow, 42.5m, newCategoryId, _account.Id);
 
-        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute((transaction.Id, input)));
+        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input with { Id = transaction.Id }));
         await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
@@ -96,7 +96,7 @@ public class UpdateTransactionUseCaseTests
         _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var input = new UpdateTransactionInput("Farmácia", DateTime.UtcNow, 0m, category.Id, _account.Id);
 
-        await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute((transaction.Id, input)));
+        await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = transaction.Id }));
         await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
@@ -110,7 +110,7 @@ public class UpdateTransactionUseCaseTests
         _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var input = new UpdateTransactionInput("Compras", DateTime.UtcNow, 150.75m, category.Id, _account.Id);
 
-        var output = await _useCase.Execute((transaction.Id, input));
+        var output = await _useCase.Execute(input with { Id = transaction.Id });
 
         Assert.Equal(_account.Id, output.AccountId);
         await _transactionRepository.Received(1).UpdateAsync(Arg.Is<Transaction>(t => t.AccountId == _account.Id));
@@ -128,7 +128,7 @@ public class UpdateTransactionUseCaseTests
         _accountRepository.ExistsAsync(accountId).Returns(false);
         var input = new UpdateTransactionInput("Compras", DateTime.UtcNow, 150.75m, category.Id, accountId);
 
-        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute((transaction.Id, input)));
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input with { Id = transaction.Id }));
         Assert.Equal("Conta não encontrada.", exception.Message);
         Assert.Equal(_account.Id, transaction.AccountId);
         await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
@@ -144,7 +144,7 @@ public class UpdateTransactionUseCaseTests
         _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var input = new UpdateTransactionInput("Compras", DateTime.UtcNow, 150.75m, category.Id, Guid.Empty);
 
-        await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute((transaction.Id, input)));
+        await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = transaction.Id }));
         await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
@@ -157,7 +157,7 @@ public class UpdateTransactionUseCaseTests
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
         var input = new UpdateTransactionInput("Compras", DateTime.UtcNow, 150.75m, Guid.Empty, _account.Id);
 
-        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute((transaction.Id, input)));
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = transaction.Id }));
         Assert.Equal("A categoria da transação é obrigatória.", exception.Message);
         Assert.Equal(categoryId, transaction.CategoryId);
         await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());

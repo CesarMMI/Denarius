@@ -25,7 +25,7 @@ public class CreateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_WithoutDefaults_PersistsAndReturnsWhatWasSent()
     {
-        var input = ImportLayoutTestData.Input(reading: ImportLayoutTestData.Reading(separator: "\t", columnCount: 5, skippedLines: 3, hasHeader: true, invertSign: true));
+        var input = ImportLayoutTestData.CreateInput(reading: ImportLayoutTestData.Reading(separator: "\t", columnCount: 5, skippedLines: 3, hasHeader: true, invertSign: true));
 
         var output = await _useCase.Execute(input);
 
@@ -48,7 +48,7 @@ public class CreateImportLayoutUseCaseTests
         _categoryRepository.ExistsAsync(category.Id).Returns(true);
         _accountRepository.ExistsAsync(account.Id).Returns(true);
 
-        var output = await _useCase.Execute(ImportLayoutTestData.Input(categoryId: category.Id, accountId: account.Id));
+        var output = await _useCase.Execute(ImportLayoutTestData.CreateInput(categoryId: category.Id, accountId: account.Id));
 
         Assert.Equal(category.Id, output.DefaultCategoryId);
         Assert.Equal(account.Id, output.DefaultAccountId);
@@ -58,7 +58,7 @@ public class CreateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_NameWithSurroundingSpaces_ReturnsItTrimmed()
     {
-        var output = await _useCase.Execute(ImportLayoutTestData.Input(name: "  Extrato  "));
+        var output = await _useCase.Execute(ImportLayoutTestData.CreateInput(name: "  Extrato  "));
 
         Assert.Equal("Extrato", output.Name);
     }
@@ -66,7 +66,7 @@ public class CreateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_CategoryNotFound_ThrowsNotFoundExceptionAndDoesNotPersist()
     {
-        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.Input(categoryId: Guid.NewGuid())));
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.CreateInput(categoryId: Guid.NewGuid())));
 
         Assert.Equal("Categoria não encontrada.", exception.Message);
         await _layoutRepository.DidNotReceiveWithAnyArgs().AddAsync(default!);
@@ -76,7 +76,7 @@ public class CreateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_AccountNotFound_ThrowsNotFoundExceptionAndDoesNotPersist()
     {
-        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.Input(accountId: Guid.NewGuid())));
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.CreateInput(accountId: Guid.NewGuid())));
 
         Assert.Equal("Conta não encontrada.", exception.Message);
         await _layoutRepository.DidNotReceiveWithAnyArgs().AddAsync(default!);
@@ -86,7 +86,7 @@ public class CreateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_EmptyName_ThrowsDomainExceptionAndDoesNotPersist()
     {
-        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(ImportLayoutTestData.Input(name: " ")));
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(ImportLayoutTestData.CreateInput(name: " ")));
 
         Assert.Equal("O nome não pode ser vazio.", exception.Message);
         await _layoutRepository.DidNotReceiveWithAnyArgs().AddAsync(default!);
@@ -96,7 +96,7 @@ public class CreateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_WithoutTheOptionsOfTheFormat_ThrowsDomainExceptionAndDoesNotPersist()
     {
-        var input = ImportLayoutTestData.Input(reading: ImportLayoutTestData.Reading() with { DelimitedText = null });
+        var input = ImportLayoutTestData.CreateInput(reading: ImportLayoutTestData.Reading() with { DelimitedText = null });
 
         var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
 
@@ -108,7 +108,7 @@ public class CreateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_InvalidDefinition_ThrowsDomainExceptionAndDoesNotPersist()
     {
-        var input = ImportLayoutTestData.Input(reading: ImportLayoutTestData.Reading(skippedLines: 101));
+        var input = ImportLayoutTestData.CreateInput(reading: ImportLayoutTestData.Reading(skippedLines: 101));
 
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
         await _layoutRepository.DidNotReceiveWithAnyArgs().AddAsync(default!);
@@ -119,8 +119,8 @@ public class CreateImportLayoutUseCaseTests
     public async Task Execute_EmptyDefaultIds_ThrowsNotFoundExceptionAndDoesNotPersist()
     {
         // The layout has no rule for an empty id: let through, it would only fail in the foreign key.
-        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.Input(categoryId: Guid.Empty)));
-        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.Input(accountId: Guid.Empty)));
+        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.CreateInput(categoryId: Guid.Empty)));
+        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.CreateInput(accountId: Guid.Empty)));
 
         await _layoutRepository.DidNotReceiveWithAnyArgs().AddAsync(default!);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();

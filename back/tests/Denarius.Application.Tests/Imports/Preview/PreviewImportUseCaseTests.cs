@@ -57,8 +57,8 @@ public class PreviewImportUseCaseTests
 
     private static MemoryStream File(int length = 10) => new(new byte[length]);
 
-    private Task<ImportPreviewOutput> Execute(Stream? file = null, ImportReadingInput? reading = null, Guid? account = null)
-        => _useCase.Execute(new ImportPreviewInput(file ?? File(), reading ?? Reading(), account));
+    private Task<PreviewImportOutput> Execute(Stream? file = null, ImportReadingInput? reading = null, Guid? account = null)
+        => _useCase.Execute(new PreviewImportInput(file ?? File(), reading ?? Reading(), account));
 
     private Transaction Register(string? description, DateTime date, decimal value, Guid? account = null)
     {

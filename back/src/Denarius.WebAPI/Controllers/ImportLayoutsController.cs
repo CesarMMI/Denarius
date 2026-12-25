@@ -1,11 +1,8 @@
-using Denarius.Application.Imports.Layouts;
 using Denarius.Application.Imports.Layouts.Create;
 using Denarius.Application.Imports.Layouts.Delete;
 using Denarius.Application.Imports.Layouts.Get;
 using Denarius.Application.Imports.Layouts.List;
 using Denarius.Application.Imports.Layouts.Update;
-using Denarius.Application.Shared;
-using Denarius.WebAPI.Listing;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Denarius.WebAPI.Controllers;
@@ -23,22 +20,22 @@ public class ImportLayoutsController(
     private const long BodyLimit = 64 * 1024;
 
     [HttpGet]
-    public async Task<ActionResult<PagedOutput<ImportLayoutOutput>>> List([FromQuery] PageQuery? paging = null)
+    public async Task<ActionResult<ListImportLayoutsOutput>> List([FromQuery] ListImportLayoutsInput input)
     {
-        var output = await listUseCase.Execute((paging ?? new PageQuery()).ToInput());
+        var output = await listUseCase.Execute(input);
         return Ok(output);
     }
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<ImportLayoutOutput>> Get(Guid id)
+    public async Task<ActionResult<GetImportLayoutOutput>> Get(Guid id)
     {
-        var output = await getUseCase.Execute(id);
+        var output = await getUseCase.Execute(new GetImportLayoutInput(id));
         return Ok(output);
     }
 
     [HttpPost]
     [RequestSizeLimit(BodyLimit)]
-    public async Task<ActionResult<ImportLayoutOutput>> Create([FromBody] ImportLayoutInput input)
+    public async Task<ActionResult<CreateImportLayoutOutput>> Create([FromBody] CreateImportLayoutInput input)
     {
         var output = await createUseCase.Execute(input);
         return Created($"/api/imports/layouts/{output.Id}", output);
@@ -46,16 +43,16 @@ public class ImportLayoutsController(
 
     [HttpPut("{id}")]
     [RequestSizeLimit(BodyLimit)]
-    public async Task<ActionResult<ImportLayoutOutput>> Update(Guid id, [FromBody] ImportLayoutInput input)
+    public async Task<ActionResult<UpdateImportLayoutOutput>> Update(Guid id, [FromBody] UpdateImportLayoutInput input)
     {
-        var output = await updateUseCase.Execute((id, input));
+        var output = await updateUseCase.Execute(input with { Id = id });
         return Ok(output);
     }
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(Guid id)
     {
-        await deleteUseCase.Execute(id);
+        await deleteUseCase.Execute(new DeleteImportLayoutInput(id));
         return NoContent();
     }
 }

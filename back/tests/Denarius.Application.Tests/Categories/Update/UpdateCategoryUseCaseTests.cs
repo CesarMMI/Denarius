@@ -24,7 +24,7 @@ public class UpdateCategoryUseCaseTests
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         var input = new UpdateCategoryInput("Transporte", "#00FF00");
 
-        var output = await _useCase.Execute((category.Id, input));
+        var output = await _useCase.Execute(input with { Id = category.Id });
 
         Assert.Equal(category.Id, output.Id);
         Assert.Equal("Transporte", output.Name);
@@ -40,7 +40,7 @@ public class UpdateCategoryUseCaseTests
         _categoryRepository.GetByIdAsync(id).Returns((Category?)null);
         var input = new UpdateCategoryInput("Transporte", "#00FF00");
 
-        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute((id, input)));
+        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input with { Id = id }));
         await _categoryRepository.DidNotReceive().UpdateAsync(Arg.Any<Category>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
@@ -52,7 +52,7 @@ public class UpdateCategoryUseCaseTests
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         var input = new UpdateCategoryInput("Transporte", "not-a-color");
 
-        await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute((category.Id, input)));
+        await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = category.Id }));
         await _categoryRepository.DidNotReceive().UpdateAsync(Arg.Any<Category>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
@@ -64,7 +64,7 @@ public class UpdateCategoryUseCaseTests
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         var input = new UpdateCategoryInput("", "#00FF00");
 
-        await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute((category.Id, input)));
+        await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = category.Id }));
         await _categoryRepository.DidNotReceive().UpdateAsync(Arg.Any<Category>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }

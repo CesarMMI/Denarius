@@ -7,7 +7,7 @@ namespace Denarius.Application.Transactions.Create;
 
 internal class CreateTransactionUseCase(ITransactionRepository transactionRepository, ICategoryRepository categoryRepository, IAccountRepository accountRepository, IUnitOfWork unitOfWork) : ICreateTransactionUseCase
 {
-    public async Task<TransactionOutput> Execute(CreateTransactionInput input)
+    public async Task<CreateTransactionOutput> Execute(CreateTransactionInput input)
     {
         await TransactionReferences.EnsureExistAsync(input.CategoryId, input.AccountId, categoryRepository, accountRepository);
 
@@ -16,6 +16,6 @@ internal class CreateTransactionUseCase(ITransactionRepository transactionReposi
         await transactionRepository.AddAsync(transaction);
         await unitOfWork.SaveChangesAsync();
 
-        return new TransactionOutput(transaction);
+        return new CreateTransactionOutput(transaction);
     }
 }

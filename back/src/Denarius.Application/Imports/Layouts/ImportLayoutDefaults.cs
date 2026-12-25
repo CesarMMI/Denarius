@@ -7,12 +7,12 @@ namespace Denarius.Application.Imports.Layouts;
 internal static class ImportLayoutDefaults
 {
     /// <summary>The default category and account are optional but, when sent, must exist.</summary>
-    public static async Task EnsureExistAsync(ImportLayoutInput input, ICategoryRepository categoryRepository, IAccountRepository accountRepository)
+    public static async Task EnsureExistAsync(Guid? defaultCategoryId, Guid? defaultAccountId, ICategoryRepository categoryRepository, IAccountRepository accountRepository)
     {
-        if (input.DefaultCategoryId is { } categoryId)
+        if (defaultCategoryId is { } categoryId)
             await categoryRepository.EnsureExistsAsync(categoryId);
 
-        if (input.DefaultAccountId is { } accountId)
+        if (defaultAccountId is { } accountId)
             await accountRepository.EnsureExistsAsync(accountId);
     }
 }

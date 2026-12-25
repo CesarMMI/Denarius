@@ -33,17 +33,17 @@ public class TransactionsControllerTests
 
     private static readonly DateTime ValidDate = new(2026, 9, 15, 0, 0, 0, DateTimeKind.Utc);
 
-    private static TransactionOutput MakeOutput(string? description = "Mercado", decimal value = 150.75m, Guid? categoryId = null, Guid? accountId = null) =>
-        new(new Transaction(description, ValidDate, new Money(value), categoryId ?? Guid.NewGuid(), accountId ?? Guid.NewGuid()));
+    private static Transaction MakeTransaction(string? description = "Mercado", decimal value = 150.75m, Guid? categoryId = null, Guid? accountId = null) =>
+        new(description, ValidDate, new Money(value), categoryId ?? Guid.NewGuid(), accountId ?? Guid.NewGuid());
 
     private static async Task<IHost> CreateHostAsync(
-        Func<CreateTransactionInput, TransactionOutput>? create = null,
-        Func<(Guid Id, UpdateTransactionInput Input), TransactionOutput>? update = null,
-        Action<Guid>? delete = null,
-        Func<ListTransactionsInput, PagedOutput<TransactionOutput>>? list = null,
-        Func<CreateTransactionBatchInput, TransactionBatchOutput>? createBatch = null,
-        Func<CheckTransactionBatchInput, TransactionBatchDuplicatesOutput>? checkBatch = null,
-        Func<DeleteTransactionBatchInput, TransactionBatchDeleteOutput>? deleteBatch = null)
+        Func<CreateTransactionInput, CreateTransactionOutput>? create = null,
+        Func<UpdateTransactionInput, UpdateTransactionOutput>? update = null,
+        Action<DeleteTransactionInput>? delete = null,
+        Func<ListTransactionsInput, ListTransactionsOutput>? list = null,
+        Func<CreateTransactionBatchInput, CreateTransactionBatchOutput>? createBatch = null,
+        Func<CheckTransactionBatchInput, CheckTransactionBatchOutput>? checkBatch = null,
+        Func<DeleteTransactionBatchInput, DeleteTransactionBatchOutput>? deleteBatch = null)
     {
         var host = await new HostBuilder()
             .ConfigureWebHost(webHost =>
@@ -67,7 +67,7 @@ public class TransactionsControllerTests
                         deleteBatch ?? (_ => throw new InvalidOperationException("DeleteBatch not configured for this test."))));
                     services.AddExceptionHandler<GlobalExceptionHandler>();
                     services.AddProblemDetails();
-                    services.AddControllers(options => options.UseCamelCaseRoutes()).AddApplicationPart(typeof(TransactionsController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(TransactionsController).Assembly);
                 });
                 webHost.Configure(app =>
                 {
@@ -87,7 +87,7 @@ public class TransactionsControllerTests
         return JsonSerializer.Deserialize<TransactionResponseBody>(body, JsonOptions)!;
     }
 
-    private static PagedOutput<TransactionOutput> Paged(params TransactionOutput[] items) => new(items, items.Length);
+    private static ListTransactionsOutput Paged(params ListTransactionsItemOutput[] items) => new(items, items.Length);
 
     private static async Task<PageBody> ReadPageAsync(HttpResponseMessage response)
     {
@@ -109,7 +109,7 @@ public class TransactionsControllerTests
     {
         var categoryId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
-        var output = MakeOutput(categoryId: categoryId, accountId: accountId);
+        var output = new CreateTransactionOutput(MakeTransaction(categoryId: categoryId, accountId: accountId));
         CreateTransactionInput? received = null;
         using var host = await CreateHostAsync(create: input =>
         {
@@ -143,7 +143,7 @@ public class TransactionsControllerTests
         using var host = await CreateHostAsync(create: input =>
         {
             received = input;
-            return MakeOutput();
+            return new CreateTransactionOutput(MakeTransaction());
         });
         var client = host.GetTestClient();
 
@@ -236,8 +236,8 @@ public class TransactionsControllerTests
         var id = Guid.NewGuid();
         var newCategoryId = Guid.NewGuid();
         var newAccountId = Guid.NewGuid();
-        var updated = MakeOutput(description: "Farmácia", value: 42.5m, categoryId: newCategoryId, accountId: newAccountId);
-        (Guid Id, UpdateTransactionInput Input)? received = null;
+        var updated = new UpdateTransactionOutput(MakeTransaction(description: "Farmácia", value: 42.5m, categoryId: newCategoryId, accountId: newAccountId));
+        UpdateTransactionInput? received = null;
         using var host = await CreateHostAsync(update: request =>
         {
             received = request;
@@ -248,15 +248,33 @@ public class TransactionsControllerTests
         var response = await client.PutAsJsonAsync($"/api/transactions/{id}", new { description = "Farmacia", date = ValidDate.AddDays(1), value = 42.5m, categoryId = newCategoryId, accountId = newAccountId });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(id, received!.Value.Id);
-        Assert.Equal("Farmacia", received.Value.Input.Description);
-        Assert.Equal(42.5m, received.Value.Input.Value);
-        Assert.Equal(newCategoryId, received.Value.Input.CategoryId);
-        Assert.Equal(newAccountId, received.Value.Input.AccountId);
+        Assert.Equal(id, received!.Id);
+        Assert.Equal("Farmacia", received.Description);
+        Assert.Equal(42.5m, received.Value);
+        Assert.Equal(newCategoryId, received.CategoryId);
+        Assert.Equal(newAccountId, received.AccountId);
         var body = await ReadTransactionAsync(response);
         Assert.Equal("Farmácia", body.Description);
         Assert.Equal(42.5m, body.Value);
         Assert.Equal(newAccountId, body.AccountId);
+    }
+
+    [Fact]
+    public async Task Update_WithAnotherIdInTheBody_UsesTheOneOfTheRoute()
+    {
+        var id = Guid.NewGuid();
+        UpdateTransactionInput? received = null;
+        using var host = await CreateHostAsync(update: input =>
+        {
+            received = input;
+            return new UpdateTransactionOutput(MakeTransaction());
+        });
+        var client = host.GetTestClient();
+
+        var response = await client.PutAsJsonAsync($"/api/transactions/{id}", new { id = Guid.NewGuid(), date = ValidDate, value = 42.5m, categoryId = Guid.NewGuid(), accountId = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(id, received!.Id);
     }
 
     [Fact]
@@ -275,7 +293,7 @@ public class TransactionsControllerTests
     {
         var id = Guid.NewGuid();
         Guid? deletedId = null;
-        using var host = await CreateHostAsync(delete: deletedIdArg => deletedId = deletedIdArg);
+        using var host = await CreateHostAsync(delete: input => deletedId = input.Id);
         var client = host.GetTestClient();
 
         var response = await client.DeleteAsync($"/api/transactions/{id}");
@@ -298,7 +316,7 @@ public class TransactionsControllerTests
     [Fact]
     public async Task List_TransactionsExist_Returns200WithArrayAndNoQueryParametersRequired()
     {
-        var outputs = new[] { MakeOutput(description: "A"), MakeOutput(description: "B") };
+        var outputs = new[] { new ListTransactionsItemOutput(MakeTransaction(description: "A")), new ListTransactionsItemOutput(MakeTransaction(description: "B")) };
         using var host = await CreateHostAsync(list: _ => Paged(outputs));
         var client = host.GetTestClient();
 
@@ -307,6 +325,25 @@ public class TransactionsControllerTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadTransactionsAsync(response);
         Assert.Equal(2, body.Count);
+    }
+
+    [Theory]
+    [InlineData("orderBy=x", "orderBy")]
+    [InlineData("dateRef=x", "dateRef")]
+    [InlineData("categoryId=abc", "categoryId")]
+    [InlineData("asc=x", "asc")]
+    [InlineData("page=0", "Page")]
+    [InlineData("pageSize=101", "PageSize")]
+    public async Task List_InvalidQueryParameter_KeepsTheNameOfTheErrorOfTheContract(string query, string key)
+    {
+        using var host = await CreateHostAsync();
+        var client = host.GetTestClient();
+
+        var response = await client.GetAsync($"/api/transactions?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = JsonSerializer.Deserialize<ValidationProblemDetails>(await response.Content.ReadAsStringAsync())!;
+        Assert.Equal([key], problem.Errors.Keys);
     }
 
     [Fact]
@@ -346,7 +383,7 @@ public class TransactionsControllerTests
         Assert.Equal(categoryId, captured.CategoryId);
         Assert.Equal(accountId, captured.AccountId);
         Assert.Equal(TransactionOrderField.CategoryName, captured.OrderBy);
-        Assert.True(captured.Ascending);
+        Assert.True(captured.Asc);
     }
 
     [Theory]
@@ -393,7 +430,7 @@ public class TransactionsControllerTests
         Assert.Null(captured.CategoryId);
         Assert.Null(captured.AccountId);
         Assert.Equal(TransactionOrderField.Date, captured.OrderBy);
-        Assert.False(captured.Ascending);
+        Assert.False(captured.Asc);
     }
 
     [Theory]
@@ -424,7 +461,7 @@ public class TransactionsControllerTests
     [Fact]
     public async Task List_ReturnsTheItemsAndTheTotalTheUseCaseGives()
     {
-        using var host = await CreateHostAsync(list: _ => new PagedOutput<TransactionOutput>([MakeOutput(description: "A")], 31));
+        using var host = await CreateHostAsync(list: _ => new ListTransactionsOutput([new ListTransactionsItemOutput(MakeTransaction(description: "A"))], 31));
         var client = host.GetTestClient();
 
         var response = await client.GetAsync("/api/transactions?page=4&pageSize=10");
@@ -448,7 +485,7 @@ public class TransactionsControllerTests
 
         await client.GetAsync("/api/transactions?page=3&pageSize=25");
 
-        Assert.Equal(new PageInput(3, 25), captured!.Page);
+        Assert.Equal((3, 25), (captured!.Page, captured.PageSize));
     }
 
     [Fact]
@@ -464,7 +501,7 @@ public class TransactionsControllerTests
 
         await client.GetAsync("/api/transactions");
 
-        Assert.Equal(new PageInput(1, 10), captured!.Page);
+        Assert.Equal((1, 10), (captured!.Page, captured.PageSize));
     }
 
     private sealed record PageBody(List<TransactionResponseBody> Items, int Total);
@@ -488,7 +525,7 @@ public class TransactionsControllerTests
         using var host = await CreateHostAsync(createBatch: input =>
         {
             received = input;
-            return new TransactionBatchOutput(input.Items!.Count);
+            return new CreateTransactionBatchOutput(input.Items!.Count);
         });
         var client = host.GetTestClient();
 
@@ -587,7 +624,7 @@ public class TransactionsControllerTests
         using var host = await CreateHostAsync(checkBatch: input =>
         {
             received = input;
-            return new TransactionBatchDuplicatesOutput([new TransactionBatchDuplicateOutput(0, registeredId, "Farmácia"), new TransactionBatchDuplicateOutput(2, registeredId, null)]);
+            return new CheckTransactionBatchOutput([new TransactionBatchDuplicateOutput(0, registeredId, "Farmácia"), new TransactionBatchDuplicateOutput(2, registeredId, null)]);
         });
         var client = host.GetTestClient();
 
@@ -632,7 +669,7 @@ public class TransactionsControllerTests
         using var host = await CreateHostAsync(deleteBatch: input =>
         {
             received = input;
-            return new TransactionBatchDeleteOutput(2);
+            return new DeleteTransactionBatchOutput(2);
         });
         var client = host.GetTestClient();
 
@@ -646,7 +683,7 @@ public class TransactionsControllerTests
     [Fact]
     public async Task DeleteBatch_NothingDeleted_Returns200WithZero()
     {
-        using var host = await CreateHostAsync(deleteBatch: _ => new TransactionBatchDeleteOutput(0));
+        using var host = await CreateHostAsync(deleteBatch: _ => new DeleteTransactionBatchOutput(0));
         var client = host.GetTestClient();
 
         var response = await client.PostAsJsonAsync("/api/transactions/batch/delete", new { ids = new[] { Guid.NewGuid() } });
@@ -742,9 +779,9 @@ public class TransactionsControllerTests
     {
         var deleted = new List<Guid>();
         using var host = await CreateHostAsync(
-            delete: deleted.Add,
-            createBatch: input => new TransactionBatchOutput(input.Items!.Count),
-            checkBatch: _ => new TransactionBatchDuplicatesOutput([]),
+            delete: input => deleted.Add(input.Id),
+            createBatch: input => new CreateTransactionBatchOutput(input.Items!.Count),
+            checkBatch: _ => new CheckTransactionBatchOutput([]),
             deleteBatch: _ => throw new InvalidOperationException("Only the new route may reach it."));
         var client = host.GetTestClient();
         var id = Guid.NewGuid();
@@ -774,42 +811,42 @@ public class TransactionsControllerTests
         Assert.Equal(4L * 1024 * 1024, endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize);
     }
 
-    private sealed class FakeCreateTransactionUseCase(Func<CreateTransactionInput, TransactionOutput> handler) : ICreateTransactionUseCase
+    private sealed class FakeCreateTransactionUseCase(Func<CreateTransactionInput, CreateTransactionOutput> handler) : ICreateTransactionUseCase
     {
-        public Task<TransactionOutput> Execute(CreateTransactionInput input) => Task.FromResult(handler(input));
+        public Task<CreateTransactionOutput> Execute(CreateTransactionInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeUpdateTransactionUseCase(Func<(Guid Id, UpdateTransactionInput Input), TransactionOutput> handler) : IUpdateTransactionUseCase
+    private sealed class FakeUpdateTransactionUseCase(Func<UpdateTransactionInput, UpdateTransactionOutput> handler) : IUpdateTransactionUseCase
     {
-        public Task<TransactionOutput> Execute((Guid Id, UpdateTransactionInput Input) input) => Task.FromResult(handler(input));
+        public Task<UpdateTransactionOutput> Execute(UpdateTransactionInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeDeleteTransactionUseCase(Action<Guid> handler) : IDeleteTransactionUseCase
+    private sealed class FakeDeleteTransactionUseCase(Action<DeleteTransactionInput> handler) : IDeleteTransactionUseCase
     {
-        public Task Execute(Guid input)
+        public Task Execute(DeleteTransactionInput input)
         {
             handler(input);
             return Task.CompletedTask;
         }
     }
 
-    private sealed class FakeListTransactionsUseCase(Func<ListTransactionsInput, PagedOutput<TransactionOutput>> handler) : IListTransactionsUseCase
+    private sealed class FakeListTransactionsUseCase(Func<ListTransactionsInput, ListTransactionsOutput> handler) : IListTransactionsUseCase
     {
-        public Task<PagedOutput<TransactionOutput>> Execute(ListTransactionsInput input) => Task.FromResult(handler(input));
+        public Task<ListTransactionsOutput> Execute(ListTransactionsInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeCreateTransactionBatchUseCase(Func<CreateTransactionBatchInput, TransactionBatchOutput> handler) : ICreateTransactionBatchUseCase
+    private sealed class FakeCreateTransactionBatchUseCase(Func<CreateTransactionBatchInput, CreateTransactionBatchOutput> handler) : ICreateTransactionBatchUseCase
     {
-        public Task<TransactionBatchOutput> Execute(CreateTransactionBatchInput input) => Task.FromResult(handler(input));
+        public Task<CreateTransactionBatchOutput> Execute(CreateTransactionBatchInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeCheckTransactionBatchUseCase(Func<CheckTransactionBatchInput, TransactionBatchDuplicatesOutput> handler) : ICheckTransactionBatchUseCase
+    private sealed class FakeCheckTransactionBatchUseCase(Func<CheckTransactionBatchInput, CheckTransactionBatchOutput> handler) : ICheckTransactionBatchUseCase
     {
-        public Task<TransactionBatchDuplicatesOutput> Execute(CheckTransactionBatchInput input) => Task.FromResult(handler(input));
+        public Task<CheckTransactionBatchOutput> Execute(CheckTransactionBatchInput input) => Task.FromResult(handler(input));
     }
 
-    private sealed class FakeDeleteTransactionBatchUseCase(Func<DeleteTransactionBatchInput, TransactionBatchDeleteOutput> handler) : IDeleteTransactionBatchUseCase
+    private sealed class FakeDeleteTransactionBatchUseCase(Func<DeleteTransactionBatchInput, DeleteTransactionBatchOutput> handler) : IDeleteTransactionBatchUseCase
     {
-        public Task<TransactionBatchDeleteOutput> Execute(DeleteTransactionBatchInput input) => Task.FromResult(handler(input));
+        public Task<DeleteTransactionBatchOutput> Execute(DeleteTransactionBatchInput input) => Task.FromResult(handler(input));
     }
 }

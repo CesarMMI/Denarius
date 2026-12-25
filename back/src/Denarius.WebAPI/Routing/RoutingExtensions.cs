@@ -11,4 +11,11 @@ public static class RoutingExtensions
         options.Conventions.Add(new RouteTokenTransformerConvention(new CamelCaseRouteTransformer()));
         return options;
     }
+
+    /// <summary>Names the parameters of the query string in camelCase (<c>OrderBy</c> → <c>orderBy</c>), in the errors and in the OpenAPI document.</summary>
+    public static MvcOptions UseCamelCaseQueries(this MvcOptions options)
+    {
+        options.ModelMetadataDetailsProviders.Add(new CamelCaseQueryMetadataProvider());
+        return options;
+    }
 }

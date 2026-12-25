@@ -26,7 +26,7 @@ Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. 
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13, depois do R19 | Feature grande: back primeiro, depois front |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
-| Independentes | R10, R20 | Trivial |
+| Independentes | R10, R20, R22 | Trivial; o R22 é um bug |
 
 ## Itens
 
@@ -36,7 +36,7 @@ Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. 
 Muda os FR-001 e FR-006 da spec 002, os FR-020 e FR-030 da spec 006, o contrato, os dados e o front.
 - Transações antigas sem descrição recebem o nome da categoria. Desfazer a migration não as distingue das demais: o `Down()` só volta a aceitar a ausência.
 - Na importação, a descrição passa a ser tratada como o valor: o layout deve ter exatamente um campo de descrição, a linha sem essa coluna é "Linha incompleta." e a célula em branco torna a linha inválida, com o motivo.
-- Os layouts já salvos sem campo de descrição são mantidos por enquanto; rever na parte 4 da revisão (importação). A listagem valida cada layout de novo (`back/src/Denarius.Application/Imports/Layouts/ImportLayoutOutput.cs:24`), então um só deles faria a lista inteira responder 400. Por isso, devem ser devolvidos sem essa validação e recusados só ao salvar e ao importar, quando o usuário escolhe a coluna.
+- Os layouts já salvos sem campo de descrição são mantidos por enquanto; rever na parte 4 da revisão (importação). A listagem valida cada layout de novo (`back/src/Denarius.Application/Imports/Layouts/List/ListImportLayoutsOutput.cs:27`), então um só deles faria a lista inteira responder 400. Por isso, devem ser devolvidos sem essa validação e recusados só ao salvar e ao importar, quando o usuário escolhe a coluna.
 - A migration precisa preencher os registros antigos antes de tornar a coluna obrigatória.
 
 **R07. Value object `Description` para a descrição da transação** (decidido)
@@ -66,12 +66,10 @@ As mesmas duas opções e as mesmas regras do R12, na spec 001 (FR-009 e SC-003,
 **R10. Métodos de repositório sem uso** (proposto)
 Só um teste chama o `GetAllAsync` de `ITransactionRepository`. Nada chama as versões síncronas de `IRepository` (`GetById`, `Add`, `Update`, `Delete`) nem o `SaveChanges` de `IUnitOfWork`. Remover todos, e o teste.
 
-**R15. Cada caso de uso com o seu `Input` e o seu `Output`** (decidido)
-O endpoint recebe o `Input` do caso de uso e devolve o `Output` dele. Vale para todos os controllers.
-- **Entrada:** hoje `List` recebe os parâmetros soltos e monta o `Input` à mão (em transações, contas e categorias), `Update` recebe a tupla `(Guid Id, … Input)` e `Delete` recebe só o `Guid`. Testado: um `record` com propriedades `init` e `[Range]` funciona com `[FromQuery]`, mantém os padrões e os mesmos 400, sem pôr ASP.NET no `Application`. O `ListTransactionsInput` atual não serve como está: com os parâmetros de hoje, dá 500.
-- **Saída:** `AccountOutput` e `CategoryOutput`, feitos para a listagem, também são a resposta da criação e da edição. Por isso, editar uma conta com transações devolve saldo zero e `canDelete` verdadeiro. Em transações, as três saídas ficam iguais por enquanto.
-- Tirar esses campos da resposta de criação e edição é incompatível (B2) e pede aprovação, embora o front ignore essa resposta e recarregue a lista; o resto não muda o JSON.
-- Com `[FromQuery]` num `record`, o OpenAPI mostra os nomes em PascalCase (`OrderBy`); manter o camelCase de hoje.
+**R15. Resposta de criar e editar conta e categoria só com o que é dela** (proposto)
+Cada caso de uso já tem o seu `Input` e o seu `Output`, mas a resposta de criar e editar ainda repete os campos da listagem. Os saldos e a contagem vêm sempre zerados e o `canDelete`, sempre verdadeiro, mesmo quando há transações.
+- Tirar esses campos é incompatível (B2) e pede aprovação, embora o front ignore essa resposta e recarregue a lista.
+- Nas listagens, o OpenAPI e os erros da página dizem `Page` e `PageSize`, e o contrato diz `page` e `pageSize` (`back/docs/features/005-paginacao-e-ordenacao/contracts/listing.yaml`). Corrigir junto: basta tirar a exceção do `CamelCaseQueryMetadataProvider`.
 
 **R16. Status e erros no OpenAPI** (proposto)
 O OpenAPI gerado só declara 200, inclusive nos endpoints que respondem 201 e 204, e não mostra os erros. O `api.md` diz que os status estão nele. A falha já aparecia no plan 006 (T012).
@@ -88,6 +86,9 @@ Os limites continuam constantes no código, porque fazem parte do contrato e sã
 - `BatchBodyLimit` está no meio de `TransactionsController`; os outros controllers põem a constante no topo da classe.
 - As mensagens repetem o número em vez de usar a constante: "2.000" em quatro lugares (criação, verificação e exclusão em lote, e leitura de arquivo) e "5 MB" em `PreviewImportUseCase`. Se o limite mudar, a mensagem fica errada. As do domínio já usam a constante.
 
+**R22. Erro de layout incompleto mostra o nome de uma classe** (proposto)
+Criar ou editar um layout de importação sem um campo obrigatório responde 400 com o texto do serializador, que cita a classe do servidor: "JSON deserialization for type 'Denarius.Application.Imports…' was missing required properties including: 'reading'.". Isso contraria o princípio II, de não expor detalhes internos. Trocar por uma mensagem própria e conferir os outros corpos com campos obrigatórios. Pode ser visto na parte 5 da revisão (contrato).
+
 ### Harness
 
 **R14. Rever as skills e o harness em geral** (decidido)
@@ -97,8 +98,7 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 | Arquivo em `back/.claude/` | O que ensina hoje | Muda com |
 | --- | --- | --- |
 | `skills/scaffold-entity/SKILL.md:46` | o método `Validate*` da descrição na entidade | R07 |
-| `skills/add-use-case/SKILL.md:20`, `:21` e `:61`, `skills/scaffold-entity/SKILL.md:70` | tupla e `Guid` como entrada, e um só `Output` por entidade | R15 |
-| `skills/scaffold-entity/SKILL.md:108` | endpoints sem declarar os status | R16 |
+| `skills/scaffold-entity/SKILL.md:106` | endpoints sem declarar os status | R16 |
 
 ## Para decidir ao longo da revisão
 
