@@ -13,7 +13,6 @@ internal class UpdateCategoryUseCase(ICategoryRepository categoryRepository, IUn
 
         category.Update(new Name(input.Name), new Color(input.Color));
 
-        await categoryRepository.UpdateAsync(category);
         await unitOfWork.SaveChangesAsync();
 
         return new UpdateCategoryOutput(category);

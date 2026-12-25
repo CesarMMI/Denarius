@@ -36,7 +36,8 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
        {
            // fetch via repository.GetByIdAsync when the op targets one entity: ?? throw new NotFoundException("...")
            // a rule checked against the repository throws DomainException (DeleteAccountUseCase)
-           // mutate via the entity's own method, never by setting properties directly
+           // mutate via the entity's own method, never by setting properties directly; the loaded entity is tracked, so the
+           // repository has no Update: SaveChangesAsync writes the columns that changed
            // await unitOfWork.SaveChangesAsync() for any mutation (Create/Update/Delete) — skip for pure reads (GetById/List)
        }
    }
@@ -57,7 +58,7 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
 
 ## Testing
 
-After wiring the use case, use the **write-tests** skill to add a `{Verb}{Entity}UseCaseTests` covering: the happy path (output shape + `Received(1)` on the repository call and `SaveChangesAsync`), and one case per `DomainException`/`NotFoundException` (`DidNotReceive()` on persistence calls). Add the action's status codes (success, 400, 404) to `{Entity}sControllerTests` in `Denarius.WebAPI.Tests`, and the line of the endpoint to `OpenApiDocumentTests.Responses_AreTheStatusesOfTheEndpoint`. If the entity gained a new method (e.g. `Update`) to support this use case, cover it in `Denarius.Domain.Tests` too.
+After wiring the use case, use the **write-tests** skill to add a `{Verb}{Entity}UseCaseTests` covering: the happy path (output shape + `Received(1)` on the repository call, or the new state of the loaded entity on an update, and on `SaveChangesAsync`), and one case per `DomainException`/`NotFoundException` (`DidNotReceive()` on persistence calls). Add the action's status codes (success, 400, 404) to `{Entity}sControllerTests` in `Denarius.WebAPI.Tests`, and the line of the endpoint to `OpenApiDocumentTests.Responses_AreTheStatusesOfTheEndpoint`. If the entity gained a new method (e.g. `Update`) to support this use case, cover it in `Denarius.Domain.Tests` too, and add the update to `EditedColumnsTests` (see **write-tests**).
 
 ## Common Mistakes
 

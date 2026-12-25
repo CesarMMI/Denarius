@@ -17,7 +17,6 @@ internal class UpdateTransactionUseCase(ITransactionRepository transactionReposi
 
         transaction.Update(input.Description, input.Date.DateTime, new Money(input.Value), input.CategoryId, input.AccountId);
 
-        await transactionRepository.UpdateAsync(transaction);
         await unitOfWork.SaveChangesAsync();
 
         return new UpdateTransactionOutput(transaction);

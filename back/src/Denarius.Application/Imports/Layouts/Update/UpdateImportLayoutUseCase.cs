@@ -20,7 +20,6 @@ internal class UpdateImportLayoutUseCase(IImportLayoutRepository layoutRepositor
         var reading = input.Reading.ToDomain();
         layout.Update(new Name(input.Name), input.DefaultCategoryId, input.DefaultAccountId, reading);
 
-        await layoutRepository.UpdateAsync(layout);
         await unitOfWork.SaveChangesAsync();
 
         return new UpdateImportLayoutOutput(layout);

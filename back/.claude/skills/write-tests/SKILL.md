@@ -57,13 +57,16 @@ public class {Verb}{Entity}UseCaseTests
     }
 
     // one [Fact] for the happy path: asserts the output shape AND
-    // asserts the repository/unitOfWork calls with .Received(1)
+    // asserts the repository/unitOfWork calls with .Received(1); an update has no repository call to check,
+    // so it asserts the new state of the entity that GetByIdAsync returned
     // one [Fact] per failure (DomainException for a rule, NotFoundException for a missing id):
     // asserts the exception type (and message) AND that the repository/unitOfWork were NOT called, via .DidNotReceive()
 }
 ```
 
 Always assert both sides of a mutation: the output value **and** that persistence was (or wasn't) triggered. A test that only checks the output can pass even if `SaveChangesAsync()` was never called.
+
+With a fake repository, nothing proves that an update reaches the database. Every `Update{Entity}UseCase` also has a case in `Denarius.Infrastructure.Tests/Persistence/EditedColumnsTests.cs`, which runs the real use case and checks the columns written and the row saved.
 
 ## Testing Controllers (`Denarius.WebAPI.Tests`)
 

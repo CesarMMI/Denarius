@@ -28,7 +28,7 @@ public class UpdateAccountUseCaseTests
         Assert.Equal(account.Id, output.Id);
         Assert.Equal("Banco", output.Name);
         Assert.Equal("#00FF00", output.Color);
-        await _accountRepository.Received(1).UpdateAsync(Arg.Is<Account>(a => a.Id == account.Id && a.Name.Value == "Banco"));
+        Assert.Equal("Banco", account.Name.Value);
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 
@@ -41,7 +41,6 @@ public class UpdateAccountUseCaseTests
         var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(new UpdateAccountInput("Banco", "#00FF00") { Id = id }));
 
         Assert.Equal("Conta não encontrada.", exception.Message);
-        await _accountRepository.DidNotReceive().UpdateAsync(Arg.Any<Account>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
@@ -52,7 +51,6 @@ public class UpdateAccountUseCaseTests
         _accountRepository.GetByIdAsync(account.Id).Returns(account);
 
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(new UpdateAccountInput(" ", "#00FF00") { Id = account.Id }));
-        await _accountRepository.DidNotReceive().UpdateAsync(Arg.Any<Account>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 }

@@ -176,7 +176,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
     }
 
     [Fact]
-    public async Task UpdateAsync_ChangingTheNameTheSeparatorAndTheFields_ReplacesTheOldOnes()
+    public async Task SaveChanges_ChangingTheNameTheSeparatorAndTheFields_ReplacesTheOldOnes()
     {
         var category = await AddCategoryAsync();
         var saved = await AddLayoutAsync("Cartão", category.Id);
@@ -191,7 +191,6 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
             var repository = new ImportLayoutRepository(context);
             var layout = (await repository.GetByIdAsync(saved.Id))!;
             layout.Update(new Name("Fatura"), null, null, Reading(",", 4, 0, false, true, newFields));
-            await repository.UpdateAsync(layout);
             await context.SaveChangesAsync();
         }
 
@@ -211,7 +210,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
     }
 
     [Fact]
-    public async Task UpdateAsync_KeepingThePositionsOfTheFields_ReplacesThem()
+    public async Task SaveChanges_KeepingThePositionsOfTheFields_ReplacesThem()
     {
         var saved = await AddLayoutAsync("Banco");
         var newFields = new ImportLayoutField[]
@@ -226,7 +225,6 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
             var repository = new ImportLayoutRepository(context);
             var layout = (await repository.GetByIdAsync(saved.Id))!;
             layout.Update(new Name("Banco"), null, null, Reading(fields: newFields));
-            await repository.UpdateAsync(layout);
             await context.SaveChangesAsync();
         }
 

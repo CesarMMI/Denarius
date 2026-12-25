@@ -49,7 +49,6 @@ public class UpdateImportLayoutUseCaseTests
         Assert.Equal([1, 2], output.Reading.Fields!.Select(f => f!.Position));
         Assert.Equal(2, _layout.Fields.Count);
         Assert.Null(_layout.DefaultAccountId);
-        await _layoutRepository.Received(1).UpdateAsync(_layout);
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 
@@ -72,7 +71,6 @@ public class UpdateImportLayoutUseCaseTests
         var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.UpdateInput(id)));
 
         Assert.Equal("Layout de importação não encontrado.", exception.Message);
-        await _layoutRepository.DidNotReceiveWithAnyArgs().UpdateAsync(default!);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
@@ -82,7 +80,6 @@ public class UpdateImportLayoutUseCaseTests
         var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.UpdateInput(_layout.Id, categoryId: Guid.NewGuid())));
 
         Assert.Equal("Categoria não encontrada.", exception.Message);
-        await _layoutRepository.DidNotReceiveWithAnyArgs().UpdateAsync(default!);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
@@ -92,7 +89,6 @@ public class UpdateImportLayoutUseCaseTests
         var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.UpdateInput(_layout.Id, accountId: Guid.NewGuid())));
 
         Assert.Equal("Conta não encontrada.", exception.Message);
-        await _layoutRepository.DidNotReceiveWithAnyArgs().UpdateAsync(default!);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
@@ -101,7 +97,6 @@ public class UpdateImportLayoutUseCaseTests
     {
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(ImportLayoutTestData.UpdateInput(_layout.Id, name: "")));
 
-        await _layoutRepository.DidNotReceiveWithAnyArgs().UpdateAsync(default!);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
@@ -114,7 +109,6 @@ public class UpdateImportLayoutUseCaseTests
 
         Assert.Equal("As opções do texto delimitado são obrigatórias.", exception.Message);
         Assert.Equal("Extrato TXT", _layout.Name.Value);
-        await _layoutRepository.DidNotReceiveWithAnyArgs().UpdateAsync(default!);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 }

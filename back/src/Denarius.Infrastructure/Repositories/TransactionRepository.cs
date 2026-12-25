@@ -10,11 +10,6 @@ namespace Denarius.Infrastructure.Repositories;
 
 public class TransactionRepository(DenariusDbContext context) : Repository<Transaction>(context), ITransactionRepository
 {
-    public async Task<IEnumerable<Transaction>> GetAllAsync()
-    {
-        return await Context.Set<Transaction>().AsNoTracking().ToListAsync();
-    }
-
     public async Task<IReadOnlyList<Transaction>> ListForDuplicateCheckAsync(IReadOnlyCollection<Guid> accountIds, DateOnly from, DateOnly to, IReadOnlyCollection<decimal> values)
     {
         var start = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);

@@ -16,17 +16,16 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais |
 | 7. Harness | `AGENTS.md`, skills, agentes e templates (R14) |
 
-Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
+As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
 
 ## Ordem proposta
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| C. Arrumar os casos de uso e a API antes de mudar as regras | R19, R23 | Feature (refatoração) |
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
-| E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13, depois do R19 | Feature grande: back primeiro, depois front |
+| E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13 | Feature grande: back primeiro, depois front |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
-| Independentes | R10, R20, R22 | Trivial; o R22 é um bug |
+| Independentes | R20, R22 | Trivial; o R22 é um bug |
 
 ## Itens
 
@@ -45,7 +44,7 @@ No formato do `Money`, com `TryCreate`: a importação ainda chama `Transaction.
 **R08. Data como `DateOnly`** (proposto)
 A regra diz que a data é um dia do calendário, mas ela é `DateTime` na entidade, `DateTimeOffset` na entrada da API e data com hora e fuso no banco. O front cola `T00:00:00.000Z` em cada data que envia (`front/src/app/shared/date/utils/date-utils.ts:6`).
 - `DateOnly` na entidade e na API, `date` no banco. Muda o formato da data nas respostas.
-- O comentário de `back/src/Denarius.Infrastructure/Repositories/TransactionRepository.cs:175` diz que a hora é sempre meia-noite, o que a entidade não garante; ele deixa de ser necessário.
+- O comentário de `back/src/Denarius.Infrastructure/Repositories/TransactionRepository.cs:170` diz que a hora é sempre meia-noite, o que a entidade não garante; ele deixa de ser necessário.
 
 ### Entidades `Account`, `Category` e `ImportLayout`
 
@@ -56,23 +55,13 @@ Hoje a exclusão é recusada (FR-008 e SC-004 da spec 004, que também descarta 
 - Sugestão: a API pede a escolha explicitamente, com `?deleteTransactions=true` ou `?moveTransactionsTo={id}`, e sem nenhuma delas continua a recusar. A mudança fica aditiva, e um consumidor atual não apaga dados sem querer.
 - O front de hoje exclui sem confirmação quando `canDelete` é verdadeiro, então o back não pode só passar a devolvê-lo sempre verdadeiro. O front novo pede a escolha num diálogo, com a quantidade de transações, e sem "Desfazer", que só recria a conta vazia.
 - A decidir no plan: mover direto no banco ou pela entidade, com um método próprio, e atualizar o `UpdatedAt` das transações movidas.
+- O `IUnitOfWork` precisa oferecer uma transação de banco. O `DeleteByIdsAsync` grava na hora, fora dele: num teste, o `SaveChangesAsync` seguinte falhou e as transações continuaram excluídas. Hoje não há problema, porque a exclusão em massa só faz isso, mas aqui as transações e a conta precisam sair juntas.
 
 **R13. Excluir uma categoria com transações** (decidido)
 As mesmas duas opções e as mesmas regras do R12, na spec 001 (FR-009 e SC-003, que também descarta "reatribuir e excluir").
 - O diálogo deve avisar que excluir as transações muda o saldo das contas e os relatórios de meses passados; mover para outra categoria não muda saldo nenhum. Sugestão: mover como opção já selecionada.
 
 ### Aplicação e infraestrutura
-
-**R10. Métodos de repositório sem uso** (proposto)
-Só um teste chama o `GetAllAsync` de `ITransactionRepository`. Nada chama as versões síncronas de `IRepository` (`GetById`, `Add`, `Update`, `Delete`) nem o `SaveChanges` de `IUnitOfWork`. Remover todos, e o teste.
-
-**R23. `Location` sem consulta por id** (proposto)
-O 201 de transação, conta e categoria traz um `Location` que responde 405, porque não há consulta por id. Só o dos layouts funciona. Tirar o cabeçalho ou criar a consulta muda o contrato.
-- Sugestão: tirar o cabeçalho enquanto não houver esse endpoint; com ele, usar `CreatedAtAction`.
-
-**R19. `IUnitOfWork` e `UpdateAsync`** (proposto)
-- `DeleteByIdsAsync` grava na hora, fora do `IUnitOfWork`: num teste, o `SaveChanges` seguinte falhou e as transações continuaram excluídas. Hoje não há problema, porque o caso de uso só faz isso, mas R12 e R13 precisam excluir ou mover as transações e excluir a conta juntos. O `IUnitOfWork` precisa oferecer uma transação de banco.
-- `UpdateAsync` é desnecessário: a entidade já está rastreada, e ele marca tudo como alterado. Mudando só o valor, o `UPDATE` grava 7 colunas, inclusive `CreatedAt`, em vez de 2.
 
 **R20. Limites do lote no código** (proposto)
 Os limites continuam constantes no código, porque fazem parte do contrato e são iguais em todo ambiente. O que falta arrumar:
@@ -102,6 +91,7 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 
 - **Limite de 2.000 itens nos lotes, inclusive na exclusão:** mantido por enquanto, por decisão de 2026-12-25. Na exclusão ele poderia sair (100.000 em 173 ms, e o corpo de 4 MB já limita o pedido a cerca de 107 mil ids); no registro, o custo cresce com cada item (10.000 em 0,76 s; 100.000 em 9 s). Rever na parte 4, junto com o limite de linhas do arquivo.
 - **`IUnitOfWork` nos casos de uso:** os repositórios só preparam as mudanças, e nada vai ao banco sem o `SaveChangesAsync`. É o que permite gravar um lote inteiro ou nada.
+- **`Location` no 201 de transação, conta e categoria, sem consulta por id:** mantido, por decisão de 2026-12-25. O endereço responde 405 a um `GET`, mas identifica o que foi criado e serve para editar e excluir. Tirá-lo seria incompatível, e nenhum consumidor precisa hoje da consulta; quando ela existir, usar `CreatedAtAction`.
 - **Erros por exceção, e não por `BadRequest()` no controller:** o `GlobalExceptionHandler` dá o mesmo formato a todos.
 - **Entrada e saída pelo sinal do valor:** o saldo é uma soma simples e não há como o tipo contradizer o valor.
 - **Saldo calculado, e não armazenado:** ele nunca diverge das transações, e a soma é feita no banco. Rever só se uma medição passar da meta de 200 ms do SC-005 da spec 004; antes de armazenar, tentar um índice por conta e data.

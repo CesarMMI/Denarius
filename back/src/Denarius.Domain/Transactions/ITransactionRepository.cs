@@ -5,8 +5,6 @@ namespace Denarius.Domain.Transactions;
 
 public interface ITransactionRepository : IRepository<Transaction>
 {
-    Task<IEnumerable<Transaction>> GetAllAsync();
-
     /// <summary>One page of the transactions that meet every filter of the query, in the order it asks for, and their total.</summary>
     Task<PagedResult<Transaction>> ListAsync(TransactionListQuery query, Page page);
 

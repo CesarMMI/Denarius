@@ -41,7 +41,7 @@ public class UpdateTransactionUseCaseTests
         Assert.Equal("Farmácia", output.Description);
         Assert.Equal(newDate, output.Date);
         Assert.Equal(42.5m, output.Value);
-        await _transactionRepository.Received(1).UpdateAsync(Arg.Is<Transaction>(t => t.Id == transaction.Id && t.Description == "Farmácia"));
+        Assert.Equal("Farmácia", transaction.Description);
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 
@@ -57,7 +57,8 @@ public class UpdateTransactionUseCaseTests
         var output = await _useCase.Execute(input with { Id = transaction.Id });
 
         Assert.Equal(new DateTime(2026, 1, 2, 22, 0, 0), output.Date);
-        await _transactionRepository.Received(1).UpdateAsync(Arg.Is<Transaction>(t => t.Date == new DateTime(2026, 1, 2, 22, 0, 0) && t.Date.Kind == DateTimeKind.Utc));
+        Assert.Equal(new DateTime(2026, 1, 2, 22, 0, 0), transaction.Date);
+        Assert.Equal(DateTimeKind.Utc, transaction.Date.Kind);
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 
@@ -69,7 +70,6 @@ public class UpdateTransactionUseCaseTests
         var input = new UpdateTransactionInput("Farmácia", DateTime.UtcNow, 42.5m, Guid.NewGuid(), _account.Id);
 
         await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input with { Id = id }));
-        await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
@@ -83,7 +83,6 @@ public class UpdateTransactionUseCaseTests
         var input = new UpdateTransactionInput("Farmácia", DateTime.UtcNow, 42.5m, newCategoryId, _account.Id);
 
         await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input with { Id = transaction.Id }));
-        await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
@@ -97,7 +96,6 @@ public class UpdateTransactionUseCaseTests
         var input = new UpdateTransactionInput("Farmácia", DateTime.UtcNow, 0m, category.Id, _account.Id);
 
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = transaction.Id }));
-        await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
@@ -113,7 +111,7 @@ public class UpdateTransactionUseCaseTests
         var output = await _useCase.Execute(input with { Id = transaction.Id });
 
         Assert.Equal(_account.Id, output.AccountId);
-        await _transactionRepository.Received(1).UpdateAsync(Arg.Is<Transaction>(t => t.AccountId == _account.Id));
+        Assert.Equal(_account.Id, transaction.AccountId);
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 
@@ -131,7 +129,6 @@ public class UpdateTransactionUseCaseTests
         var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input with { Id = transaction.Id }));
         Assert.Equal("Conta não encontrada.", exception.Message);
         Assert.Equal(_account.Id, transaction.AccountId);
-        await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
@@ -145,7 +142,6 @@ public class UpdateTransactionUseCaseTests
         var input = new UpdateTransactionInput("Compras", DateTime.UtcNow, 150.75m, category.Id, Guid.Empty);
 
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = transaction.Id }));
-        await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
@@ -160,7 +156,6 @@ public class UpdateTransactionUseCaseTests
         var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = transaction.Id }));
         Assert.Equal("A categoria da transação é obrigatória.", exception.Message);
         Assert.Equal(categoryId, transaction.CategoryId);
-        await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 }

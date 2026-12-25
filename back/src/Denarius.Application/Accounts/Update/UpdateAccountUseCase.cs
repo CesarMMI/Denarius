@@ -13,7 +13,6 @@ internal class UpdateAccountUseCase(IAccountRepository accountRepository, IUnitO
 
         account.Update(new Name(input.Name), new Color(input.Color));
 
-        await accountRepository.UpdateAsync(account);
         await unitOfWork.SaveChangesAsync();
 
         return new UpdateAccountOutput(account);

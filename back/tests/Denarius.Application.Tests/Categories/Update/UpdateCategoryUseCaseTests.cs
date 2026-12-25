@@ -29,7 +29,7 @@ public class UpdateCategoryUseCaseTests
         Assert.Equal(category.Id, output.Id);
         Assert.Equal("Transporte", output.Name);
         Assert.Equal("#00FF00", output.Color);
-        await _categoryRepository.Received(1).UpdateAsync(Arg.Is<Category>(c => c.Id == category.Id && c.Name.Value == "Transporte"));
+        Assert.Equal("Transporte", category.Name.Value);
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 
@@ -41,7 +41,6 @@ public class UpdateCategoryUseCaseTests
         var input = new UpdateCategoryInput("Transporte", "#00FF00");
 
         await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input with { Id = id }));
-        await _categoryRepository.DidNotReceive().UpdateAsync(Arg.Any<Category>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
@@ -53,7 +52,6 @@ public class UpdateCategoryUseCaseTests
         var input = new UpdateCategoryInput("Transporte", "not-a-color");
 
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = category.Id }));
-        await _categoryRepository.DidNotReceive().UpdateAsync(Arg.Any<Category>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 
@@ -65,7 +63,6 @@ public class UpdateCategoryUseCaseTests
         var input = new UpdateCategoryInput("", "#00FF00");
 
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = category.Id }));
-        await _categoryRepository.DidNotReceive().UpdateAsync(Arg.Any<Category>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 }
