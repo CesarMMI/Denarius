@@ -1,5 +1,6 @@
 using Denarius.Application;
 using Denarius.Infrastructure;
+using Denarius.WebAPI.Binding;
 using Denarius.WebAPI.Cors;
 using Denarius.WebAPI.Middleware;
 using Denarius.WebAPI.OpenApi;
@@ -11,7 +12,8 @@ builder.Services
     .AddApplication()
     .AddInfrastructure(builder.Configuration)
     .AddCorsPolicy(builder.Configuration)
-    .AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries());
+    .AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries())
+    .UseFixedJsonErrors();
 
 builder.Services
     .AddExceptionHandler<GlobalExceptionHandler>()

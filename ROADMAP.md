@@ -12,7 +12,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | --- | --- |
 | 3. Consultas e relatórios | As consultas do `TransactionRepository` e os relatórios |
 | 4. Importação | Tudo, inclusive os layouts sem campo de descrição (R06) e o documento do layout, que ainda descreve a leitura do arquivo e a listagem |
-| 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6 |
+| 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta |
 | 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais |
 | 7. Harness | `AGENTS.md`, skills, agentes e templates (R14) |
 
@@ -25,7 +25,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13 | Feature grande: back primeiro, depois front |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
-| Independente | R22 | Bug |
 
 ## Itens
 
@@ -60,11 +59,6 @@ Hoje a exclusão é recusada (FR-008 e SC-004 da spec 004, que também descarta 
 **R13. Excluir uma categoria com transações** (decidido)
 As mesmas duas opções e as mesmas regras do R12, na spec 001 (FR-009 e SC-003, que também descarta "reatribuir e excluir").
 - O diálogo deve avisar que excluir as transações muda o saldo das contas e os relatórios de meses passados; mover para outra categoria não muda saldo nenhum. Sugestão: mover como opção já selecionada.
-
-### Aplicação e infraestrutura
-
-**R22. Erro de layout incompleto mostra o nome de uma classe** (proposto)
-Criar ou editar um layout de importação sem um campo obrigatório responde 400 com o texto do serializador, que cita a classe do servidor: "JSON deserialization for type 'Denarius.Application.Imports…' was missing required properties including: 'reading'.". Isso contraria o princípio II, de não expor detalhes internos. Trocar por uma mensagem própria e conferir os outros corpos com campos obrigatórios. Pode ser visto na parte 5 da revisão (contrato).
 
 ### Harness
 
