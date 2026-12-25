@@ -13,10 +13,7 @@ internal class UpdateTransactionUseCase(ITransactionRepository transactionReposi
         var transaction = await transactionRepository.GetByIdAsync(input.Id)
             ?? throw new NotFoundException("Transação não encontrada.");
 
-        _ = await categoryRepository.GetByIdAsync(input.Input.CategoryId)
-            ?? throw new NotFoundException("Categoria não encontrada.");
-
-        await EnsureAccountExistsAsync(input.Input.AccountId);
+        await TransactionReferences.EnsureExistAsync(input.Input.CategoryId, input.Input.AccountId, categoryRepository, accountRepository);
 
         transaction.Update(input.Input.Description, input.Input.Date.DateTime, new Money(input.Input.Value), input.Input.CategoryId, input.Input.AccountId);
 
@@ -24,12 +21,5 @@ internal class UpdateTransactionUseCase(ITransactionRepository transactionReposi
         await unitOfWork.SaveChangesAsync();
 
         return new TransactionOutput(transaction);
-    }
-
-    private async Task EnsureAccountExistsAsync(Guid accountId)
-    {
-        // An empty id is left to the entity, which rejects it as missing (400) rather than not found (404).
-        if (accountId != Guid.Empty)
-            _ = await accountRepository.GetByIdAsync(accountId) ?? throw new NotFoundException("Conta não encontrada.");
     }
 }

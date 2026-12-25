@@ -12,6 +12,8 @@ public class Repository<T>(DenariusDbContext context) : IRepository<T> where T :
 
     public async Task<T?> GetByIdAsync(Guid id) => await Context.Set<T>().FindAsync(id);
 
+    public async Task<bool> ExistsAsync(Guid id) => await Context.Set<T>().AnyAsync(e => e.Id == id);
+
     public async Task<IReadOnlySet<Guid>> GetExistingIdsAsync(IReadOnlyCollection<Guid> ids)
     {
         var existing = await Context.Set<T>().AsNoTracking().Where(e => ids.Contains(e.Id)).Select(e => e.Id).ToListAsync();

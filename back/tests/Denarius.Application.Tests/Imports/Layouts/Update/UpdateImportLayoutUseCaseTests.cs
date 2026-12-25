@@ -28,7 +28,7 @@ public class UpdateImportLayoutUseCaseTests
     public async Task Execute_ValidInput_ReplacesEverythingAndPersists()
     {
         var category = new Category(new Name("Mercado"), new Color("#FF0000"));
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var reading = ImportLayoutTestData.Reading(separator: "|", columnCount: 2, skippedLines: 0, hasHeader: false, invertSign: true, fields:
         [
             new(2, Denarius.Application.Imports.ImportFieldDestination.Date, Denarius.Application.Imports.ImportDateFormat.MonthDayYear),

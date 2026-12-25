@@ -60,7 +60,7 @@ Registrar, listar, editar e excluir transações financeiras (uma a uma ou vári
 ## Regras de negócio e erros
 
 - Campos, limites e o tipo pelo sinal do valor estão em [docs/dominio/transacao.md](../../dominio/transacao.md), inclusive a faixa e a escala do valor (corrigidas em [valor-sem-faixa-e-escala](../../bugs/valor-sem-faixa-e-escala/fix.md)).
-- Categoria inexistente na criação ou na edição, e transação inexistente na edição ou na exclusão, respondem "não encontrada". A exclusão nunca é bloqueada: nada depende de uma transação.
+- Categoria inexistente na criação ou na edição, e transação inexistente na edição ou na exclusão, respondem "não encontrada". Sem categoria, a criação e a edição são rejeitadas como dado inválido (corrigido em [categoria-vazia-responde-404](../../bugs/categoria-vazia-responde-404.md)). A exclusão nunca é bloqueada: nada depende de uma transação.
 - A exclusão em massa tem os mesmos efeitos de excluir cada transação, uma a uma: saldos, relatórios, lista e verificação de possíveis duplicadas deixam de contar as excluídas. Um identificador de outra coisa (categoria, conta, layout) é só um identificador sem transação: é ignorado e nunca exclui nada fora das transações.
 - "Mês" é sempre o mês do calendário inteiro, escolhido por qualquer data dentro dele, do início do mês (inclusive) ao início do seguinte (exclusive), com o mesmo significado do recorte das categorias. Uma transação às 23:59:59,999 do último dia é do mês dele; só uma com fração de segundo além disso muda de mês em relação ao comportamento anterior.
 - "Entradas" e "saídas" derivam do sinal do valor; não há tipo armazenado. A ordenação por valor usa o valor com sinal: a crescente põe a maior despesa primeiro.

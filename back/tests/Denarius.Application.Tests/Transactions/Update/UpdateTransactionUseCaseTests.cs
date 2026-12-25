@@ -18,7 +18,7 @@ public class UpdateTransactionUseCaseTests
 
     public UpdateTransactionUseCaseTests()
     {
-        _accountRepository.GetByIdAsync(_account.Id).Returns(_account);
+        _accountRepository.ExistsAsync(_account.Id).Returns(true);
         _useCase = new UpdateTransactionUseCase(_transactionRepository, _categoryRepository, _accountRepository, _unitOfWork);
     }
 
@@ -31,7 +31,7 @@ public class UpdateTransactionUseCaseTests
         var category = ValidCategory;
         var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), category.Id, Guid.NewGuid());
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var newDate = DateTime.UtcNow.AddDays(1);
         var input = new UpdateTransactionInput("Farmácia", newDate, 42.5m, category.Id, _account.Id);
 
@@ -51,7 +51,7 @@ public class UpdateTransactionUseCaseTests
         var category = ValidCategory;
         var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), category.Id, _account.Id);
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var input = new UpdateTransactionInput("Compras", new DateTimeOffset(2026, 1, 2, 22, 0, 0, TimeSpan.FromHours(-3)), 150.75m, category.Id, _account.Id);
 
         var output = await _useCase.Execute((transaction.Id, input));
@@ -79,7 +79,7 @@ public class UpdateTransactionUseCaseTests
         var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), Guid.NewGuid(), Guid.NewGuid());
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
         var newCategoryId = Guid.NewGuid();
-        _categoryRepository.GetByIdAsync(newCategoryId).Returns((Category?)null);
+        _categoryRepository.ExistsAsync(newCategoryId).Returns(false);
         var input = new UpdateTransactionInput("Farmácia", DateTime.UtcNow, 42.5m, newCategoryId, _account.Id);
 
         await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute((transaction.Id, input)));
@@ -93,7 +93,7 @@ public class UpdateTransactionUseCaseTests
         var category = ValidCategory;
         var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), category.Id, Guid.NewGuid());
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var input = new UpdateTransactionInput("Farmácia", DateTime.UtcNow, 0m, category.Id, _account.Id);
 
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute((transaction.Id, input)));
@@ -107,7 +107,7 @@ public class UpdateTransactionUseCaseTests
         var category = ValidCategory;
         var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), category.Id, Guid.NewGuid());
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var input = new UpdateTransactionInput("Compras", DateTime.UtcNow, 150.75m, category.Id, _account.Id);
 
         var output = await _useCase.Execute((transaction.Id, input));
@@ -124,8 +124,8 @@ public class UpdateTransactionUseCaseTests
         var accountId = Guid.NewGuid();
         var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), category.Id, _account.Id);
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
-        _accountRepository.GetByIdAsync(accountId).Returns((Account?)null);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
+        _accountRepository.ExistsAsync(accountId).Returns(false);
         var input = new UpdateTransactionInput("Compras", DateTime.UtcNow, 150.75m, category.Id, accountId);
 
         var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute((transaction.Id, input)));
@@ -141,10 +141,25 @@ public class UpdateTransactionUseCaseTests
         var category = ValidCategory;
         var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), category.Id, _account.Id);
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var input = new UpdateTransactionInput("Compras", DateTime.UtcNow, 150.75m, category.Id, Guid.Empty);
 
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute((transaction.Id, input)));
+        await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Execute_EmptyCategoryId_ThrowsDomainExceptionAndDoesNotPersist()
+    {
+        var categoryId = Guid.NewGuid();
+        var transaction = new Transaction("Compras", DateTime.UtcNow, new Money(150.75m), categoryId, _account.Id);
+        _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
+        var input = new UpdateTransactionInput("Compras", DateTime.UtcNow, 150.75m, Guid.Empty, _account.Id);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute((transaction.Id, input)));
+        Assert.Equal("A categoria da transação é obrigatória.", exception.Message);
+        Assert.Equal(categoryId, transaction.CategoryId);
         await _transactionRepository.DidNotReceive().UpdateAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }

@@ -18,7 +18,7 @@ public class CreateTransactionUseCaseTests
 
     public CreateTransactionUseCaseTests()
     {
-        _accountRepository.GetByIdAsync(_account.Id).Returns(_account);
+        _accountRepository.ExistsAsync(_account.Id).Returns(true);
         _useCase = new CreateTransactionUseCase(_transactionRepository, _categoryRepository, _accountRepository, _unitOfWork);
     }
 
@@ -29,7 +29,7 @@ public class CreateTransactionUseCaseTests
     public async Task Execute_ValidInput_PersistsTransactionAndReturnsOutput()
     {
         var category = ValidCategory;
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var date = DateTime.UtcNow;
         var input = new CreateTransactionInput("Compras", date, 150.75m, category.Id, _account.Id);
 
@@ -47,7 +47,7 @@ public class CreateTransactionUseCaseTests
     public async Task Execute_DateWithOffset_RegistersTheDayAndTimeAsWrittenInUtc()
     {
         var category = ValidCategory;
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var input = new CreateTransactionInput("Compras", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.FromHours(3)), 150.75m, category.Id, _account.Id);
 
         var output = await _useCase.Execute(input);
@@ -61,7 +61,7 @@ public class CreateTransactionUseCaseTests
     public async Task Execute_CategoryNotFound_ThrowsNotFoundExceptionAndDoesNotPersist()
     {
         var categoryId = Guid.NewGuid();
-        _categoryRepository.GetByIdAsync(categoryId).Returns((Category?)null);
+        _categoryRepository.ExistsAsync(categoryId).Returns(false);
         var input = new CreateTransactionInput("Compras", DateTime.UtcNow, 150.75m, categoryId, _account.Id);
 
         await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input));
@@ -73,7 +73,7 @@ public class CreateTransactionUseCaseTests
     public async Task Execute_ZeroValue_ThrowsDomainExceptionAndDoesNotPersist()
     {
         var category = ValidCategory;
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var input = new CreateTransactionInput("Compras", DateTime.UtcNow, 0m, category.Id, _account.Id);
 
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
@@ -85,7 +85,7 @@ public class CreateTransactionUseCaseTests
     public async Task Execute_ValidInput_PersistsTransactionInTheAccount()
     {
         var category = ValidCategory;
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var input = new CreateTransactionInput("Compras", DateTime.UtcNow, 150.75m, category.Id, _account.Id);
 
         var output = await _useCase.Execute(input);
@@ -98,9 +98,9 @@ public class CreateTransactionUseCaseTests
     public async Task Execute_AccountNotFound_ThrowsNotFoundExceptionAndDoesNotPersist()
     {
         var category = ValidCategory;
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var accountId = Guid.NewGuid();
-        _accountRepository.GetByIdAsync(accountId).Returns((Account?)null);
+        _accountRepository.ExistsAsync(accountId).Returns(false);
         var input = new CreateTransactionInput("Compras", DateTime.UtcNow, 150.75m, category.Id, accountId);
 
         var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input));
@@ -113,11 +113,22 @@ public class CreateTransactionUseCaseTests
     public async Task Execute_EmptyAccountId_ThrowsDomainExceptionAndDoesNotPersist()
     {
         var category = ValidCategory;
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
         var input = new CreateTransactionInput("Compras", DateTime.UtcNow, 150.75m, category.Id, Guid.Empty);
 
         var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
         Assert.Equal("A conta da transação é obrigatória.", exception.Message);
+        await _transactionRepository.DidNotReceive().AddAsync(Arg.Any<Transaction>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Execute_EmptyCategoryId_ThrowsDomainExceptionAndDoesNotPersist()
+    {
+        var input = new CreateTransactionInput("Compras", DateTime.UtcNow, 150.75m, Guid.Empty, _account.Id);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
+        Assert.Equal("A categoria da transação é obrigatória.", exception.Message);
         await _transactionRepository.DidNotReceive().AddAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }

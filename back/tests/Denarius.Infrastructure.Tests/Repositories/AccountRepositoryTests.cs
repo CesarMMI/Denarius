@@ -427,4 +427,21 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
         Assert.Equal(added.CreatedAt, saved.CreatedAt);
         Assert.Equal(updatedAt, saved.UpdatedAt);
     }
+
+    [Fact]
+    public async Task ExistsAsync_TellsWhetherTheIdExists_WithoutReadingTheAccount()
+    {
+        var carteira = await AddAccountAsync("Carteira");
+        var commands = new List<string>();
+        await using var context = fixture.CreateContext(commands.Add);
+        var repository = new AccountRepository(context);
+
+        Assert.True(await repository.ExistsAsync(carteira.Id));
+        Assert.False(await repository.ExistsAsync(Guid.NewGuid()));
+        Assert.False(await repository.ExistsAsync(Guid.Empty));
+
+        Assert.Equal(3, commands.Count);
+        Assert.All(commands, command => Assert.Contains("SELECT EXISTS", command));
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
 }

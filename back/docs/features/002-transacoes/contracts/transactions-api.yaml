@@ -33,7 +33,11 @@ info:
     antes falhava, e a data com `Z` continua igual.
     A 3.3.0 (2026-12-20, alteração da feature 002) acrescenta a exclusão em massa, `POST /api/transactions/batch/delete`.
     É uma mudança compatível: nenhuma rota, corpo, status ou erro existente muda.
-  version: "3.3.0"
+    A 4.0.0 (2026-12-25, back/docs/bugs/categoria-vazia-responde-404) responde 400, e não mais 404, ao POST e ao PUT com
+    categoryId ausente ou vazio, como já era com accountId. É INCOMPATÍVEL, porque muda o status de um mesmo pedido. Sai sem
+    versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é o consumidor tratar a
+    categoria ausente como 400; o 404 continua para a categoria que não existe.
+  version: "4.0.0"
 paths:
   /api/transactions:
     get:
@@ -142,7 +146,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TransactionOutput'
         '400':
-          description: Data, valor ou descrição inválidos, ou accountId ausente.
+          description: Data, valor ou descrição inválidos, ou categoryId ou accountId ausente ou vazio.
           content:
             application/problem+json:
               schema:
@@ -173,7 +177,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TransactionOutput'
         '400':
-          description: Data, valor ou descrição inválidos, ou accountId ausente.
+          description: Data, valor ou descrição inválidos, ou categoryId ou accountId ausente ou vazio.
           content:
             application/problem+json:
               schema:
@@ -341,7 +345,8 @@ components:
         categoryId:
           type: string
           format: uuid
-          description: Precisa referenciar uma categoria existente.
+          description: >
+            Ausente ou vazio (Guid zero): 400, desde a 4.0.0. Precisa referenciar uma categoria existente; senão, 404.
         accountId:
           type: string
           format: uuid
@@ -372,6 +377,8 @@ components:
         categoryId:
           type: string
           format: uuid
+          description: >
+            Ausente ou vazio (Guid zero): 400, desde a 4.0.0. Precisa referenciar uma categoria existente; senão, 404.
         accountId:
           type: string
           format: uuid

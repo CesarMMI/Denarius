@@ -12,6 +12,7 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
 ## Before Starting
 
 - If the operation targets one entity by id (`GetById`, `Update`, `Delete`), a missing id throws `NotFoundException` with a pt-BR message, as in `UpdateAccountUseCase.cs:12-13`. Any other exception type or status code is a contract change: ask the user.
+- If the input references **another** entity by id, check it with `EnsureExistsAsync` (`Application/Shared/ExistenceChecks.cs`; add an overload for a new entity), which asks the database only whether the row exists. An empty id of a required reference goes to the entity, which rejects it as missing (400): see `TransactionReferences.cs`.
 - If the operation mutates the entity, check whether `{Entity}.cs` already exposes a method for it (e.g. `Update(...)`). If not, add that domain method first — use cases should not mutate entity state directly, they call entity methods.
 
 ## Steps

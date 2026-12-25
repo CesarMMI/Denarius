@@ -4,6 +4,7 @@ public interface IRepository<T> where T : Entity
 {
     T? GetById(Guid id);
     Task<T?> GetByIdAsync(Guid id);
+    Task<bool> ExistsAsync(Guid id);
 
     /// <summary>Of the given ids, the ones that exist.</summary>
     Task<IReadOnlySet<Guid>> GetExistingIdsAsync(IReadOnlyCollection<Guid> ids);

@@ -22,7 +22,7 @@ Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. 
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| C. Arrumar os casos de uso e a API antes de mudar as regras | R09, R15, R16, R17, R19 | Bug (R09) e feature (refatoração) |
+| C. Arrumar os casos de uso e a API antes de mudar as regras | R15, R16, R19 | Feature (refatoração) |
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13, depois do R19 | Feature grande: back primeiro, depois front |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
@@ -63,10 +63,6 @@ As mesmas duas opções e as mesmas regras do R12, na spec 001 (FR-009 e SC-003,
 
 ### Aplicação e infraestrutura
 
-**R09. Categoria vazia responde 404** (proposto)
-Na criação e na edição, categoria vazia dá "não encontrada" (404), enquanto `transacao.md` pede 400, como já fazem a conta vazia e o lote (`CreateTransactionUseCase.cs:13`, `UpdateTransactionUseCase.cs:16`). Corrigir o código muda um status code.
-- A regra fica no método comum do R17, e não repetida em cada caso de uso.
-
 **R10. Métodos de repositório sem uso** (proposto)
 Só um teste chama o `GetAllAsync` de `ITransactionRepository`. Nada chama as versões síncronas de `IRepository` (`GetById`, `Add`, `Update`, `Delete`) nem o `SaveChanges` de `IUnitOfWork`. Remover todos, e o teste.
 
@@ -82,11 +78,6 @@ O OpenAPI gerado só declara 200, inclusive nos endpoints que respondem 201 e 20
 - Declarar os status com `[ProducesResponseType]`, inclusive os erros com `ProblemDetails`, e cobrir com testes em `OpenApiDocumentTests`.
 - Manter `ActionResult<T>`: com ele o OpenAPI descobre o tipo da resposta pela assinatura; com `IActionResult`, o 201 sai sem o corpo (testado).
 - A decidir: o 201 de transação, conta e categoria traz um `Location` que responde 405, porque não há consulta por id. Sugestão: tirar o cabeçalho enquanto não houver esse endpoint; com ele, usar `CreatedAtAction`.
-
-**R17. Checagem de existência** (decidido)
-Criar `ExistsAsync` em `IRepository`. Hoje a categoria e a conta são carregadas inteiras só para saber se existem, na criação e na edição de transações e em `ImportLayoutDefaults`.
-- Criar também a checagem da categoria. A da conta já está copiada em `CreateTransactionUseCase` e `UpdateTransactionUseCase`; sugestão: um só método para as duas entidades, no `Application`, com a regra do id vazio (R09).
-- Para a transação que vai ser editada, sugestão: um método que a devolve ou lança o 404, e não uma checagem, que faria duas consultas pelo mesmo registro.
 
 **R19. `IUnitOfWork` e `UpdateAsync`** (proposto)
 - `DeleteByIdsAsync` grava na hora, fora do `IUnitOfWork`: num teste, o `SaveChanges` seguinte falhou e as transações continuaram excluídas. Hoje não há problema, porque o caso de uso só faz isso, mas R12 e R13 precisam excluir ou mover as transações e excluir a conta juntos. O `IUnitOfWork` precisa oferecer uma transação de banco.

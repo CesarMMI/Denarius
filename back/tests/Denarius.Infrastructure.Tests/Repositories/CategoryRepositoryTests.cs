@@ -452,4 +452,15 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
         Assert.Equal(added.CreatedAt, saved.CreatedAt);
         Assert.Equal(updatedAt, saved.UpdatedAt);
     }
+
+    [Fact]
+    public async Task ExistsAsync_TellsWhetherTheIdExists()
+    {
+        var mercado = await AddCategoryAsync("Mercado");
+        await using var context = fixture.CreateContext();
+        var repository = new CategoryRepository(context);
+
+        Assert.True(await repository.ExistsAsync(mercado.Id));
+        Assert.False(await repository.ExistsAsync(Guid.NewGuid()));
+    }
 }

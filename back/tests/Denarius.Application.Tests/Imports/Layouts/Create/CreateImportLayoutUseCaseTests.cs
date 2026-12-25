@@ -36,8 +36,8 @@ public class CreateImportLayoutUseCaseTests
         ImportLayoutTestData.AssertSameReading(input.Reading, output.Reading);
         await _layoutRepository.Received(1).AddAsync(Arg.Is<DomainImports.ImportLayout>(l => l.Id == output.Id && l.Name.Value == "Extrato TXT"));
         await _unitOfWork.Received(1).SaveChangesAsync();
-        await _categoryRepository.DidNotReceiveWithAnyArgs().GetByIdAsync(default);
-        await _accountRepository.DidNotReceiveWithAnyArgs().GetByIdAsync(default);
+        await _categoryRepository.DidNotReceiveWithAnyArgs().ExistsAsync(default);
+        await _accountRepository.DidNotReceiveWithAnyArgs().ExistsAsync(default);
     }
 
     [Fact]
@@ -45,8 +45,8 @@ public class CreateImportLayoutUseCaseTests
     {
         var category = new Category(new Name("Mercado"), new Color("#FF0000"));
         var account = new Account(new Name("Banco"), new Color("#0000FF"));
-        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
-        _accountRepository.GetByIdAsync(account.Id).Returns(account);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
+        _accountRepository.ExistsAsync(account.Id).Returns(true);
 
         var output = await _useCase.Execute(ImportLayoutTestData.Input(categoryId: category.Id, accountId: account.Id));
 
@@ -111,6 +111,17 @@ public class CreateImportLayoutUseCaseTests
         var input = ImportLayoutTestData.Input(reading: ImportLayoutTestData.Reading(skippedLines: 101));
 
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
+        await _layoutRepository.DidNotReceiveWithAnyArgs().AddAsync(default!);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Execute_EmptyDefaultIds_ThrowsNotFoundExceptionAndDoesNotPersist()
+    {
+        // The layout has no rule for an empty id: let through, it would only fail in the foreign key.
+        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.Input(categoryId: Guid.Empty)));
+        await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(ImportLayoutTestData.Input(accountId: Guid.Empty)));
+
         await _layoutRepository.DidNotReceiveWithAnyArgs().AddAsync(default!);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }

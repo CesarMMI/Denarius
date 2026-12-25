@@ -173,6 +173,25 @@ public class TransactionsControllerTests
     }
 
     [Fact]
+    public async Task Create_WithoutCategoryId_PassesAnEmptyCategoryToTheUseCaseAndReturnsItsError()
+    {
+        CreateTransactionInput? received = null;
+        using var host = await CreateHostAsync(create: input =>
+        {
+            received = input;
+            throw new DomainException("A categoria da transação é obrigatória.");
+        });
+        var client = host.GetTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/transactions", new { description = "Mercado", date = ValidDate, value = 150.75m, accountId = Guid.NewGuid() });
+
+        Assert.Equal(Guid.Empty, received!.CategoryId);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await ReadProblemDetailsAsync(response);
+        Assert.Equal("A categoria da transação é obrigatória.", problem.Detail);
+    }
+
+    [Fact]
     public async Task Create_UnknownAccount_Returns404()
     {
         using var host = await CreateHostAsync(create: _ => throw new NotFoundException("Conta não encontrada."));
