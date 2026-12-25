@@ -39,7 +39,7 @@ Cover, per entity/value object:
 - Each validation rule has its own `[Theory]` (or `[Fact]` if it's a single case) proving it throws `DomainException`, asserting the pt-BR message where it matters (`AccountTests.Constructor_EmptyOrWhitespaceName_ThrowsDomainException`).
 - Normalization behavior (trimming, casing) if the type does any.
 - `Update(...)` methods: valid update changes fields; invalid update throws **and leaves prior state untouched** (test this explicitly, checking every field — see `TransactionTests.Update_OneInvalidField_KeepsTheWholeTransaction`).
-- Value Object equality: same normalized value → `Equal`; different value → `NotEqual`.
+- Value Object equality: same normalized value → equal by `Equals` and by `==`; different value → different (see `ColorTests`).
 
 ## Testing Use Cases (`Denarius.Application.Tests`)
 

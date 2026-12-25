@@ -49,6 +49,27 @@ public class ColorTests
     }
 
     [Fact]
+    public void EqualityOperators_SameNormalizedHexCode_CompareByValue()
+    {
+        var a = new Color("#fff");
+        var b = new Color("#FFFFFF");
+
+        Assert.True(a == b);
+        Assert.False(a != b);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+    }
+
+    [Fact]
+    public void EqualityOperators_DifferentHexCode_AreDifferent()
+    {
+        var a = new Color("#FF0000");
+        var b = new Color("#00FF00");
+
+        Assert.False(a == b);
+        Assert.True(a != b);
+    }
+
+    [Fact]
     public void ToString_ReturnsHexCode()
     {
         var color = new Color("#FF0000");

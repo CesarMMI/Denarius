@@ -22,7 +22,7 @@ Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. 
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| B. Preparar as entidades, sem mudar regras, contrato nem banco (só o texto dos erros de nome muda) | R04, R05, R11 | Feature (refatoração) |
+| B. Preparar as entidades, sem mudar regras, contrato nem banco (só o texto dos erros de nome muda) | R04, R11 | Feature (refatoração) |
 | C. Arrumar os casos de uso e a API antes de mudar as regras | R09, R15, R16, R17, R19 | Bug (R09) e feature (refatoração) |
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13, depois do R19 | Feature grande: back primeiro, depois front |
@@ -35,13 +35,9 @@ Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. 
 
 **R04. Value object `Money` para o valor da transação** (decidido)
 As regras de `Value` vivem em métodos estáticos da entidade, e a importação as chama sem ter uma transação (`back/src/Denarius.Domain/Imports/ImportLineReader.cs:56`). Pior, ela passa valores fictícios (`0`, `0.001`, `decimal.MaxValue`) só para obter a mensagem de erro (linhas 260 a 272).
-- Mapear com `ComplexProperty`, e não com `HasConversion` (o que `Color` usa): só o primeiro mantém filtros e somas no banco. Verificado com o Npgsql; o esquema da tabela não muda.
+- Mapear com `ComplexProperty`, e não com `HasConversion` (o que `Color` usa): só o primeiro mantém filtros e somas no banco. Verificado com o Npgsql, inclusive com um `sealed record`; o esquema da tabela não muda.
 - Oferecer uma criação que devolva o erro sem exceção e expor as mensagens, para a importação dispensar os `try/catch` e os valores fictícios.
 - Só o `Value` da transação o usa: ele recusa o zero, e os saldos e totais podem ser zero, então continuam `decimal`.
-
-**R05. Value objects como `sealed record`** (proposto)
-`ValueObject` sobrescreve `Equals`, mas não define o operador `==`: duas cores iguais dão `Equals` verdadeiro e `==` falso (testado). O código não compara cores com `==` hoje, mas convém resolver antes de criar os novos value objects.
-- Um `sealed record` gera `Equals`, `==` e `GetHashCode`, e a classe `ValueObject` deixa de ser necessária. O domínio já usa `record` na importação, e o EF Core o aceita com `ComplexProperty` (testado).
 
 **R06. Descrição obrigatória** (decidido)
 Muda os FR-001 e FR-006 da spec 002, os FR-020 e FR-030 da spec 006, o contrato, os dados e o front.
@@ -124,8 +120,7 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 | `skills/scaffold-entity/SKILL.md:46` | métodos `Validate*` na entidade | R04, R07, R11 |
 | `skills/add-use-case/SKILL.md:20`, `:21` e `:61`, `skills/scaffold-entity/SKILL.md:70` | tupla e `Guid` como entrada, e um só `Output` por entidade | R15 |
 | `skills/scaffold-entity/SKILL.md:108` | endpoints sem declarar os status | R16 |
-| `skills/add-value-object/SKILL.md:14` | herdar de `ValueObject` | R05 |
-| `skills/add-value-object/SKILL.md:31` e `:44` | mapear com `HasConversion` | R04 |
+| `skills/add-value-object/SKILL.md:24` e `:38` | mapear com `HasConversion` | R04 |
 
 ## Para decidir ao longo da revisão
 

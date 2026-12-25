@@ -2,7 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace Denarius.Domain.Shared;
 
-public partial class Color : ValueObject
+/// <summary>A hexadecimal color. Two colors with the same code are equal.</summary>
+public sealed partial record Color
 {
     public string HexCode { get; }
 
@@ -30,11 +31,6 @@ public partial class Color : ValueObject
             value = $"{value[0]}{value[0]}{value[1]}{value[1]}{value[2]}{value[2]}";
 
         return $"#{value.ToUpperInvariant()}";
-    }
-
-    protected override IEnumerable<object> GetEqualityComponents()
-    {
-        yield return HexCode;
     }
 
     public override string ToString() => HexCode;

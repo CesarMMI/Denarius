@@ -7,22 +7,15 @@ description: Use when introducing a new Value Object in Denarius.Domain (e.g. Mo
 
 ## Overview
 
-Reference implementation: `src/Denarius.Domain/Shared/Color.cs` (base class `ValueObject.cs` in the same folder). Use this whenever a domain field is more than a bare primitive — it has validation rules, normalization, or should compare by value instead of reference.
+Reference implementation: `src/Denarius.Domain/Shared/Color.cs`. Use this whenever a domain field is more than a bare primitive — it has validation rules, normalization, or should compare by value instead of reference.
 
 ## Steps
 
-1. **Class** in the folder of its context (`Domain/{Context}/{Name}.cs`), or in `Domain/Shared/` when several contexts use it, inherits `ValueObject`. Mark `partial` only if using `[GeneratedRegex]` like `Color` does.
+1. **`sealed record`** in the folder of its context (`Domain/{Context}/{Name}.cs`), or in `Domain/Shared/` when several contexts use it. The record gives equality by value (`Equals`, `==` and `GetHashCode`), so don't write it by hand. Mark `partial` only if using `[GeneratedRegex]` like `Color` does.
 
-2. **Constructor validates and normalizes**, throwing `DomainException` (`Denarius.Domain.Shared`, mapped to 400 by the `GlobalExceptionHandler`) with a **pt-BR message** on invalid input (match `Color`'s tone, `Color.cs:11-17`). Store only the normalized value.
+2. **Constructor validates and normalizes**, throwing `DomainException` (`Denarius.Domain.Shared`, mapped to 400 by the `GlobalExceptionHandler`) with a **pt-BR message** on invalid input (match `Color`'s tone, `Color.cs:12-18`). Store only the normalized value.
 
-3. **Implement `GetEqualityComponents()`**:
-   ```csharp
-   protected override IEnumerable<object> GetEqualityComponents()
-   {
-       yield return NormalizedValue;
-   }
-   ```
-   Yield every field that should participate in equality, in a stable order.
+3. **Get-only properties** (`{ get; }`, not `{ get; init; }`): with `init`, a `with` expression would create an invalid value without going through the constructor. Every property takes part in the equality.
 
 4. **Override `ToString()`** if the value object commonly needs to round-trip to a string (e.g. for output DTOs or EF conversions).
 
@@ -39,6 +32,7 @@ Use the **write-tests** skill to add a `{Name}Tests` in `Denarius.Domain.Tests`:
 ## Common Mistakes
 
 - Validating the same rule again in the entity or the use case — validation belongs solely in the Value Object constructor.
-- Forgetting `GetEqualityComponents()`, which silently falls back to reference equality.
+- Using a positional record (`record Name(string Value)`) or `init` properties, which let an unvalidated value in through `with`.
+- Holding a collection in the record: its equality compares the reference, not the items.
 - Exposing the Value Object type directly on Input/Output records instead of its primitive form, coupling the API contract to the domain type.
 - Forgetting the `.HasConversion(...)` in the EF configuration, which leaves EF unable to map the type to a column.
