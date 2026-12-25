@@ -23,7 +23,7 @@ Reproduzido em 2026-12-25 em `fd7a1df`, por HTTP, com um banco descartável. `PO
 
 ## Correção aplicada
 
-- `ExistsAsync` em `IRepository`, `ExistenceChecks` (categoria e conta) e `TransactionReferences` no `Application`, como proposto. Sem migration.
+- `ExistsAsync` em `IRepository`, `ExistenceChecks` (categoria e conta) e `TransactionReferences` no `Application`, como proposto. Sem migration. Commit: `da017b7`.
 - Falhavam antes da correção, com `NotFoundException`: `Execute_EmptyCategoryId_ThrowsDomainExceptionAndDoesNotPersist` em `CreateTransactionUseCaseTests` e `UpdateTransactionUseCaseTests`. `CreateImportLayoutUseCaseTests.Execute_EmptyDefaultIds_*` já passava e protege o 404 dos layouts.
 - Os testes que simulavam `GetByIdAsync` da categoria e da conta simulam `ExistsAsync`, com as mesmas verificações.
 - Documentos: `transactions-api.yaml` 4.0.0, `api.md` e a spec 002.
