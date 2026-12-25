@@ -22,7 +22,6 @@ Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. 
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| B. Preparar as entidades, sem mudar regras, contrato nem banco (só o texto dos erros de nome muda) | R11 | Feature (refatoração) |
 | C. Arrumar os casos de uso e a API antes de mudar as regras | R09, R15, R16, R17, R19 | Bug (R09) e feature (refatoração) |
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13, depois do R19 | Feature grande: back primeiro, depois front |
@@ -49,11 +48,6 @@ A regra diz que a data é um dia do calendário, mas ela é `DateTime` na entida
 - O comentário de `back/src/Denarius.Infrastructure/Repositories/TransactionRepository.cs:175` diz que a hora é sempre meia-noite, o que a entidade não garante; ele deixa de ser necessário.
 
 ### Entidades `Account`, `Category` e `ImportLayout`
-
-**R11. Value object `Name`** (decidido)
-`Account`, `Category` e `ImportLayout` repetem a mesma regra de nome: obrigatório, sem espaços nas pontas, até 100 caracteres. O `Name` a guarda num lugar só, mapeado com `ComplexProperty`, porque a busca e a ordenação por nome são feitas no banco.
-- As mensagens passam a ser as mesmas para as três: "O nome não pode ser vazio." e "O nome não pode ter mais que 100 caracteres.". Hoje cada uma cita a entidade ("O nome da conta…"), e o front as mostra ao usuário. Os testes do back que conferem os textos mudam junto; os do front só simulam a resposta e não quebram.
-- A verificar no plan: o construtor que o EF usa em `ImportLayout` recebe o nome como texto e deve precisar virar um sem parâmetros, como o das outras entidades.
 
 **R12. Excluir uma conta com transações** (decidido)
 Hoje a exclusão é recusada (FR-008 e SC-004 da spec 004, que também descarta "reatribuir e excluir"). O usuário passa a escolher entre excluir todas as transações dela ou movê-las para outra conta. As duas opções são definitivas e tudo ou nada.
@@ -111,7 +105,7 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 
 | Arquivo em `back/.claude/` | O que ensina hoje | Muda com |
 | --- | --- | --- |
-| `skills/scaffold-entity/SKILL.md:46` | métodos `Validate*` na entidade | R07, R11 |
+| `skills/scaffold-entity/SKILL.md:46` | o método `Validate*` da descrição na entidade | R07 |
 | `skills/add-use-case/SKILL.md:20`, `:21` e `:61`, `skills/scaffold-entity/SKILL.md:70` | tupla e `Guid` como entrada, e um só `Output` por entidade | R15 |
 | `skills/scaffold-entity/SKILL.md:108` | endpoints sem declarar os status | R16 |
 
@@ -129,4 +123,4 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 - **Entrada e saída pelo sinal do valor:** o saldo é uma soma simples e não há como o tipo contradizer o valor.
 - **Saldo calculado, e não armazenado:** ele nunca diverge das transações, e a soma é feita no banco. Rever só se uma medição passar da meta de 200 ms do SC-005 da spec 004; antes de armazenar, tentar um índice por conta e data.
 - **Um só `Update`:** corrigir a transação é uma única intenção. Um método próprio só quando houver um caso de uso próprio, como recategorizar em massa.
-- **Sem dividir a entidade em `partial`:** isso separa o arquivo, e não a responsabilidade. Os value objects (`Money`, e depois R07 e R11) tratam a causa.
+- **Sem dividir a entidade em `partial`:** isso separa o arquivo, e não a responsabilidade. Os value objects (`Money`, `Name` e depois o R07) tratam a causa.

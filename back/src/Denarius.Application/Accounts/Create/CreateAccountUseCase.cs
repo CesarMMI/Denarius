@@ -7,7 +7,7 @@ internal class CreateAccountUseCase(IAccountRepository accountRepository, IUnitO
 {
     public async Task<AccountOutput> Execute(CreateAccountInput input)
     {
-        var account = new Account(input.Name, new Color(input.Color));
+        var account = new Account(new Name(input.Name), new Color(input.Color));
 
         await accountRepository.AddAsync(account);
         await unitOfWork.SaveChangesAsync();

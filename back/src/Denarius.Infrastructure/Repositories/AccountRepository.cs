@@ -18,7 +18,7 @@ public class AccountRepository(DenariusDbContext context) : Repository<Account>(
 
         var name = query.Name;
         if (!string.IsNullOrWhiteSpace(name))
-            accounts = accounts.Where(a => EF.Functions.Unaccent(a.Name).ToLower().Contains(EF.Functions.Unaccent(name).ToLower()));
+            accounts = accounts.Where(a => EF.Functions.Unaccent(a.Name.Value).ToLower().Contains(EF.Functions.Unaccent(name).ToLower()));
 
         // Each balance is a correlated sum in the same command, so the filters and the ordering by a balance run in the
         // database too. The nullable sum is zero for an account without transactions in the range.
@@ -48,12 +48,12 @@ public class AccountRepository(DenariusDbContext context) : Repository<Account>(
             AccountSortField.Balance => withBalances.OrderBy(x => x.Balance, query.Ascending),
             AccountSortField.MonthBalance => withBalances.OrderBy(x => x.MonthBalance, query.Ascending),
             AccountSortField.CurrentBalance => withBalances.OrderBy(x => x.CurrentBalance, query.Ascending),
-            _ => withBalances.OrderBy(x => EF.Functions.Collate(x.Account.Name, DenariusDbContext.PortugueseCollation), query.Ascending)
+            _ => withBalances.OrderBy(x => EF.Functions.Collate(x.Account.Name.Value, DenariusDbContext.PortugueseCollation), query.Ascending)
         };
 
         // Ties fall back to the name, then to the oldest account, whatever the direction, and last to the id.
         var rows = await ordered
-            .ThenBy(x => EF.Functions.Collate(x.Account.Name, DenariusDbContext.PortugueseCollation))
+            .ThenBy(x => EF.Functions.Collate(x.Account.Name.Value, DenariusDbContext.PortugueseCollation))
             .ThenBy(x => x.Account.CreatedAt)
             .ThenById(x => x.Account.Id)
             .ToPagedResultAsync(page);

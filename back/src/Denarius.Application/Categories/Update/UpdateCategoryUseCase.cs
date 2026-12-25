@@ -11,7 +11,7 @@ internal class UpdateCategoryUseCase(ICategoryRepository categoryRepository, IUn
         var category = await categoryRepository.GetByIdAsync(input.Id)
             ?? throw new NotFoundException("Categoria não encontrada.");
 
-        category.Update(input.Input.Name, new Color(input.Input.Color));
+        category.Update(new Name(input.Input.Name), new Color(input.Input.Color));
 
         await categoryRepository.UpdateAsync(category);
         await unitOfWork.SaveChangesAsync();

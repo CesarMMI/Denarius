@@ -27,7 +27,7 @@ public class UpdateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_ValidInput_ReplacesEverythingAndPersists()
     {
-        var category = new Category("Mercado", new Color("#FF0000"));
+        var category = new Category(new Name("Mercado"), new Color("#FF0000"));
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         var reading = ImportLayoutTestData.Reading(separator: "|", columnCount: 2, skippedLines: 0, hasHeader: false, invertSign: true, fields:
         [
@@ -113,7 +113,7 @@ public class UpdateImportLayoutUseCaseTests
         var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute((_layout.Id, input)));
 
         Assert.Equal("As opções do texto delimitado são obrigatórias.", exception.Message);
-        Assert.Equal("Extrato TXT", _layout.Name);
+        Assert.Equal("Extrato TXT", _layout.Name.Value);
         await _layoutRepository.DidNotReceiveWithAnyArgs().UpdateAsync(default!);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }

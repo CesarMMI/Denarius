@@ -28,7 +28,7 @@ public class CreateAccountUseCaseTests
         Assert.Equal(0m, output.MonthBalance);
         Assert.Equal(0m, output.CurrentBalance);
         Assert.True(output.CanDelete);
-        await _accountRepository.Received(1).AddAsync(Arg.Is<Account>(a => a.Id == output.Id && a.Name == "Carteira"));
+        await _accountRepository.Received(1).AddAsync(Arg.Is<Account>(a => a.Id == output.Id && a.Name.Value == "Carteira"));
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 

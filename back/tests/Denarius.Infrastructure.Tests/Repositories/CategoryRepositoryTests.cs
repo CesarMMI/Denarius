@@ -33,7 +33,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     private async Task<Category> AddCategoryAsync(string name, string color = "#FF0000")
     {
         await using var context = fixture.CreateContext();
-        var category = new Category(name, new Color(color)) { CreatedAt = Utc(2026, 1, 1).AddMinutes(_created++) };
+        var category = new Category(new Name(name), new Color(color)) { CreatedAt = Utc(2026, 1, 1).AddMinutes(_created++) };
         context.Categories.Add(category);
         await context.SaveChangesAsync();
 
@@ -46,7 +46,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
 
         if (_account is null)
         {
-            _account = new Account("Carteira", new Color("#0000FF"));
+            _account = new Account(new Name("Carteira"), new Color("#0000FF"));
             context.Accounts.Add(_account);
         }
 
@@ -64,7 +64,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     }
 
     private async Task<List<string>> ListNamesAsync(CategoryListQuery query) =>
-        (await ListAsync(query)).Select(c => c.Category.Name).ToList();
+        (await ListAsync(query)).Select(c => c.Category.Name.Value).ToList();
 
     // Search by name (until 2026-11-16, the GetAllAsync_* tests, with the same assertions).
 
@@ -89,7 +89,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
 
         var categories = await ListAsync(new CategoryListQuery { Name = name });
 
-        Assert.Equal([expected], categories.Select(c => c.Category.Name));
+        Assert.Equal([expected], categories.Select(c => c.Category.Name.Value));
     }
 
     [Fact]
@@ -131,8 +131,8 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
 
         var output = await ListAsync(new CategoryListQuery());
 
-        var lazerOutput = output.Single(o => o.Category.Name == "Lazer");
-        var mercadoOutput = output.Single(o => o.Category.Name == "Mercado");
+        var lazerOutput = output.Single(o => o.Category.Name.Value == "Lazer");
+        var mercadoOutput = output.Single(o => o.Category.Name.Value == "Mercado");
         Assert.Equal(2, lazerOutput.TransactionCount);
         Assert.Equal(900m, lazerOutput.Balance);
         Assert.Equal(0, mercadoOutput.TransactionCount);
@@ -150,7 +150,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
 
         var output = await ListAsync(new CategoryListQuery { WithTransaction = withTransaction });
 
-        Assert.Equal(expected, Assert.Single(output).Category.Name);
+        Assert.Equal(expected, Assert.Single(output).Category.Name.Value);
     }
 
     [Fact]
@@ -195,10 +195,10 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
 
         var output = await ListAsync(August(new CategoryListQuery()));
 
-        var lazerOutput = output.Single(o => o.Category.Name == "Lazer");
+        var lazerOutput = output.Single(o => o.Category.Name.Value == "Lazer");
         Assert.Equal(0, lazerOutput.TransactionCount);
         Assert.True(lazerOutput.HasTransactions);
-        Assert.False(output.Single(o => o.Category.Name == "Mercado").HasTransactions);
+        Assert.False(output.Single(o => o.Category.Name.Value == "Mercado").HasTransactions);
     }
 
     [Fact]
@@ -309,7 +309,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
     {
         // Equal in the usage, the name and the creation time, saved one by one from the largest id to the smallest
         // (PostgreSQL orders uuids as their text), so the order of the rows on disk is not the order of the ids.
-        var categories = Enumerable.Range(0, 6).Select(_ => new Category("Igual", new Color("#FF0000")) { CreatedAt = Utc(2026, 1, 1) });
+        var categories = Enumerable.Range(0, 6).Select(_ => new Category(new Name("Igual"), new Color("#FF0000")) { CreatedAt = Utc(2026, 1, 1) });
         foreach (var category in categories.OrderByDescending(c => c.Id.ToString(), StringComparer.Ordinal))
         {
             await using var seed = fixture.CreateContext();
@@ -368,7 +368,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
 
         var page = await new CategoryRepository(context).ListWithUsageAsync(new CategoryListQuery { Name = "lazer", WithTransaction = true }, new Page(2, 3));
 
-        Assert.Equal(["Lazer 4"], page.Items.Select(c => c.Category.Name));
+        Assert.Equal(["Lazer 4"], page.Items.Select(c => c.Category.Name.Value));
         Assert.Equal(4, page.Total);
     }
 
@@ -447,7 +447,7 @@ public class CategoryRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<
 
         Assert.NotNull(saved);
         Assert.Equal(added.Id, saved.Id);
-        Assert.Equal("  ", saved.Name);
+        Assert.Equal("  ", saved.Name.Value);
         Assert.Equal(new Color("#FF0000"), saved.Color);
         Assert.Equal(added.CreatedAt, saved.CreatedAt);
         Assert.Equal(updatedAt, saved.UpdatedAt);

@@ -27,7 +27,7 @@ public class CategoriesControllerTests
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private static CategoryOutput MakeOutput(string name = "Lazer", string color = "#FF0000", int transactionCount = 0, decimal balance = 0m) =>
-        new(new Category(name, new Color(color)), transactionCount, balance);
+        new(new Category(new Name(name), new Color(color)), transactionCount, balance);
 
     private static async Task<IHost> CreateHostAsync(
         Func<CreateCategoryInput, CategoryOutput>? create = null,
@@ -113,14 +113,14 @@ public class CategoriesControllerTests
     [Fact]
     public async Task Create_UseCaseThrowsDomainException_Returns400()
     {
-        using var host = await CreateHostAsync(create: _ => throw new DomainException("O nome da categoria não pode ser vazio."));
+        using var host = await CreateHostAsync(create: _ => throw new DomainException("O nome não pode ser vazio."));
         var client = host.GetTestClient();
 
         var response = await client.PostAsJsonAsync("/api/categories", new { name = "", color = "#FF0000" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await ReadProblemDetailsAsync(response);
-        Assert.Equal("O nome da categoria não pode ser vazio.", problem.Detail);
+        Assert.Equal("O nome não pode ser vazio.", problem.Detail);
     }
 
     [Fact]

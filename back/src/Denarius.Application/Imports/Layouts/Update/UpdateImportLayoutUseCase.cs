@@ -16,7 +16,9 @@ internal class UpdateImportLayoutUseCase(IImportLayoutRepository layoutRepositor
 
         await ImportLayoutDefaults.EnsureExistAsync(input.Input, categoryRepository, accountRepository);
 
-        layout.Update(input.Input.Name, input.Input.DefaultCategoryId, input.Input.DefaultAccountId, input.Input.Reading.ToDomain());
+        // The reading is checked before the name, as in the creation.
+        var reading = input.Input.Reading.ToDomain();
+        layout.Update(new Name(input.Input.Name), input.Input.DefaultCategoryId, input.Input.DefaultAccountId, reading);
 
         await layoutRepository.UpdateAsync(layout);
         await unitOfWork.SaveChangesAsync();

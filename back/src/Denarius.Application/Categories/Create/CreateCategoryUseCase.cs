@@ -7,7 +7,7 @@ internal class CreateCategoryUseCase(ICategoryRepository categoryRepository, IUn
 {
     public async Task<CategoryOutput> Execute(CreateCategoryInput input)
     {
-        var category = new Category(input.Name, new Color(input.Color));
+        var category = new Category(new Name(input.Name), new Color(input.Color));
 
         await categoryRepository.AddAsync(category);
         await unitOfWork.SaveChangesAsync();

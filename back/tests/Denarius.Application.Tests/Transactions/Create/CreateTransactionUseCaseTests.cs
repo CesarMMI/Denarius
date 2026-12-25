@@ -22,8 +22,8 @@ public class CreateTransactionUseCaseTests
         _useCase = new CreateTransactionUseCase(_transactionRepository, _categoryRepository, _accountRepository, _unitOfWork);
     }
 
-    private static Category ValidCategory => new("Mercado", new Color("#FF0000"));
-    private readonly Account _account = new("Carteira", new Color("#00FF00"));
+    private static Category ValidCategory => new(new Name("Mercado"), new Color("#FF0000"));
+    private readonly Account _account = new(new Name("Carteira"), new Color("#00FF00"));
 
     [Fact]
     public async Task Execute_ValidInput_PersistsTransactionAndReturnsOutput()

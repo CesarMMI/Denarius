@@ -1,3 +1,5 @@
+using Denarius.Domain.Shared;
+
 namespace Denarius.Domain.Imports;
 
 /// <summary>A layout for delimited text files.</summary>
@@ -7,18 +9,17 @@ public sealed class DelimitedTextImportLayout : ImportLayout
     public string Separator { get; private set; }
     public int ColumnCount { get; private set; }
 
-    public DelimitedTextImportLayout(string name, Guid? defaultCategoryId, Guid? defaultAccountId, DelimitedTextReading reading)
+    public DelimitedTextImportLayout(Name name, Guid? defaultCategoryId, Guid? defaultAccountId, DelimitedTextReading reading)
         : base(name, defaultCategoryId, defaultAccountId, reading)
     {
         Separator = reading.Separator;
         ColumnCount = reading.ColumnCount;
     }
 
-    private DelimitedTextImportLayout(Guid id, DateTime createdAt, DateTime updatedAt, string name, Guid? defaultCategoryId, Guid? defaultAccountId, int skippedLines, bool hasHeader, bool invertSign, string separator, int columnCount)
-        : base(id, createdAt, updatedAt, name, defaultCategoryId, defaultAccountId, skippedLines, hasHeader, invertSign)
+    /// <summary>For the persistence to read a saved layout.</summary>
+    private DelimitedTextImportLayout()
     {
-        Separator = separator;
-        ColumnCount = columnCount;
+        Separator = null!;
     }
 
     protected override bool Accepts(ImportReading reading) => reading is DelimitedTextReading;

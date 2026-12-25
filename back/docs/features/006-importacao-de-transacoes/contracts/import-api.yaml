@@ -221,8 +221,7 @@ components:
           type: string
           description: >
             Obrigatório, sem espaços nas pontas, de 1 a 100 caracteres depois de tirá-los; não precisa ser único.
-            Mensagens: "O nome do layout não pode ser vazio." e "O nome do layout não pode ter mais que 100
-            caracteres.".
+            Mensagens: "O nome não pode ser vazio." e "O nome não pode ter mais que 100 caracteres.".
         defaultCategoryId:
           type: string
           format: uuid

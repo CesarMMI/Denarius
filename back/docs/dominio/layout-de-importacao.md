@@ -7,7 +7,7 @@ Como ler o extrato que um banco exporta: o formato do arquivo, as opções desse
 | Campo | Regra |
 | --- | --- |
 | `Id` | `Guid`, gerado na criação |
-| `Name` | Obrigatório. Sem espaços nas pontas, de 1 a 100 caracteres depois de tirá-los (`NameMaxLength`). Não precisa ser único |
+| `Name` | Obrigatório: um [nome](objetos-de-valor/nome.md). Não precisa ser único |
 | `DefaultCategoryId`, `DefaultAccountId` | Opcionais. Se informados, de uma [categoria](categoria.md) e de uma [conta](conta.md) existentes. Ficam nulos quando a categoria ou a conta é excluída |
 | `Format` | O formato do arquivo. Hoje só o texto delimitado (`DelimitedText`). Definido na criação e não muda depois |
 | `SkippedLines` | De 0 a 100 (`MaxSkippedLines`) |

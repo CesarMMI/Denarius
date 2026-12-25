@@ -21,7 +21,7 @@ public record MonthlyTransactionOutput
         Id = transaction.Id;
         Date = transaction.Date;
         Description = transaction.Description;
-        CategoryName = category.Name;
+        CategoryName = category.Name.Value;
         Color = category.Color.HexCode;
         Type = transaction.Value.Amount > 0 ? TransactionType.In : TransactionType.Out;
         Amount = Math.Abs(transaction.Value.Amount);

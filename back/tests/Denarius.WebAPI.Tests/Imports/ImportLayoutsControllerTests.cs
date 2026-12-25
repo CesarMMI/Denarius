@@ -36,7 +36,7 @@ public class ImportLayoutsControllerTests
             new DomainImports.ImportLayoutField(1, DomainImports.ImportFieldDestination.Date, DomainImports.ImportDateFormat.DayMonthYear),
             new DomainImports.ImportLayoutField(2, DomainImports.ImportFieldDestination.Description)
         ]);
-        return new ImportLayoutOutput(new DomainImports.DelimitedTextImportLayout(name, categoryId, accountId, reading));
+        return new ImportLayoutOutput(new DomainImports.DelimitedTextImportLayout(new Name(name), categoryId, accountId, reading));
     }
 
     private sealed class Calls

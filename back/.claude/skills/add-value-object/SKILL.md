@@ -27,6 +27,8 @@ Reference implementation: `src/Denarius.Domain/Shared/Money.cs` (and `Color.cs`,
 
 6. **EF Core mapping**: in the entity's `IEntityTypeConfiguration`, use `builder.ComplexProperty(e => e.{Property}, v => v.Property(x => x.{Primitive}).HasColumnName("{Property}")...)` plus the precision or max length (see `Value` in `TransactionConfiguration.cs`). Queries then use the primitive (`t.Value.Amount`), and filters, sums and ordering run in the database. A `HasConversion(...)`, as `Color` still has, only serves a value that is never filtered, summed or ordered by. In the entity's private constructor, set the property to `null!`.
 
+   Exception: EF Core 10 throws "Sequence contains more than one element" when it queries a complex property of an entity mapped with a table per type. There, use `OwnsOne` with a required navigation (see `Name` in `ImportLayoutConfiguration.cs`), and never share one instance between two entities.
+
 7. **Application layer boundary**: Input/Output records still use the raw primitive type (`string`, not the Value Object) — the use case constructs the Value Object from the primitive, and the Output record flattens it back (see `CreateCategoryInput.Color: string` and `CategoryOutput.Color: string` around `new Color(input.Color)` / `category.Color.HexCode`).
 
 ## Testing

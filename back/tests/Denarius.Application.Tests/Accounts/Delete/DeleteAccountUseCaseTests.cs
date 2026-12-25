@@ -13,7 +13,7 @@ public class DeleteAccountUseCaseTests
     private readonly ITransactionRepository _transactionRepository = Substitute.For<ITransactionRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IDeleteAccountUseCase _useCase;
-    private readonly Account _account = new("Carteira", new Color("#FF0000"));
+    private readonly Account _account = new(new Name("Carteira"), new Color("#FF0000"));
 
     public DeleteAccountUseCaseTests()
     {

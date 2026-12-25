@@ -62,10 +62,10 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
             transactions = transactions.Where(t => t.AccountId == accountId);
 
         if (query.SortBy == TransactionSortField.CategoryName)
-            return await ListOrderedByNameAsync(transactions, Context.Set<Category>().Select(c => new Named { Id = c.Id, Name = c.Name }), t => t.CategoryId, query.Ascending, page);
+            return await ListOrderedByNameAsync(transactions, Context.Set<Category>().Select(c => new Named { Id = c.Id, Name = c.Name.Value }), t => t.CategoryId, query.Ascending, page);
 
         if (query.SortBy == TransactionSortField.AccountName)
-            return await ListOrderedByNameAsync(transactions, Context.Set<Account>().Select(a => new Named { Id = a.Id, Name = a.Name }), t => t.AccountId, query.Ascending, page);
+            return await ListOrderedByNameAsync(transactions, Context.Set<Account>().Select(a => new Named { Id = a.Id, Name = a.Name.Value }), t => t.AccountId, query.Ascending, page);
 
         var ordered = query.SortBy switch
         {

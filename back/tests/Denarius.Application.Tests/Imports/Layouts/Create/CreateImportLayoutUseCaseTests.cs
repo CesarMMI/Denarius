@@ -34,7 +34,7 @@ public class CreateImportLayoutUseCaseTests
         Assert.Null(output.DefaultCategoryId);
         Assert.Null(output.DefaultAccountId);
         ImportLayoutTestData.AssertSameReading(input.Reading, output.Reading);
-        await _layoutRepository.Received(1).AddAsync(Arg.Is<DomainImports.ImportLayout>(l => l.Id == output.Id && l.Name == "Extrato TXT"));
+        await _layoutRepository.Received(1).AddAsync(Arg.Is<DomainImports.ImportLayout>(l => l.Id == output.Id && l.Name.Value == "Extrato TXT"));
         await _unitOfWork.Received(1).SaveChangesAsync();
         await _categoryRepository.DidNotReceiveWithAnyArgs().GetByIdAsync(default);
         await _accountRepository.DidNotReceiveWithAnyArgs().GetByIdAsync(default);
@@ -43,8 +43,8 @@ public class CreateImportLayoutUseCaseTests
     [Fact]
     public async Task Execute_WithExistingDefaults_KeepsThem()
     {
-        var category = new Category("Mercado", new Color("#FF0000"));
-        var account = new Account("Banco", new Color("#0000FF"));
+        var category = new Category(new Name("Mercado"), new Color("#FF0000"));
+        var account = new Account(new Name("Banco"), new Color("#0000FF"));
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         _accountRepository.GetByIdAsync(account.Id).Returns(account);
 
@@ -88,7 +88,7 @@ public class CreateImportLayoutUseCaseTests
     {
         var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(ImportLayoutTestData.Input(name: " ")));
 
-        Assert.Equal("O nome do layout não pode ser vazio.", exception.Message);
+        Assert.Equal("O nome não pode ser vazio.", exception.Message);
         await _layoutRepository.DidNotReceiveWithAnyArgs().AddAsync(default!);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }

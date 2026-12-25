@@ -34,7 +34,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
     private async Task<Account> AddAccountAsync(string name)
     {
         await using var context = fixture.CreateContext();
-        var account = new Account(name, new Color("#0000FF")) { CreatedAt = Utc(2026, 1, 1).AddMinutes(_created++) };
+        var account = new Account(new Name(name), new Color("#0000FF")) { CreatedAt = Utc(2026, 1, 1).AddMinutes(_created++) };
         context.Accounts.Add(account);
         await context.SaveChangesAsync();
 
@@ -47,7 +47,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
 
         if (_category is null)
         {
-            _category = new Category("Mercado", new Color("#FF0000"));
+            _category = new Category(new Name("Mercado"), new Color("#FF0000"));
             context.Categories.Add(_category);
         }
 
@@ -68,7 +68,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
         new() { MonthStart = monthStart ?? September, Tomorrow = Tomorrow };
 
     private async Task<List<string>> ListNamesAsync(AccountListQuery query) =>
-        (await ListAsync(query)).Select(a => a.Account.Name).ToList();
+        (await ListAsync(query)).Select(a => a.Account.Name.Value).ToList();
 
     [Fact]
     public async Task ListWithBalancesAsync_SumsTheBalanceAtTheEndOfTheMonthTheMonthAndToday()
@@ -323,7 +323,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
     {
         // Equal in the balances, the name and the creation time, saved one by one from the largest id to the smallest
         // (PostgreSQL orders uuids as their text), so the order of the rows on disk is not the order of the ids.
-        var accounts = Enumerable.Range(0, 6).Select(_ => new Account("Igual", new Color("#0000FF")) { CreatedAt = Utc(2026, 1, 1) });
+        var accounts = Enumerable.Range(0, 6).Select(_ => new Account(new Name("Igual"), new Color("#0000FF")) { CreatedAt = Utc(2026, 1, 1) });
         foreach (var account in accounts.OrderByDescending(a => a.Id.ToString(), StringComparer.Ordinal))
         {
             await using var seed = fixture.CreateContext();
@@ -380,7 +380,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
         var page = await new AccountRepository(context).ListWithBalancesAsync(
             Query() with { WithTransaction = true, BalanceSign = BalanceSign.Positive }, new Page(2, 3));
 
-        Assert.Equal(["D"], page.Items.Select(a => a.Account.Name));
+        Assert.Equal(["D"], page.Items.Select(a => a.Account.Name.Value));
         Assert.Equal(4, page.Total);
     }
 
@@ -422,7 +422,7 @@ public class AccountRepositoryTests(PostgreSqlFixture fixture) : IClassFixture<P
 
         Assert.NotNull(saved);
         Assert.Equal(added.Id, saved.Id);
-        Assert.Equal("  ", saved.Name);
+        Assert.Equal("  ", saved.Name.Value);
         Assert.Equal(new Color("#0000FF"), saved.Color);
         Assert.Equal(added.CreatedAt, saved.CreatedAt);
         Assert.Equal(updatedAt, saved.UpdatedAt);

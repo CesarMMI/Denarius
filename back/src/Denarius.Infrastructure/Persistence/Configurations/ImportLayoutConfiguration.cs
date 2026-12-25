@@ -1,6 +1,7 @@
 using Denarius.Domain.Accounts;
 using Denarius.Domain.Categories;
 using Denarius.Domain.Imports;
+using Denarius.Domain.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -21,9 +22,13 @@ public class ImportLayoutConfiguration : IEntityTypeConfiguration<ImportLayout>
 
         builder.HasKey(l => l.Id);
 
-        builder.Property(l => l.Name)
-            .HasMaxLength(ImportLayout.NameMaxLength)
-            .IsRequired();
+        // Owned, and not a complex property as in the other entities: EF Core 10 cannot query a complex property of an entity
+        // mapped with a table per type. The ordering by name runs in the database just the same.
+        builder.OwnsOne(l => l.Name, name => name.Property(n => n.Value)
+            .HasColumnName("Name")
+            .HasMaxLength(Name.MaxLength)
+            .IsRequired());
+        builder.Navigation(l => l.Name).IsRequired();
 
         builder.Property(l => l.SkippedLines).IsRequired();
         builder.Property(l => l.HasHeader).IsRequired();

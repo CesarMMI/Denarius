@@ -26,7 +26,7 @@ public class AccountsControllerTests
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private static AccountOutput MakeOutput(string name = "Carteira", string color = "#FF0000", decimal balance = 0m, decimal monthBalance = 0m, decimal currentBalance = 0m, bool canDelete = true) =>
-        new(new Account(name, new Color(color)), balance, monthBalance, currentBalance, canDelete);
+        new(new Account(new Name(name), new Color(color)), balance, monthBalance, currentBalance, canDelete);
 
     private static async Task<IHost> CreateHostAsync(
         Func<CreateAccountInput, AccountOutput>? create = null,
@@ -119,13 +119,13 @@ public class AccountsControllerTests
     [Fact]
     public async Task Create_UseCaseThrowsDomainException_Returns400()
     {
-        using var host = await CreateHostAsync(create: _ => throw new DomainException("O nome da conta não pode ser vazio."));
+        using var host = await CreateHostAsync(create: _ => throw new DomainException("O nome não pode ser vazio."));
         var client = host.GetTestClient();
 
         var response = await client.PostAsJsonAsync("/api/accounts", new { name = "", color = "#FF0000" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("O nome da conta não pode ser vazio.", (await ReadProblemDetailsAsync(response)).Detail);
+        Assert.Equal("O nome não pode ser vazio.", (await ReadProblemDetailsAsync(response)).Detail);
     }
 
     [Fact]

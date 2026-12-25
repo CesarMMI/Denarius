@@ -25,7 +25,7 @@ public class CreateCategoryUseCaseTests
 
         Assert.Equal("Lazer", output.Name);
         Assert.Equal("#FF0000", output.Color);
-        await _categoryRepository.Received(1).AddAsync(Arg.Is<Category>(c => c.Name == "Lazer"));
+        await _categoryRepository.Received(1).AddAsync(Arg.Is<Category>(c => c.Name.Value == "Lazer"));
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 

@@ -14,7 +14,7 @@ internal class CreateImportLayoutUseCase(IImportLayoutRepository layoutRepositor
         // Each format is a subclass of the layout; delimited text is the only one so far.
         var layout = input.Reading.ToDomain() switch
         {
-            DelimitedTextReading reading => new DelimitedTextImportLayout(input.Name, input.DefaultCategoryId, input.DefaultAccountId, reading),
+            DelimitedTextReading reading => new DelimitedTextImportLayout(new Name(input.Name), input.DefaultCategoryId, input.DefaultAccountId, reading),
             _ => throw new ArgumentOutOfRangeException(nameof(input), "Unknown import format.")
         };
 

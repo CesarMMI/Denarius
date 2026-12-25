@@ -22,7 +22,7 @@ public class DeleteCategoryUseCaseTests
     [Fact]
     public async Task Execute_ExistingCategory_DeletesAndPersists()
     {
-        var category = new Category("Lazer", new Color("#FF0000"));
+        var category = new Category(new Name("Lazer"), new Color("#FF0000"));
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         _transactionRepository.ExistsByCategoryIdAsync(category.Id).Returns(false);
 
@@ -46,7 +46,7 @@ public class DeleteCategoryUseCaseTests
     [Fact]
     public async Task Execute_CategoryHasTransactions_ThrowsDomainExceptionAndDoesNotPersist()
     {
-        var category = new Category("Lazer", new Color("#FF0000"));
+        var category = new Category(new Name("Lazer"), new Color("#FF0000"));
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         _transactionRepository.ExistsByCategoryIdAsync(category.Id).Returns(true);
 

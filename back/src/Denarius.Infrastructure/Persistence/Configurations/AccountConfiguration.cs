@@ -13,9 +13,11 @@ public class AccountConfiguration : IEntityTypeConfiguration<Account>
 
         builder.HasKey(a => a.Id);
 
-        builder.Property(a => a.Name)
-            .HasMaxLength(Account.NameMaxLength)
-            .IsRequired();
+        // A complex property, and not a conversion, so that the search and the ordering by name run in the database.
+        builder.ComplexProperty(a => a.Name, name => name.Property(n => n.Value)
+            .HasColumnName("Name")
+            .HasMaxLength(Name.MaxLength)
+            .IsRequired());
 
         builder.Property(a => a.Color)
             .HasConversion(color => color.HexCode, hexCode => new Color(hexCode))

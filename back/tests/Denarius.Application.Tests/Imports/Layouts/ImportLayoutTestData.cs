@@ -1,5 +1,6 @@
 using Denarius.Application.Imports;
 using Denarius.Application.Imports.Layouts;
+using Denarius.Domain.Shared;
 using DomainImports = Denarius.Domain.Imports;
 
 namespace Denarius.Application.Tests.Imports.Layouts;
@@ -26,7 +27,7 @@ internal static class ImportLayoutTestData
         => new(name, categoryId, accountId, reading ?? Reading());
 
     public static DomainImports.DelimitedTextImportLayout Layout(string name = "Extrato TXT", Guid? categoryId = null, Guid? accountId = null)
-        => new(name, categoryId, accountId, new DomainImports.DelimitedTextReading(
+        => new(new Name(name), categoryId, accountId, new DomainImports.DelimitedTextReading(
             ";", 3, 1, true, false,
             [
                 new DomainImports.ImportLayoutField(3, DomainImports.ImportFieldDestination.Value, valueFormat: DomainImports.ImportValueFormat.DotDecimal),

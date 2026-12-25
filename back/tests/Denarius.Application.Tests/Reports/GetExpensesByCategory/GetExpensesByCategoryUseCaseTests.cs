@@ -22,7 +22,7 @@ public class GetExpensesByCategoryUseCaseTests
         _transactionRepository.SumExpensesByCategoryAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>()).Returns([]);
     }
 
-    private static Category Category(string name, string color = "#43A047") => new(name, new Color(color));
+    private static Category Category(string name, string color = "#43A047") => new(new Name(name), new Color(color));
 
     private void Expenses(params (Category Category, decimal Expense)[] expenses) =>
         _transactionRepository.SumExpensesByCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 10, 1)).Returns(expenses);

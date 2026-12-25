@@ -11,8 +11,8 @@ namespace Denarius.Application.Tests.Reports.ListMonthlyTransactions;
 public class ListMonthlyTransactionsUseCaseTests
 {
     private static readonly YearMonth September = new(2026, 9);
-    private static readonly Category Mercado = new("Mercado", new Color("#43A047"));
-    private static readonly Category Salario = new("Salário", new Color("#1E88E5"));
+    private static readonly Category Mercado = new(new Name("Mercado"), new Color("#43A047"));
+    private static readonly Category Salario = new(new Name("Salário"), new Color("#1E88E5"));
 
     private readonly ITransactionRepository _transactionRepository = Substitute.For<ITransactionRepository>();
     private readonly TimeProvider _timeProvider = Substitute.For<TimeProvider>();

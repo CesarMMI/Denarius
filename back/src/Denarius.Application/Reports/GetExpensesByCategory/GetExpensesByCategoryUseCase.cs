@@ -14,13 +14,13 @@ internal class GetExpensesByCategoryUseCase(ITransactionRepository transactionRe
 
         var expenses = (await transactionRepository.SumExpensesByCategoryAsync(month.FirstDay, month.AddMonths(1).FirstDay))
             .OrderByDescending(e => e.Expense)
-            .ThenBy(e => e.Category.Name)
+            .ThenBy(e => e.Category.Name.Value)
             .ToList();
         var total = expenses.Sum(e => e.Expense);
 
         var shown = expenses.Count > MaxItems ? expenses.Take(MaxItems - 1).ToList() : expenses;
         var items = shown
-            .Select(e => new CategoryExpenseOutput(e.Category.Id, e.Category.Name, e.Category.Color.HexCode, e.Expense, Percentage(e.Expense, total)))
+            .Select(e => new CategoryExpenseOutput(e.Category.Id, e.Category.Name.Value, e.Category.Color.HexCode, e.Expense, Percentage(e.Expense, total)))
             .ToList();
 
         // The tail stays last, even when it adds up to more than some of the categories shown.

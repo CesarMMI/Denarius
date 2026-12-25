@@ -27,8 +27,8 @@ public class ListCategoriesUseCaseTests
     [Fact]
     public async Task Execute_ReturnsTheCategoriesInTheRepositoryOrderWithTheirUsage()
     {
-        var lazer = new Category("Lazer", new Color("#FF0000"));
-        var mercado = new Category("Mercado", new Color("#00FF00"));
+        var lazer = new Category(new Name("Lazer"), new Color("#FF0000"));
+        var mercado = new Category(new Name("Mercado"), new Color("#00FF00"));
         _categoryRepository.ListWithUsageAsync(Arg.Any<CategoryListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<CategoryUsage>(
         [
             new CategoryUsage(mercado, 2, -30m, true),
@@ -49,8 +49,8 @@ public class ListCategoriesUseCaseTests
     [Fact]
     public async Task Execute_CanDeleteOnlyCategoriesWithoutTransactionsInAnyMonth()
     {
-        var lazer = new Category("Lazer", new Color("#FF0000"));
-        var mercado = new Category("Mercado", new Color("#00FF00"));
+        var lazer = new Category(new Name("Lazer"), new Color("#FF0000"));
+        var mercado = new Category(new Name("Mercado"), new Color("#00FF00"));
         _categoryRepository.ListWithUsageAsync(Arg.Any<CategoryListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<CategoryUsage>(
         [
             new CategoryUsage(lazer, 0, 0m, true),
@@ -160,7 +160,7 @@ public class ListCategoriesUseCaseTests
     [Fact]
     public async Task Execute_WithPage_AsksForThatPageAndReturnsTheTotal()
     {
-        var lazer = new Category("Lazer", new Color("#FF0000"));
+        var lazer = new Category(new Name("Lazer"), new Color("#FF0000"));
         _categoryRepository.ListWithUsageAsync(Arg.Do<CategoryListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
             .Returns(new PagedResult<CategoryUsage>([new CategoryUsage(lazer, 1, 1m, true)], 33));
 

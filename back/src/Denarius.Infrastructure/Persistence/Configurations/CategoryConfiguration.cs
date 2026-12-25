@@ -13,9 +13,11 @@ public class CategoryConfiguration : IEntityTypeConfiguration<Category>
 
         builder.HasKey(c => c.Id);
 
-        builder.Property(c => c.Name)
-            .HasMaxLength(Category.NameMaxLength)
-            .IsRequired();
+        // A complex property, and not a conversion, so that the search and the ordering by name run in the database.
+        builder.ComplexProperty(c => c.Name, name => name.Property(n => n.Value)
+            .HasColumnName("Name")
+            .HasMaxLength(Name.MaxLength)
+            .IsRequired());
 
         builder.Property(c => c.Color)
             .HasConversion(color => color.HexCode, hexCode => new Color(hexCode))

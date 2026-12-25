@@ -9,7 +9,7 @@ public class ImportLayoutTests
         => new(separator, columnCount, skippedLines, hasHeader, invertSign, fields ?? DelimitedTextReadingTests.ValidFields());
 
     private static DelimitedTextImportLayout Layout(string name = "Extrato TXT", Guid? categoryId = null, Guid? accountId = null, DelimitedTextReading? reading = null)
-        => new(name, categoryId, accountId, reading ?? Reading());
+        => new(new Name(name), categoryId, accountId, reading ?? Reading());
 
     [Fact]
     public void Constructor_ValidData_CreatesLayout()
@@ -21,7 +21,7 @@ public class ImportLayoutTests
         var layout = Layout("Extrato TXT", categoryId, accountId, reading);
 
         Assert.NotEqual(Guid.Empty, layout.Id);
-        Assert.Equal("Extrato TXT", layout.Name);
+        Assert.Equal("Extrato TXT", layout.Name.Value);
         Assert.Equal(categoryId, layout.DefaultCategoryId);
         Assert.Equal(accountId, layout.DefaultAccountId);
         Assert.Equal(ImportFormat.DelimitedText, layout.Format);
@@ -41,47 +41,6 @@ public class ImportLayoutTests
 
         Assert.Null(layout.DefaultCategoryId);
         Assert.Null(layout.DefaultAccountId);
-    }
-
-    [Fact]
-    public void Constructor_NameWithSurroundingWhitespace_TrimsName()
-    {
-        Assert.Equal("Extrato", Layout("  Extrato  ").Name);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData(null)]
-    public void Constructor_EmptyOrWhitespaceName_ThrowsDomainException(string? name)
-    {
-        var exception = Assert.Throws<DomainException>(() => Layout(name!));
-
-        Assert.Equal("O nome do layout não pode ser vazio.", exception.Message);
-    }
-
-    [Fact]
-    public void Constructor_NameWithMaxLength_CreatesLayout()
-    {
-        var name = new string('a', ImportLayout.NameMaxLength);
-
-        Assert.Equal(name, Layout(name).Name);
-    }
-
-    [Fact]
-    public void Constructor_NameLongerThanMaxLength_ThrowsDomainException()
-    {
-        var exception = Assert.Throws<DomainException>(() => Layout(new string('a', ImportLayout.NameMaxLength + 1)));
-
-        Assert.Equal("O nome do layout não pode ter mais que 100 caracteres.", exception.Message);
-    }
-
-    [Fact]
-    public void Constructor_NameLongerThanMaxLengthOnlyWithWhitespace_CreatesLayout()
-    {
-        var name = " " + new string('a', ImportLayout.NameMaxLength) + " ";
-
-        Assert.Equal(ImportLayout.NameMaxLength, Layout(name).Name.Length);
     }
 
     [Fact]
@@ -112,9 +71,9 @@ public class ImportLayoutTests
         var newFields = new[] { DelimitedTextReadingTests.ValueField(1), DelimitedTextReadingTests.DateField(2) };
         var updatedBefore = layout.UpdatedAt;
 
-        layout.Update("  Banco  ", null, null, Reading("\t", 2, 5, true, true, newFields));
+        layout.Update(new Name("  Banco  "), null, null, Reading("\t", 2, 5, true, true, newFields));
 
-        Assert.Equal("Banco", layout.Name);
+        Assert.Equal("Banco", layout.Name.Value);
         Assert.Null(layout.DefaultCategoryId);
         Assert.Null(layout.DefaultAccountId);
         Assert.Equal("\t", layout.Separator);
@@ -133,26 +92,10 @@ public class ImportLayoutTests
         var categoryId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
 
-        layout.Update("Banco", categoryId, accountId, Reading());
+        layout.Update(new Name("Banco"), categoryId, accountId, Reading());
 
         Assert.Equal(categoryId, layout.DefaultCategoryId);
         Assert.Equal(accountId, layout.DefaultAccountId);
-    }
-
-    [Fact]
-    public void Update_EmptyName_ThrowsDomainExceptionAndKeepsOriginalState()
-    {
-        var layout = Layout("Extrato TXT");
-        var originalFields = layout.Fields.ToList();
-
-        Assert.Throws<DomainException>(() => layout.Update("  ", Guid.NewGuid(), null, Reading(";", 2, 7, true, true, [DelimitedTextReadingTests.DateField(1), DelimitedTextReadingTests.ValueField(2)])));
-
-        Assert.Equal("Extrato TXT", layout.Name);
-        Assert.Null(layout.DefaultCategoryId);
-        Assert.Equal(0, layout.SkippedLines);
-        Assert.False(layout.HasHeader);
-        Assert.Equal(3, layout.ColumnCount);
-        Assert.Equal(originalFields, layout.Fields);
     }
 
     [Fact]
@@ -161,10 +104,10 @@ public class ImportLayoutTests
         var layout = Layout("Extrato TXT");
         var originalFields = layout.Fields.ToList();
 
-        var exception = Assert.Throws<DomainException>(() => layout.Update("Outro", Guid.NewGuid(), null, new OtherFormatReading()));
+        var exception = Assert.Throws<DomainException>(() => layout.Update(new Name("Outro"), Guid.NewGuid(), null, new OtherFormatReading()));
 
         Assert.Equal("O formato de um layout não pode ser alterado.", exception.Message);
-        Assert.Equal("Extrato TXT", layout.Name);
+        Assert.Equal("Extrato TXT", layout.Name.Value);
         Assert.Null(layout.DefaultCategoryId);
         Assert.Equal(originalFields, layout.Fields);
     }

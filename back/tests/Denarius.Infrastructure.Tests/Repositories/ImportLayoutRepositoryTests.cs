@@ -40,7 +40,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
     private async Task<DelimitedTextImportLayout> AddLayoutAsync(string name, Guid? categoryId = null, Guid? accountId = null, DelimitedTextReading? reading = null)
     {
         await using var context = fixture.CreateContext();
-        var layout = new DelimitedTextImportLayout(name, categoryId, accountId, reading ?? Reading()) { CreatedAt = Utc(2026, 1, 1).AddMinutes(_created++) };
+        var layout = new DelimitedTextImportLayout(new Name(name), categoryId, accountId, reading ?? Reading()) { CreatedAt = Utc(2026, 1, 1).AddMinutes(_created++) };
         await new ImportLayoutRepository(context).AddAsync(layout);
         await context.SaveChangesAsync();
 
@@ -50,7 +50,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
     private async Task<Category> AddCategoryAsync()
     {
         await using var context = fixture.CreateContext();
-        var category = new Category("Mercado", new Color("#FF0000"));
+        var category = new Category(new Name("Mercado"), new Color("#FF0000"));
         context.Categories.Add(category);
         await context.SaveChangesAsync();
 
@@ -60,7 +60,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
     private async Task<Account> AddAccountAsync()
     {
         await using var context = fixture.CreateContext();
-        var account = new Account("Carteira", new Color("#0000FF"));
+        var account = new Account(new Name("Carteira"), new Color("#0000FF"));
         context.Accounts.Add(account);
         await context.SaveChangesAsync();
 
@@ -106,7 +106,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
         Assert.Equal(saved.Id, layout.Id);
         Assert.Equal(saved.CreatedAt, layout.CreatedAt);
         Assert.Equal(saved.UpdatedAt, layout.UpdatedAt, TimeSpan.FromMilliseconds(1));
-        Assert.Equal("Banco", layout.Name);
+        Assert.Equal("Banco", layout.Name.Value);
         Assert.Equal(category.Id, layout.DefaultCategoryId);
         Assert.Equal(account.Id, layout.DefaultAccountId);
         Assert.Equal("/", layout.Separator);
@@ -190,13 +190,13 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
         {
             var repository = new ImportLayoutRepository(context);
             var layout = (await repository.GetByIdAsync(saved.Id))!;
-            layout.Update("Fatura", null, null, Reading(",", 4, 0, false, true, newFields));
+            layout.Update(new Name("Fatura"), null, null, Reading(",", 4, 0, false, true, newFields));
             await repository.UpdateAsync(layout);
             await context.SaveChangesAsync();
         }
 
         var updated = Assert.IsType<DelimitedTextImportLayout>(await GetAsync(saved.Id));
-        Assert.Equal("Fatura", updated.Name);
+        Assert.Equal("Fatura", updated.Name.Value);
         Assert.Null(updated.DefaultCategoryId);
         Assert.Equal(",", updated.Separator);
         Assert.Equal(4, updated.ColumnCount);
@@ -225,7 +225,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
         {
             var repository = new ImportLayoutRepository(context);
             var layout = (await repository.GetByIdAsync(saved.Id))!;
-            layout.Update("Banco", null, null, Reading(fields: newFields));
+            layout.Update(new Name("Banco"), null, null, Reading(fields: newFields));
             await repository.UpdateAsync(layout);
             await context.SaveChangesAsync();
         }
@@ -321,7 +321,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
 
         var page = await new ImportLayoutRepository(context).ListAsync(AllItems);
 
-        Assert.Equal(["árvore", "Banco", "Cartão"], page.Items.Select(l => l.Name));
+        Assert.Equal(["árvore", "Banco", "Cartão"], page.Items.Select(l => l.Name.Value));
         Assert.Equal(3, page.Total);
     }
 
@@ -332,7 +332,7 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
         var second = await AddLayoutAsync("Banco");
         await using var context = fixture.CreateContext();
         // Same creation time as the first: only the id can break this tie.
-        var tied = new DelimitedTextImportLayout("Banco", null, null, Reading()) { CreatedAt = first.CreatedAt };
+        var tied = new DelimitedTextImportLayout(new Name("Banco"), null, null, Reading()) { CreatedAt = first.CreatedAt };
         context.Add(tied);
         await context.SaveChangesAsync();
 
@@ -368,9 +368,9 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
         var last = await repository.ListAsync(new Page(3, 2));
         var beyond = await repository.ListAsync(new Page(4, 2));
 
-        Assert.Equal(["C", "D"], second.Items.Select(l => l.Name));
+        Assert.Equal(["C", "D"], second.Items.Select(l => l.Name.Value));
         Assert.Equal(5, second.Total);
-        Assert.Equal(["E"], last.Items.Select(l => l.Name));
+        Assert.Equal(["E"], last.Items.Select(l => l.Name.Value));
         Assert.Empty(beyond.Items);
         Assert.Equal(5, beyond.Total);
     }
@@ -415,5 +415,25 @@ public class ImportLayoutRepositoryTests(PostgreSqlFixture fixture) : IClassFixt
         _ = (await new ImportLayoutRepository(context).ListAsync(AllItems)).Items.ToList();
 
         Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_RowThatBreaksARuleOfTheEntity_ReturnsItAsSaved()
+    {
+        var added = await AddLayoutAsync("Banco");
+        var updatedAt = Utc(2026, 2, 3);
+        await using (var setup = fixture.CreateContext())
+            await setup.Database.ExecuteSqlAsync($"""UPDATE "ImportLayouts" SET "Name" = '  ', "UpdatedAt" = {updatedAt} WHERE "Id" = {added.Id}""");
+
+        await using var context = fixture.CreateContext();
+        var saved = Assert.IsType<DelimitedTextImportLayout>(await new ImportLayoutRepository(context).GetByIdAsync(added.Id));
+
+        Assert.Equal(added.Id, saved.Id);
+        Assert.Equal("  ", saved.Name.Value);
+        Assert.Equal(added.Separator, saved.Separator);
+        Assert.Equal(added.ColumnCount, saved.ColumnCount);
+        Assert.Equal(added.Fields.Count, saved.Fields.Count);
+        Assert.Equal(added.CreatedAt, saved.CreatedAt);
+        Assert.Equal(updatedAt, saved.UpdatedAt);
     }
 }

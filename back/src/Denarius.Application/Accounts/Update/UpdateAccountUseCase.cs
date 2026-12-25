@@ -12,7 +12,7 @@ internal class UpdateAccountUseCase(IAccountRepository accountRepository, IUnitO
         var account = await accountRepository.GetByIdAsync(input.Id)
             ?? throw new NotFoundException("Conta não encontrada.");
 
-        account.Update(input.Input.Name, new Color(input.Input.Color));
+        account.Update(new Name(input.Input.Name), new Color(input.Input.Color));
 
         await accountRepository.UpdateAsync(account);
         await unitOfWork.SaveChangesAsync();

@@ -26,8 +26,8 @@ public class ListAccountsUseCaseTests
     [Fact]
     public async Task Execute_ReturnsTheAccountsInTheRepositoryOrderWithTheirBalances()
     {
-        var bank = new Account("Banco", new Color("#0000FF"));
-        var wallet = new Account("Carteira", new Color("#00FF00"));
+        var bank = new Account(new Name("Banco"), new Color("#0000FF"));
+        var wallet = new Account(new Name("Carteira"), new Color("#00FF00"));
         _accountRepository.ListWithBalancesAsync(Arg.Any<AccountListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<AccountBalances>(
         [
             new AccountBalances(bank, 100m, -20m, 120m, true),
@@ -58,7 +58,7 @@ public class ListAccountsUseCaseTests
     [Fact]
     public async Task Execute_WithPage_AsksForThatPageAndReturnsTheTotal()
     {
-        var bank = new Account("Banco", new Color("#0000FF"));
+        var bank = new Account(new Name("Banco"), new Color("#0000FF"));
         _accountRepository.ListWithBalancesAsync(Arg.Do<AccountListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
             .Returns(new PagedResult<AccountBalances>([new AccountBalances(bank, 1m, 1m, 1m, true)], 23));
 

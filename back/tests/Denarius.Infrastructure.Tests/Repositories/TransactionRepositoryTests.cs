@@ -27,7 +27,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
     private async Task<Category> AddCategoryAsync(string name = "Mercado", string color = "#FF0000")
     {
         await using var context = fixture.CreateContext();
-        var category = new Category(name, new Color(color));
+        var category = new Category(new Name(name), new Color(color));
         context.Categories.Add(category);
         await context.SaveChangesAsync();
 
@@ -37,7 +37,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
     private async Task<Account> AddAccountAsync(string name = "Carteira")
     {
         await using var context = fixture.CreateContext();
-        var account = new Account(name, new Color("#0000FF"));
+        var account = new Account(new Name(name), new Color("#0000FF"));
         context.Accounts.Add(account);
         await context.SaveChangesAsync();
 
@@ -928,7 +928,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
 
         Assert.Equal(
             [("Cinema", "Lazer", "#00FF00"), ("Feira", "Mercado", "#FF0000"), ("Padaria", "Mercado", "#FF0000")],
-            items.Select(i => (i.Transaction.Description!, i.Category.Name, i.Category.Color.HexCode)).OrderBy(i => i.Item1));
+            items.Select(i => (i.Transaction.Description!, i.Category.Name.Value, i.Category.Color.HexCode)).OrderBy(i => i.Item1));
     }
 
     [Fact]
@@ -955,7 +955,7 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         await using (var context = fixture.CreateContext())
         {
             var stored = await context.Categories.SingleAsync(c => c.Id == category.Id);
-            stored.Update("Mercado", new Color("#0000FF"));
+            stored.Update(new Name("Mercado"), new Color("#0000FF"));
             await context.SaveChangesAsync();
         }
 

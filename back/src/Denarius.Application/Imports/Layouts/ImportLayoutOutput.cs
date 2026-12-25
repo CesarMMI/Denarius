@@ -18,7 +18,7 @@ public record ImportLayoutOutput
         Id = layout.Id;
         CreatedAt = layout.CreatedAt;
         UpdatedAt = layout.UpdatedAt;
-        Name = layout.Name;
+        Name = layout.Name.Value;
         DefaultCategoryId = layout.DefaultCategoryId;
         DefaultAccountId = layout.DefaultAccountId;
         Reading = layout.ToReading().ToInput();

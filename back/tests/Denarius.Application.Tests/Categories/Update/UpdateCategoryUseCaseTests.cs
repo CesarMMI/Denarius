@@ -20,7 +20,7 @@ public class UpdateCategoryUseCaseTests
     [Fact]
     public async Task Execute_ValidInput_PersistsCategoryAndReturnsOutput()
     {
-        var category = new Category("Lazer", new Color("#FF0000"));
+        var category = new Category(new Name("Lazer"), new Color("#FF0000"));
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         var input = new UpdateCategoryInput("Transporte", "#00FF00");
 
@@ -29,7 +29,7 @@ public class UpdateCategoryUseCaseTests
         Assert.Equal(category.Id, output.Id);
         Assert.Equal("Transporte", output.Name);
         Assert.Equal("#00FF00", output.Color);
-        await _categoryRepository.Received(1).UpdateAsync(Arg.Is<Category>(c => c.Id == category.Id && c.Name == "Transporte"));
+        await _categoryRepository.Received(1).UpdateAsync(Arg.Is<Category>(c => c.Id == category.Id && c.Name.Value == "Transporte"));
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 
@@ -48,7 +48,7 @@ public class UpdateCategoryUseCaseTests
     [Fact]
     public async Task Execute_InvalidColor_ThrowsDomainExceptionAndDoesNotPersist()
     {
-        var category = new Category("Lazer", new Color("#FF0000"));
+        var category = new Category(new Name("Lazer"), new Color("#FF0000"));
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         var input = new UpdateCategoryInput("Transporte", "not-a-color");
 
@@ -60,7 +60,7 @@ public class UpdateCategoryUseCaseTests
     [Fact]
     public async Task Execute_EmptyName_ThrowsDomainExceptionAndDoesNotPersist()
     {
-        var category = new Category("Lazer", new Color("#FF0000"));
+        var category = new Category(new Name("Lazer"), new Color("#FF0000"));
         _categoryRepository.GetByIdAsync(category.Id).Returns(category);
         var input = new UpdateCategoryInput("", "#00FF00");
 

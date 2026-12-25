@@ -4,14 +4,12 @@ namespace Denarius.Domain.Categories;
 
 public class Category : Entity
 {
-    public const int NameMaxLength = 100;
-
-    public string Name { get; private set; }
+    public Name Name { get; private set; }
     public Color Color { get; private set; }
 
-    public Category(string name, Color color) : base(DateTime.UtcNow)
+    public Category(Name name, Color color) : base(DateTime.UtcNow)
     {
-        Name = ValidateName(name);
+        Name = name;
         Color = color;
     }
 
@@ -22,23 +20,10 @@ public class Category : Entity
         Color = null!;
     }
 
-    public void Update(string name, Color color)
+    public void Update(Name name, Color color)
     {
-        Name = ValidateName(name);
+        Name = name;
         Color = color;
         MarkAsUpdated();
-    }
-
-    private static string ValidateName(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("O nome da categoria não pode ser vazio.");
-
-        name = name.Trim();
-
-        if (name.Length > NameMaxLength)
-            throw new DomainException($"O nome da categoria não pode ter mais que {NameMaxLength} caracteres.");
-
-        return name;
     }
 }

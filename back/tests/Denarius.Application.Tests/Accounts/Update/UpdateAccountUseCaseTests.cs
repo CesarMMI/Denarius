@@ -20,7 +20,7 @@ public class UpdateAccountUseCaseTests
     [Fact]
     public async Task Execute_ValidInput_UpdatesNameAndColorAndPersists()
     {
-        var account = new Account("Carteira", new Color("#FF0000"));
+        var account = new Account(new Name("Carteira"), new Color("#FF0000"));
         _accountRepository.GetByIdAsync(account.Id).Returns(account);
 
         var output = await _useCase.Execute((account.Id, new UpdateAccountInput("Banco", "#00ff00")));
@@ -28,7 +28,7 @@ public class UpdateAccountUseCaseTests
         Assert.Equal(account.Id, output.Id);
         Assert.Equal("Banco", output.Name);
         Assert.Equal("#00FF00", output.Color);
-        await _accountRepository.Received(1).UpdateAsync(Arg.Is<Account>(a => a.Id == account.Id && a.Name == "Banco"));
+        await _accountRepository.Received(1).UpdateAsync(Arg.Is<Account>(a => a.Id == account.Id && a.Name.Value == "Banco"));
         await _unitOfWork.Received(1).SaveChangesAsync();
     }
 
@@ -48,7 +48,7 @@ public class UpdateAccountUseCaseTests
     [Fact]
     public async Task Execute_EmptyName_ThrowsDomainExceptionAndDoesNotPersist()
     {
-        var account = new Account("Carteira", new Color("#FF0000"));
+        var account = new Account(new Name("Carteira"), new Color("#FF0000"));
         _accountRepository.GetByIdAsync(account.Id).Returns(account);
 
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute((account.Id, new UpdateAccountInput(" ", "#00FF00"))));

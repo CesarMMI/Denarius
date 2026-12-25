@@ -14,7 +14,7 @@ public class CategoryRepository(DenariusDbContext context) : Repository<Category
 
         var name = query.Name;
         if (!string.IsNullOrWhiteSpace(name))
-            categories = categories.Where(c => EF.Functions.Unaccent(c.Name).ToLower().Contains(EF.Functions.Unaccent(name).ToLower()));
+            categories = categories.Where(c => EF.Functions.Unaccent(c.Name.Value).ToLower().Contains(EF.Functions.Unaccent(name).ToLower()));
 
         var transactions = Context.Set<Transaction>();
         var inRange = transactions.AsQueryable();
@@ -40,12 +40,12 @@ public class CategoryRepository(DenariusDbContext context) : Repository<Category
         {
             CategorySortField.TransactionCount => withUsage.OrderBy(x => x.TransactionCount, query.Ascending),
             CategorySortField.Balance => withUsage.OrderBy(x => x.Balance, query.Ascending),
-            _ => withUsage.OrderBy(x => EF.Functions.Collate(x.Category.Name, DenariusDbContext.PortugueseCollation), query.Ascending)
+            _ => withUsage.OrderBy(x => EF.Functions.Collate(x.Category.Name.Value, DenariusDbContext.PortugueseCollation), query.Ascending)
         };
 
         // Ties fall back to the name, then to the oldest category, whatever the direction, and last to the id.
         var rows = await ordered
-            .ThenBy(x => EF.Functions.Collate(x.Category.Name, DenariusDbContext.PortugueseCollation))
+            .ThenBy(x => EF.Functions.Collate(x.Category.Name.Value, DenariusDbContext.PortugueseCollation))
             .ThenBy(x => x.Category.CreatedAt)
             .ThenById(x => x.Category.Id)
             .ToPagedResultAsync(page);

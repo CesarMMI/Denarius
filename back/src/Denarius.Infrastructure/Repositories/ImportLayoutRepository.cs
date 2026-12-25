@@ -10,7 +10,7 @@ public class ImportLayoutRepository(DenariusDbContext context) : Repository<Impo
     public Task<PagedResult<ImportLayout>> ListAsync(Page page) =>
         Context.Set<ImportLayout>()
             .AsNoTracking()
-            .OrderBy(l => EF.Functions.Collate(l.Name, DenariusDbContext.PortugueseCollation))
+            .OrderBy(l => EF.Functions.Collate(l.Name.Value, DenariusDbContext.PortugueseCollation))
             .ThenBy(l => l.CreatedAt)
             .ThenById(l => l.Id)
             .ToPagedResultAsync(page);

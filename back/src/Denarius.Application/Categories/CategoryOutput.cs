@@ -18,7 +18,7 @@ public record CategoryOutput
         Id = category.Id;
         CreatedAt = category.CreatedAt;
         UpdatedAt = category.UpdatedAt;
-        Name = category.Name;
+        Name = category.Name.Value;
         Color = category.Color.HexCode;
         TransactionCount = transactionCount;
         Balance = balance;

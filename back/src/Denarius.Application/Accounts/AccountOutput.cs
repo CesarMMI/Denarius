@@ -26,7 +26,7 @@ public record AccountOutput
         Id = account.Id;
         CreatedAt = account.CreatedAt;
         UpdatedAt = account.UpdatedAt;
-        Name = account.Name;
+        Name = account.Name.Value;
         Color = account.Color.HexCode;
         Balance = balance;
         MonthBalance = monthBalance;

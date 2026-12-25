@@ -5,11 +5,9 @@ namespace Denarius.Domain.Imports;
 /// <summary>A saved way to read a kind of file: a name, optional defaults for the transactions and a reading. Each format is a subclass.</summary>
 public abstract class ImportLayout : Entity
 {
-    public const int NameMaxLength = 100;
-
     private readonly List<ImportLayoutField> _fields = [];
 
-    public string Name { get; private set; }
+    public Name Name { get; private set; }
     public Guid? DefaultCategoryId { get; private set; }
     public Guid? DefaultAccountId { get; private set; }
     public abstract ImportFormat Format { get; }
@@ -18,9 +16,9 @@ public abstract class ImportLayout : Entity
     public bool InvertSign { get; private set; }
     public IReadOnlyList<ImportLayoutField> Fields => _fields;
 
-    protected ImportLayout(string name, Guid? defaultCategoryId, Guid? defaultAccountId, ImportReading reading) : base(DateTime.UtcNow)
+    protected ImportLayout(Name name, Guid? defaultCategoryId, Guid? defaultAccountId, ImportReading reading) : base(DateTime.UtcNow)
     {
-        Name = ValidateName(name);
+        Name = name;
         DefaultCategoryId = defaultCategoryId;
         DefaultAccountId = defaultAccountId;
         SkippedLines = reading.SkippedLines;
@@ -29,16 +27,10 @@ public abstract class ImportLayout : Entity
         _fields.AddRange(reading.Fields);
     }
 
-    /// <summary>For the persistence to materialize a saved layout.</summary>
-    protected ImportLayout(Guid id, DateTime createdAt, DateTime updatedAt, string name, Guid? defaultCategoryId, Guid? defaultAccountId, int skippedLines, bool hasHeader, bool invertSign)
-        : base(id, createdAt, updatedAt)
+    /// <summary>For the persistence to read a saved layout.</summary>
+    protected ImportLayout()
     {
-        Name = name;
-        DefaultCategoryId = defaultCategoryId;
-        DefaultAccountId = defaultAccountId;
-        SkippedLines = skippedLines;
-        HasHeader = hasHeader;
-        InvertSign = invertSign;
+        Name = null!;
     }
 
     /// <summary>The reading this layout keeps.</summary>
@@ -51,14 +43,12 @@ public abstract class ImportLayout : Entity
     protected abstract void ApplyFormatOptions(ImportReading reading);
 
     /// <summary>Replaces the name, the defaults and the whole reading. The format cannot change.</summary>
-    public void Update(string name, Guid? defaultCategoryId, Guid? defaultAccountId, ImportReading reading)
+    public void Update(Name name, Guid? defaultCategoryId, Guid? defaultAccountId, ImportReading reading)
     {
         if (!Accepts(reading))
             throw new DomainException("O formato de um layout não pode ser alterado.");
 
-        var validName = ValidateName(name);
-
-        Name = validName;
+        Name = name;
         DefaultCategoryId = defaultCategoryId;
         DefaultAccountId = defaultAccountId;
         SkippedLines = reading.SkippedLines;
@@ -68,18 +58,5 @@ public abstract class ImportLayout : Entity
         _fields.AddRange(reading.Fields);
         ApplyFormatOptions(reading);
         MarkAsUpdated();
-    }
-
-    private static string ValidateName(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("O nome do layout não pode ser vazio.");
-
-        name = name.Trim();
-
-        if (name.Length > NameMaxLength)
-            throw new DomainException($"O nome do layout não pode ter mais que {NameMaxLength} caracteres.");
-
-        return name;
     }
 }
