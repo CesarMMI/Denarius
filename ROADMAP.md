@@ -22,7 +22,7 @@ Elas continuam depois das primeiras etapas abaixo, já com os resultados delas. 
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| C. Arrumar os casos de uso e a API antes de mudar as regras | R16, R19 | Feature (refatoração) |
+| C. Arrumar os casos de uso e a API antes de mudar as regras | R19, R23 | Feature (refatoração) |
 | D. Descrição obrigatória e data como dia, numa só migration e numa só quebra de contrato | R06, R07, R08 | Feature grande: back primeiro, depois front |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13, depois do R19 | Feature grande: back primeiro, depois front |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
@@ -66,12 +66,9 @@ As mesmas duas opções e as mesmas regras do R12, na spec 001 (FR-009 e SC-003,
 **R10. Métodos de repositório sem uso** (proposto)
 Só um teste chama o `GetAllAsync` de `ITransactionRepository`. Nada chama as versões síncronas de `IRepository` (`GetById`, `Add`, `Update`, `Delete`) nem o `SaveChanges` de `IUnitOfWork`. Remover todos, e o teste.
 
-**R16. Status e erros no OpenAPI** (proposto)
-O OpenAPI gerado só declara 200, inclusive nos endpoints que respondem 201 e 204, e não mostra os erros. O `api.md` diz que os status estão nele. A falha já aparecia no plan 006 (T012).
-- Declarar os status com `[ProducesResponseType]`, inclusive os erros com `ProblemDetails`, e cobrir com testes em `OpenApiDocumentTests`.
-- Manter `ActionResult<T>`: com ele o OpenAPI descobre o tipo da resposta pela assinatura; com `IActionResult`, o 201 sai sem o corpo (testado).
-- O `orderBy` de contas e de categorias e o `balanceSign` saem como inteiro, com padrão 0, e os contratos dizem os nomes (`name`, `balance`). Em transações já saem os nomes, porque `TransactionOrderField` tem o `JsonStringEnumConverter`.
-- A decidir: o 201 de transação, conta e categoria traz um `Location` que responde 405, porque não há consulta por id. Sugestão: tirar o cabeçalho enquanto não houver esse endpoint; com ele, usar `CreatedAtAction`.
+**R23. `Location` sem consulta por id** (proposto)
+O 201 de transação, conta e categoria traz um `Location` que responde 405, porque não há consulta por id. Só o dos layouts funciona. Tirar o cabeçalho ou criar a consulta muda o contrato.
+- Sugestão: tirar o cabeçalho enquanto não houver esse endpoint; com ele, usar `CreatedAtAction`.
 
 **R19. `IUnitOfWork` e `UpdateAsync`** (proposto)
 - `DeleteByIdsAsync` grava na hora, fora do `IUnitOfWork`: num teste, o `SaveChanges` seguinte falhou e as transações continuaram excluídas. Hoje não há problema, porque o caso de uso só faz isso, mas R12 e R13 precisam excluir ou mover as transações e excluir a conta juntos. O `IUnitOfWork` precisa oferecer uma transação de banco.
@@ -94,7 +91,6 @@ Rever os `AGENTS.md`, as skills da raiz e de cada projeto, os agentes e os templ
 | Arquivo em `back/.claude/` | O que ensina hoje | Muda com |
 | --- | --- | --- |
 | `skills/scaffold-entity/SKILL.md:46` | o método `Validate*` da descrição na entidade | R07 |
-| `skills/scaffold-entity/SKILL.md:106` | endpoints sem declarar os status | R16 |
 
 ## Para decidir ao longo da revisão
 

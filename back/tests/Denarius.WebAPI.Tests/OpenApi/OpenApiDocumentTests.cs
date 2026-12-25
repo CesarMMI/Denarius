@@ -70,20 +70,20 @@ public class OpenApiDocumentTests
         Assert.Equal("#/components/schemas/CreateImportLayoutInput", content["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
     }
 
-    [Fact]
-    public async Task ListTransactions_OffersTheAccountNameAmongTheOrderings()
+    [Theory]
+    [InlineData("/api/accounts", "orderBy", "name, balance, monthBalance, currentBalance")]
+    [InlineData("/api/accounts", "balanceSign", "all, positive, negative, zero")]
+    [InlineData("/api/categories", "orderBy", "name, transactionCount, balance")]
+    [InlineData("/api/transactions", "orderBy", "date, description, value, categoryName, accountName")]
+    [InlineData("/api/transactions", "type", "all, in, out")]
+    public async Task Lists_OfferTheNamesOfTheValuesOfTheContract(string path, string name, string expected)
     {
         var document = await GetDocumentAsync();
 
-        var parameters = document["paths"]!["/api/transactions"]!["get"]!["parameters"]!.AsArray();
-        var orderBy = parameters.Single(p => p!["name"]!.GetValue<string>() == "orderBy")!;
-        var schema = orderBy["schema"]!;
-        var reference = schema["$ref"]?.GetValue<string>();
-        if (reference is not null)
-            schema = document["components"]!["schemas"]![reference.Split('/').Last()]!;
+        var parameter = document["paths"]![path]!["get"]!["parameters"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == name)!;
+        var values = Resolve(document, parameter["schema"]!)["enum"]!.AsArray().Select(v => v!.GetValue<string>());
 
-        var values = schema["enum"]!.AsArray().Select(v => v!.ToString()).ToList();
-        Assert.Contains("accountName", values, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(expected, string.Join(", ", values));
     }
 
     [Fact]
@@ -107,8 +107,8 @@ public class OpenApiDocumentTests
     }
 
     [Theory]
-    [InlineData("/api/accounts", "name, dateRef, withTransaction, balanceSign=0, orderBy=0, asc=true, page=1, pageSize=10")]
-    [InlineData("/api/categories", "name, withTransaction, dateRef, orderBy=0, asc=true, page=1, pageSize=10")]
+    [InlineData("/api/accounts", "name, dateRef, withTransaction, balanceSign=\"all\", orderBy=\"name\", asc=true, page=1, pageSize=10")]
+    [InlineData("/api/categories", "name, withTransaction, dateRef, orderBy=\"name\", asc=true, page=1, pageSize=10")]
     [InlineData("/api/transactions", "description, dateRef, categoryId, accountId, type=\"all\", orderBy=\"date\", asc=false, page=1, pageSize=10")]
     [InlineData("/api/imports/layouts", "page=1, pageSize=10")]
     [InlineData("/api/reports/summary", "month")]
@@ -166,6 +166,95 @@ public class OpenApiDocumentTests
 
         Assert.Equal($"id, createdAt, updatedAt, name, color, {expected}", string.Join(", ", Properties(item)));
     }
+
+    [Theory]
+    [InlineData("get", "/api/accounts", "200, 400")]
+    [InlineData("post", "/api/accounts", "201, 400")]
+    [InlineData("put", "/api/accounts/{id}", "200, 400, 404")]
+    [InlineData("delete", "/api/accounts/{id}", "204, 400, 404")]
+    [InlineData("get", "/api/categories", "200, 400")]
+    [InlineData("post", "/api/categories", "201, 400")]
+    [InlineData("put", "/api/categories/{id}", "200, 400, 404")]
+    [InlineData("delete", "/api/categories/{id}", "204, 400, 404")]
+    [InlineData("get", "/api/transactions", "200, 400")]
+    [InlineData("post", "/api/transactions", "201, 400, 404")]
+    [InlineData("put", "/api/transactions/{id}", "200, 400, 404")]
+    [InlineData("delete", "/api/transactions/{id}", "204, 400, 404")]
+    [InlineData("post", "/api/transactions/batch", "201, 400, 413")]
+    [InlineData("post", "/api/transactions/batch/duplicates", "200, 400, 413")]
+    [InlineData("post", "/api/transactions/batch/delete", "200, 400, 413")]
+    [InlineData("get", "/api/imports/layouts", "200, 400")]
+    [InlineData("get", "/api/imports/layouts/{id}", "200, 400, 404")]
+    [InlineData("post", "/api/imports/layouts", "201, 400, 404, 413")]
+    [InlineData("put", "/api/imports/layouts/{id}", "200, 400, 404, 413")]
+    [InlineData("delete", "/api/imports/layouts/{id}", "204, 400, 404")]
+    [InlineData("post", "/api/imports/preview", "200, 400, 413, 415")]
+    [InlineData("get", "/api/reports/summary", "200, 400")]
+    [InlineData("get", "/api/reports/expensesByCategory", "200, 400")]
+    [InlineData("get", "/api/reports/incomeVsExpense", "200, 400")]
+    [InlineData("get", "/api/reports/cumulativeExpenses", "200, 400")]
+    [InlineData("get", "/api/reports/transactions", "200, 400")]
+    public async Task Responses_AreTheStatusesOfTheEndpoint(string method, string path, string expected)
+    {
+        var document = await GetDocumentAsync();
+
+        var statuses = document["paths"]![path]![method]!["responses"]!.AsObject().Select(response => response.Key).Order();
+
+        Assert.Equal(expected, string.Join(", ", statuses));
+    }
+
+    [Fact]
+    public async Task EveryOperation_DeclaresOneSuccessAndTheInvalidRequest()
+    {
+        var document = await GetDocumentAsync();
+
+        // An endpoint that declares nothing gets a lone 200 from the framework, whatever it answers.
+        Assert.All(Operations(document), operation =>
+        {
+            Assert.Single(operation.Responses, response => response.Key.StartsWith('2'));
+            Assert.Contains("400", operation.Responses.Select(response => response.Key));
+        });
+    }
+
+    [Fact]
+    public async Task Successes_HaveABodyExceptTheDeletions()
+    {
+        var document = await GetDocumentAsync();
+
+        Assert.All(Operations(document), operation =>
+        {
+            var (status, success) = operation.Responses.Single(response => response.Key.StartsWith('2'));
+            Assert.Equal(status is not "204", success!["content"]?["application/json"]?["schema"] is not null);
+        });
+    }
+
+    [Fact]
+    public async Task Errors_HaveTheFormatOfTheApi()
+    {
+        var document = await GetDocumentAsync();
+
+        var errors = Operations(document).SelectMany(operation => operation.Responses).Where(response => response.Key.StartsWith('4')).ToList();
+
+        Assert.NotEmpty(errors);
+        // The 415 of the file reading is the only one without a body.
+        Assert.All(errors.Where(error => error.Key is "415"), error => Assert.Null(error.Value!["content"]));
+        Assert.All(errors.Where(error => error.Key is not "415"), error =>
+        {
+            var content = Assert.Single(error.Value!["content"]!.AsObject());
+            var schema = Resolve(document, content.Value!["schema"]!);
+
+            Assert.Equal("application/problem+json", content.Key);
+            Assert.Superset(new HashSet<string> { "title", "status", "detail" }, Properties(schema).ToHashSet());
+            // Only an invalid request may say what is wrong by parameter or by item, and not always.
+            Assert.Equal(error.Key is "400", Properties(schema).Contains("errors"));
+            Assert.DoesNotContain("errors", schema["required"]?.AsArray().Select(r => r!.GetValue<string>()) ?? []);
+        });
+    }
+
+    private static IEnumerable<(string Name, JsonObject Responses)> Operations(JsonNode document) =>
+        from path in document["paths"]!.AsObject()
+        from operation in path.Value!.AsObject()
+        select ($"{operation.Key} {path.Key}", operation.Value!["responses"]!.AsObject());
 
     private static JsonNode SuccessSchema(JsonNode document, string path, string method)
     {

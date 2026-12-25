@@ -57,5 +57,5 @@ Definir, num lugar só, como uma listagem da API é paginada e ordenada, para qu
 ## Fora de escopo
 
 - Quais listas adotam o padrão, os seus campos de ordenação e as metas de desempenho de cada uma: ficam na spec de cada lista.
-- Os valores que o OpenAPI mostra para `orderBy`, que em algumas listas saem como número, e as chaves dos erros do corpo de uma requisição: ficam como estão.
+- As chaves dos erros do corpo de uma requisição: ficam como estão.
 - Paginação por cursor e ordenação por mais de um campo pedido pelo consumidor.

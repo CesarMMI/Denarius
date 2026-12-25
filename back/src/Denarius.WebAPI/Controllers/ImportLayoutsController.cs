@@ -3,6 +3,7 @@ using Denarius.Application.Imports.Layouts.Delete;
 using Denarius.Application.Imports.Layouts.Get;
 using Denarius.Application.Imports.Layouts.List;
 using Denarius.Application.Imports.Layouts.Update;
+using Denarius.WebAPI.OpenApi;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Denarius.WebAPI.Controllers;
@@ -20,6 +21,8 @@ public class ImportLayoutsController(
     private const long BodyLimit = 64 * 1024;
 
     [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<ListImportLayoutsOutput>> List([FromQuery] ListImportLayoutsInput input)
     {
         var output = await listUseCase.Execute(input);
@@ -27,6 +30,9 @@ public class ImportLayoutsController(
     }
 
     [HttpGet("{id}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<GetImportLayoutOutput>> Get(Guid id)
     {
         var output = await getUseCase.Execute(new GetImportLayoutInput(id));
@@ -35,6 +41,10 @@ public class ImportLayoutsController(
 
     [HttpPost]
     [RequestSizeLimit(BodyLimit)]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    [ProducesProblem(StatusCodes.Status413PayloadTooLarge)]
     public async Task<ActionResult<CreateImportLayoutOutput>> Create([FromBody] CreateImportLayoutInput input)
     {
         var output = await createUseCase.Execute(input);
@@ -43,6 +53,10 @@ public class ImportLayoutsController(
 
     [HttpPut("{id}")]
     [RequestSizeLimit(BodyLimit)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    [ProducesProblem(StatusCodes.Status413PayloadTooLarge)]
     public async Task<ActionResult<UpdateImportLayoutOutput>> Update(Guid id, [FromBody] UpdateImportLayoutInput input)
     {
         var output = await updateUseCase.Execute(input with { Id = id });
@@ -50,6 +64,9 @@ public class ImportLayoutsController(
     }
 
     [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id)
     {
         await deleteUseCase.Execute(new DeleteImportLayoutInput(id));

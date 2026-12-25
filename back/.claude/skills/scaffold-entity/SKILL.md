@@ -103,7 +103,7 @@ docker compose run --rm migrate
 
 ### 4. WebAPI (`Denarius.WebAPI`)
 
-`Controllers/{Entity}sController.cs` — `[ApiController] [Route("api/[controller]")]`, primary constructor injects one use case interface per action, each action calls its use case and returns `Created`/`Ok`/`NoContent` with no `try`/`catch` (errors are the `GlobalExceptionHandler`'s, see "Errors"). Follow `AccountsController.cs:20-39` exactly, including the `Created($"/api/{entity}s/{output.Id}", output)` shape.
+`Controllers/{Entity}sController.cs` — `[ApiController] [Route("api/[controller]")]`, primary constructor injects one use case interface per action, each action calls its use case and returns `Created`/`Ok`/`NoContent` with no `try`/`catch` (errors are the `GlobalExceptionHandler`'s, see "Errors"). Each action declares its statuses with `[ProducesResponseType]` and `[ProducesProblem]` (see the **add-use-case** skill, step 4). Follow `AccountsController.cs:23-50` exactly, including the `Created($"/api/{entity}s/{output.Id}", output)` shape.
 
 ## Checklist
 

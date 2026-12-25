@@ -2,6 +2,7 @@ using Denarius.Application.Imports;
 using Denarius.Application.Imports.Preview;
 using Denarius.Application.Shared;
 using Denarius.WebAPI.Binding;
+using Denarius.WebAPI.OpenApi;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Denarius.WebAPI.Controllers;
@@ -27,6 +28,12 @@ public class ImportsController(IPreviewImportUseCase previewUseCase) : Controlle
     // ValueLengthLimit only applies to urlencoded forms: in this multipart, ReadFormOrFail is what refuses a field over 64 KB.
     [RequestFormLimits(MultipartBodyLengthLimit = RequestLimit, MemoryBufferThreshold = RequestLimit + 1, ValueLengthLimit = FieldLimit)]
     [ReadFormOrFail(FieldLimit)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status413PayloadTooLarge)]
+    // The framework refuses another Content-Type without a body: without this, the document would show a ProblemDetails.
+    [ProducesResponseType(StatusCodes.Status415UnsupportedMediaType)]
+    [ProducesErrorResponseType(typeof(void))]
     public async Task<ActionResult<PreviewImportOutput>> Preview(
         [FromForm(Name = "reading")][ModelBinder(typeof(JsonFormFieldModelBinder))] ImportReadingInput reading,
         [FromForm] Guid? accountId)

@@ -5,6 +5,7 @@ using Denarius.Application.Transactions.Delete;
 using Denarius.Application.Transactions.DeleteBatch;
 using Denarius.Application.Transactions.List;
 using Denarius.Application.Transactions.Update;
+using Denarius.WebAPI.OpenApi;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Denarius.WebAPI.Controllers;
@@ -21,6 +22,8 @@ public class TransactionsController(
     IDeleteTransactionBatchUseCase deleteTransactionBatchUseCase) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<ListTransactionsOutput>> List([FromQuery] ListTransactionsInput input)
     {
         var output = await listTransactionsUseCase.Execute(input);
@@ -28,6 +31,9 @@ public class TransactionsController(
     }
 
     [HttpPost]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<CreateTransactionOutput>> Create([FromBody] CreateTransactionInput input)
     {
         var output = await createTransactionUseCase.Execute(input);
@@ -39,6 +45,9 @@ public class TransactionsController(
 
     [HttpPost("batch")]
     [RequestSizeLimit(BatchBodyLimit)]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status413PayloadTooLarge)]
     public async Task<ActionResult<CreateTransactionBatchOutput>> CreateBatch([FromBody] CreateTransactionBatchInput input)
     {
         var output = await createTransactionBatchUseCase.Execute(input);
@@ -47,6 +56,9 @@ public class TransactionsController(
 
     [HttpPost("batch/duplicates")]
     [RequestSizeLimit(BatchBodyLimit)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status413PayloadTooLarge)]
     public async Task<ActionResult<CheckTransactionBatchOutput>> CheckBatch([FromBody] CheckTransactionBatchInput input)
     {
         var output = await checkTransactionBatchUseCase.Execute(input);
@@ -55,6 +67,9 @@ public class TransactionsController(
 
     [HttpPost("batch/delete")]
     [RequestSizeLimit(BatchBodyLimit)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status413PayloadTooLarge)]
     public async Task<ActionResult<DeleteTransactionBatchOutput>> DeleteBatch([FromBody] DeleteTransactionBatchInput input)
     {
         var output = await deleteTransactionBatchUseCase.Execute(input);
@@ -62,6 +77,9 @@ public class TransactionsController(
     }
 
     [HttpPut("{id}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UpdateTransactionOutput>> Update(Guid id, [FromBody] UpdateTransactionInput input)
     {
         var output = await updateTransactionUseCase.Execute(input with { Id = id });
@@ -69,6 +87,9 @@ public class TransactionsController(
     }
 
     [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id)
     {
         await deleteTransactionUseCase.Execute(new DeleteTransactionInput(id));

@@ -19,7 +19,7 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
 
 1. **Input/Output records**, in `Application/{Entity}s/{Verb}/`, next to the use case. Each use case has its own: never share one between operations, even when the fields are the same today (`CreateAccountOutput` and `UpdateAccountOutput`), because a change for one would change the JSON of the other.
    - `{Verb}{Entity}Input.cs`: also when it is only an id (`DeleteAccountInput`). With an id and a body, the id is a `[JsonIgnore]` property that the controller fills from the route (`UpdateAccountInput`).
-   - The input of a query string (`List`, reports) has `init` properties with their defaults and no constructor, because the endpoint binds it with `[FromQuery]`; a paged one inherits `PageInput` (`ListAccountsInput`).
+   - The input of a query string (`List`, reports) has `init` properties with their defaults and no constructor, because the endpoint binds it with `[FromQuery]`; a paged one inherits `PageInput` (`ListAccountsInput`). An enum in it (the `orderBy`) has the `JsonStringEnumConverter` and the camelCase names (`AccountOrderField`): without them, the OpenAPI shows it as a number.
    - `{Verb}{Entity}Output.cs`: unless the operation returns nothing. A `List` returns `List{Entity}sOutput`, a `PagedOutput` of `List{Entity}sItemOutput`, both in the same file (`ListAccountsOutput.cs`).
    - Only a type that is a **part** of the input or output of several operations stays at the root of the context (`ImportReadingInput`, `TransactionBatchDuplicateOutput`).
 
@@ -52,11 +52,12 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
    - Add the new use case interface to the primary constructor parameter list.
    - Add an action following the existing HTTP-verb convention (`[HttpGet("{id}")]`, `[HttpPut("{id}")]`, `[HttpDelete("{id}")]`, `[HttpGet]` for list).
    - Take the input whole: `[FromBody]` or `[FromQuery] {Verb}{Entity}Input input`. The id of the route goes in with `input with { Id = id }` or `new Delete{Entity}Input(id)`. The names in the query string come out in camelCase (`CamelCaseQueryMetadataProvider`), and the defaults go to the OpenAPI (`QueryDefaultsTransformer`).
-   - Call the use case and return `Ok`/`NoContent`/`Created`, with no `try`/`catch`: exceptions go to `GlobalExceptionHandler` (see `AccountsController.cs:27-39`).
+   - Call the use case and return `Ok`/`NoContent`/`Created`, with no `try`/`catch`: exceptions go to `GlobalExceptionHandler` (see `AccountsController.cs:32-50`).
+   - Declare every status the action answers with, which is what the OpenAPI shows: the success with `[ProducesResponseType]` (200, 201 or 204; `ActionResult<T>` already gives the body) and each error with `[ProducesProblem]`: 400 always, 404 when it looks something up by id, 413 when it has a `[RequestSizeLimit]`. Declaring nothing leaves a lone 200.
 
 ## Testing
 
-After wiring the use case, use the **write-tests** skill to add a `{Verb}{Entity}UseCaseTests` covering: the happy path (output shape + `Received(1)` on the repository call and `SaveChangesAsync`), and one case per `DomainException`/`NotFoundException` (`DidNotReceive()` on persistence calls). Add the action's status codes (success, 400, 404) to `{Entity}sControllerTests` in `Denarius.WebAPI.Tests`. If the entity gained a new method (e.g. `Update`) to support this use case, cover it in `Denarius.Domain.Tests` too.
+After wiring the use case, use the **write-tests** skill to add a `{Verb}{Entity}UseCaseTests` covering: the happy path (output shape + `Received(1)` on the repository call and `SaveChangesAsync`), and one case per `DomainException`/`NotFoundException` (`DidNotReceive()` on persistence calls). Add the action's status codes (success, 400, 404) to `{Entity}sControllerTests` in `Denarius.WebAPI.Tests`, and the line of the endpoint to `OpenApiDocumentTests.Responses_AreTheStatusesOfTheEndpoint`. If the entity gained a new method (e.g. `Update`) to support this use case, cover it in `Denarius.Domain.Tests` too.
 
 ## Common Mistakes
 

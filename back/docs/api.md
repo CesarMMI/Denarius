@@ -54,7 +54,9 @@ O formato é `ProblemDetails` (`GlobalExceptionHandler`). Um lote com itens inv�
 | `Content-Type` que não é `multipart/form-data`, na leitura de um arquivo | 415 | sem corpo |
 | Corpo acima do limite do endpoint (`BadHttpRequestException` de 413): 4 MB nos lotes, 64 KB nos layouts de importação, 6 MB na leitura de um arquivo | 413 | "O corpo da requisição passa do tamanho permitido." |
 | Qualquer outra exceção | 500 | "Ocorreu um erro inesperado.", sem detalhes internos |
-| Parâmetro inválido na ligação do MVC (mês malformado, `months` fora de 1 a 24, `page` ou `pageSize` fora da faixa; na importação, campo obrigatório ausente, valor fora de um enum e `reading` ausente ou com JSON inválido) | 400 | validação padrão do MVC |
+| Parâmetro inválido na ligação do MVC (id da rota que não é um UUID, mês malformado, `months` fora de 1 a 24, `page` ou `pageSize` fora da faixa; na importação, campo obrigatório ausente, valor fora de um enum e `reading` ausente ou com JSON inválido) | 400 | validação padrão do MVC |
+
+O OpenAPI declara em cada endpoint os status desta tabela que ele pode devolver, menos o 500, que vale para todos. No 400, `errors` só vem quando o motivo é por parâmetro ou por item. Também ficam fora do OpenAPI as respostas que o framework dá antes do endpoint: 415 a um corpo que não é JSON, 405 a um método que a rota não tem e 404 a uma rota que não existe.
 
 ## Regras que cruzam endpoints
 

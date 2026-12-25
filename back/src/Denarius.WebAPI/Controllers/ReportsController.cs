@@ -3,6 +3,7 @@ using Denarius.Application.Reports.GetExpensesByCategory;
 using Denarius.Application.Reports.GetIncomeVsExpense;
 using Denarius.Application.Reports.GetMonthlySummary;
 using Denarius.Application.Reports.ListMonthlyTransactions;
+using Denarius.WebAPI.OpenApi;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Denarius.WebAPI.Controllers;
@@ -18,6 +19,8 @@ public class ReportsController(
     IListMonthlyTransactionsUseCase listMonthlyTransactionsUseCase) : ControllerBase
 {
     [HttpGet("summary")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<GetMonthlySummaryOutput>> Summary([FromQuery] GetMonthlySummaryInput input)
     {
         var output = await getMonthlySummaryUseCase.Execute(input);
@@ -25,6 +28,8 @@ public class ReportsController(
     }
 
     [HttpGet("expensesByCategory")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<GetExpensesByCategoryOutput>> ExpensesByCategory([FromQuery] GetExpensesByCategoryInput input)
     {
         var output = await getExpensesByCategoryUseCase.Execute(input);
@@ -32,6 +37,8 @@ public class ReportsController(
     }
 
     [HttpGet("incomeVsExpense")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IEnumerable<GetIncomeVsExpenseItemOutput>>> IncomeVsExpense([FromQuery] GetIncomeVsExpenseInput input)
     {
         var output = await getIncomeVsExpenseUseCase.Execute(input);
@@ -39,6 +46,8 @@ public class ReportsController(
     }
 
     [HttpGet("cumulativeExpenses")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<GetCumulativeExpenseComparisonOutput>> CumulativeExpenses([FromQuery] GetCumulativeExpenseComparisonInput input)
     {
         var output = await getCumulativeExpenseComparisonUseCase.Execute(input);
@@ -46,6 +55,8 @@ public class ReportsController(
     }
 
     [HttpGet("transactions")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IEnumerable<ListMonthlyTransactionsItemOutput>>> Transactions([FromQuery] ListMonthlyTransactionsInput input)
     {
         var output = await listMonthlyTransactionsUseCase.Execute(input);

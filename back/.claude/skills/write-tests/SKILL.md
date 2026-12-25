@@ -67,7 +67,7 @@ Always assert both sides of a mutation: the output value **and** that persistenc
 
 ## Testing Controllers (`Denarius.WebAPI.Tests`)
 
-Integration tests through `TestServer`: the host registers fake use cases plus `GlobalExceptionHandler` and `AddProblemDetails`, as `Program.cs` does (`AccountsControllerTests.CreateHostAsync`, `AccountsControllerTests.cs:32-66`). Its `AddControllers` calls `UseCamelCaseRoutes().UseCamelCaseQueries()`, also as in `Program.cs`: without them the routes and the names of the query string are not those of the API. Cover each action's success status and, with a fake that throws `DomainException` or `NotFoundException`, the 400/404 and the `ProblemDetails.Detail` (`Create_UseCaseThrowsDomainException_Returns400`, `Update_UnknownAccount_Returns404`). The mapping itself is covered once, in `Middleware/GlobalExceptionHandlerTests.cs`.
+Integration tests through `TestServer`: the host registers fake use cases plus `GlobalExceptionHandler` and `AddProblemDetails`, as `Program.cs` does (`AccountsControllerTests.CreateHostAsync`, `AccountsControllerTests.cs:33-67`). Its `AddControllers` calls `UseCamelCaseRoutes().UseCamelCaseQueries()`, also as in `Program.cs`: without them the routes and the names of the query string are not those of the API. Cover each action's success status and, with a fake that throws `DomainException` or `NotFoundException`, the 400/404 and the `ProblemDetails.Detail` (`Create_UseCaseThrowsDomainException_Returns400`, `Update_UnknownAccount_Returns404`). The mapping itself is covered once, in `Middleware/GlobalExceptionHandlerTests.cs`. The statuses each endpoint declares are in `OpenApi/OpenApiDocumentTests.cs`: a new endpoint adds its line to `Responses_AreTheStatusesOfTheEndpoint`.
 
 ## Running Tests
 
