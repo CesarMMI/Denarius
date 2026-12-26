@@ -52,4 +52,4 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 ### Removido
 
 - **Métodos de repositório sem uso** (`back`, R10, `037740c`): as versões síncronas de `IRepository` (`GetById`, `Add`, `Update` e `Delete`), o `SaveChanges` de `IUnitOfWork` e o `GetAllAsync` das transações, que lia a tabela inteira. Nenhum código da aplicação os chamava.
-- **Verificação de um lote, `POST api/transactions/batch/duplicates`** (`back`, R32) — **Incompatível**: a rota responde 404. A leitura de um arquivo com a conta já aponta as possíveis duplicadas, pela mesma regra, e nenhuma tela usava mais a verificação. Itens que não vêm de um arquivo não têm mais como ser verificados antes do registro. Contrato de lotes 3.0.0.
+- **Verificação de um lote, `POST api/transactions/batch/duplicates`** (`back`, R32, `ce0f8ea`) — **Incompatível**: a rota responde 404. A leitura de um arquivo com a conta já aponta as possíveis duplicadas, pela mesma regra, e nenhuma tela usava mais a verificação. Itens que não vêm de um arquivo não têm mais como ser verificados antes do registro. Contrato de lotes 3.0.0.
