@@ -123,6 +123,41 @@ public class ImportLineReaderTests
         Assert.Equal(RequiredDescriptionMessage, reader.Read(Record("05/11/2026", " ", "1,00")).Error);
     }
 
+    // Quotes without a pair
+
+    [Fact]
+    public void Read_QuotesThatJoinedLines_GivesTheLinesInTheReason()
+    {
+        var line = Reader().Read(new ImportRecord(12, ["05/11/2026", "BAR A;-1,00\n06/11/2026;PAO;-2,00\n07/11/2026;BAR B", "-3,00"], UnpairedQuoteEnd: 14));
+
+        Assert.False(line.IsValid);
+        Assert.Equal(12, line.LineNumber);
+        Assert.Equal("Aspas sem par juntaram as linhas 12 a 14.", line.Error);
+        Assert.Null(line.Date);
+        Assert.Null(line.Description);
+        Assert.Null(line.Value);
+    }
+
+    [Fact]
+    public void Read_QuotesThatJoinedColumns_SaysSo()
+    {
+        var line = Reader().Read(new ImportRecord(12, ["05/11/2026", "BAR A;-1,00", "100,00"], UnpairedQuoteEnd: 12));
+
+        Assert.Equal("Aspas sem par juntaram colunas desta linha.", line.Error);
+    }
+
+    [Fact]
+    public void Read_QuotesWithoutAPair_ComeBeforeEveryOtherReasonAndHaveNoWarning()
+    {
+        const string joined = "Aspas sem par juntaram as linhas 1 a 2.";
+        var reader = Reader();
+
+        Assert.Equal(joined, reader.Read(new ImportRecord(1, ["xx"], true, 2)).Error);
+        Assert.Equal(joined, reader.Read(new ImportRecord(1, ["xx", "a", "yy"], true, 2)).Error);
+        Assert.Equal(joined, reader.Read(new ImportRecord(1, ["xx", " ", "0,00"], false, 2)).Error);
+        Assert.False(reader.Read(new ImportRecord(1, ["05/11/2026", "SALDO", "1,00"], false, 2)).LooksLikeBalance);
+    }
+
     // Blank
 
     [Theory]

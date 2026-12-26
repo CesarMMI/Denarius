@@ -378,3 +378,44 @@ As tarefas a partir do T015 são da extensão, em lotes para o `implementer`. Ca
 **Spec**: cenários 13 e 24 a 28, FR-020, FR-027, FR-030, FR-035 a FR-037, SC-009 a SC-011 · **Contratos**: [import-api.yaml](./contracts/import-api.yaml) (2.0.0) e [transaction-batch-api.yaml](./contracts/transaction-batch-api.yaml) (2.0.0)
 
 É parte de uma entrega única com as transações e os relatórios: a conferência com as regras, as decisões, os riscos e as tarefas estão no [plano das transações](../002-transacoes/plan.md#alteração-de-2026-12-25-descrição-obrigatória-e-data-como-dia).
+
+## Alteração de 2026-12-26: aspas sem par
+
+**Spec** (aprovada pelo usuário em 2026-12-26, como este plano): cenários 29 a 32, FR-018, FR-027, FR-038, FR-039, SC-012, SC-013 · **Contrato**: [import-api.yaml](./contracts/import-api.yaml) (2.1.0) · **Roadmap**: R29
+
+### Conferência com as regras
+
+- **I (testes primeiro):** cada mudança começa por um teste que falha. Nenhum teste atual muda (conferido numa cópia).
+- **II (segurança):** os motivos têm no máximo números de linha, nunca o conteúdo do arquivo (FR-034).
+- **III (performance):** a busca do separador no conteúdo dos campos entre aspas é a única passada a mais. O SC-007 e o SC-008 são medidos de novo.
+- **B2:** compatível (FR-039). A descrição obrigatória, de 2026-12-25, saiu como exceção porque recusava dados e pedidos corretos; aqui nenhum pedido passa a ser recusado por falta de um dado. Um campo correto com dois sinais passa a vir inválido, o que é raro, e o motivo diz onde olhar. Tratar isso como compatível é parte da aprovação da spec.
+- **B3:** sem migration.
+
+### Mudanças
+
+- **Domain:** `ImportRecord` ganha `UnpairedQuoteEnd`, a última linha do arquivo que o registro ocupa se algum campo tem aspas sem par, e nula se nenhum tem; `ImportLineReader` confere isso antes dos outros motivos.
+- **Infrastructure:** `DelimitedTextReader` conta os sinais de cada campo entre aspas. Onde o campo e o registro começam e terminam não muda.
+- **Application:** `PreviewImportUseCase` não descarta um cabeçalho com aspas sem par.
+
+### Decisões
+
+- **Dois sinais, e não toda quebra de linha entre aspas.** Uma aspa solta engole pelo menos um separador ou uma quebra e, quase sempre, para na aspa que abre outro campo, com texto depois. Um campo bem formado raramente reúne dois sinais. Recusar toda quebra de linha, a primeira ideia, foi descartado: recusaria também uma observação ou um cabeçalho de duas linhas legítimos, e não veria as colunas juntadas (cenário 30).
+- **Conferido com arquivos gerados,** numa cópia: em 120.000 arquivos com aspas soltas e observações corretas de duas linhas (os da linha do Infrastructure, em "Testes previstos"), nenhum valor errado e nenhuma linha sumida sem aviso. O código atual, com os mesmos arquivos, deu 8.280 linhas com o valor errado e 26.475 sumidas. O falso alarme conhecido é um campo com quebra de linha e separador dentro: a linha vem inválida, e nada se perde sem aviso.
+- **Limite conhecido:** duas aspas soltas que deixam um sinal só, uma no começo de uma coluna e outra no fim de uma seguinte. Na mesma linha (`"BAR A;TV 50"`), o valor ainda pode vir de outra coluna, se houver colunas depois dele. Entre a última coluna de uma linha e a primeira da seguinte, a segunda linha some; isso só acontece se a primeira coluna for um texto. Recusar um sinal só resolveria, mas recusaria também o uso mais comum das aspas.
+- **É o primeiro motivo da ordem,** porque os outros (colunas a mais, data inválida) seriam consequência da junção.
+
+### Testes previstos
+
+| Projeto | O que cobre |
+| --- | --- |
+| Domain | `ImportLineReaderTests`: os dois motivos, antes de todos os outros, e sem avisos |
+| Infrastructure | `DelimitedTextReaderTests`: os pares de sinais e cada sinal sozinho, em qualquer coluna e além delas, com CRLF, LF e CR e com o separador de dois caracteres UTF-16; os arquivos gerados, com semente fixa (SC-012): colunas de data, descrição, valor, saldo e observação, com uma aspa no começo, no meio ou no fim da descrição ou no começo da observação, sem aspas nos demais campos, com aspas só na descrição ou em todos, e com observações corretas de duas linhas |
+| Application | `PreviewImportUseCaseTests`: o cabeçalho com aspas sem par vem como linha inválida, e a seguinte é lida como transação; a contagem de linhas |
+| WebAPI | `ImportsControllerTests`: os cenários 29 e 30 de ponta a ponta, e o cabeçalho de duas linhas bem formado é descartado |
+
+### Tarefas
+
+- [X] T040 Testes da tabela acima, e ver falharem
+- [X] T041 Implementar as mudanças
+- [X] T042 Suíte completa e build; repetir os arquivos difíceis da revisão de 2026-12-26 e medir o SC-007 e o SC-008 num banco descartável. Resultado: 1.834 testes; nos arquivos da revisão, só mudou o que tinha aspas soltas em duas linhas; com 100.000 transações, 2.000 linhas em até 22 ms e os piores arquivos de 5 MB em até 155 ms (medianas), como antes
+- [X] T043 Atualizar `docs/dominio/layout-de-importacao.md` (cabeçalho, aspas e ordem dos motivos), o `ROADMAP.md` e o `CHANGELOG.md`

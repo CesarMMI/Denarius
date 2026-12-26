@@ -114,6 +114,7 @@ public sealed class DelimitedTextReader : IDelimitedTextReader
         public int TrailEnd;
         public bool Quoted;
         public bool HasEscape;
+        public bool HasUnpairedQuotes;
     }
 
     /// <summary>
@@ -163,10 +164,13 @@ public sealed class DelimitedTextReader : IDelimitedTextReader
                 var columns = 0;
                 var anyFilled = false;
                 var extra = false;
+                var unpaired = false;
+                int lastLine;
 
                 while (true)
                 {
                     var (cell, filled) = ScanCell();
+                    unpaired |= cell.HasUnpairedQuotes;
 
                     if (columns < _columnCount)
                     {
@@ -186,6 +190,7 @@ public sealed class DelimitedTextReader : IDelimitedTextReader
                         continue;
                     }
 
+                    lastLine = _line;
                     ConsumeLineBreak();
                     break;
                 }
@@ -198,7 +203,7 @@ public sealed class DelimitedTextReader : IDelimitedTextReader
                 for (var i = 0; i < count; i++)
                     values[i] = Materialize(in _cells[i]);
 
-                record = new ImportRecord(startLine, values, extra);
+                record = new ImportRecord(startLine, values, extra, unpaired ? lastLine : null);
                 return true;
             }
 
@@ -261,8 +266,14 @@ public sealed class DelimitedTextReader : IDelimitedTextReader
                     i++;
                 cell.TrailEnd = i;
 
+                // A stray quote takes a line break or a separator into the cell and, almost always, stops at the quote that
+                // opens another cell, with its text after it. Two of these signs tell it from a cell that is quoted on purpose.
+                var breaksLine = _line > openLine;
+                var hasTrail = IsFilled(cell.TrailStart, cell.TrailEnd);
+                cell.HasUnpairedQuotes = (breaksLine && hasTrail) || ((breaksLine || hasTrail) && HasSeparator(cell.Start, cell.End));
+
                 _position = i;
-                return (cell, filled || IsFilled(cell.TrailStart, cell.TrailEnd));
+                return (cell, filled || hasTrail);
             }
 
             var start = _position;
@@ -278,6 +289,12 @@ public sealed class DelimitedTextReader : IDelimitedTextReader
 
         private bool IsFilled(int start, int end)
             => _text.AsSpan(start, end - start).Trim(" \t").Length > 0;
+
+        private bool HasSeparator(int start, int end)
+        {
+            var content = _text.AsSpan(start, end - start);
+            return _separatorHasTwoUnits ? content.IndexOf([_separator0, _separator1]) >= 0 : content.Contains(_separator0);
+        }
 
         private bool IsSeparatorAt(int index)
             => _text[index] == _separator0 && (!_separatorHasTwoUnits || (index + 1 < _length && _text[index + 1] == _separator1));

@@ -35,6 +35,7 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 
 ### Corrigido
 
+- **Aspas soltas num extrato não juntam mais lançamentos** (`back`, R29): uma aspa sem par podia emendar linhas ou colunas do arquivo, e a linha vinha válida, com o valor de outro lançamento ou com o saldo. Agora ela vem inválida, com o motivo e as linhas juntadas, inclusive se for o cabeçalho. Uma observação correta de duas linhas que também tenha o separador passa a vir inválida. Continua sem ser reconhecido o caso de duas aspas soltas que formam um campo igual a um correto, como `"BAR A;TV 50"`. Contrato de importação 2.1.0.
 - **Relatório que recua para antes do ano 1 responde 400** (`back`, R24, `98f8206`): o resumo e as despesas acumuladas de janeiro do ano 1, e a série de receitas e despesas que começaria antes dele, respondiam 500, porque esses meses não existem. Agora a resposta diz "O período pedido inclui meses fora do calendário, que vai de 0001-01 a 9999-12.". Contrato dos relatórios 2.1.0.
 - **Dezembro de 9999 não dá mais erro** (`back`, R08, `076a42a`): as listas e os relatórios desse mês respondiam 500, porque pediam o primeiro dia do mês seguinte, que não existe. Os intervalos agora vão até o último dia do mês.
 - **A paleta de cores voltou aos diálogos de conta e de categoria** (`front`, `f15c2de`): ao criar ou editar, só a "Cor personalizada" aparecia, e um item novo começava em preto, porque o pedido do arquivo da paleta ia para a API. Relatório em [`paleta-de-cores-nao-aparece.md`](front/docs/bugs/paleta-de-cores-nao-aparece.md).

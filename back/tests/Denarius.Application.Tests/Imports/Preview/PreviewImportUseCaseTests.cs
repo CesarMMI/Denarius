@@ -152,6 +152,44 @@ public class PreviewImportUseCaseTests
     }
 
     [Fact]
+    public async Task Execute_HeaderWithQuotesWithoutAPair_ComesAsAnInvalidLineAndTheNextIsData()
+    {
+        _reader.Records = [new ImportRecord(1, ["Data", "Descrição;Valor", "-1,00"], UnpairedQuoteEnd: 3), Record(4)];
+
+        var output = await Execute(reading: Reading(hasHeader: true));
+
+        Assert.Equal([1, 4], output.Lines.Select(l => l.Line));
+        Assert.Equal(["Aspas sem par juntaram as linhas 1 a 3.", null], output.Lines.Select(l => l.Error));
+    }
+
+    [Fact]
+    public async Task Execute_OnlyAHeaderWithQuotesWithoutAPair_Accepts()
+    {
+        _reader.Records = [new ImportRecord(1, ["Data"], UnpairedQuoteEnd: 3)];
+
+        var output = await Execute(reading: Reading(hasHeader: true));
+
+        Assert.NotNull(Assert.Single(output.Lines).Error);
+    }
+
+    [Fact]
+    public async Task Execute_HeaderWithQuotesWithoutAPair_CountsAsOneOfThe2000Lines()
+    {
+        var header = new ImportRecord(1, ["Data"], UnpairedQuoteEnd: 3);
+        _reader.Records = [header, .. Enumerable.Range(4, 1999).Select(i => Record(i))];
+
+        var output = await Execute(reading: Reading(hasHeader: true));
+
+        Assert.Equal(2000, output.Lines.Count);
+
+        _reader.Records = [header, .. Enumerable.Range(4, 2000).Select(i => Record(i))];
+
+        var exception = await Assert.ThrowsAsync<AppException>(() => Execute(reading: Reading(hasHeader: true)));
+
+        Assert.Equal("O arquivo tem mais de 2.000 transações.", exception.Message);
+    }
+
+    [Fact]
     public async Task Execute_WithoutHeader_ReadsTheFirstRecordAsData()
     {
         _reader.Records = [Record(2)];

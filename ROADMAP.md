@@ -11,7 +11,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | Parte | O que ver |
 | --- | --- |
 | 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26, com os achados já entregues. Falta a leitura do usuário |
-| 4. Importação | Back: primeira leitura feita em 2026-12-26, com os itens R29 a R33; falta a leitura do usuário. Front: tudo, inclusive o layout que perde a conta ou a categoria padrão quando ela é excluída, sem nenhum aviso (a lista de layouts da API já traz os padrões de cada um), e, na tela, trocar para um layout sem conta e sem categoria padrão, que mantém as da tela e já mostra "Alterações não salvas: conta e categoria", e "Descartar alterações" as esvazia e volta ao Arquivo |
+| 4. Importação | Back: primeira leitura feita em 2026-12-26, com os itens R30 a R33; falta a leitura do usuário. Front: tudo, inclusive a linha inválida em que aspas sem par juntaram várias, que a tela conta como uma só; o layout que perde a conta ou a categoria padrão quando ela é excluída, sem nenhum aviso (a lista de layouts da API já traz os padrões de cada um), e, na tela, trocar para um layout sem conta e sem categoria padrão, que mantém as da tela e já mostra "Alterações não salvas: conta e categoria", e "Descartar alterações" as esvazia e volta ao Arquivo |
 | 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta; o OpenAPI, que mostra como opcionais campos que os lotes exigem, e o contrato dos layouts, que não diz o 400 de um id malformado; e o 500 de quem registra, troca ou exclui uma transação, ou salva um layout, no instante em que a conta ou a categoria dela é excluída (nada é gravado, e repetir o pedido dá a resposta certa) |
 | 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); dois rótulos cortados: "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas; a rolagem lateral das transações numa janela de 1024 px; "Conta" repetido no resumo da Conferência ("Conta Conta corrente") e no título ao excluir ("Excluir a conta Conta corrente?"); um nome de 100 letras sem espaços, que alarga as tabelas e tira as ações da vista; e o botão das ações sem volta ("Excluir tudo"), que tem a mesma cor dos outros |
 | 7. Harness | `AGENTS.md`, skills, agentes e templates (R14) |
@@ -22,17 +22,12 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| G. Importação no back | R29 a R33 | R29: feature pequena. R30: bug. R31: refatoração. R32 e R33: mudam o contrato |
+| G. Importação no back | R30 a R33 | R30: bug. R31: refatoração. R32 e R33: mudam o contrato |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
 
 ## Itens
 
 ### Importação no back
-
-**R29. Aspa solta junta lançamentos sem avisar** (proposto)
-Uma descrição que começa com aspa e não a fecha (`"BAR A`) abre um campo que só termina na próxima aspa do arquivo. Se outra linha tiver o mesmo defeito, tudo entre as duas vira uma só linha, válida: num teste, 3 lançamentos viraram 1, com a descrição emendada e o valor do último. Com uma aspa só, o arquivo já é recusado.
-- Sugestão: a linha cujo campo entre aspas atravessa uma quebra de linha vem inválida, com o motivo e a linha em que as aspas fecham. O custo é não importar uma descrição que tenha mesmo uma quebra de linha, que hoje vira espaço (spec 006, casos-limite e FR-030).
-- Alternativas: só avisar, com a linha ainda válida, ou uma opção no layout para arquivos sem aspas, que pede migration e tela.
 
 **R30. Caractere nulo num texto responde 500** (proposto)
 O PostgreSQL não grava o caractere U+0000. Com ele no nome de conta, categoria ou layout, na descrição da transação ou do lote, ou no filtro de texto das três listas, a API responde 500, e não 400. Nada é gravado, e o log não traz os dados. A leitura do arquivo já o recusa. Gravidade baixa.

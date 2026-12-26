@@ -545,6 +545,53 @@ public class ImportsControllerTests
         });
     }
 
+    [Fact]
+    public async Task Preview_RealUseCase_QuotesThatJoinLines_GiveOneInvalidLineAndTheOthersFollow()
+    {
+        using var host = await CreateRealHostAsync(new CapturingLoggerProvider());
+        var file = "data;descricao;valor\r\n05/11/2026;\"BAR A;-1,00\r\n06/11/2026;PAO;-2,00\r\n07/11/2026;\"BAR B;-3,00\r\n08/11/2026;CAFE;-4,00\r\n"u8.ToArray();
+
+        var response = await host.GetTestClient().PostAsync(Route, Form(RealReading, file: file));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var lines = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["lines"]!.AsArray();
+        Assert.Equal([2, 5], lines.Select(l => l!["line"]!.GetValue<int>()));
+        Assert.Equal("Aspas sem par juntaram as linhas 2 a 4.", lines[0]!["error"]!.GetValue<string>());
+        Assert.Null(lines[0]!["value"]);
+        Assert.Null(lines[1]!["error"]);
+        Assert.Equal(-4.00m, lines[1]!["value"]!.GetValue<decimal>());
+    }
+
+    [Fact]
+    public async Task Preview_RealUseCase_QuotesThatJoinColumns_DoNotGiveTheValueOfAnotherColumn()
+    {
+        using var host = await CreateRealHostAsync(new CapturingLoggerProvider());
+        var reading = RealReading.Replace("\"columnCount\":3", "\"columnCount\":4");
+        Assert.NotEqual(RealReading, reading);
+        var file = "data;descricao;valor;saldo\r\n05/11/2026;\"BAR A;\"-1,00\";\"100,00\"\r\n"u8.ToArray();
+
+        var response = await host.GetTestClient().PostAsync(Route, Form(reading, file: file));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var line = Assert.Single(JsonNode.Parse(await response.Content.ReadAsStringAsync())!["lines"]!.AsArray());
+        Assert.Equal("Aspas sem par juntaram colunas desta linha.", line!["error"]!.GetValue<string>());
+        Assert.Null(line["value"]);
+    }
+
+    [Fact]
+    public async Task Preview_RealUseCase_AWellFormedHeaderOfTwoLines_IsDiscarded()
+    {
+        using var host = await CreateRealHostAsync(new CapturingLoggerProvider());
+        var file = "data;descricao;\"valor\r\n(R$)\"\r\n05/11/2026;PAO;-1,00\r\n"u8.ToArray();
+
+        var response = await host.GetTestClient().PostAsync(Route, Form(RealReading, file: file));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var line = Assert.Single(JsonNode.Parse(await response.Content.ReadAsStringAsync())!["lines"]!.AsArray());
+        Assert.Equal(3, line!["line"]!.GetValue<int>());
+        Assert.Null(line["error"]);
+    }
+
     private static async Task<HttpValidationProblemDetails> ReadValidationAsync(HttpResponseMessage response) =>
         JsonSerializer.Deserialize<HttpValidationProblemDetails>(await response.Content.ReadAsStringAsync())!;
 

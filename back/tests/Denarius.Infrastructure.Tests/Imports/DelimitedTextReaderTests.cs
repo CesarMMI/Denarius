@@ -395,6 +395,133 @@ public class DelimitedTextReaderTests(ITestOutputHelper output)
         Assert.DoesNotContain("MARCADOR", exception.Message);
     }
 
+    // Quotes without a pair (FR-038): two of a line break, the separator and text after the closing quote
+
+    [Theory]
+    [InlineData("a;\"x\ny;z\";c", 2)]
+    [InlineData("a;\"x\ny\"z;c", 2)]
+    [InlineData("a;\"x;y\"z;c", 1)]
+    [InlineData("a;\"x;\ny\"z;c", 2)]
+    [InlineData("a;\"x;y\r\nz\r\nw\";c", 3)]
+    [InlineData("a;\"x;y\rz\";c", 2)]
+    [InlineData("\"x;y\"z;b;c", 1)]
+    [InlineData("a;b;\"x;y\"z", 1)]
+    [InlineData("a;b;c;\"x;y\"z", 1)]
+    [InlineData("a;b;c;\"\n;\"", 2)]
+    public void Read_TwoSignsInAQuotedCell_MarksTheRecordWithItsLastLine(string text, int lastLine)
+    {
+        var records = Read(text + "\nd;e;f");
+
+        Assert.Equal([lastLine, null], records.Select(record => record.UnpairedQuoteEnd));
+        Assert.Equal([1, lastLine + 1], records.Select(record => record.LineNumber));
+    }
+
+    [Theory]
+    [InlineData("a;\"nota 1\nnota 2\";c")]
+    [InlineData("a;\"A; B\";c")]
+    [InlineData("a;\"BAR DO ZE\" LTDA;c")]
+    [InlineData("a;\"x\ny\"  \t;c")]
+    [InlineData("a;\"x;y\" ;c")]
+    [InlineData("a;\"ele disse \"\"oi\"\"\";c")]
+    [InlineData("a;\"x\ny\";\"z;w\"")]
+    [InlineData("a;x\"y;z\"w;c")]
+    public void Read_OneSignOrNoneInEachCell_DoesNotMarkTheRecord(string text)
+        => Assert.Null(Assert.Single(Read(text)).UnpairedQuoteEnd);
+
+    [Fact]
+    public void Read_ALineBreakInALaterCell_CountsInTheLastLineOfTheRecord()
+        => Assert.Equal([3, null], Read("a;\"x;y\nz\";\"nota 1\nnota 2\"\nd;e;f").Select(record => record.UnpairedQuoteEnd));
+
+    [Fact]
+    public void Read_ASeparatorOfTwoUtf16UnitsInAQuotedCell_IsASignOnlyWhenWhole()
+    {
+        // 😁 starts with the same UTF-16 unit as 😀.
+        Assert.Equal(1, Assert.Single(Read("a😀\"x😀y\"z😀c", Reading("😀"))).UnpairedQuoteEnd);
+        Assert.Null(Assert.Single(Read("a😀\"x😁y\"z😀c", Reading("😀"))).UnpairedQuoteEnd);
+    }
+
+    // SC-012: files made at random, always the same ones
+
+    private static readonly string[] Descriptions = ["PAO", "CAFE", "\"BAR A", "TV 50\"", "\"AMAZON\" MKT", "A \"B\" C", "\"X\"", "\"", "TV 50\" SALA", "\"\"OI"];
+
+    [Theory]
+    [InlineData("raw", ";")]
+    [InlineData("quoted description", ";")]
+    [InlineData("all quoted", ";")]
+    [InlineData("all quoted", ",")]
+    public void Read_FilesWithStrayQuotes_NeverGiveTheDataOfAnotherLineNorLoseALineInSilence(string style, string separator)
+    {
+        var random = new Random(11);
+        var reading = Reading(separator, columns: 5);
+        var lineReader = new ImportLineReader(reading);
+        var marked = 0;
+
+        for (var file = 0; file < 3000; file++)
+        {
+            var (text, transactions) = BuildFileWithStrayQuotes(random, style, separator);
+            List<ImportRecord> records;
+
+            try
+            {
+                records = Read(text, reading);
+            }
+            catch (AppException)
+            {
+                // A quote never closed: the whole file is refused.
+                continue;
+            }
+
+            var accounted = new HashSet<int>();
+            foreach (var record in records)
+            {
+                var line = lineReader.Read(record);
+                if (line.IsValid)
+                    Assert.True(transactions.TryGetValue(line.LineNumber, out var own) && own == (line.Date!.Value, line.Value!.Amount), $"Line {line.LineNumber} of:\n{text}");
+
+                marked += record.UnpairedQuoteEnd is null ? 0 : 1;
+                accounted.UnionWith(Enumerable.Range(record.LineNumber, (record.UnpairedQuoteEnd ?? record.LineNumber) - record.LineNumber + 1));
+            }
+
+            Assert.True(transactions.Keys.All(accounted.Contains), $"A transaction is gone from:\n{text}");
+        }
+
+        output.WriteLine($"{style} {separator}: {marked} records with quotes without a pair");
+        Assert.True(marked > 0);
+    }
+
+    /// <summary>Date, description, value, balance and note: the text, and the date and the value of the transaction that starts at each line.</summary>
+    private static (string Text, Dictionary<int, (DateOnly Date, decimal Value)> Transactions) BuildFileWithStrayQuotes(Random random, string style, string separator)
+    {
+        var allQuoted = style == "all quoted";
+        var transactions = new Dictionary<int, (DateOnly, decimal)>();
+        var text = new StringBuilder();
+        var line = 1;
+        var count = random.Next(2, 7);
+
+        for (var i = 1; i <= count; i++)
+        {
+            var description = Descriptions[random.Next(4) == 0 ? random.Next(Descriptions.Length) : random.Next(2)];
+            string[] cells = [$"{i:00}/11/2026", description, $"-{i},00", $"{100 + i},00"];
+            if (allQuoted)
+                cells = cells.Select(cell => $"\"{cell}\"").ToArray();
+            else if (style == "quoted description")
+                cells[1] = $"\"{description}\"";
+
+            var note = random.Next(6) switch
+            {
+                0 => "\"nota 1\nnota 2\"",
+                1 => allQuoted ? "\"\"OBS\"" : "\"OBS",
+                _ => allQuoted ? "\"\"" : ""
+            };
+
+            transactions[line] = (new DateOnly(2026, 11, i), -i);
+            line += note.Contains('\n') ? 2 : 1;
+            text.Append(string.Join(separator, [.. cells, note])).Append('\n');
+        }
+
+        return (text.ToString(), transactions);
+    }
+
     // The files of SC-005
 
     public static TheoryData<string, bool> Sc005Files => new()
@@ -479,14 +606,14 @@ public class DelimitedTextReaderTests(ITestOutputHelper output)
 
     // SC-008
 
-    public static TheoryData<string> WorstFiles => new() { "one-line", "many-columns", "blank-lf", "blank-crlf", "blank-with-spaces" };
+    public static TheoryData<string> WorstFiles => new() { "one-line", "many-columns", "blank-lf", "blank-crlf", "blank-with-spaces", "quoted-line-breaks" };
 
     [Theory]
     [MemberData(nameof(WorstFiles))]
     public void Read_TheWorstFilesOf5Mb_AllocateAtMost10TimesTheirSize(string kind)
     {
         var (bytes, expectedRecords) = BuildWorstFile(kind);
-        var warmUp = _reader.Read(bytes.AsMemory(0, 16), Reading()).Count();
+        var warmUp = _reader.Read("a;\"b\";c"u8.ToArray(), Reading()).Count();
         Assert.True(warmUp >= 0);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
@@ -513,6 +640,11 @@ public class DelimitedTextReaderTests(ITestOutputHelper output)
                     bytes[i] = (byte)'a';
                     bytes[i + 1] = (byte)';';
                 }
+                return (bytes, 1);
+            case "quoted-line-breaks":
+                Array.Fill(bytes, (byte)'\n');
+                bytes[0] = bytes[^1] = (byte)'"';
+                bytes[^2] = (byte)';';
                 return (bytes, 1);
             case "blank-lf":
                 Array.Fill(bytes, (byte)'\n');

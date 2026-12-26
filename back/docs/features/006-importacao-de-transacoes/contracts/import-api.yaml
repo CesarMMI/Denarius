@@ -3,7 +3,7 @@ info:
   title: API de importação do Denarius
   description: >
     Contrato dos layouts de importação e da leitura de arquivos (feature back/docs/features/006-importacao-de-transacoes,
-    FR-015 a FR-034), implementados por Denarius.WebAPI.Controllers.ImportLayoutsController e ImportsController. Um
+    FR-015 a FR-039), implementados por Denarius.WebAPI.Controllers.ImportLayoutsController e ImportsController. Um
     layout diz como um arquivo é lido e em que coluna estão a data, a descrição e o valor. A leitura aplica a parte de
     leitura de um layout a um arquivo e devolve as linhas interpretadas, sem gravar nada; o registro continua sendo
     POST /api/transactions/batch. Todas as rotas são novas (aditivas) e não mudam as demais. As mensagens de erro são
@@ -13,7 +13,9 @@ info:
     vem inválida; e date vem como AAAA-MM-DD. Um layout salvo antes sem esse campo continua sendo listado, consultado e
     excluído, como foi salvo. Sai sem versionar as rotas, por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de
     migração é o consumidor incluir o campo de descrição em cada definição que enviar e ler date como um dia.
-  version: "2.0.0"
+    A 2.1.0 (2026-12-26, FR-038) acrescenta dois motivos a error, de uma linha com aspas sem par. É compatível: nenhum campo,
+    formato ou status muda.
+  version: "2.1.0"
 paths:
   /api/imports/layouts:
     get:
@@ -292,7 +294,9 @@ components:
             colunas.
         hasHeader:
           type: boolean
-          description: Se verdadeiro, a primeira linha não em branco depois das ignoradas é o cabeçalho e não é lida.
+          description: >
+            Se verdadeiro, a primeira linha não em branco depois das ignoradas é o cabeçalho e não é lida, salvo se tiver
+            aspas sem par: então ela vem como linha inválida.
         invertSign:
           type: boolean
           description: Se verdadeiro, o sinal de cada valor é invertido antes das regras do valor da transação.
@@ -385,7 +389,8 @@ components:
           type: string
           nullable: true
           description: >
-            O primeiro motivo, nesta ordem: "Linha incompleta.", "Linha com colunas a mais.", "Data inválida.",
+            O primeiro motivo, nesta ordem: "Aspas sem par juntaram as linhas N a M." ou "Aspas sem par juntaram colunas
+            desta linha." (FR-038 da spec), "Linha incompleta.", "Linha com colunas a mais.", "Data inválida.",
             "Valor inválido.", a mensagem da regra do valor da transação ou a da regra da descrição.
         looksLikeBalance:
           type: boolean

@@ -30,7 +30,9 @@ internal class PreviewImportUseCase(IDelimitedTextReader reader, TransactionDupl
             if (skipHeader)
             {
                 skipHeader = false;
-                continue;
+                // Quotes without a pair in the header took transactions with them: it goes on as an invalid line.
+                if (record.UnpairedQuoteEnd is null)
+                    continue;
             }
 
             if (lines.Count == ImportFile.MaxLines)

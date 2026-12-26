@@ -9,6 +9,7 @@ namespace Denarius.Domain.Imports;
 /// </summary>
 public sealed class ImportLineReader
 {
+    public const string JoinedColumnsMessage = "Aspas sem par juntaram colunas desta linha.";
     public const string IncompleteMessage = "Linha incompleta.";
     public const string ExtraColumnsMessage = "Linha com colunas a mais.";
     public const string InvalidDateMessage = "Data inválida.";
@@ -37,6 +38,10 @@ public sealed class ImportLineReader
         ArgumentNullException.ThrowIfNull(record);
 
         var line = record.LineNumber;
+
+        // First of all: the other reasons would only be consequences of what the quotes joined.
+        if (record.UnpairedQuoteEnd is { } end)
+            return ImportLine.Invalid(line, end > line ? $"Aspas sem par juntaram as linhas {line} a {end}." : JoinedColumnsMessage);
 
         if (record.Cells.Count < _dateField.Position || record.Cells.Count < _descriptionField.Position || record.Cells.Count < _valueField.Position)
             return ImportLine.Invalid(line, IncompleteMessage);
