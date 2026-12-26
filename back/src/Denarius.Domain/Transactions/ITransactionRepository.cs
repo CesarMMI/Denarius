@@ -1,4 +1,3 @@
-using Denarius.Domain.Categories;
 using Denarius.Domain.Shared;
 
 namespace Denarius.Domain.Transactions;
@@ -41,19 +40,4 @@ public interface ITransactionRepository : IRepository<Transaction>
     /// time. The destination must exist. It does not go through the unit of work.
     /// </summary>
     Task MoveToCategoryAsync(Guid categoryId, Guid destinationId);
-
-    // The report queries add up the transactions dated from day `from` through day `to`, and give money out (negative
-    // values) as a positive amount.
-
-    /// <summary>The money in and out of each month that has transactions.</summary>
-    Task<IEnumerable<(int Year, int Month, decimal Income, decimal Expense)>> SumByMonthAsync(DateOnly from, DateOnly to);
-
-    /// <summary>The money out of each category that has expenses.</summary>
-    Task<IEnumerable<(Category Category, decimal Expense)>> SumExpensesByCategoryAsync(DateOnly from, DateOnly to);
-
-    /// <summary>The money out of each day that has expenses.</summary>
-    Task<IEnumerable<(DateOnly Date, decimal Expense)>> SumExpensesByDayAsync(DateOnly from, DateOnly to);
-
-    /// <summary>Each transaction, with its category.</summary>
-    Task<IEnumerable<(Transaction Transaction, Category Category)>> GetWithCategoryAsync(DateOnly from, DateOnly to);
 }

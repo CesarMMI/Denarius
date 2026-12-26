@@ -56,3 +56,11 @@ Escritos antes do código, vistos falhar.
 **Spec**: cenário 7 de "Transações do mês", FR-024, SC-011 · **Contrato**: [monthly-transactions-api.yaml](./contracts/monthly-transactions-api.yaml) (2.0.0)
 
 Só o relatório de transações do mês muda, no formato da data e na descrição sempre preenchida. É parte de uma entrega única com as transações e a importação: a conferência com as regras, as decisões, os riscos e as tarefas estão no [plano das transações](../002-transacoes/plan.md#alteração-de-2026-12-25-descrição-obrigatória-e-data-como-dia).
+
+## Alteração de 2026-12-26: consultas numa interface própria
+
+Refatoração, sem mudança na spec nem nos contratos (itens R25 e R26 do roadmap).
+
+- **`IReportQueries`**, em `Application/Reports`, recebe as quatro consultas que estavam no `ITransactionRepository`, com um tipo com nome para cada resultado no lugar das tuplas. O `ReportQueries`, em `Infrastructure/Reports`, a implementa. A [pesquisa](./research.md#agregação-no-banco) tinha rejeitado essa interface porque todas as de repositório ficavam no `Domain`; a regra B1 agora separa os repositórios das entidades das consultas só de leitura.
+- **Ordem no banco**: as despesas por categoria (maior valor, nome na ordem alfabética portuguesa, categoria mais antiga, id) e as transações do mês (data e registro mais recentes, id) saem ordenadas da consulta, com a mesma ordem de antes. O nome deixa de depender da cultura do servidor, e o empate total ganha uma ordem fixa.
+- **Testes**: a ordem é conferida em `ReportQueriesTests`, contra o PostgreSQL; os dos casos de uso conferem que ela é mantida.

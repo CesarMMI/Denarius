@@ -1,9 +1,8 @@
 using Denarius.Application.Shared;
-using Denarius.Domain.Transactions;
 
 namespace Denarius.Application.Reports.GetCumulativeExpenseComparison;
 
-internal class GetCumulativeExpenseComparisonUseCase(ITransactionRepository transactionRepository, TimeProvider timeProvider) : IGetCumulativeExpenseComparisonUseCase
+internal class GetCumulativeExpenseComparisonUseCase(IReportQueries reportQueries, TimeProvider timeProvider) : IGetCumulativeExpenseComparisonUseCase
 {
     public async Task<GetCumulativeExpenseComparisonOutput> Execute(GetCumulativeExpenseComparisonInput input)
     {
@@ -11,7 +10,7 @@ internal class GetCumulativeExpenseComparisonUseCase(ITransactionRepository tran
         var month = input.Month ?? YearMonth.FromDate(today);
         var previousMonth = month.AddMonths(-1);
 
-        var expenses = (await transactionRepository.SumExpensesByDayAsync(previousMonth.FirstDay, month.LastDay))
+        var expenses = (await reportQueries.SumExpensesByDayAsync(previousMonth.FirstDay, month.LastDay))
             .ToDictionary(e => e.Date, e => e.Expense);
 
         return new GetCumulativeExpenseComparisonOutput(

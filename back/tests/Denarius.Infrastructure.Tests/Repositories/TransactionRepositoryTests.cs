@@ -115,23 +115,14 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
     }
 
     [Fact]
-    public async Task Sums_WithTheExtremesOfTheCalendar_CountThemAsAnyOtherDay()
+    public async Task ListForDuplicateCheckAsync_WithTheExtremesOfTheCalendar_FindsTheirTransactions()
     {
         await AddCalendarExtremesAsync();
         var (from, to) = (Day(1, 1, 2), Day(9999, 12, 31));
         await using var context = fixture.CreateContext();
-        var repository = new TransactionRepository(context);
 
-        var byMonth = await repository.SumByMonthAsync(from, to);
-        var byCategory = await repository.SumExpensesByCategoryAsync(from, to);
-        var byDay = await repository.SumExpensesByDayAsync(from, to);
-        var withCategory = await repository.GetWithCategoryAsync(from, to);
-        var duplicates = await repository.ListForDuplicateCheckAsync([_defaultAccount!.Id], from, to, [-10m, -20m]);
+        var duplicates = await new TransactionRepository(context).ListForDuplicateCheckAsync([_defaultAccount!.Id], from, to, [-10m, -20m]);
 
-        Assert.Equal([(1, 1, 0m, 10m), (2026, 11, 100m, 0m), (9999, 12, 0m, 20m)], byMonth.OrderBy(m => m.Year));
-        Assert.Equal(30m, Assert.Single(byCategory).Expense);
-        Assert.Equal([(from, 10m), (to, 20m)], byDay.OrderBy(e => e.Date));
-        Assert.Equal([from, Day(2026, 11, 30), to], withCategory.Select(t => t.Transaction.Date).Order());
         Assert.Equal([from, to], duplicates.Select(t => t.Date).Order());
     }
 
@@ -961,56 +952,6 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         Assert.Equal(["fim de março", "início de março"], output.Items.Select(t => t.Description));
     }
 
-    [Fact]
-    public async Task GetWithCategoryAsync_ReturnsEachTransactionOfTheRangeWithItsCategoryNameAndColor()
-    {
-        var mercado = await AddCategoryAsync("Mercado", "#FF0000");
-        var lazer = await AddCategoryAsync("Lazer", "#00ff00");
-        await AddAsync(mercado, ("Feira", Day(2026, 9, 3), -50m), ("Padaria", Day(2026, 9, 4), -10m));
-        await AddAsync(lazer, ("Cinema", Day(2026, 9, 5), -40m));
-
-        await using var context = fixture.CreateContext();
-        var items = await new TransactionRepository(context).GetWithCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30));
-
-        Assert.Equal(
-            [("Cinema", "Lazer", "#00FF00"), ("Feira", "Mercado", "#FF0000"), ("Padaria", "Mercado", "#FF0000")],
-            items.Select(i => (i.Transaction.Description.Value, i.Category.Name.Value, i.Category.Color.HexCode)).OrderBy(i => i.Item1));
-    }
-
-    [Fact]
-    public async Task GetWithCategoryAsync_ReadsOnlyTheRangeWithBothDaysIncluded()
-    {
-        var category = await AddCategoryAsync();
-        await AddAsync(category,
-            ("fim de agosto", Day(2026, 8, 31), -10m),
-            ("início de setembro", Day(2026, 9, 1), -10m),
-            ("fim de setembro", Day(2026, 9, 30), -10m),
-            ("início de outubro", Day(2026, 10, 1), -10m));
-
-        await using var context = fixture.CreateContext();
-        var items = await new TransactionRepository(context).GetWithCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30));
-
-        Assert.Equal(["fim de setembro", "início de setembro"], items.Select(i => i.Transaction.Description.Value).OrderBy(d => d));
-    }
-
-    [Fact]
-    public async Task GetWithCategoryAsync_AfterTheCategoryChangesColor_ReturnsTheCurrentColor()
-    {
-        var category = await AddCategoryAsync("Mercado", "#FF0000");
-        await AddAsync(category, ("Feira", Day(2026, 9, 3), -50m));
-        await using (var context = fixture.CreateContext())
-        {
-            var stored = await context.Categories.SingleAsync(c => c.Id == category.Id);
-            stored.Update(new Name("Mercado"), new Color("#0000FF"));
-            await context.SaveChangesAsync();
-        }
-
-        await using var readContext = fixture.CreateContext();
-        var items = await new TransactionRepository(readContext).GetWithCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30));
-
-        Assert.Equal("#0000FF", Assert.Single(items).Category.Color.HexCode);
-    }
-
     private static async Task<List<string>> ListForDuplicateCheckAsync(DenariusDbContext context, IReadOnlyCollection<Guid> accountIds, DateOnly from, DateOnly to, IReadOnlyCollection<decimal> values) =>
         (await new TransactionRepository(context).ListForDuplicateCheckAsync(accountIds, from, to, values)).Select(t => t.Description.Value).ToList();
 
@@ -1043,30 +984,6 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         var descriptions = await ListDescriptionsAsync(new TransactionListQuery { From = new DateOnly(year, month, 1), To = new DateOnly(year, month, DateTime.DaysInMonth(year, month)) });
 
         Assert.Equal(["outra do último dia", "último dia", "outra do primeiro dia", "primeiro dia"], descriptions);
-    }
-
-    [Theory]
-    [InlineData(2026, 9)]
-    [InlineData(9999, 12)]
-    public async Task ReportQueries_WithARange_IncludeBothDaysWhole(int year, int month)
-    {
-        await AddMonthEdgesAsync(year, month);
-        var from = new DateOnly(year, month, 1);
-        var to = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
-        await using var context = fixture.CreateContext();
-        var repository = new TransactionRepository(context);
-
-        var byMonth = await repository.SumByMonthAsync(from, to);
-        var byCategory = await repository.SumExpensesByCategoryAsync(from, to);
-        var byDay = await repository.SumExpensesByDayAsync(from, to);
-        var withCategory = await repository.GetWithCategoryAsync(from, to);
-
-        Assert.Equal((year, month, 0m, 15m), Assert.Single(byMonth));
-        Assert.Equal(15m, Assert.Single(byCategory).Expense);
-        Assert.Equal([(from, 3m), (to, 12m)], byDay.OrderBy(e => e.Date));
-        Assert.Equal(
-            ["outra do primeiro dia", "outra do último dia", "primeiro dia", "último dia"],
-            withCategory.Select(t => t.Transaction.Description.Value).Order(StringComparer.Ordinal));
     }
 
     [Fact]

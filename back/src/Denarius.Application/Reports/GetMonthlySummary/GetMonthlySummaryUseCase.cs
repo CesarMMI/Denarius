@@ -1,9 +1,8 @@
 using Denarius.Application.Shared;
-using Denarius.Domain.Transactions;
 
 namespace Denarius.Application.Reports.GetMonthlySummary;
 
-internal class GetMonthlySummaryUseCase(ITransactionRepository transactionRepository, TimeProvider timeProvider) : IGetMonthlySummaryUseCase
+internal class GetMonthlySummaryUseCase(IReportQueries reportQueries, TimeProvider timeProvider) : IGetMonthlySummaryUseCase
 {
     public async Task<GetMonthlySummaryOutput> Execute(GetMonthlySummaryInput input)
     {
@@ -12,8 +11,8 @@ internal class GetMonthlySummaryUseCase(ITransactionRepository transactionReposi
         var month = input.Month ?? currentMonth;
         var previousMonth = month.AddMonths(-1);
 
-        var totals = (await transactionRepository.SumByMonthAsync(previousMonth.FirstDay, month.LastDay))
-            .ToDictionary(t => new YearMonth(t.Year, t.Month), t => (t.Income, t.Expense));
+        var totals = (await reportQueries.SumByMonthAsync(previousMonth.FirstDay, month.LastDay))
+            .ToDictionary(t => t.Month, t => (t.Income, t.Expense));
         var (income, expense) = totals.GetValueOrDefault(month);
         var (previousIncome, previousExpense) = totals.GetValueOrDefault(previousMonth);
         var balance = income - expense;
@@ -51,7 +50,7 @@ internal class GetMonthlySummaryUseCase(ITransactionRepository transactionReposi
     /// </summary>
     private async Task<(decimal Expense, decimal Balance)> ProjectAsync(YearMonth month, DateOnly today, decimal income, decimal monthExpense)
     {
-        var expenseToDate = (await transactionRepository.SumByMonthAsync(month.FirstDay, today)).Sum(t => t.Expense);
+        var expenseToDate = (await reportQueries.SumByMonthAsync(month.FirstDay, today)).Sum(t => t.Expense);
         var expense = Round(expenseToDate * month.DayCount / today.Day) + (monthExpense - expenseToDate);
 
         return (expense, income - expense);

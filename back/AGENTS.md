@@ -6,9 +6,9 @@ API REST em .NET 10 (`net10.0`), com Clean Architecture, EF Core (code-first) e 
 
 Quatro projetos em `src/`, com dependências em um só sentido:
 
-- `Denarius.Domain`: entidades, value objects e interfaces de repositório. Não depende de outro projeto nem de pacote de terceiros.
-- `Denarius.Application`: casos de uso e seus contratos de entrada e saída. Depende só do `Domain`.
-- `Denarius.Infrastructure`: persistência com EF Core, repositórios e migrations. Depende do `Domain` e do `Application`.
+- `Denarius.Domain`: entidades, value objects e as interfaces dos repositórios das entidades. Não depende de outro projeto nem de pacote de terceiros.
+- `Denarius.Application`: casos de uso, seus contratos de entrada e saída e as interfaces do resto que eles precisam da infraestrutura: consultas só de leitura que não devolvem a entidade (`IReportQueries`) e I/O externo (`IDelimitedTextReader`). Depende só do `Domain`.
+- `Denarius.Infrastructure`: persistência com EF Core, repositórios, consultas de leitura e migrations. Depende do `Domain` e do `Application`.
 - `Denarius.WebAPI`: controllers, middleware, CORS e composição por injeção de dependência. Depende do `Application` e do `Infrastructure`.
 
 No `Domain` e no `Application`, as pastas e os namespaces seguem o contexto (`Accounts`, `Categories`, `Transactions`, `Imports` e, no `Application`, `Reports`), e não o tipo do arquivo; o que vários contextos usam fica em `Shared`. No `Application`, cada operação tem a sua pasta (`Transactions/Create`), com o caso de uso, a interface e os tipos de entrada e saída dela; o que várias operações do contexto usam fica na raiz dele. Os testes desses dois projetos seguem a mesma estrutura.
@@ -20,7 +20,7 @@ Cada um tem o seu projeto xUnit em `tests/` (`Denarius.Domain.Tests`, `Denarius.
 ### B1. Camadas
 
 - O código fica na camada da sua responsabilidade, e nenhuma camada é pulada: um controller não usa tipos do `Infrastructure`, e o `Domain` não ganha dependências.
-- O `Application` declara o que precisa de infraestrutura (persistência, I/O externo) como interfaces; o `Infrastructure` as implementa.
+- O que os casos de uso precisam da infraestrutura é declarado como interface, e o `Infrastructure` a implementa. A interface do repositório de uma entidade fica no `Domain`; a de uma consulta só de leitura, como a dos relatórios, e a de I/O externo ficam no `Application`, no contexto que as usa.
 - O `WebAPI` só compõe e expõe: regra de negócio fica no `Domain` ou no `Application`.
 
 _Por quê:_ as camadas mantêm a regra de negócio testável isoladamente e a infraestrutura substituível.
@@ -42,7 +42,7 @@ _Por quê:_ o Denarius guarda dados financeiros; sem um rollback revisado, um de
 
 ## Restrições técnicas
 
-- **Performance**: consultas de leitura com `AsNoTracking()`; filtros, agrupamentos e somas traduzidos para SQL, como no `TransactionRepository`; índice, criado por migration, para colunas usadas em filtros frequentes; I/O assíncrono de ponta a ponta. Listas paginadas e ordenadas contam, ordenam e paginam no banco, com ordem total (o id por último), usando as peças comuns de paginação e ordenação (`ToPagedResultAsync`, `ThenById`) e as regras de `docs/api.md`. A lista de transações filtra e ordena no banco (busca sem acentos com `unaccent` e ordem alfabética pt-BR pela collation `pt_br_icu`, declarada em migration); a listagem de categorias também filtra, conta, soma e ordena no banco, e o filtro por nome ignora maiúsculas e acentos (`unaccent`, como no `CategoryRepository`).
+- **Performance**: consultas de leitura com `AsNoTracking()`; filtros, agrupamentos e somas traduzidos para SQL, como no `ReportQueries`; índice, criado por migration, para colunas usadas em filtros frequentes; I/O assíncrono de ponta a ponta. Listas paginadas e ordenadas contam, ordenam e paginam no banco, com ordem total (o id por último), usando as peças comuns de paginação e ordenação (`ToPagedResultAsync`, `ThenById`) e as regras de `docs/api.md`. A lista de transações filtra e ordena no banco (busca sem acentos com `unaccent` e ordem alfabética pt-BR pela collation `pt_br_icu`, declarada em migration); a listagem de categorias também filtra, conta, soma e ordena no banco, e o filtro por nome ignora maiúsculas e acentos (`unaccent`, como no `CategoryRepository`).
 - **Segurança**: CORS só com as origens da seção `Cors` do `appsettings` de cada ambiente; exceções passam pelo `GlobalExceptionHandler`, e um erro inesperado responde 500 com mensagem genérica; `UseHttpsRedirection` fora de desenvolvimento; segredos locais em user-secrets (o `Denarius.WebAPI` já tem `UserSecretsId`).
 
 ## Documentos de domínio

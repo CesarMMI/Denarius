@@ -1,6 +1,4 @@
 using Denarius.Application.Transactions;
-using Denarius.Domain.Categories;
-using Denarius.Domain.Transactions;
 
 namespace Denarius.Application.Reports.ListMonthlyTransactions;
 
@@ -16,14 +14,14 @@ public record ListMonthlyTransactionsItemOutput
     public TransactionType Type { get; init; }
     public decimal Amount { get; init; }
 
-    public ListMonthlyTransactionsItemOutput(Transaction transaction, Category category)
+    public ListMonthlyTransactionsItemOutput(ReportTransaction transaction)
     {
         Id = transaction.Id;
         Date = transaction.Date;
-        Description = transaction.Description.Value;
-        CategoryName = category.Name.Value;
-        Color = category.Color.HexCode;
-        Type = transaction.Value.Amount > 0 ? TransactionType.In : TransactionType.Out;
-        Amount = Math.Abs(transaction.Value.Amount);
+        Description = transaction.Description;
+        CategoryName = transaction.CategoryName;
+        Color = transaction.Color;
+        Type = transaction.Value > 0 ? TransactionType.In : TransactionType.Out;
+        Amount = Math.Abs(transaction.Value);
     }
 }

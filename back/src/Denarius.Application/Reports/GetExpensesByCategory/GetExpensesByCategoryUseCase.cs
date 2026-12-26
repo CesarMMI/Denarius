@@ -1,9 +1,8 @@
 using Denarius.Application.Shared;
-using Denarius.Domain.Transactions;
 
 namespace Denarius.Application.Reports.GetExpensesByCategory;
 
-internal class GetExpensesByCategoryUseCase(ITransactionRepository transactionRepository, TimeProvider timeProvider) : IGetExpensesByCategoryUseCase
+internal class GetExpensesByCategoryUseCase(IReportQueries reportQueries, TimeProvider timeProvider) : IGetExpensesByCategoryUseCase
 {
     /// <summary>Past eight categories, the smallest are added up into "Outras", so the list never has more than eight items.</summary>
     private const int MaxItems = 8;
@@ -12,15 +11,13 @@ internal class GetExpensesByCategoryUseCase(ITransactionRepository transactionRe
     {
         var month = input.Month ?? YearMonth.FromDate(timeProvider.GetTodayInSaoPaulo());
 
-        var expenses = (await transactionRepository.SumExpensesByCategoryAsync(month.FirstDay, month.LastDay))
-            .OrderByDescending(e => e.Expense)
-            .ThenBy(e => e.Category.Name.Value)
-            .ToList();
+        // Already with the largest first.
+        var expenses = await reportQueries.SumExpensesByCategoryAsync(month.FirstDay, month.LastDay);
         var total = expenses.Sum(e => e.Expense);
 
         var shown = expenses.Count > MaxItems ? expenses.Take(MaxItems - 1).ToList() : expenses;
         var items = shown
-            .Select(e => new CategoryExpenseOutput(e.Category.Id, e.Category.Name.Value, e.Category.Color.HexCode, e.Expense, Percentage(e.Expense, total)))
+            .Select(e => new CategoryExpenseOutput(e.CategoryId, e.CategoryName, e.Color, e.Expense, Percentage(e.Expense, total)))
             .ToList();
 
         // The tail stays last, even when it adds up to more than some of the categories shown.

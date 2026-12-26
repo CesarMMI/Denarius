@@ -1,9 +1,7 @@
+using Denarius.Application.Reports;
 using Denarius.Application.Reports.ListMonthlyTransactions;
 using Denarius.Application.Shared;
 using Denarius.Application.Transactions;
-using Denarius.Domain.Categories;
-using Denarius.Domain.Shared;
-using Denarius.Domain.Transactions;
 using NSubstitute;
 
 namespace Denarius.Application.Tests.Reports.ListMonthlyTransactions;
@@ -11,36 +9,40 @@ namespace Denarius.Application.Tests.Reports.ListMonthlyTransactions;
 public class ListMonthlyTransactionsUseCaseTests
 {
     private static readonly YearMonth September = new(2026, 9);
-    private static readonly Category Mercado = new(new Name("Mercado"), new Color("#43A047"));
-    private static readonly Category Salario = new(new Name("Salário"), new Color("#1E88E5"));
 
-    private readonly ITransactionRepository _transactionRepository = Substitute.For<ITransactionRepository>();
+    private readonly IReportQueries _reportQueries = Substitute.For<IReportQueries>();
     private readonly TimeProvider _timeProvider = Substitute.For<TimeProvider>();
     private readonly IListMonthlyTransactionsUseCase _useCase;
 
     public ListMonthlyTransactionsUseCaseTests()
     {
-        _useCase = new ListMonthlyTransactionsUseCase(_transactionRepository, _timeProvider);
+        _useCase = new ListMonthlyTransactionsUseCase(_reportQueries, _timeProvider);
         _timeProvider.GetUtcNow().Returns(new DateTimeOffset(2026, 10, 3, 15, 0, 0, TimeSpan.Zero));
-        _transactionRepository.GetWithCategoryAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>()).Returns([]);
+        _reportQueries.ListTransactionsAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>()).Returns([]);
     }
 
-    private void Transactions(params (Transaction Transaction, Category Category)[] transactions) =>
-        _transactionRepository.GetWithCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30)).Returns(transactions);
+    private static ReportTransaction InMercado(string description, int day, decimal value) =>
+        new(Guid.NewGuid(), new DateOnly(2026, 9, day), description, value, "Mercado", "#43A047");
+
+    private static ReportTransaction InSalario(string description, int day, decimal value) =>
+        new(Guid.NewGuid(), new DateOnly(2026, 9, day), description, value, "Salário", "#1E88E5");
+
+    private void Transactions(params ReportTransaction[] transactions) =>
+        _reportQueries.ListTransactionsAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30)).Returns(transactions);
 
     [Fact]
     public async Task Execute_MapsEachTransactionWithItsCategoryNameTypeAndAmount()
     {
-        var salario = new Transaction(new Description("Salário"), new DateOnly(2026, 9, 5), new Money(8000m), Guid.NewGuid(), Guid.NewGuid());
-        var feira = new Transaction(new Description("Feira"), new DateOnly(2026, 9, 3), new Money(-50m), Guid.NewGuid(), Guid.NewGuid());
-        Transactions((feira, Mercado), (salario, Salario));
+        var salario = InSalario("Salário", 5, 8000m);
+        var feira = InMercado("Feira", 3, -50m);
+        Transactions(salario, feira);
 
         var output = await _useCase.Execute(new ListMonthlyTransactionsInput { Month = September });
 
         Assert.Equal(
             [
-                new ListMonthlyTransactionsItemOutput(salario, Salario),
-                new ListMonthlyTransactionsItemOutput(feira, Mercado)
+                new ListMonthlyTransactionsItemOutput(salario),
+                new ListMonthlyTransactionsItemOutput(feira)
             ],
             output);
         var expense = output.Last();
@@ -56,15 +58,11 @@ public class ListMonthlyTransactionsUseCaseTests
         Assert.Equal(8000m, output.First().Amount);
     }
 
+    /// <summary>The query already orders them: newest date first and, on the same date, the one recorded last.</summary>
     [Fact]
-    public async Task Execute_OrdersByDateDescendingThenByTheMostRecentlyRecorded()
+    public async Task Execute_KeepsTheOrderOfTheQuery()
     {
-        var categoryId = Guid.NewGuid();
-        var first = new Transaction(new Description("Lançada primeiro"), new DateOnly(2026, 9, 10), new Money(-10m), categoryId, Guid.NewGuid()) { CreatedAt = new DateTime(2026, 9, 10, 9, 0, 0) };
-        var last = new Transaction(new Description("Lançada por último"), new DateOnly(2026, 9, 10), new Money(-10m), categoryId, Guid.NewGuid()) { CreatedAt = new DateTime(2026, 9, 10, 18, 0, 0) };
-        var older = new Transaction(new Description("Antiga"), new DateOnly(2026, 9, 1), new Money(-10m), categoryId, Guid.NewGuid()) { CreatedAt = new DateTime(2026, 9, 20) };
-        var newer = new Transaction(new Description("Recente"), new DateOnly(2026, 9, 28), new Money(-10m), categoryId, Guid.NewGuid()) { CreatedAt = new DateTime(2026, 9, 1) };
-        Transactions((older, Mercado), (first, Mercado), (newer, Mercado), (last, Mercado));
+        Transactions(InMercado("Recente", 28, -10m), InMercado("Lançada por último", 10, -10m), InMercado("Lançada primeiro", 10, -10m), InMercado("Antiga", 1, -10m));
 
         var output = await _useCase.Execute(new ListMonthlyTransactionsInput { Month = September });
 
@@ -74,11 +72,7 @@ public class ListMonthlyTransactionsUseCaseTests
     [Fact]
     public async Task Execute_TransactionsOfTheSameCategory_ShareItsColor()
     {
-        var categoryId = Guid.NewGuid();
-        Transactions(
-            (new Transaction(new Description("Feira"), new DateOnly(2026, 9, 3), new Money(-50m), categoryId, Guid.NewGuid()), Mercado),
-            (new Transaction(new Description("Padaria"), new DateOnly(2026, 9, 4), new Money(-10m), categoryId, Guid.NewGuid()), Mercado),
-            (new Transaction(new Description("Salário"), new DateOnly(2026, 9, 5), new Money(8000m), categoryId, Guid.NewGuid()), Salario));
+        Transactions(InSalario("Salário", 5, 8000m), InMercado("Padaria", 4, -10m), InMercado("Feira", 3, -50m));
 
         var output = await _useCase.Execute(new ListMonthlyTransactionsInput { Month = September });
 
@@ -88,10 +82,7 @@ public class ListMonthlyTransactionsUseCaseTests
     [Fact]
     public async Task Execute_ManyTransactions_ReturnsEveryOne()
     {
-        var categoryId = Guid.NewGuid();
-        Transactions(Enumerable.Range(1, 30)
-            .Select(day => (new Transaction(new Description($"Dia {day}"), new DateOnly(2026, 9, day), new Money(-day), categoryId, Guid.NewGuid()), Mercado))
-            .ToArray());
+        Transactions(Enumerable.Range(1, 30).Select(day => InMercado($"Dia {day}", day, -day)).ToArray());
 
         var output = await _useCase.Execute(new ListMonthlyTransactionsInput { Month = September });
 
@@ -111,7 +102,7 @@ public class ListMonthlyTransactionsUseCaseTests
     {
         await _useCase.Execute(new ListMonthlyTransactionsInput { Month = new YearMonth(2026, 12) });
 
-        await _transactionRepository.Received(1).GetWithCategoryAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+        await _reportQueries.Received(1).ListTransactionsAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
     }
 
     [Fact]
@@ -119,7 +110,7 @@ public class ListMonthlyTransactionsUseCaseTests
     {
         await _useCase.Execute(new ListMonthlyTransactionsInput { Month = new YearMonth(9999, 12) });
 
-        await _transactionRepository.Received(1).GetWithCategoryAsync(new DateOnly(9999, 12, 1), new DateOnly(9999, 12, 31));
+        await _reportQueries.Received(1).ListTransactionsAsync(new DateOnly(9999, 12, 1), new DateOnly(9999, 12, 31));
     }
 
     [Fact]
@@ -129,6 +120,6 @@ public class ListMonthlyTransactionsUseCaseTests
 
         await _useCase.Execute(new ListMonthlyTransactionsInput());
 
-        await _transactionRepository.Received(1).GetWithCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30));
+        await _reportQueries.Received(1).ListTransactionsAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30));
     }
 }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Denarius.Application;
 using Denarius.Application.Accounts.List;
+using Denarius.Application.Reports;
 using Denarius.Application.Transactions.CheckBatch;
 using Denarius.Application.Transactions.Create;
 using Denarius.Domain.Accounts;
@@ -9,6 +10,7 @@ using Denarius.Domain.Imports;
 using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
 using Denarius.Infrastructure.Persistence;
+using Denarius.Infrastructure.Reports;
 using Denarius.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -65,6 +67,7 @@ public partial class DeleteWithTransactionsTests(PostgreSqlFixture fixture) : IC
         services.AddScoped<IAccountRepository>(_ => new AccountRepository(context));
         services.AddScoped<ICategoryRepository>(_ => new CategoryRepository(context));
         services.AddScoped<ITransactionRepository>(_ => new TransactionRepository(context));
+        services.AddScoped<IReportQueries>(_ => new ReportQueries(context));
         services.AddScoped<IImportLayoutRepository>(_ => new ImportLayoutRepository(context));
         services.AddScoped<IUnitOfWork>(_ => wrap is null ? new UnitOfWork(context) : wrap(new UnitOfWork(context)));
         return services.BuildServiceProvider();

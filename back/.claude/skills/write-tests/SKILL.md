@@ -11,7 +11,7 @@ Denarius uses **xUnit** + **NSubstitute**, plain `Assert.*` (no FluentAssertions
 - `tests/Denarius.Domain.Tests/Accounts/AccountTests.cs`, `Shared/ColorTests.cs`
 - `tests/Denarius.Application.Tests/Accounts/*` (`UpdateAccountUseCaseTests` has the not-found case)
 - `tests/Denarius.WebAPI.Tests/Accounts/AccountsControllerTests.cs`
-- `tests/Denarius.Infrastructure.Tests/Repositories/AccountRepositoryTests.cs`
+- `tests/Denarius.Infrastructure.Tests/Repositories/AccountRepositoryTests.cs`; for read-only queries, `Reports/ReportQueriesTests.cs` (the order is tested here, against the database, and not in the use case)
 
 ## Project Setup (only if the layer has no test project yet; all four have one today)
 

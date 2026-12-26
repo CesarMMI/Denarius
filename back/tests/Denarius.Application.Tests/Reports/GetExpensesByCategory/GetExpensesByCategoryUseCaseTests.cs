@@ -1,8 +1,6 @@
+using Denarius.Application.Reports;
 using Denarius.Application.Reports.GetExpensesByCategory;
 using Denarius.Application.Shared;
-using Denarius.Domain.Categories;
-using Denarius.Domain.Shared;
-using Denarius.Domain.Transactions;
 using NSubstitute;
 
 namespace Denarius.Application.Tests.Reports.GetExpensesByCategory;
@@ -11,21 +9,21 @@ public class GetExpensesByCategoryUseCaseTests
 {
     private static readonly YearMonth September = new(2026, 9);
 
-    private readonly ITransactionRepository _transactionRepository = Substitute.For<ITransactionRepository>();
+    private readonly IReportQueries _reportQueries = Substitute.For<IReportQueries>();
     private readonly TimeProvider _timeProvider = Substitute.For<TimeProvider>();
     private readonly IGetExpensesByCategoryUseCase _useCase;
 
     public GetExpensesByCategoryUseCaseTests()
     {
-        _useCase = new GetExpensesByCategoryUseCase(_transactionRepository, _timeProvider);
+        _useCase = new GetExpensesByCategoryUseCase(_reportQueries, _timeProvider);
         _timeProvider.GetUtcNow().Returns(new DateTimeOffset(2026, 10, 3, 15, 0, 0, TimeSpan.Zero));
-        _transactionRepository.SumExpensesByCategoryAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>()).Returns([]);
+        _reportQueries.SumExpensesByCategoryAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>()).Returns([]);
     }
 
-    private static Category Category(string name, string color = "#43A047") => new(new Name(name), new Color(color));
+    private static CategoryExpense Expense(string name, decimal expense, string color = "#43A047") => new(Guid.NewGuid(), name, color, expense);
 
-    private void Expenses(params (Category Category, decimal Expense)[] expenses) =>
-        _transactionRepository.SumExpensesByCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30)).Returns(expenses);
+    private void Expenses(params CategoryExpense[] expenses) =>
+        _reportQueries.SumExpensesByCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30)).Returns(expenses);
 
     [Fact]
     public async Task Execute_MonthWithoutExpenses_ReturnsAZeroTotalAndNoItems()
@@ -39,27 +37,28 @@ public class GetExpensesByCategoryUseCaseTests
     [Fact]
     public async Task Execute_ListsTheCategoriesLargestFirstWithTheirShareOfTheTotal()
     {
-        var mercado = Category("Mercado", "#43A047");
-        var lazer = Category("Lazer", "#FDD835");
-        var transporte = Category("Transporte", "#00ACC1");
-        Expenses((lazer, 300m), (transporte, 100m), (mercado, 600m));
+        var mercado = Expense("Mercado", 600m, "#43A047");
+        var lazer = Expense("Lazer", 300m, "#FDD835");
+        var transporte = Expense("Transporte", 100m, "#00ACC1");
+        Expenses(mercado, lazer, transporte);
 
         var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
 
         Assert.Equal(1000m, output.Total);
         Assert.Equal(
             [
-                new CategoryExpenseOutput(mercado.Id, "Mercado", "#43A047", 600m, 60m),
-                new CategoryExpenseOutput(lazer.Id, "Lazer", "#FDD835", 300m, 30m),
-                new CategoryExpenseOutput(transporte.Id, "Transporte", "#00ACC1", 100m, 10m)
+                new CategoryExpenseOutput(mercado.CategoryId, "Mercado", "#43A047", 600m, 60m),
+                new CategoryExpenseOutput(lazer.CategoryId, "Lazer", "#FDD835", 300m, 30m),
+                new CategoryExpenseOutput(transporte.CategoryId, "Transporte", "#00ACC1", 100m, 10m)
             ],
             output.Items);
     }
 
+    /// <summary>The query already orders them: the largest first and, for the same amount, by name.</summary>
     [Fact]
-    public async Task Execute_SameAmount_OrdersByName()
+    public async Task Execute_SameAmount_KeepsTheOrderOfTheQuery()
     {
-        Expenses((Category("Transporte"), 100m), (Category("Lazer"), 100m), (Category("Mercado"), 200m));
+        Expenses(Expense("Mercado", 200m), Expense("Lazer", 100m), Expense("Transporte", 100m));
 
         var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
 
@@ -69,7 +68,7 @@ public class GetExpensesByCategoryUseCaseTests
     [Fact]
     public async Task Execute_Percentages_AreRoundedToTwoDecimals()
     {
-        Expenses((Category("Lazer"), 100m), (Category("Mercado"), 100m), (Category("Transporte"), 100m));
+        Expenses(Expense("Lazer", 100m), Expense("Mercado", 100m), Expense("Transporte", 100m));
 
         var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
 
@@ -79,7 +78,7 @@ public class GetExpensesByCategoryUseCaseTests
     [Fact]
     public async Task Execute_EightCategories_ListsEveryOne()
     {
-        Expenses(Enumerable.Range(1, 8).Select(i => (Category($"Categoria {i}"), i * 10m)).ToArray());
+        Expenses(Enumerable.Range(1, 8).Select(i => Expense($"Categoria {i}", i * 10m)).ToArray());
 
         var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
 
@@ -91,8 +90,7 @@ public class GetExpensesByCategoryUseCaseTests
     [Fact]
     public async Task Execute_MoreThanEightCategories_AddsTheSmallestUpIntoOutras()
     {
-        var categories = Enumerable.Range(1, 10).Select(i => (Category: Category($"Categoria {i:00}"), Expense: i * 100m)).ToArray();
-        Expenses(categories);
+        Expenses(Enumerable.Range(1, 10).Reverse().Select(i => Expense($"Categoria {i:00}", i * 100m)).ToArray());
 
         var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
 
@@ -107,8 +105,8 @@ public class GetExpensesByCategoryUseCaseTests
     [Fact]
     public async Task Execute_OutrasAddingUpToMoreThanSomeCategories_StaysLast()
     {
-        var shown = Enumerable.Range(1, 7).Select(i => (Category($"Categoria {i}"), 100m));
-        var tail = Enumerable.Range(1, 3).Select(i => (Category($"Pequena {i}"), 90m));
+        var shown = Enumerable.Range(1, 7).Select(i => Expense($"Categoria {i}", 100m));
+        var tail = Enumerable.Range(1, 3).Select(i => Expense($"Pequena {i}", 90m));
         Expenses(shown.Concat(tail).ToArray());
 
         var output = await _useCase.Execute(new GetExpensesByCategoryInput { Month = September });
@@ -124,7 +122,7 @@ public class GetExpensesByCategoryUseCaseTests
     {
         await _useCase.Execute(new GetExpensesByCategoryInput { Month = new YearMonth(2026, 12) });
 
-        await _transactionRepository.Received(1).SumExpensesByCategoryAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+        await _reportQueries.Received(1).SumExpensesByCategoryAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
     }
 
     [Fact]
@@ -132,7 +130,7 @@ public class GetExpensesByCategoryUseCaseTests
     {
         await _useCase.Execute(new GetExpensesByCategoryInput { Month = new YearMonth(9999, 12) });
 
-        await _transactionRepository.Received(1).SumExpensesByCategoryAsync(new DateOnly(9999, 12, 1), new DateOnly(9999, 12, 31));
+        await _reportQueries.Received(1).SumExpensesByCategoryAsync(new DateOnly(9999, 12, 1), new DateOnly(9999, 12, 31));
     }
 
     [Fact]
@@ -142,6 +140,6 @@ public class GetExpensesByCategoryUseCaseTests
 
         await _useCase.Execute(new GetExpensesByCategoryInput());
 
-        await _transactionRepository.Received(1).SumExpensesByCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30));
+        await _reportQueries.Received(1).SumExpensesByCategoryAsync(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30));
     }
 }

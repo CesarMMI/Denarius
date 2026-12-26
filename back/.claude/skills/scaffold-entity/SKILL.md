@@ -53,7 +53,7 @@ public interface I{Entity}Repository : IRepository<{Entity}>
 {
 }
 ```
-Add custom query signatures here only if the use case needs more than the base CRUD in `IRepository<T>` (a paged `List` does: see `IAccountRepository.ListWithBalancesAsync`); the types of those queries (`AccountListQuery`, `AccountSortField`) go in the same folder.
+Add custom query signatures here only if the use case needs more than the base CRUD in `IRepository<T>` (a paged `List` does: see `IAccountRepository.ListWithBalancesAsync`); the types of those queries (`AccountListQuery`, `AccountSortField`) go in the same folder. A query that sums or projects instead of giving out the entity goes in an interface of `Application` (**add-use-case**, "Before Starting").
 
 ### 2. Application (`Denarius.Application`)
 
