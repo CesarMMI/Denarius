@@ -471,3 +471,7 @@ A parte visual do FR-059 (o que rola e o que fica à vista, inclusive numa janel
 - **Teste de uso** (`end-user`, 2026-12-15): os cenários de uso funcionaram, com uma importação de 5 transações na conta de teste. Nenhum bug. "Avançar" bloqueado sem motivo ao mudar a definição é a pausa de 500 ms, em que o FR-055 mantém o texto anterior; depois dela, a tela mostra o estado novo. O resto são impressões sobre o que a spec decidiu (a rolagem só do conteúdo, o aviso que não cita a conta porque trocá-la mantém os ajustes) ou sobre o padrão do Material (o lápis do passo concluído, o fundo do nome do passo em foco).
 - **Revisão final** (`reviewer`, 2026-12-15): aprovada, com duas observações LOW e sem ação agora. As regras de `material.scss` valem para qualquer stepper horizontal futuro, e os selects com `[ngModel]` só de ida mostrariam um valor errado se a página um dia recusasse uma escolha.
 - **Suíte final**: 68 arquivos e 1182 testes, lint limpo e build sem erro nem aviso de budget (bundle inicial de 662,83 kB; a página de importação, sob demanda, 93,86 kB).
+
+## Alteração de 2026-12-25
+
+O plano e as tarefas estão no [plan de transações](../002-transacoes/plan.md), "Alteração de 2026-12-25", porque as três features mudam juntas.

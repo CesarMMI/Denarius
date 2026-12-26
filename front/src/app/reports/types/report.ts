@@ -63,8 +63,9 @@ export interface AccumulatedExpense {
 
 export interface MonthlyTransaction {
 	id: string;
+	/** The day, `YYYY-MM-DD`. */
 	date: string;
-	description: string | null;
+	description: string;
 	categoryName: string;
 	/** The category's current color, `#RRGGBB` in uppercase; the API never leaves it null. */
 	color: string;

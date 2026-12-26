@@ -1,7 +1,8 @@
-import { buildImportReading } from '../testing/import-fixtures';
+import { buildImportReading, buildReadingWithoutDescription } from '../testing/import-fixtures';
 import { ImportReading } from '../types/import-layout';
 import {
 	draftToReading,
+	hasDescription,
 	initialReadingDraft,
 	ReadingDraft,
 	readingToDraft,
@@ -100,9 +101,9 @@ describe('reading-draft', () => {
 				expect(validateReadingDraft(draft({ columnCount }))).toEqual({});
 			});
 
-			it.each([0, 101, 3.5, null])('should refuse %s columns', (columnCount) => {
+			it.each([0, 1, 2, 101, 3.5, null])('should refuse %s columns (FR-067)', (columnCount) => {
 				const errors = validateReadingDraft(draft({ columnCount }));
-				expect(errors.columnCount).toBe('Informe de 1 a 100 colunas.');
+				expect(errors.columnCount).toBe('Informe de 3 a 100 colunas: data, valor e descrição.');
 			});
 		});
 
@@ -117,8 +118,10 @@ describe('reading-draft', () => {
 				});
 			});
 
-			it('should accept no description column', () => {
-				expect(validateReadingDraft(draft({ descriptionColumn: null }))).toEqual({});
+			it('should ask for the description column (FR-061)', () => {
+				expect(validateReadingDraft(draft({ descriptionColumn: null }))).toEqual({
+					descriptionColumn: 'Informe a coluna da descrição.',
+				});
 			});
 
 			it.each([0, 4, 1.5])('should refuse the column %s when there are 3 columns', (column) => {
@@ -133,8 +136,14 @@ describe('reading-draft', () => {
 			});
 
 			it('should refuse a column past the number of columns when the count is lowered', () => {
+				expect(validateReadingDraft(draft({ columnCount: 4, valueColumn: 5 }))).toEqual({
+					valueColumn: 'A coluna deve ser de 1 a 4.',
+				});
+			});
+
+			it('should point only the number of columns when it is lowered below the three that are required', () => {
 				expect(validateReadingDraft(draft({ columnCount: 2 }))).toEqual({
-					valueColumn: 'A coluna deve ser de 1 a 2.',
+					columnCount: 'Informe de 3 a 100 colunas: data, valor e descrição.',
 				});
 			});
 
@@ -197,9 +206,9 @@ describe('reading-draft', () => {
 			]);
 		});
 
-		it('should leave out the description field when it is "Nenhuma"', () => {
-			const reading = draftToReading(draft({ descriptionColumn: null }));
-			expect(reading?.fields.map((f) => f.destination)).toEqual(['date', 'value']);
+		it('should always send the description field (SC-013)', () => {
+			expect(draftToReading(draft())?.fields.map((f) => f.destination)).toEqual(['date', 'description', 'value']);
+			expect(draftToReading(draft({ descriptionColumn: null }))).toBeNull();
 		});
 
 		it('should convert "Outro" with the character of an option to the same reading', () => {
@@ -248,14 +257,8 @@ describe('reading-draft', () => {
 			expect(draftOfReading).toMatchObject({ separator: 'other', otherSeparator: ':' });
 		});
 
-		it('should say "Nenhuma" for a reading without a description field', () => {
-			const reading = buildImportReading({
-				fields: [
-					{ position: 1, destination: 'date', dateFormat: 'dayMonthYear' },
-					{ position: 3, destination: 'value', valueFormat: 'commaDecimal' },
-				],
-			});
-			expect(readingToDraft(reading).descriptionColumn).toBeNull();
+		it('should leave the column of the description empty for a reading without that field (FR-062)', () => {
+			expect(readingToDraft(buildReadingWithoutDescription())).toEqual(draft({ descriptionColumn: null }));
 		});
 
 		it('should take the null formats of the API on the other fields as no format', () => {
@@ -288,13 +291,14 @@ describe('reading-draft', () => {
 				}),
 			],
 			[
-				'a separator in "Outro" and no description',
+				'a separator in "Outro" and the columns out of order',
 				buildImportReading({
 					delimitedText: { separator: ':', columnCount: 100 },
 					skippedLines: 100,
 					fields: [
 						{ position: 100, destination: 'value', valueFormat: 'commaDecimal' },
 						{ position: 7, destination: 'date', dateFormat: 'monthDayYear' },
+						{ position: 50, destination: 'description' },
 					].sort((a, b) => a.position - b.position) as ImportReading['fields'],
 				}),
 			],
@@ -303,6 +307,13 @@ describe('reading-draft', () => {
 
 		it.each(readings)('should give the same reading back for %s', (_, reading) => {
 			expect(draftToReading(readingToDraft(reading))).toEqual(reading);
+		});
+	});
+
+	describe('hasDescription', () => {
+		it('should tell the reading of a layout saved before the description was required', () => {
+			expect(hasDescription(buildImportReading())).toBe(true);
+			expect(hasDescription(buildReadingWithoutDescription())).toBe(false);
 		});
 	});
 
@@ -345,6 +356,32 @@ describe('reading-draft', () => {
 			expect(sameReading(draft(), draft({ dateColumn: null }))).toBe(false);
 			expect(sameReading(draft({ dateColumn: null }), draft())).toBe(false);
 		});
+
+		describe('between two drafts without the column of the description (FR-062)', () => {
+			const old = draft({ descriptionColumn: null });
+
+			it('should be true for the same values', () => {
+				expect(sameReading(old, { ...old })).toBe(true);
+			});
+
+			it('should be false once another field changes, and true when it is changed back', () => {
+				const changed = { ...old, invertSign: true };
+				expect(sameReading(old, changed)).toBe(false);
+				expect(sameReading(old, { ...changed, invertSign: false })).toBe(true);
+			});
+
+			it('should take "Outro" with the character of an option as that option', () => {
+				expect(sameReading({ ...old, separator: 'other', otherSeparator: ';' }, old)).toBe(true);
+				expect(sameReading({ ...old, separator: 'comma', otherSeparator: 'x' }, { ...old, separator: 'comma' })).toBe(true);
+			});
+		});
+
+		it('should compare the text of "Outro" as it is while it is no separator', () => {
+			const typed = (otherSeparator: string) => draft({ separator: 'other', otherSeparator });
+			expect(sameReading(typed('ab'), typed('ab'))).toBe(true);
+			expect(sameReading(typed('ab'), typed('cd'))).toBe(false);
+			expect(sameReading(typed(''), typed(':'))).toBe(false);
+		});
 	});
 
 	describe('setColumn', () => {
@@ -356,7 +393,7 @@ describe('reading-draft', () => {
 			const result = setColumn(draft(), 'value', 2);
 			expect(result.valueColumn).toBe(2);
 			expect(result.descriptionColumn).toBeNull();
-			expect(validateReadingDraft(result)).toEqual({});
+			expect(validateReadingDraft(result)).toEqual({ descriptionColumn: 'Informe a coluna da descrição.' });
 		});
 
 		it('should leave the date without a column when the value gets its column', () => {
@@ -379,7 +416,7 @@ describe('reading-draft', () => {
 			expect(result.valueColumn).toBeNull();
 		});
 
-		it('should set "Nenhuma" without touching the others', () => {
+		it('should empty the description without touching the others', () => {
 			expect(setColumn(draft(), 'description', null)).toEqual(draft({ descriptionColumn: null }));
 		});
 

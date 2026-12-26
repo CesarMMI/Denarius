@@ -15,7 +15,7 @@ registerLocaleData(localePt);
 describe('TransactionsList', () => {
 	const presente = buildMonthlyTransaction({
 		id: 't1',
-		date: '2026-09-28T00:00:00Z',
+		date: '2026-09-28',
 		description: 'Presente',
 		categoryName: 'Presentes',
 		color: '#D81B60',
@@ -24,8 +24,8 @@ describe('TransactionsList', () => {
 	});
 	const salario = buildMonthlyTransaction({
 		id: 't2',
-		date: '2026-09-05T00:00:00Z',
-		description: null,
+		date: '2026-09-05',
+		description: 'Pagamento de setembro',
 		categoryName: 'Salário',
 		color: '#1E88E5',
 		type: 'in',
@@ -59,15 +59,15 @@ describe('TransactionsList', () => {
 		return element.querySelector('a');
 	}
 
-	it('should list the transactions in the API order with their date and category', () => {
+	it('should list the transactions in the API order with their date and description', () => {
 		expect(column('date').map(text)).toEqual(['28/09', '05/09']);
-		expect(column('description').map(text)).toEqual(['Presente', 'Salário']);
+		expect(column('description').map(text)).toEqual(['Presente', 'Pagamento de setembro']);
 	});
 
-	it('should show each description in a chip, the category name when there is no description', () => {
+	it('should show each description in a chip, never the category name (FR-022)', () => {
 		const chips = column('description').map((cell) => cell.querySelector('mat-chip'));
 
-		expect(chips.map(text)).toEqual(['Presente', 'Salário']);
+		expect(chips.map(text)).toEqual(['Presente', 'Pagamento de setembro']);
 		expect(chips.every((chip) => chip !== null)).toBe(true);
 	});
 
@@ -97,19 +97,40 @@ describe('TransactionsList', () => {
 	it('should keep the chip text in its own label, the element that gets cut with an ellipsis', () => {
 		const labels = column('description').map((cell) => cell.querySelector('mat-chip .label'));
 
-		expect(labels.map(text)).toEqual(['Presente', 'Salário']);
+		expect(labels.map(text)).toEqual(['Presente', 'Pagamento de setembro']);
 	});
 
 	it('should mark the transactions followed by another of the same day, whatever the time', async () => {
-		const manha = buildMonthlyTransaction({ id: 'a', date: '2026-09-10T00:00:00Z' });
+		const manha = buildMonthlyTransaction({ id: 'a', date: '2026-09-10' });
 		const tarde = buildMonthlyTransaction({ id: 'b', date: '2026-09-10T15:30:00Z' });
-		const ontem = buildMonthlyTransaction({ id: 'c', date: '2026-09-09T00:00:00Z' });
+		const ontem = buildMonthlyTransaction({ id: 'c', date: '2026-09-09' });
 		transactions.set({ status: 'resolved', value: [manha, tarde, ontem] });
 		await fixture.whenStable();
 
 		const rows = Array.from(element.querySelectorAll('tr[mat-row]'));
 		expect(rows.map((row) => row.classList.contains('same-date'))).toEqual([true, false, false]);
 	});
+
+	it.each(['America/Sao_Paulo', 'UTC', 'Asia/Tokyo'])(
+		'should show the day of the API in the time zone %s, with and without a time (SC-010)',
+		async (zone) => {
+			vi.stubEnv('TZ', zone);
+			try {
+				transactions.set({
+					status: 'resolved',
+					value: [
+						{ ...presente, date: '2026-09-30' },
+						{ ...salario, date: '2026-09-01T00:00:00Z' },
+					],
+				});
+				await fixture.whenStable();
+
+				expect(column('date').map(text)).toEqual(['30/09', '01/09']);
+			} finally {
+				vi.unstubAllEnvs();
+			}
+		},
+	);
 
 	it('should not mark the rows of different days, nor a single row', async () => {
 		expect(Array.from(element.querySelectorAll('tr[mat-row].same-date'))).toHaveLength(0);
@@ -121,7 +142,7 @@ describe('TransactionsList', () => {
 
 	it('should look only at the ten rows shown when marking the same day', async () => {
 		const days = Array.from({ length: 11 }, (_, index) =>
-			buildMonthlyTransaction({ id: `d${index}`, date: `2026-09-${String(28 - index).padStart(2, '0')}T00:00:00Z` }),
+			buildMonthlyTransaction({ id: `d${index}`, date: `2026-09-${String(28 - index).padStart(2, '0')}` }),
 		);
 		days[10] = { ...days[10], date: days[9].date };
 		transactions.set({ status: 'resolved', value: days });
@@ -149,7 +170,7 @@ describe('TransactionsList', () => {
 
 	it('should list only the ten most recent, still counting them all', async () => {
 		const month = Array.from({ length: 12 }, (_, index) =>
-			buildMonthlyTransaction({ id: `t${index}`, date: `2026-09-${String(28 - index).padStart(2, '0')}T00:00:00Z` }),
+			buildMonthlyTransaction({ id: `t${index}`, date: `2026-09-${String(28 - index).padStart(2, '0')}` }),
 		);
 		transactions.set({ status: 'resolved', value: month });
 		await fixture.whenStable();

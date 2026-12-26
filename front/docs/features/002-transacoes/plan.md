@@ -149,3 +149,82 @@ Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-
 - **Fora do previsto**: "Voltar" pode fechar o diálogo com o pedido em andamento e a página ainda aberta; se o pedido falhar depois, a lista também recarrega (FR-043), com teste visto falhar antes.
 - **T015 (revisão final)**: aprovada, com 3 achados LOW. Corrigidos: a preparação também é cancelada quando uma navegação começa, e não só quando a página é destruída (teste visto falhar antes), e `paged-list.ts` ganhou o seu spec. Aceito e registrado na spec: a desmarcada pulada por duas mudanças de outra janela na mesma leitura.
 - **Suíte**: 1.529 testes, lint e build verdes. A suíte junto do lint e com o ambiente no ar teve 9 falhas espalhadas, sem erro de asserção; sozinha, passou inteira.
+
+## Alteração de 2026-12-25: descrição obrigatória e data como dia
+
+**Specs**: "Alteração de 2026-12-25" de [transações](./spec.md) (FR-045 a FR-047, SC-015 e SC-016), [importação](../006-importacao-de-transacoes/spec.md) (FR-061 a FR-067, SC-013 e SC-014) e [relatórios](../003-relatorios/spec.md) (FR-022, FR-023 e SC-010) · **Contratos consumidos**: transações 5.0.0; importação, lotes e transações do mês 2.0.0, já entregues em `076a42a`. As tarefas das três ficam aqui, porque saem juntas. Feature pequena: ajustes em telas que existem, sem mudar contrato, dados nem segurança. Spec e plan aprovados pelo usuário em 2026-12-25, num portão só.
+
+### Conferência com as regras
+
+- Organização (F1): cada mudança fica na feature dela; só `DateUtils`, de `shared/`, serve às três. O diálogo de exclusão das transações não serve aos layouts: é interno de outra feature.
+- Contrato (F2, IV): `description` passa a `string` onde a API a exige. Continua `string | null` na linha da prévia, que pode ser inválida. Rotas inalteradas. O back não muda.
+- Banco (F3): depende da migration `RequireTransactionDescriptionAndStoreDateAsDay`, já no back. Desfeita, as descrições preenchidas ficam e a data volta a vir com hora, que o front continua lendo; a API anterior também aceita só o dia. Com a cópia do banco de antes da migration, voltam transações sem descrição: as telas funcionam, com a célula e o chip vazios e "null" no nome do checkbox. Nesse caso, o front volta junto com o back.
+- Material (F4): `mat-error`, `MatSelect` e `MatDialog`. Dependência nova: nenhuma.
+- Segurança (II): a API continua validando tudo; textos por interpolação.
+- Performance (III): nenhuma requisição a mais. Um layout antigo não lê o arquivo até a coluna ser escolhida.
+
+### Mudanças
+
+- **`shared/date/utils/date-utils.ts`**: `toApiDate` devolve só o dia (`toDateKey`); `fromApiDate` continua cortando a hora, se vier.
+- **`transactions/`**: em `transaction-form`, `Validators.required` e `Validators.pattern(/\S/)` na descrição, com o `mat-error`, e a descrição sem espaços nas pontas no envio; em `transactions-table`, o nome do checkbox sem o texto alternativo (`transactions-table.html:25`) e o dia a partir de `date.slice(0, 10)`, sem `'UTC'` (`:25` e `:37`); `description: string` em `types/transaction.ts`.
+- **`reports/`**: em `transactions-list.html`, o chip só com a descrição (`:20`) e o dia do mesmo jeito (`:13`); `description: string` em `types/report.ts`.
+- **`transaction-import/reading/reading-draft.ts`**: a coluna da descrição obrigatória e o número de colunas de 3 a 100 em `validateReadingDraft`; `sameReading` compara os valores também entre definições inválidas, com o separador já resolvido; e uma função que diz se uma leitura tem o campo de descrição.
+- **`transaction-import/components/reading-form/`**: sai "Nenhuma" (`NO_COLUMN`), e o campo guarda `null`, como os outros dois.
+- **`transaction-import/components/delete-layout-dialog/`** (novo): os textos do cenário 38, "Cancelar" com o foco inicial e "Excluir", que espera a API, como o `delete-selected-dialog` das transações.
+- **`transaction-import/pages/layouts-page/layouts-page.ts`**: `delete` abre esse diálogo para um layout antigo e mostra "Layout excluído." sem "Desfazer"; os outros seguem como hoje.
+- **`transaction-import/pages/import-page/import-page.ts`**: `chooseLayout` e `discardChanges` abrem a definição quando ela é inválida, e `discardChanges` então tira a prévia e a leitura, em vez de chamar `settleDefinition`.
+- **`transaction-import/pages/import-page/import-preview.ts`**: sai `toIsoDate`, porque a linha já tem o dia; o aviso de duplicada perde o caso sem descrição; `isValid` passa a exigir a descrição.
+- **`docs/design.md`**, "Confirmação": uma exclusão que costuma oferecer "Desfazer" pede confirmação quando o item não pode ser recriado, com o motivo no diálogo.
+
+### Decisões
+
+- **Mostrar o dia por `slice(0, 10)`, e não só tirar o `'UTC'`**: o `DatePipe` lê `2026-11-30` como dia local, então o resultado é certo em qualquer fuso. Com hora, sem o corte, ele converteria para o fuso do computador. O corte cobre os dois formatos (F3).
+- **Mínimo de 3 colunas na tela, embora a API aceite 1**: três campos obrigatórios em colunas diferentes nunca cabem em menos. Sem isso, um layout antigo de 2 colunas ficaria sem saída: cada escolha esvaziaria outra coluna, sem dizer por quê.
+- **Abrir a definição nas duas ações, e não no `linkedSignal` de `definitionOpen`**: ligado ao layout, o painel fecharia sozinho quando a lista recarregasse depois de "Salvar alterações".
+- **Confirmar a exclusão de um layout antigo**: "Desfazer" o recriaria, e a API recusa. Descartei oferecer "Desfazer" e mostrar a recusa, porque o layout já estaria perdido.
+- **`Validators.pattern(/\S/)`**: `Validators.required` aceita só espaços. O `\S` do JavaScript trata o espaço não separável como espaço, como a API.
+
+### Testes previstos
+
+| Arquivo | Cobre |
+| --- | --- |
+| `date-utils.spec.ts` | o dia enviado; a leitura com e sem hora |
+| `transaction-form.spec.ts` | vazia, só espaços e espaço não separável não enviam e mostram o erro (FR-045); a edição (cenário 35); espaços nas pontas cortados; o dia enviado, por fuso (SC-016) |
+| `transactions-table.spec.ts`, `transactions-list.spec.ts` | o dia com e sem hora em America/Sao_Paulo, UTC e Asia/Tokyo (SC-010, SC-016), o divisor, o nome do checkbox (FR-047) e o chip (FR-022) |
+| `reading-draft.spec.ts`, `reading-form.spec.ts` | a coluna obrigatória e sem "Nenhuma" (FR-061), de 3 a 100 colunas (FR-067) e a comparação entre definições inválidas (FR-062) |
+| `import-page.spec.ts`, `describe('layout without description')` | cenários 35 e 36; nenhuma leitura até a coluna ser escolhida; o que "Alterações não salvas" diz; descartar depois de completar (FR-063), inclusive com uma leitura em andamento; o painel aberto depois de salvar; um layout de 2 colunas; sem conta padrão |
+| `import-preview.spec.ts`, `preview-rows.spec.ts` | o aviso de duplicada (FR-065), o dia enviado em cada fuso (FR-066) e a linha sem descrição (cenário 39) |
+| `layout-dialog.spec.ts` | editar um layout antigo (cenário 37) e o foco no primeiro erro |
+| `delete-layout-dialog.spec.ts`, `layouts-page.spec.ts` | os textos, o foco, cancelar, a espera e a falha; sem "Desfazer" no layout antigo, e com ele nos outros (FR-064) |
+
+**Testes que mudam de expectativa**, porque a spec mudou o comportamento: os que citam a transação sem descrição ou "Nenhuma" na coluna dela (`transaction-form.spec.ts:165` e `:382`, `transactions-table.spec.ts:361`, `transactions-page.spec.ts:1358`, `transactions-list.spec.ts:67`, `import-preview.spec.ts:411` e `:491`, `preview-rows.spec.ts:33`, `reading-draft.spec.ts:120`, `:200`, `:251`, `:291` e `:382`, `reading-form.spec.ts:107`, `:119`, `:200` e `:314`, `import-page.spec.ts:936`), os do mínimo de colunas (`reading-draft.spec.ts:105` e `:136`, `reading-form.spec.ts:259`) e os da data enviada com hora. Cada um passa a conferir a regra nova; nenhum sai sem substituto. As fixtures passam à data sem hora, e a com hora fica nos testes dos dois formatos.
+
+### Riscos
+
+- **Banco local do usuário**: ele ainda não tem a migration, e um `docker compose up` nesta branch a aplicaria (T060 do [plan do back](../../../../back/docs/features/002-transacoes/plan.md)). Os testes do front rodam sem banco, e o teste de uso usa containers próprios, com um banco descartável e dados fictícios. O compose da raiz e o do `back/` não sobem.
+- **Layout antigo no teste de uso**: a API não aceita criar um. Ele entra por SQL, só no banco descartável.
+
+### Tarefas
+
+- [X] T016 Teste: a data em `date-utils.spec.ts`, `transactions-table.spec.ts` e `transactions-list.spec.ts`, nos três fusos e nos dois formatos
+- [X] T017 Implementar: `date-utils.ts` e o dia nas duas listas
+- [X] T018 Teste: a descrição obrigatória em `transaction-form.spec.ts`; o checkbox, o chip e o que muda em `transactions-page.spec.ts`
+- [X] T019 Implementar: o formulário, as duas listas e os tipos de `transactions/` e `reports/`
+- [X] T020 Teste: `reading-draft.spec.ts` e `reading-form.spec.ts`
+- [X] T021 Implementar: a validação, a comparação e o campo sem "Nenhuma"
+- [X] T022 Teste: `import-preview.spec.ts` e `preview-rows.spec.ts`
+- [X] T023 Implementar: `import-preview.ts` e os tipos de `transaction-import/`
+- [X] T024 Teste: o layout antigo em `import-page.spec.ts` e `layout-dialog.spec.ts`
+- [X] T025 Implementar: `import-page.ts`
+- [X] T026 Teste: `delete-layout-dialog.spec.ts` e `layouts-page.spec.ts`
+- [X] T027 Implementar: o diálogo e a exclusão de um layout antigo
+- [X] T028 Suíte inteira, lint e build verdes, sem erro de budget
+- [X] T029 Teste de uso com o agente `end-user`, num ambiente descartável, com transações que vieram sem descrição e layouts antigos de 2 e de 3 colunas
+- [X] T030 Atualizar `docs/design.md`, o [contrato da tela](./contracts/transactions-ui.md) (a descrição obrigatória), o `ROADMAP.md` e o `CHANGELOG.md`
+- [X] T031 Revisão final com o agente `reviewer`
+
+### Resultado
+
+- **Teste de uso (T029)**: os 14 passos deram certo num banco descartável, com transações que a migration preencheu e layouts antigos de 2 e de 3 colunas; a API não respondeu nenhum 500. Uma falha desta entrega: em "Editar layout" de um layout antigo de 3 colunas, "Salvar" parecia não fazer nada, porque o campo com erro estava abaixo da rolagem. Corrigida com teste primeiro: o foco vai ao primeiro campo com erro (`layout-dialog.ts`, `focusFirstError`).
+- **Ficaram de fora**, por já serem assim antes: o que um layout sem conta e sem categoria padrão faz com as da tela (006 FR-030 e FR-036) e detalhes visuais, anotados nas partes 4 e 6 do [ROADMAP.md](../../../../ROADMAP.md).
+- **Revisão final (T031)**: aprovada, com um achado LOW, já corrigido: as decisões antigas de data e de descrição no `research.md` ganharam uma nota, e as dos relatórios também.

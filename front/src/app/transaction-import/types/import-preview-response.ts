@@ -1,14 +1,14 @@
 /** The registered transaction a line may repeat. */
 export interface ImportPreviewDuplicate {
 	transactionId: string;
-	description: string | null;
+	description: string;
 }
 
-/** One data line of the file, read by the API. A valid line has `date` and `value` and no `error`; an invalid one has only `line` and `error`. */
+/** One data line of the file, read by the API. A valid line has `date`, `description` and `value` and no `error`; an invalid one has only `line` and `error`. */
 export interface ImportPreviewLine {
 	/** The line of the file where the record starts, from 1. */
 	line: number;
-	/** The calendar day, at midnight and with no time zone. */
+	/** The day, `YYYY-MM-DD`. */
 	date: string | null;
 	description: string | null;
 	value: number | null;

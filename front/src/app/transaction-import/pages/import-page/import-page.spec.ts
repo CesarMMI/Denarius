@@ -14,7 +14,12 @@ import { buildCategory } from '../../../shared/categories/category-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
 import { LayoutDialog, LayoutDialogData } from '../../components/layout-dialog/layout-dialog';
-import { buildImportLayout, buildImportPreviewLine, buildImportReading } from '../../testing/import-fixtures';
+import {
+	buildImportLayout,
+	buildImportPreviewLine,
+	buildImportReading,
+	buildReadingWithoutDescription,
+} from '../../testing/import-fixtures';
 import { ImportLayout, ImportLayoutInput, ImportReading } from '../../types/import-layout';
 import { ImportPreviewLine } from '../../types/import-preview-response';
 import { TransactionBatchItem } from '../../types/transaction-batch';
@@ -117,7 +122,7 @@ describe('ImportPage', () => {
 		return [
 			buildImportPreviewLine({
 				line: 1,
-				date: '2026-11-04T00:00:00',
+				date: '2026-11-04',
 				description: 'SALDO ANTERIOR',
 				value: 1500,
 				looksLikeBalance: true,
@@ -125,14 +130,14 @@ describe('ImportPage', () => {
 			}),
 			buildImportPreviewLine({
 				line: 2,
-				date: '2026-11-05T00:00:00',
+				date: '2026-11-05',
 				description: 'PADARIA SÃO JOÃO',
 				value: -42.9,
 				...overrides[2],
 			}),
 			buildImportPreviewLine({
 				line: 3,
-				date: '2026-11-06T00:00:00',
+				date: '2026-11-06',
 				description: 'SALÁRIO',
 				value: 5000,
 				...overrides[3],
@@ -932,16 +937,23 @@ describe('ImportPage', () => {
 			);
 		});
 
-		it('should give a column to a role and take it from the role that had it, then read the result', async () => {
-			// The value goes to the column 2 and the description, which was in it, becomes "Nenhuma".
+		it('should ask for the description when its column goes to the value, and read once it has another (scenario 35)', async () => {
 			choose('Coluna do valor', '2');
-			expect(fieldValue('Coluna da descrição')).toBe('Nenhuma');
+			expect(fieldValue('Coluna da descrição')).toBe('');
+			expect(field('Coluna da descrição').textContent).toContain('Informe a coluna da descrição.');
+			expect(text()).toContain('Corrija a definição de leitura para continuar.');
+			expect(element.querySelector('app-import-preview-table')).toBeNull();
+			await vi.advanceTimersByTimeAsync(1000);
+			expectNoRead();
 
+			choose('Coluna da descrição', '3');
 			await vi.advanceTimersByTimeAsync(500);
+
 			const read = expectRead();
 			expect(sent(read).reading.fields).toEqual([
 				{ position: 1, destination: 'date', dateFormat: 'dayMonthYear' },
 				{ position: 2, destination: 'value', valueFormat: 'commaDecimal' },
+				{ position: 3, destination: 'description' },
 			]);
 			flushLines(read);
 		});
@@ -1807,6 +1819,237 @@ describe('ImportPage', () => {
 			});
 		});
 
+		describe('a layout without the column of the description', () => {
+			const DESCRIPTION = 'Coluna da descrição';
+			const ASK = 'Informe a coluna da descrição.';
+			const CORRECT = 'Corrija a definição de leitura para continuar.';
+			/** Saved before the column was required, with both defaults: completing it gives the initial reading. */
+			const extrato = buildImportLayout({
+				id: 'extrato',
+				name: 'Extrato antigo',
+				defaultAccountId: CORRENTE_ID,
+				defaultCategoryId: MERCADO_ID,
+				reading: buildReadingWithoutDescription(),
+			});
+			const semPadroes = buildImportLayout({ ...extrato, id: 'sem', defaultAccountId: null, defaultCategoryId: null });
+
+			async function chooseOld(layout = extrato) {
+				create();
+				await load(undefined, undefined, [layout, nubank]);
+				await chooseFile();
+				choose('Layout', layout.name);
+				await fieldsWritten();
+				useClock();
+			}
+
+			/** Gives the description its column and answers the read that comes after the pause. */
+			async function complete() {
+				choose(DESCRIPTION, '2');
+				await vi.advanceTimersByTimeAsync(500);
+				const read = expectRead();
+				flushLines(read);
+				fixture.detectChanges();
+				return sent(read);
+			}
+
+			function unsaved() {
+				return element.querySelector('.unsaved')?.textContent?.trim();
+			}
+
+			function expectToAskForTheColumn() {
+				expect(definitionOpen()).toBe(true);
+				expect(fieldValue(DESCRIPTION)).toBe('');
+				expect(field(DESCRIPTION).textContent).toContain(ASK);
+				expect(text()).toContain(CORRECT);
+				expect(element.querySelector('app-import-preview-table')).toBeNull();
+			}
+
+			it('should come with its definition open, asking for the column, with nothing read or unsaved (scenario 36)', async () => {
+				await chooseOld();
+
+				expect(fieldValue('Conta')).toBe('Conta corrente');
+				expect(fieldValue('Categoria padrão')).toBe('Mercado');
+				advance();
+				expect(openStepName()).toBe('Leitura');
+				expectToAskForTheColumn();
+				expect(stepButton('Avançar').disabled).toBe(true);
+				expect(button('Salvar como layout')!.disabled).toBe(true);
+				expect(text()).not.toContain(UNSAVED);
+				await vi.advanceTimersByTimeAsync(1000);
+				expectNoRead();
+			});
+
+			it('should read nothing when the file comes after the layout either', async () => {
+				create();
+				await load(undefined, undefined, [extrato]);
+				choose('Layout', 'Extrato antigo');
+
+				await chooseFile();
+
+				expectToAskForTheColumn();
+				expectNoRead();
+			});
+
+			it('should read once the column is chosen, and say the definition is not saved', async () => {
+				await chooseOld();
+
+				const read = await complete();
+
+				expect(read.reading).toEqual(buildImportReading());
+				expect(read.accountId).toBe(CORRENTE_ID);
+				expect(text()).toContain('3 linhas lidas.');
+				expect(unsaved()).toBe('Alterações não salvas: definição');
+			});
+
+			it('should be completed by "Salvar alterações", with the definition still open and no other read (SC-014)', async () => {
+				await chooseOld();
+				await complete();
+				const data = openLayoutDialog('Salvar alterações');
+				expect(data).toMatchObject({ mode: 'save', name: 'Extrato antigo', reading: buildImportReading() });
+				const saved = buildImportLayout({ ...extrato, reading: buildImportReading() });
+
+				saveWith(data, inputOf(saved));
+				const put = expectLayoutsRequest('PUT', 'imports/layouts/extrato');
+				expect(put.request.body).toEqual(inputOf(saved));
+				put.flush(saved);
+				expectList('layouts').flush(page([saved, nubank]));
+				await fixture.whenStable();
+
+				expect(text()).not.toContain(UNSAVED);
+				expect(definitionOpen()).toBe(true);
+				expect(fieldValue(DESCRIPTION)).toBe('2');
+				expectNoRead();
+			});
+
+			it('should warn, when importing with it completed and not saved, that the definition is not saved', async () => {
+				await chooseOld();
+				await complete();
+				dialog.open.mockReturnValue({ afterClosed: () => of(false) });
+
+				button('Importar 2 transações')!.click();
+
+				const [, { data }] = dialog.open.mock.calls.at(-1)!;
+				expect(data.warning).toBe('A definição de leitura não está salva como layout.');
+			});
+
+			it('should say the definition is not saved only while another field differs, even with the column empty (FR-062)', async () => {
+				await chooseOld();
+
+				toggleInvert();
+				expect(unsaved()).toBe('Alterações não salvas: definição');
+				expect(button('Descartar alterações')!.disabled).toBe(false);
+				expect(button('Salvar alterações')!.disabled).toBe(true);
+
+				toggleInvert();
+				expect(unsaved()).toBeUndefined();
+				await vi.advanceTimersByTimeAsync(1000);
+				expectNoRead();
+			});
+
+			it('should go back to the empty column, open, with no preview, when the changes are discarded (FR-063)', async () => {
+				await chooseOld();
+				await complete();
+				element.querySelector<HTMLElement>('mat-expansion-panel-header')!.click();
+				fixture.detectChanges();
+				expect(definitionOpen()).toBe(false);
+
+				button('Descartar alterações')!.click();
+				fixture.detectChanges();
+
+				expectToAskForTheColumn();
+				expect(text()).not.toContain(UNSAVED);
+				await vi.advanceTimersByTimeAsync(1000);
+				expectNoRead();
+			});
+
+			it('should drop the read in progress, and the one of the pause, when the changes are discarded', async () => {
+				await chooseOld();
+				choose(DESCRIPTION, '2');
+				button('Descartar alterações')!.click();
+				fixture.detectChanges();
+				await vi.advanceTimersByTimeAsync(1000);
+				expectNoRead();
+
+				choose(DESCRIPTION, '2');
+				await vi.advanceTimersByTimeAsync(500);
+				const read = expectRead();
+				button('Descartar alterações')!.click();
+				fixture.detectChanges();
+				TestBed.tick();
+
+				expect(read.cancelled).toBe(true);
+				expectToAskForTheColumn();
+			});
+
+			it('should follow the account and the category as any layout when it has none', async () => {
+				await chooseOld(semPadroes);
+				expect(text()).toContain('Este layout não tem conta padrão.');
+
+				choose('Conta', 'Poupança');
+				choose('Categoria padrão', 'Salário');
+				expect(unsaved()).toBe('Alterações não salvas: conta e categoria');
+				advance();
+				button('Descartar alterações')!.click();
+				fixture.detectChanges();
+				await fieldsWritten();
+
+				expect(openStepName()).toBe('Arquivo');
+				expect(fieldValue('Conta')).toBe('');
+				expectToAskForTheColumn();
+				expectNoRead();
+			});
+
+			it('should ask for the third column of a layout of two, and read with the three (FR-067)', async () => {
+				const duasColunas = buildImportLayout({
+					...extrato,
+					reading: buildReadingWithoutDescription({
+						delimitedText: { separator: ';', columnCount: 2 },
+						fields: [
+							{ position: 1, destination: 'date', dateFormat: 'dayMonthYear' },
+							{ position: 2, destination: 'value', valueFormat: 'commaDecimal' },
+						],
+					}),
+				});
+				await chooseOld(duasColunas);
+				expectToAskForTheColumn();
+				expect(field('Número de colunas').textContent).toContain('Informe de 3 a 100 colunas: data, valor e descrição.');
+				expect(text()).not.toContain(UNSAVED);
+
+				typeNumber('Número de colunas', '3');
+				choose(DESCRIPTION, '3');
+				await vi.advanceTimersByTimeAsync(500);
+
+				const read = expectRead();
+				expect(sent(read).reading).toMatchObject({
+					delimitedText: { columnCount: 3 },
+					fields: [
+						{ position: 1, destination: 'date' },
+						{ position: 2, destination: 'value' },
+						{ position: 3, destination: 'description' },
+					],
+				});
+				flushLines(read);
+			});
+
+			it('should take the preview of another layout off, and close the definition again when that one comes back', async () => {
+				create();
+				await load(undefined, undefined, [nubank, extrato]);
+				await chooseFile();
+				choose('Layout', 'Nubank');
+				flushLines(expectRead());
+				await fixture.whenStable();
+
+				choose('Layout', 'Extrato antigo');
+				expectToAskForTheColumn();
+				expectNoRead();
+
+				choose('Layout', 'Nubank');
+				expect(definitionOpen()).toBe(false);
+				flushLines(expectRead());
+				await fixture.whenStable();
+			});
+		});
+
 		describe('the confirmation', () => {
 			const WARNING = 'A definição de leitura não está salva como layout.';
 
@@ -2112,14 +2355,14 @@ describe('ImportPage', () => {
 			const items: TransactionBatchItem[] = [
 				{
 					description: 'PADARIA SÃO JOÃO',
-					date: '2026-11-05T00:00:00.000Z',
+					date: '2026-11-05',
 					value: -42.9,
 					categoryId: MERCADO_ID,
 					accountId: CORRENTE_ID,
 				},
 				{
 					description: 'SALÁRIO',
-					date: '2026-11-06T00:00:00.000Z',
+					date: '2026-11-06',
 					value: 5000,
 					categoryId: MERCADO_ID,
 					accountId: CORRENTE_ID,

@@ -109,3 +109,12 @@ Vale sobre as tabelas acima, segundo os contratos `transactions-api.yaml` 3.0.0,
 ## Alteração de 2026-11-29: peças compartilhadas
 
 As categorias e as contas da página vêm de `CategoryListService.listAll()` (`shared/categories/`) e de `AccountListService.listAll()` (`shared/accounts/`), no lugar de `CategoriesService.listAll()` e `AccountsService.listAll()` da tabela acima, com as mesmas requisições e respostas. Os tipos `Category` e `Account` e as fixtures também vêm de `shared/`. `transactions/` não importa mais de `categories/` nem de `accounts/` ([001](../../001-categorias/plan.md) e [004](../../004-contas/plan.md), alterações de 2026-11-29).
+
+## Alteração de 2026-12-25: descrição obrigatória e data como dia
+
+Vale sobre as tabelas acima, segundo o contrato `transactions-api.yaml` 5.0.0.
+
+- **`TransactionInput`**: `description` é sempre um texto, sem espaços nas pontas, e `date` é só o dia (`2026-11-30`).
+- **`Transaction`**: `description` nunca é `null`, e `date` traz só o dia. A tela corta a hora, se vier, e mostra o dia igual em qualquer fuso.
+- **Diálogo**: a descrição é obrigatória, com o erro "Informe uma descrição" no campo.
+- **Nome do checkbox de cada linha**: sempre com a descrição; sai o texto "transação", que a substituía.

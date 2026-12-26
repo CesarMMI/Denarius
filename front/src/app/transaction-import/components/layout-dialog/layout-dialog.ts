@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -59,6 +59,8 @@ const TITLES: Record<LayoutDialogMode, string> = {
 export class LayoutDialog {
 	protected readonly data = inject<LayoutDialogData>(MAT_DIALOG_DATA);
 	private readonly dialogRef = inject<MatDialogRef<LayoutDialog, ImportLayoutInput>>(MatDialogRef);
+	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+	private readonly injector = inject(Injector);
 
 	protected readonly title = TITLES[this.data.mode];
 	protected readonly nameMaxLength = 100;
@@ -82,9 +84,10 @@ export class LayoutDialog {
 	}
 
 	protected submit() {
+		if (this.saving()) return;
 		const reading = this.data.mode === 'edit' ? draftToReading(this.draft()) : this.data.reading;
 		// An invalid definition shows its errors in its fields.
-		if (this.form.invalid || reading === null || this.saving()) return;
+		if (this.form.invalid || reading === null) return this.focusFirstError();
 		const { name, accountId, categoryId } = this.form.getRawValue();
 		const input: ImportLayoutInput = {
 			name,
@@ -103,6 +106,15 @@ export class LayoutDialog {
 				this.dialogRef.disableClose = false;
 				this.form.enable({ emitEvent: false });
 			},
+		});
+	}
+
+	/** The field may be below the fold of the dialog, where a refused "Salvar" would seem to do nothing. */
+	private focusFirstError() {
+		const selector = '.mat-form-field-invalid input, .mat-form-field-invalid mat-select';
+		// The name shows its error only once the submission is rendered.
+		afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+			injector: this.injector,
 		});
 	}
 }

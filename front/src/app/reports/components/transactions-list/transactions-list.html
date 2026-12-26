@@ -10,14 +10,14 @@
 			<table mat-table [dataSource]="latest()">
 				<ng-container matColumnDef="date">
 					<th mat-header-cell *matHeaderCellDef>Data</th>
-					<td mat-cell *matCellDef="let transaction">{{ transaction.date | date: 'dd/MM' : 'UTC' }}</td>
+					<td mat-cell *matCellDef="let transaction">{{ transaction.date.slice(0, 10) | date: 'dd/MM' }}</td>
 				</ng-container>
 
 				<ng-container matColumnDef="description">
 					<th mat-header-cell *matHeaderCellDef>Descrição</th>
 					<td mat-cell *matCellDef="let transaction">
 						<mat-chip [appMatChipColor]="transaction.color">
-							<span class="label">{{ transaction.description ?? transaction.categoryName }}</span>
+							<span class="label">{{ transaction.description }}</span>
 						</mat-chip>
 					</td>
 				</ng-container>

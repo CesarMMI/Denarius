@@ -1,10 +1,10 @@
 /**
- * Transaction dates are calendar days. The API stores them as UTC timestamps and filters months in UTC,
- * so a day is sent as its UTC midnight and read back from the date part, independent of the local time zone.
+ * Transaction dates are calendar days: the API takes and returns `YYYY-MM-DD`. They are read from the date part, with
+ * or without a time after it, so a day is the same in any time zone.
  */
 export abstract class DateUtils {
 	static toApiDate(date: Date): string {
-		return `${DateUtils.toDateKey(date)}T00:00:00.000Z`;
+		return DateUtils.toDateKey(date);
 	}
 
 	static fromApiDate(value: string): Date {

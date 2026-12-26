@@ -37,7 +37,7 @@ describe('TransactionsTable', () => {
 		categoryId: MERCADO_ID,
 		accountId: CORRENTE_ID,
 		value: -186.42,
-		date: '2026-09-24T00:00:00Z',
+		date: '2026-09-24',
 	});
 	const pagamento = buildTransaction({
 		id: PAGAMENTO_ID,
@@ -45,7 +45,7 @@ describe('TransactionsTable', () => {
 		categoryId: SALARIO_ID,
 		accountId: POUPANCA_ID,
 		value: 8600,
-		date: '2026-09-05T00:00:00Z',
+		date: '2026-09-05',
 	});
 
 	const loading = { status: 'loading', value: undefined } as const;
@@ -156,13 +156,44 @@ describe('TransactionsTable', () => {
 			id: PADARIA_ID,
 			description: 'Padaria',
 			value: -13.58,
-			date: '2026-09-24T00:00:00Z',
+			date: '2026-09-24',
 		});
 		list.items.set([padaria, feira, pagamento]);
 		await fixture.whenStable();
 
 		const rows = Array.from(element.querySelectorAll('tr[mat-row]'));
 		expect(rows.map((row) => row.classList.contains('same-date'))).toEqual([true, false, false]);
+	});
+
+	it('should mark the transactions of the same day, with and without a time', async () => {
+		list.items.set([
+			{ ...feira, date: '2026-09-24T15:30:00Z' },
+			{ ...pagamento, date: '2026-09-24' },
+		]);
+		await fixture.whenStable();
+
+		const rows = Array.from(element.querySelectorAll('tr[mat-row]'));
+		expect(rows.map((row) => row.classList.contains('same-date'))).toEqual([true, false]);
+	});
+
+	describe.each(['America/Sao_Paulo', 'UTC', 'Asia/Tokyo'])('in the time zone %s (SC-016)', (zone) => {
+		beforeEach(() => vi.stubEnv('TZ', zone));
+		afterEach(() => vi.unstubAllEnvs());
+
+		it('should show the day of the API, with and without a time, in the column and in the checkbox', async () => {
+			list.items.set([
+				{ ...feira, date: '2026-09-01' },
+				{ ...pagamento, date: '2026-12-31T00:00:00Z' },
+			]);
+			await fixture.whenStable();
+
+			expect(column('date')).toEqual(['01/09/2026', '31/12/2026']);
+			expect(
+				Array.from(element.querySelectorAll('tr[mat-row] input[type="checkbox"]')).map((box) =>
+					box.getAttribute('aria-label'),
+				),
+			).toEqual(['Selecionar Feira de 01/09/2026', 'Selecionar Salário de 31/12/2026']);
+		});
 	});
 
 	it('should say when there are no transactions', async () => {
@@ -348,7 +379,7 @@ describe('TransactionsTable', () => {
 				.injector.get(MatTooltip).message;
 		}
 
-		it('should put a checkbox of each row, named after its description and date, in the first column (FR-022, FR-035)', () => {
+		it('should put a checkbox of each row, named after its description and date, in the first column (FR-022, FR-047)', () => {
 			expect(element.querySelector('th')!.classList.contains('mat-column-select')).toBe(true);
 			expect(rowCheckboxes().map((box) => box.getAttribute('aria-label'))).toEqual([feiraLabel, pagamentoLabel]);
 			expect(
@@ -358,17 +389,11 @@ describe('TransactionsTable', () => {
 			).toBe(true);
 		});
 
-		it('should name the checkbox of a row without a description "transação", with the date shown in UTC', async () => {
-			list.items.set([
-				{ ...feira, description: null, date: '2026-09-01T00:00:00Z' },
-				{ ...pagamento, description: '', date: '2026-12-31T23:59:59Z' },
-			]);
+		it('should name the checkbox after the description as it is, with no stand-in for it (FR-047)', async () => {
+			list.items.set([{ ...feira, description: 'Mercado' }]);
 			await fixture.whenStable();
 
-			expect(rowCheckboxes().map((box) => box.getAttribute('aria-label'))).toEqual([
-				'Selecionar transação de 01/09/2026',
-				'Selecionar transação de 31/12/2026',
-			]);
+			expect(rowCheckboxes().map((box) => box.getAttribute('aria-label'))).toEqual(['Selecionar Mercado de 24/09/2026']);
 		});
 
 		it('should check the rows that are selected', async () => {

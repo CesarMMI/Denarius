@@ -176,3 +176,36 @@ Exemplos com 120 transações que atendem aos filtros, 50 delas carregadas.
 ### Fora de escopo
 
 "Desfazer" na exclusão em massa; excluir mais de 2.000 de uma vez; outras ações em massa, como trocar a categoria ou a conta; excluir em massa categorias ou contas; mostrar no diálogo a soma ou a lista das transações.
+
+## Alteração de 2026-12-25: descrição obrigatória e data como dia
+
+A API passou a exigir a descrição de toda transação e a devolver a data só como o dia ([`back/docs/api.md`](../../../../back/docs/api.md), contrato de transações 5.0.0). As transações antigas sem descrição receberam o nome da categoria delas. O formulário passa a exigir a descrição, e a página deixa de tratar a transação sem descrição, que não existe mais.
+
+Esta alteração substitui: no cenário 6, o exemplo da descrição em branco; nos casos-limite, "célula vazia, e nunca aparece numa busca por descrição", "e só espaços vira "sem descrição"" e a posição das transações sem descrição na ordenação; no FR-012, a "Descrição" opcional; no FR-015, "ou sem descrição quando ela estiver em branco"; e, no FR-035, o nome do checkbox de uma transação sem descrição. O resto continua valendo.
+
+### Cenários
+
+34. **Registrar sem descrição**: "Salvar" com a descrição vazia ou só com espaços não envia nada, mantém o diálogo aberto e mostra "Informe uma descrição" no campo. Digitada a descrição, o erro sai, e "Salvar" registra.
+35. **Apagar a descrição**: em "Editar transação", apagar a descrição e salvar é recusado do mesmo jeito; "Cancelar" deixa a transação como estava.
+36. **Transação antiga**: uma transação que não tinha descrição aparece com o nome da categoria na coluna "Descrição", e é buscada, ordenada e editada como as outras.
+37. **Outro fuso**: com o computador em São Paulo, em UTC ou em Tóquio, uma transação de 24/09/2026 aparece como 24/09/2026 na lista e em "Editar transação", e salvá-la sem mexer na data a mantém nesse dia.
+
+**Casos-limite**
+- A descrição que veio do nome da categoria é uma descrição comum: renomear a categoria, ou trocar a da transação, não a muda.
+- "Desfazer" uma exclusão recria a transação com a data que a API tinha devolvido (FR-021).
+- Numa transação nova, o erro só aparece depois de a pessoa passar pelo campo ou tentar salvar, como nos outros campos. Enquanto aparece, ele toma o lugar do contador "N/255".
+
+### Requisitos
+
+- **FR-045**: O formulário DEVE exigir a descrição, com o campo marcado como obrigatório, como os outros. Vazia ou só com espaços, inclusive o não separável, "Salvar" DEVE mostrar "Informe uma descrição" no campo e seguir o FR-014: nada é enviado, e o diálogo continua aberto.
+- **FR-046**: A data DEVE ir à API só como o dia escolhido. A lista e o formulário DEVEM mostrar o dia que a API devolve, em qualquer fuso (FR-004), venha a data com ou sem hora.
+- **FR-047**: O checkbox de cada linha DEVE se chamar sempre "Selecionar <descrição> de <dd/mm/aaaa>".
+
+### Critérios de sucesso
+
+- **SC-015**: 100% das transações registradas ou corrigidas pela página têm descrição, e nenhum "Salvar" sem ela chega à API.
+- **SC-016**: Com o computador em America/Sao_Paulo, em UTC e em Asia/Tokyo, o dia na lista, no formulário e no que vai à API é o mesmo em 100% das transações.
+
+### Fora de escopo
+
+Sugerir uma descrição, pela categoria ou pelas transações anteriores; distinguir na lista as descrições que vieram do nome da categoria; e levar o foco ao primeiro campo com erro.

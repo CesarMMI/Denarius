@@ -218,3 +218,7 @@
 
 - **Decisão**: `MonthlyTransaction.color: string` (não nulo, como o contrato); `buildMonthlyTransaction` ganha `color: '#43A047'` por padrão.
 - **Motivo**: F2 (tipos espelham o contrato, sem campos supostos); o `expenses-by-category` usa `string | null` porque o contrato dele permite "Outras", o que não vale aqui.
+
+## Alteração de 2026-12-25
+
+Toda transação tem descrição, então o chip mostra só ela, e não mais `description ?? categoryName`. As datas vêm só com o dia. Ver a seção "Alteração de 2026-12-25: descrição obrigatória e data como dia" do [plan de transações](../002-transacoes/plan.md).

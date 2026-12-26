@@ -82,7 +82,6 @@
 	<mat-form-field class="start">
 		<mat-label>Coluna da descrição</mat-label>
 		<mat-select formControlName="descriptionColumn" [errorStateMatcher]="matchers.descriptionColumn">
-			<mat-option [value]="noColumn">Nenhuma</mat-option>
 			@for (column of columns(); track column) {
 				<mat-option [value]="column">{{ column }}</mat-option>
 			}

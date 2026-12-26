@@ -91,7 +91,7 @@ export function buildCumulativeExpenseComparison(
 export function buildMonthlyTransaction(overrides: Partial<MonthlyTransaction> = {}): MonthlyTransaction {
 	return {
 		id: '7b1d2e3f-0000-4000-8000-000000000001',
-		date: '2026-09-20T00:00:00Z',
+		date: '2026-09-20',
 		description: 'Feira',
 		categoryName: 'Mercado',
 		color: '#43A047',

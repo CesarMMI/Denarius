@@ -73,7 +73,11 @@ export class TransactionForm {
 			nonNullable: true,
 			validators: [Validators.required],
 		}),
-		description: new FormControl(this.transaction?.description ?? '', { nonNullable: true }),
+		description: new FormControl(this.transaction?.description ?? '', {
+			nonNullable: true,
+			// `required` takes spaces for a description; the API doesn't.
+			validators: [Validators.required, Validators.pattern(/\S/)],
+		}),
 	});
 
 	/** The account of the filter, if it is among the accounts, or else the first one. */
@@ -87,7 +91,7 @@ export class TransactionForm {
 		const { type, value, date, categoryId, accountId, description } = this.form.getRawValue();
 		const amount = parseFloat(value.replace(',', '.'));
 		const input: TransactionInput = {
-			description: description.trim() || null,
+			description: description.trim(),
 			categoryId,
 			accountId,
 			value: type === 'out' ? -amount : amount,

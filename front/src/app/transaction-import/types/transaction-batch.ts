@@ -1,7 +1,7 @@
 /** One transaction of a batch to register (`POST transactions/batch`): the same fields as `TransactionInput`. */
 export interface TransactionBatchItem {
-	description: string | null;
-	/** ISO date-time; only the calendar day counts. */
+	description: string;
+	/** The day, `YYYY-MM-DD`. */
 	date: string;
 	/** Positive is an income; negative is an expense. */
 	value: number;

@@ -46,6 +46,7 @@
 			<mat-label>Descrição</mat-label>
 			<input matInput formControlName="description" [maxlength]="descriptionMaxLength" />
 			<mat-hint align="end">{{ form.controls.description.value.length }}/{{ descriptionMaxLength }}</mat-hint>
+			<mat-error>Informe uma descrição</mat-error>
 		</mat-form-field>
 	</form>
 </mat-dialog-content>

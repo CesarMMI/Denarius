@@ -287,3 +287,43 @@ O resto continua valendo.
 - Mostrar linhas já interpretadas na Leitura: elas ficam na Conferência.
 - Telas estreitas, com os passos na vertical.
 - A página de layouts e o back.
+
+## Alteração de 2026-12-25: coluna da descrição obrigatória
+
+A API passou a exigir a descrição de toda transação: um layout novo ou editado precisa da coluna da descrição, a leitura de um arquivo também, e uma linha com a descrição em branco é inválida ([`back/docs/api.md`](../../../../back/docs/api.md), contratos de importação e de lotes 2.0.0). Os layouts salvos antes disso sem a coluna, os **layouts antigos** desta alteração, continuam na lista, e a API só os aceita depois de completados. A importação passa a pedir a coluna e ajuda a completar esses layouts.
+
+Esta alteração substitui: no cenário 6, "(ou "Possível duplicada de uma transação sem descrição")"; no 15 e no 30, o exemplo do valor na coluna 2 (cenário 35); no FR-009, "vazia, a transação fica sem descrição" (cenário 39); no FR-027, a opção "Nenhuma" da descrição e o número de colunas "de 1 a 100" (FR-061 e FR-067); no FR-028, a descrição que passa a "Nenhuma" (FR-061). E, só para os layouts antigos: no FR-027, a definição "fechada" (FR-062); no FR-036 e no SC-006, a leitura depois de "Descartar alterações" (FR-063); e o FR-043 (FR-064). O resto continua valendo.
+
+### Cenários
+
+35. **Coluna tomada por outro campo**: na Leitura do `extrato.txt` do cenário 14, a pessoa põe o valor na coluna 2, que era a da descrição. A coluna da descrição fica vazia, com "Informe a coluna da descrição.", o resumo dá lugar a "Corrija a definição de leitura para continuar.", e "Avançar" fica desabilitado. Com a descrição na coluna 3, a página lê o arquivo: "300 linhas lidas, 300 inválidas.".
+36. **Usar um layout antigo**: o layout "Extrato antigo", com conta e categoria padrão, foi salvo sem a coluna da descrição. Com o Arquivo completo, "Avançar" abre a Leitura com a definição já aberta, a coluna da descrição vazia, com "Informe a coluna da descrição.", e "Avançar" desabilitado. Nada foi mudado, então "Alterações não salvas" não aparece. A pessoa escolhe a coluna 2: a página lê o arquivo e mostra "Alterações não salvas: definição". "Salvar alterações" completa o layout; importar sem salvar também vale, com o aviso do FR-039.
+37. **Editar um layout antigo**: na página de layouts, "Editar" abre "Editar layout" com a coluna da descrição vazia e a mensagem no campo. "Salvar" não envia nada até a coluna ser escolhida e leva o foco ao primeiro campo com erro, que pode estar fora da vista.
+38. **Excluir um layout antigo**: "Excluir" pergunta "Excluir o layout Extrato antigo?", com "Esta ação não pode ser desfeita.", o motivo, "Um layout sem a coluna da descrição não pode ser restaurado.", "Cancelar" e "Excluir". Confirmado, ele é excluído, e a página mostra "Layout excluído.", sem "Desfazer".
+39. **Linha sem descrição**: a linha `05/11/2026;;-42,90` aparece como inválida, com o motivo da API, "A descrição da transação é obrigatória.".
+
+**Casos-limite**
+- Um extrato que só tem data e valor não pode ser importado. É consequência da regra da API, e a página não oferece um texto fixo como descrição.
+- Um layout antigo desse extrato, com 2 colunas, abre com dois erros: o do número de colunas (FR-067), que diz quais são as três, e o da coluna da descrição. Subir o número para 3 deixa as linhas do arquivo com "Linha incompleta.".
+- Um layout antigo sem conta ou categoria padrão segue o FR-036 e o FR-054: a conta escolhida no Arquivo aparece como "Alterações não salvas: conta", e descartá-la volta ao Arquivo.
+- "Descartar alterações" num layout antigo volta à coluna vazia: a prévia e a leitura saem, e a Leitura fica como no cenário 36.
+- Vale o que a página carregou: um layout antigo completado noutra aba continua sem a coluna nesta, e a exclusão dele ainda pede confirmação, até a lista ser carregada de novo.
+
+### Requisitos
+
+- **FR-061**: A definição de leitura DEVE exigir a coluna da descrição, na importação e em "Editar layout", sem a opção "Nenhuma". Vazia, ela deixa a definição inválida, com "Informe a coluna da descrição." no campo; dar a coluna dela à data ou ao valor a deixa vazia, como já acontece com esses dois (FR-028).
+- **FR-062**: Escolher um layout antigo na importação DEVE trazer o que ele tem, com a coluna da descrição vazia e a definição aberta, sem ler o arquivo. A comparação do FR-036 vale também com a coluna vazia: sem mudança, "Alterações não salvas" NÃO DEVE citar a definição; mudado outro campo, cita, e desfazer a mudança à mão a tira. Escolhida a coluna, valem os FR-031 e FR-039.
+- **FR-063**: "Descartar alterações" num layout antigo DEVE voltar a definição a como foi salva, aberta, e tirar a prévia e a leitura em andamento, como numa definição inválida (FR-031).
+- **FR-064**: Excluir um layout antigo DEVE pedir confirmação, com os textos do cenário 38, porque a API não aceita criá-lo de novo. O diálogo DEVE seguir o padrão das ações que apagam dados (`docs/design.md`, "Confirmação"): "Cancelar" com o foco inicial; Esc e um clique fora fecham sem excluir; ele espera a resposta da API e, numa falha, continua aberto para tentar de novo, com a mensagem do FR-043. Excluído, a página mostra "Layout excluído." por 3 segundos, sem "Desfazer". Os outros layouts seguem o FR-043.
+- **FR-065**: O aviso de uma possível duplicada DEVE ser sempre "Possível duplicada de: <descrição>".
+- **FR-066**: A data de cada linha importada DEVE ir à API só como o dia exibido na prévia (FR-034).
+- **FR-067**: O número de colunas DEVE ser de 3 a 100, uma para cada campo obrigatório. Fora disso, a definição fica inválida, com "Informe de 3 a 100 colunas: data, valor e descrição." no campo.
+
+### Critérios de sucesso
+
+- **SC-013**: 100% das leituras e dos layouts enviados à API pela página têm a coluna da descrição.
+- **SC-014**: Completar um layout antigo de 3 ou mais colunas, com o arquivo já na Leitura, leva três ações: escolher a coluna, "Salvar alterações" e "Salvar" no diálogo.
+
+### Fora de escopo
+
+Marcar os layouts antigos na lista de layouts; completá-los todos de uma vez; explicar na Leitura que o layout foi salvo antes da regra (a mensagem do campo diz o que fazer); uma descrição fixa para arquivos sem essa coluna; e mudanças no back.

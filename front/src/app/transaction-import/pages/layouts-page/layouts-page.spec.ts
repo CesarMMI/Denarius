@@ -13,8 +13,9 @@ import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { Category } from '../../../shared/categories/category';
 import { buildCategory } from '../../../shared/categories/category-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
+import { DeleteLayoutDialog, DeleteLayoutDialogData } from '../../components/delete-layout-dialog/delete-layout-dialog';
 import { LayoutDialog, LayoutDialogData } from '../../components/layout-dialog/layout-dialog';
-import { buildImportLayout, buildImportReading } from '../../testing/import-fixtures';
+import { buildImportLayout, buildImportReading, buildReadingWithoutDescription } from '../../testing/import-fixtures';
 import { ImportLayout, ImportLayoutInput } from '../../types/import-layout';
 import { LayoutsPage } from './layouts-page';
 
@@ -482,6 +483,82 @@ describe('LayoutsPage', () => {
 
 			requests[0].flush(null, { status: 204, statusText: 'No Content' });
 			await flushList([nubank]);
+		});
+	});
+
+	describe('deleting a layout without the column of the description (FR-064)', () => {
+		const extrato = buildImportLayout({
+			id: 'extrato',
+			name: 'Extrato antigo',
+			reading: buildReadingWithoutDescription(),
+		});
+
+		beforeEach(() => load([nubank, extrato]));
+
+		/** Clicks "Excluir" on the layout and gives what the dialog (a fake) got. */
+		function askToDelete(): DeleteLayoutDialogData {
+			rowButton(1, 'Excluir').click();
+			fixture.detectChanges();
+			expect(dialog.open).toHaveBeenCalledExactlyOnceWith(DeleteLayoutDialog, { data: expect.anything() });
+			return dialog.open.mock.calls[0][1].data;
+		}
+
+		/** Confirms as the dialog does: subscribes, and keeps the error to itself, staying open. */
+		function confirm(data: DeleteLayoutDialogData) {
+			const failed = vi.fn();
+			data.delete().subscribe({ error: failed });
+			fixture.detectChanges();
+			return { failed, request: httpTesting.expectOne(`${LAYOUTS_URL}/${extrato.id}`) };
+		}
+
+		it('should ask to confirm, by its name, and delete nothing before that (scenario 38)', () => {
+			expect(askToDelete().name).toBe('Extrato antigo');
+
+			httpTesting.expectNone((req) => req.method === 'DELETE');
+			expect(rowButton(1, 'Excluir').getAttribute('aria-disabled')).toBeNull();
+		});
+
+		it('should delete it once confirmed, with the row blocked, and say so with nothing to undo', async () => {
+			const { request } = confirm(askToDelete());
+			expect(request.request.method).toBe('DELETE');
+			expect(rowButton(1, 'Excluir').getAttribute('aria-disabled')).toBe('true');
+
+			request.flush(null, { status: 204, statusText: 'No Content' });
+
+			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Layout excluído.', undefined, { duration: 3000 });
+			await flushList([nubank]);
+			expect(column('name')).toEqual(['Nubank']);
+		});
+
+		it('should show the refusal, tell the dialog and free the row, to try again', async () => {
+			const data = askToDelete();
+			const first = confirm(data);
+			first.request.flush({ detail: 'Tente mais tarde.' }, { status: 500, statusText: 'Server Error' });
+			fixture.detectChanges();
+
+			expect(snackBar.open).toHaveBeenCalledWith('Tente mais tarde.', 'Fechar', { duration: 5000 });
+			expect(first.failed).toHaveBeenCalledOnce();
+			expect(rowButton(1, 'Excluir').getAttribute('aria-disabled')).toBeNull();
+			expectNoListRequest();
+
+			confirm(data).request.flush(null, { status: 204, statusText: 'No Content' });
+			expect(snackBar.open).toHaveBeenLastCalledWith('Layout excluído.', undefined, { duration: 3000 });
+			await flushList([nubank]);
+		});
+
+		it('should use a fallback message when the refusal has no detail', () => {
+			failWithoutResponse(confirm(askToDelete()).request);
+
+			expect(snackBar.open).toHaveBeenCalledWith('Não foi possível excluir o layout.', 'Fechar', { duration: 5000 });
+		});
+
+		it('should still delete the other layouts at once, offering to undo', async () => {
+			rowButton(0, 'Excluir').click();
+			httpTesting.expectOne(`${LAYOUTS_URL}/${nubank.id}`).flush(null, { status: 204, statusText: 'No Content' });
+
+			expect(dialog.open).not.toHaveBeenCalled();
+			expect(snackBar.open).toHaveBeenCalledWith('Layout excluído.', 'Desfazer', { duration: 5000 });
+			await flushList([extrato]);
 		});
 	});
 });

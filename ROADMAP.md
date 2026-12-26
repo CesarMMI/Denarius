@@ -11,9 +11,9 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | Parte | O que ver |
 | --- | --- |
 | 3. Consultas e relatórios | As consultas do `TransactionRepository` e os relatórios. Pelo código, o resumo e a comparação acumulada de `0001-01` respondem 500, porque pedem o mês anterior, que não existe; a série de receitas e despesas tem o mesmo problema quando recua além do ano 1 |
-| 4. Importação | Tudo, inclusive os layouts antigos sem campo de descrição, mantidos por enquanto, e o documento do layout, que ainda descreve a leitura do arquivo e a listagem |
+| 4. Importação | Tudo, inclusive os layouts antigos sem campo de descrição, mantidos por enquanto; o documento do layout, que ainda descreve a leitura do arquivo e a listagem; e, na tela, trocar para um layout sem conta e sem categoria padrão, que mantém as da tela e já mostra "Alterações não salvas: conta e categoria", e "Descartar alterações" as esvazia e volta ao Arquivo |
 | 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta |
-| 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); e dois rótulos cortados: "Nome", nos diálogos de conta e de categoria, e "Saldo no fim do mês", nos filtros de contas |
+| 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); dois rótulos cortados: "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas; a rolagem lateral das transações numa janela de 1024 px; e "Conta" repetido no resumo da Conferência ("Conta Conta corrente") |
 | 7. Harness | `AGENTS.md`, skills, agentes e templates (R14) |
 
 As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
@@ -22,19 +22,11 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| D. Descrição obrigatória e data como dia, no front | R06 | Feature, com spec própria |
+| D. Aplicar no banco local a migration da descrição obrigatória e da data como dia | T060 do [plan do back](back/docs/features/002-transacoes/plan.md) | Com cópia de segurança e o ok do usuário; até lá, nenhum `docker compose up` com esse código |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13 | Feature grande: back primeiro, depois front |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
 
 ## Itens
-
-### Entidade `Transaction`
-
-**R06. Descrição obrigatória e data como dia, no front** (decidido)
-O back já mudou, e o front ainda não: ele salva sem descrição e recebe o erro da API. A branch da etapa só vai à `main` com as duas partes.
-- O formulário da transação exige a descrição. As telas que tratam uma transação sem descrição perdem esse caso.
-- As respostas trazem só o dia (`2026-11-30`). O front cola `T00:00:00.000Z` em cada data que envia (`front/src/app/shared/date/utils/date-utils.ts:6`), o que a API aceita, mas deixa de ser preciso.
-- O layout de importação exige a coluna da descrição. Um layout antigo sem ela continua na lista, e o usuário precisa escolher a coluna antes de usá-lo.
 
 ### Entidades `Account`, `Category` e `ImportLayout`
 

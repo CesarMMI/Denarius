@@ -17,8 +17,10 @@ import { ListPaginator } from '../../../shared/paging/list-paginator/list-pagina
 import { PagedList } from '../../../shared/paging/paged-list';
 import { urlPaging } from '../../../shared/paging/url-paging';
 import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
+import { DeleteLayoutDialog, DeleteLayoutDialogData } from '../../components/delete-layout-dialog/delete-layout-dialog';
 import { LayoutDialog, LayoutDialogData } from '../../components/layout-dialog/layout-dialog';
 import { LayoutsTable } from '../../components/layouts-table/layouts-table';
+import { hasDescription } from '../../reading/reading-draft';
 import { ImportLayoutsService } from '../../services/import-layouts.service';
 import { ImportLayout } from '../../types/import-layout';
 
@@ -89,26 +91,50 @@ export class LayoutsPage {
 		this.dialog.open(LayoutDialog, { data });
 	}
 
-	protected delete({ id, name, defaultAccountId, defaultCategoryId, reading }: ImportLayout) {
+	protected delete(layout: ImportLayout) {
 		// Another request for the same row would be refused, and its error would replace the offer to undo.
-		if (this.deleting().has(id)) return;
-		this.deleting.update((ids) => new Set(ids).add(id));
-		this.layoutsService.delete(id).subscribe({
-			// The id stays in `deleting`, so the row stays blocked until it leaves the list: ids are never reused.
-			next: () => {
-				this.reloadLayouts();
+		if (this.deleting().has(layout.id)) return;
+		if (hasDescription(layout.reading)) this.deleteWithUndo(layout);
+		else this.confirmDelete(layout);
+	}
+
+	private deleteWithUndo({ id, name, defaultAccountId, defaultCategoryId, reading }: ImportLayout) {
+		this.requestDelete(id).subscribe({
+			next: () =>
 				// The API has no undelete, so undoing creates the layout again.
 				this.snackBar
 					.open('Layout excluído.', 'Desfazer', { duration: 5000 })
 					.onAction()
 					.pipe(take(1))
-					.subscribe(() => this.restore(this.layoutsService.create({ name, defaultAccountId, defaultCategoryId, reading })));
-			},
-			error: (error: HttpErrorResponse) => {
-				this.deleting.update((ids) => new Set([...ids].filter((other) => other !== id)));
-				this.showError(error, 'Não foi possível excluir o layout.');
-			},
+					.subscribe(() => this.restore(this.layoutsService.create({ name, defaultAccountId, defaultCategoryId, reading }))),
+			// requestDelete() already showed the error.
+			error: () => undefined,
 		});
+	}
+
+	/** The API would refuse to create it again without the column of the description, so it asks before deleting (FR-064). */
+	private confirmDelete({ id, name }: ImportLayout) {
+		const data: DeleteLayoutDialogData = {
+			name,
+			delete: () =>
+				this.requestDelete(id).pipe(tap(() => this.snackBar.open('Layout excluído.', undefined, { duration: 3000 }))),
+		};
+		this.dialog.open(DeleteLayoutDialog, { data });
+	}
+
+	/** The deletion, with the row blocked from now until it leaves the list or the API refuses, which it shows. */
+	private requestDelete(id: string): Observable<unknown> {
+		this.deleting.update((ids) => new Set(ids).add(id));
+		return this.layoutsService.delete(id).pipe(
+			tap({
+				// The id stays in `deleting`, so the row stays blocked until it leaves the list: ids are never reused.
+				next: () => this.reloadLayouts(),
+				error: (error: HttpErrorResponse) => {
+					this.deleting.update((ids) => new Set([...ids].filter((other) => other !== id)));
+					this.showError(error, 'Não foi possível excluir o layout.');
+				},
+			}),
+		);
 	}
 
 	private restore(request: Observable<unknown>) {

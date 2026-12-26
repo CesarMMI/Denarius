@@ -70,3 +70,14 @@ Uma página `/reports` que mostre, de relance, como está um mês das finanças 
 ## Fora de escopo
 
 Mudanças no back (a API já limita as categorias a oito e devolve todas as transações do mês; a página reduz a cinco fatias e dez linhas); escolher a quantidade de meses das barras (doze, o padrão da API); uma linha de saldo sobre as barras (testada e descartada: poluía o gráfico); responsividade além de recolher a grade; agrupar as datas da lista de transações numa célula só (ideia descartada).
+
+## Alteração de 2026-12-25: toda transação tem descrição
+
+A API passou a exigir a descrição de toda transação e a devolver a data só como o dia (contrato das transações do mês 2.0.0). Esta alteração substitui o FR-015 e, nos cenários, o caso da transação sem descrição e "mesmo com horários de registro diferentes", porque a hora não vem mais. O resto continua valendo; o risco de acessibilidade aceito em "Fluxo e estados" passa a valer para todas as linhas.
+
+- **Dado** uma transação antiga que não tinha descrição, **quando** a lista é exibida, **então** o chip mostra o nome da categoria, que passou a ser a descrição dela. Se a transação mudar de categoria depois, só a cor do chip muda.
+- **Dado** o computador num fuso a leste de Londres, **quando** a lista é exibida, **então** cada transação aparece no dia que a API devolve, e o divisor separa esses dias.
+
+- **FR-022**: O chip DEVE mostrar sempre a descrição da transação.
+- **FR-023**: A data de cada linha DEVE ser o dia que a API devolve, em qualquer fuso, venha ela com ou sem hora.
+- **SC-010**: Com o computador em America/Sao_Paulo, em UTC e em Asia/Tokyo, o dia exibido é o que a API devolveu em 100% das linhas.

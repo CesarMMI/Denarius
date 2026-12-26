@@ -417,3 +417,7 @@ As asserções de comportamento continuam iguais; só os dados passam a ser os q
 ## Alteração de 2026-11-16
 
 A lista sem paginação, aceita aqui até uma medição, foi superada: o back passou a paginar as listas, e a página adota a paginação do front ([005](../005-paginacao/spec.md)). Ver a seção "Alteração de 2026-11-16: paginação" na spec e no plan.
+
+## Alteração de 2026-12-25
+
+Superam o que está em "Datas como dia do calendário" e em "Formulário em diálogo": a API guarda e devolve só o dia, o front envia `YYYY-MM-DD` e exibe o dia pelos 10 primeiros caracteres, sem converter de UTC; e a descrição é obrigatória, nunca `null`. As decisões estão na seção "Alteração de 2026-12-25: descrição obrigatória e data como dia" do [plan](./plan.md).

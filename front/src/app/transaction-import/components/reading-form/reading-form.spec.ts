@@ -104,10 +104,10 @@ describe('ReadingForm', () => {
 			expect(await optionsOf('Formato do valor')).toEqual(['1.234,56', '1,234.56']);
 		});
 
-		it('should offer the columns from 1 to the number of columns, and "Nenhuma" for the description', async () => {
+		it('should offer the columns from 1 to the number of columns, with no "Nenhuma" for the description (FR-061)', async () => {
 			expect(await optionsOf('Coluna da data')).toEqual(['1', '2', '3']);
 			expect(await optionsOf('Coluna do valor')).toEqual(['1', '2', '3']);
-			expect(await optionsOf('Coluna da descrição')).toEqual(['Nenhuma', '1', '2', '3']);
+			expect(await optionsOf('Coluna da descrição')).toEqual(['1', '2', '3']);
 		});
 
 		it('should offer more columns when the number of columns grows', async () => {
@@ -116,11 +116,12 @@ describe('ReadingForm', () => {
 			expect(await optionsOf('Coluna da data')).toEqual(['1', '2', '3', '4', '5']);
 		});
 
-		it('should show "Nenhuma" when the description has no column', async () => {
+		it('should show the description empty, and ask for it, when it has no column', async () => {
 			host.draft.set({ ...initialReadingDraft(), descriptionColumn: null });
 			await fixture.whenStable();
 
-			expect(await (await select('Coluna da descrição')).getValueText()).toBe('Nenhuma');
+			expect(await (await select('Coluna da descrição')).getValueText()).toBe('');
+			expect(await errors('Coluna da descrição')).toEqual(['Informe a coluna da descrição.']);
 		});
 
 		it('should follow a draft replaced from outside', async () => {
@@ -197,10 +198,12 @@ describe('ReadingForm', () => {
 			expect(host.draft()).toEqual({ ...initialReadingDraft(), separator: 'comma' });
 		});
 
-		it('should write "Nenhuma" as no column for the description', async () => {
-			await pick('Coluna da descrição', 'Nenhuma');
+		it('should write the column of the description', async () => {
+			await type('Número de colunas', '4');
+			await pick('Coluna da descrição', '4');
 
-			expect(host.draft().descriptionColumn).toBeNull();
+			expect(host.draft().descriptionColumn).toBe(4);
+			expect(host.draft().valueColumn).toBe(3);
 		});
 	});
 
@@ -256,7 +259,7 @@ describe('ReadingForm', () => {
 			await type('Número de colunas', '0');
 
 			expect(await errors('Linhas a ignorar')).toEqual(['Informe de 0 a 100 linhas.']);
-			expect(await errors('Número de colunas')).toEqual(['Informe de 1 a 100 colunas.']);
+			expect(await errors('Número de colunas')).toEqual(['Informe de 3 a 100 colunas: data, valor e descrição.']);
 			expect(await errors('Coluna da data')).toEqual([]);
 		});
 
@@ -275,10 +278,25 @@ describe('ReadingForm', () => {
 		});
 
 		it('should flag a column beyond the number of columns', async () => {
-			await type('Número de colunas', '2');
+			await type('Número de colunas', '4');
+			await pick('Coluna do valor', '4');
+			await type('Número de colunas', '3');
 
-			expect(await errors('Coluna do valor')).toEqual(['A coluna deve ser de 1 a 2.']);
+			expect(await errors('Coluna do valor')).toEqual(['A coluna deve ser de 1 a 3.']);
 			expect(await errors('Coluna da data')).toEqual([]);
+		});
+
+		it('should ask for the number of columns and for the description of a layout of two columns (FR-067)', async () => {
+			host.draft.set({ ...initialReadingDraft(), columnCount: 2, valueColumn: 2, descriptionColumn: null });
+			await fixture.whenStable();
+			expect(await errors('Número de colunas')).toEqual(['Informe de 3 a 100 colunas: data, valor e descrição.']);
+			expect(await errors('Coluna da descrição')).toEqual(['Informe a coluna da descrição.']);
+
+			await type('Número de colunas', '3');
+			await pick('Coluna da descrição', '3');
+
+			expect(element.querySelectorAll('mat-error')).toHaveLength(0);
+			expect(host.draft()).toMatchObject({ columnCount: 3, dateColumn: 1, valueColumn: 2, descriptionColumn: 3 });
 		});
 
 		it('should show the errors of a draft that arrives invalid', async () => {
@@ -311,13 +329,13 @@ describe('ReadingForm', () => {
 			expect(await errors('Coluna do valor')).toEqual(['Informe a coluna do valor.']);
 		});
 
-		it('should turn the description into "Nenhuma" when another role takes its column (scenario 15)', async () => {
+		it('should take the column from the description when the value gets it, and ask for it (scenario 35)', async () => {
 			await pick('Coluna do valor', '2');
 
 			expect(host.draft().valueColumn).toBe(2);
 			expect(host.draft().descriptionColumn).toBeNull();
-			expect(await (await select('Coluna da descrição')).getValueText()).toBe('Nenhuma');
-			expect(await errors('Coluna da descrição')).toEqual([]);
+			expect(await (await select('Coluna da descrição')).getValueText()).toBe('');
+			expect(await errors('Coluna da descrição')).toEqual(['Informe a coluna da descrição.']);
 			expect(await errors('Coluna do valor')).toEqual([]);
 		});
 

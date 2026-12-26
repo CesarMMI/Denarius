@@ -53,15 +53,15 @@ describe('TransactionsPage', () => {
 		categoryId: MERCADO_ID,
 		accountId: CORRENTE_ID,
 		value: -186.42,
-		date: '2026-09-24T00:00:00Z',
+		date: '2026-09-24',
 	});
 	const pao = buildTransaction({
 		id: PAO_ID,
-		description: null,
+		description: 'Pão',
 		categoryId: MERCADO_ID,
 		accountId: CORRENTE_ID,
 		value: -12.5,
-		date: '2026-09-24T00:00:00Z',
+		date: '2026-09-24',
 	});
 	const pagamento = buildTransaction({
 		id: PAGAMENTO_ID,
@@ -69,7 +69,7 @@ describe('TransactionsPage', () => {
 		categoryId: SALARIO_ID,
 		accountId: POUPANCA_ID,
 		value: 8600,
-		date: '2026-09-05T00:00:00Z',
+		date: '2026-09-05',
 	});
 
 	let fixture: ComponentFixture<TransactionsPage>;
@@ -257,7 +257,7 @@ describe('TransactionsPage', () => {
 		it('should list the transactions in the API order with their category', async () => {
 			await load([feira, pao, pagamento]);
 
-			expect(column('description')).toEqual(['Feira', '', 'Salário']);
+			expect(column('description')).toEqual(['Feira', 'Pão', 'Salário']);
 			expect(column('category')).toEqual(['Mercado', 'Mercado', 'Salário']);
 			expect(column('account')).toEqual(['Conta corrente', 'Conta corrente', 'Poupança']);
 			expect(spinner()).toBeNull();
@@ -728,7 +728,7 @@ describe('TransactionsPage', () => {
 			expect(asked(req)).toBe(`orderBy=${orderBy}&asc=${asc}&page=1&pageSize=50`);
 			req.flush(page([pao, feira, pagamento]));
 			await fixture.whenStable();
-			expect(column('description')).toEqual(['', 'Feira', 'Salário']);
+			expect(column('description')).toEqual(['Pão', 'Feira', 'Salário']);
 		});
 
 		it('should not fetch the categories nor the accounts again when the sort changes', async () => {
@@ -746,7 +746,7 @@ describe('TransactionsPage', () => {
 			categoryId: MERCADO_ID,
 			accountId: CORRENTE_ID,
 			value: -12.5,
-			date: '2026-09-24T00:00:00.000Z',
+			date: '2026-09-24',
 		};
 
 		beforeEach(async () => {
@@ -1302,7 +1302,7 @@ describe('TransactionsPage', () => {
 				categoryId: MERCADO_ID,
 				accountId: CORRENTE_ID,
 				value: -12.5,
-				date: '2026-09-24T00:00:00.000Z',
+				date: '2026-09-24',
 			});
 			button('Nova transação').click();
 			httpTesting.expectOne(baseUrl).flush(buildTransaction({ id: CRIADA_ID }), { status: 201, statusText: 'Created' });
@@ -1347,7 +1347,7 @@ describe('TransactionsPage', () => {
 
 	describe('selecting', () => {
 		const feiraLabel = 'Selecionar Feira de 24/09/2026';
-		const paoLabel = 'Selecionar transação de 24/09/2026';
+		const paoLabel = 'Selecionar Pão de 24/09/2026';
 		const pagamentoLabel = 'Selecionar Salário de 05/09/2026';
 
 		beforeEach(async () => {
@@ -1355,7 +1355,7 @@ describe('TransactionsPage', () => {
 			await load([feira, pao, pagamento]);
 		});
 
-		it('should name the checkbox of each row after its description and date, or "transação" without a description (FR-035)', () => {
+		it('should name the checkbox of each row after its description and date (FR-047)', () => {
 			expect(rowCheckboxes().map((box) => box.getAttribute('aria-label'))).toEqual([feiraLabel, paoLabel, pagamentoLabel]);
 		});
 
@@ -1527,7 +1527,7 @@ describe('TransactionsPage', () => {
 	describe('deleting the selected', () => {
 		const batchUrl = `${baseUrl}/batch/delete`;
 		const feiraLabel = 'Selecionar Feira de 24/09/2026';
-		const paoLabel = 'Selecionar transação de 24/09/2026';
+		const paoLabel = 'Selecionar Pão de 24/09/2026';
 		const pagamentoLabel = 'Selecionar Salário de 05/09/2026';
 		const loadedRows = [feira, pao, pagamento];
 		const loadedIds = [FEIRA_ID, PAO_ID, PAGAMENTO_ID];
@@ -1978,7 +1978,7 @@ describe('TransactionsPage', () => {
 
 			it('should keep out an unselected one edited to beyond the loaded rows (scenario 33)', async () => {
 				await check(paoLabel);
-				const older = { ...pao, date: '2020-01-01T00:00:00Z' };
+				const older = { ...pao, date: '2020-01-01' };
 				dialogReturns({ ...older });
 				rowButton(1, 'Editar').click();
 				httpTesting.expectOne(`${baseUrl}/${pao.id}`).flush(older);

@@ -27,7 +27,7 @@ function mixedLines(overrides: Record<number, Partial<ImportPreviewLine>> = {}):
 		validLine({ line: 2, ...overrides[0] }),
 		{ ...balanceLine(3), ...overrides[1] },
 		{ ...invalidLine(4), ...overrides[2] },
-		validLine({ line: 5, description: null, value: 100, ...overrides[3] }),
+		validLine({ line: 5, description: 'PIX', value: 100, ...overrides[3] }),
 	];
 }
 
@@ -236,26 +236,35 @@ describe('ImportPreview', () => {
 			expect(preview.batchItems()).toEqual([
 				{
 					description: 'PADARIA',
-					date: '2026-11-05T00:00:00.000Z',
+					date: '2026-11-05',
 					value: -42.9,
 					categoryId: MERCADO_ID,
 					accountId: CORRENTE_ID,
 				},
 				{
 					description: 'SALDO ANTERIOR',
-					date: '2026-11-05T00:00:00.000Z',
+					date: '2026-11-05',
 					value: 1500,
 					categoryId: MERCADO_ID,
 					accountId: CORRENTE_ID,
 				},
 				{
-					description: null,
-					date: '2026-11-05T00:00:00.000Z',
+					description: 'PIX',
+					date: '2026-11-05',
 					value: 100,
 					categoryId: TRANSPORTE_ID,
 					accountId: CORRENTE_ID,
 				},
 			]);
+		});
+
+		it('should not count nor send a row without a description, even with no reason from the API', () => {
+			const preview = mixedPreview({ 3: { description: null } });
+			preview.setAccount(CORRENTE_ID);
+			preview.setDefaultCategory(MERCADO_ID);
+			expect(selectedIndexes(preview)).toEqual([0]);
+			expect(preview.validCount()).toBe(2);
+			expect(preview.batchItems().map((item) => item.description)).toEqual(['PADARIA']);
 		});
 
 		it('should leave the unselected rows out', () => {
@@ -389,14 +398,14 @@ describe('ImportPreview', () => {
 	describe('created from the lines of the API', () => {
 		const padaria = { transactionId: 't1', description: 'Padaria' };
 
-		/** Lines 1 valid, 2 balance, 3 invalid, 4 valid with a possible duplicate, 5 valid with one without description. */
+		/** Lines 1 valid, 2 balance, 3 invalid, 4 and 5 valid with a possible duplicate. */
 		function apiLines(): ImportPreviewLine[] {
 			return [
 				buildImportPreviewLine({ line: 1 }),
 				buildImportPreviewLine({ line: 2, looksLikeBalance: true }),
 				buildImportPreviewLine({ line: 3, error: 'Linha incompleta.' }),
 				buildImportPreviewLine({ line: 4, duplicateOf: padaria }),
-				buildImportPreviewLine({ line: 5, duplicateOf: { transactionId: 't2', description: null } }),
+				buildImportPreviewLine({ line: 5, duplicateOf: { transactionId: 't2', description: 'Mercado' } }),
 			];
 		}
 
@@ -408,7 +417,7 @@ describe('ImportPreview', () => {
 			expect(selectedIndexes(apiPreview())).toEqual([0]);
 		});
 
-		it('should warn about the balance and the duplicate, with and without description', () => {
+		it('should warn about the balance and the duplicates, with their descriptions (FR-065)', () => {
 			expect(
 				apiPreview()
 					.entries()
@@ -418,7 +427,7 @@ describe('ImportPreview', () => {
 				['Parece uma linha de saldo'],
 				[],
 				['Possível duplicada de: Padaria'],
-				['Possível duplicada de uma transação sem descrição'],
+				['Possível duplicada de: Mercado'],
 			]);
 		});
 
@@ -440,7 +449,7 @@ describe('ImportPreview', () => {
 		});
 
 		it.each(['America/Sao_Paulo', 'Pacific/Kiritimati', 'Pacific/Pago_Pago', 'Asia/Tokyo', 'UTC'])(
-			'should send the day of the API in the time zone %s',
+			'should send only the day of the API in the time zone %s (FR-066)',
 			(zone) => {
 				vi.stubEnv('TZ', zone);
 				try {
@@ -448,7 +457,7 @@ describe('ImportPreview', () => {
 					const preview = apiPreview();
 					preview.setAccount(CORRENTE_ID);
 					preview.setDefaultCategory(MERCADO_ID);
-					expect(preview.batchItems()[0].date).toBe('2026-11-05T00:00:00.000Z');
+					expect(preview.batchItems()[0].date).toBe('2026-11-05');
 				} finally {
 					vi.unstubAllEnvs();
 				}
@@ -465,7 +474,7 @@ describe('ImportPreview', () => {
 				buildImportPreviewLine({ line: 1, ...overrides[1] }),
 				buildImportPreviewLine({ line: 2, looksLikeBalance: true, ...overrides[2] }),
 				buildImportPreviewLine({ line: 3, error: 'Linha incompleta.', ...overrides[3] }),
-				buildImportPreviewLine({ line: 4, description: null, value: 100, ...overrides[4] }),
+				buildImportPreviewLine({ line: 4, description: 'PIX', value: 100, ...overrides[4] }),
 			];
 		}
 
@@ -488,10 +497,12 @@ describe('ImportPreview', () => {
 			expect(preview.entries()[0].warnings).toEqual([]);
 		});
 
-		it('should say when the transaction has no description', () => {
+		it('should name each duplicate by the description of its transaction (FR-065)', () => {
 			const preview = apiPreview();
-			preview.applyAccountRead(plainLines({ 1: { duplicateOf: { transactionId: 't1', description: null } } }));
-			expect(preview.entries()[0].warnings).toEqual(['Possível duplicada de uma transação sem descrição']);
+			const mercado = { transactionId: 't2', description: 'Mercado' };
+			preview.applyAccountRead(plainLines({ 1: { duplicateOf: mercado }, 4: { duplicateOf: padaria } }));
+			expect(preview.entries()[0].warnings).toEqual(['Possível duplicada de: Mercado']);
+			expect(preview.entries()[3].warnings).toEqual(['Possível duplicada de: Padaria']);
 		});
 
 		it('should keep the selection and the categories of the rows', () => {
@@ -574,7 +585,7 @@ describe('ImportPreview', () => {
 				[...plainLines(), buildImportPreviewLine({ line: 5 })],
 				plainLines({ 4: { line: 6, duplicateOf: padaria } }),
 				plainLines({ 1: { value: -43 } }),
-				plainLines({ 1: { date: '2026-11-06T00:00:00' } }),
+				plainLines({ 1: { date: '2026-11-06' } }),
 				plainLines({ 1: { description: 'OUTRA' } }),
 				plainLines({ 4: { error: 'Valor inválido.', value: null, date: null } }),
 			];

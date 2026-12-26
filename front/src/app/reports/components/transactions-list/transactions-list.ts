@@ -39,7 +39,7 @@ export class TransactionsList {
 	});
 	/** The API lists the month newest first; the card shows the ten most recent and counts them all. */
 	protected readonly latest = computed(() => this.rows().slice(0, 10));
-	/** The rows shown followed by another of the same day, compared by the day the date column shows (UTC). */
+	/** The rows shown followed by another of the same day, compared by the day the date column shows. */
 	protected readonly sameDate = computed(() => {
 		const rows = this.latest();
 		return new Set(rows.filter((t, i) => rows[i + 1]?.date.slice(0, 10) === t.date.slice(0, 10)));

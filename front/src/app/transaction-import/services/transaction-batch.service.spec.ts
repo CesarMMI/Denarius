@@ -23,14 +23,14 @@ describe('TransactionBatchService', () => {
 		const items: TransactionBatchItem[] = [
 			{
 				description: 'Padaria',
-				date: '2026-11-05T00:00:00.000Z',
+				date: '2026-11-05',
 				value: -42.9,
 				categoryId: MERCADO_ID,
 				accountId: CORRENTE_ID,
 			},
 			{
-				description: null,
-				date: '2026-11-06T00:00:00.000Z',
+				description: 'Pix',
+				date: '2026-11-06',
 				value: 10,
 				categoryId: MERCADO_ID,
 				accountId: CORRENTE_ID,

@@ -46,3 +46,7 @@ Vitest com `HttpTestingController` para service e página, `resourceFromSnapshot
 ## Verificação
 
 `npx ng test --watch=false`, `npm run lint` e `npm run build` sem erro nem aviso de budget; o "Initial total" fica em ~630 kB. Manual, com a API de relatórios no ar e dados de vários meses (seed do quickstart do back, removido; ver `8b26163`): a página abre no mês atual com os cinco cards; barras com doze meses e meses vazios; linha do mês parando em hoje; "Mês anterior" recarrega cada bloco uma vez e "Ver todas" abre as transações filtradas; um mês sem dados mostra os estados vazios; com a API parada, cada bloco mostra seu erro e só o bloco tentado recarrega; em 1366×768 nada rola além da lista, abaixo de 1200 px a grade empilha, e o modo escuro redesenha os gráficos. Chip e divisor: visual, com a API no ar, chip na cor da categoria sem a linha menor, divisor só entre dias, e descrição de 255 caracteres cortada dentro do chip, sem rolagem horizontal (SC-008); na aba de rede, as mesmas requisições de antes (SC-009).
+
+## Alteração de 2026-12-25
+
+O plano e as tarefas estão no [plan de transações](../002-transacoes/plan.md), "Alteração de 2026-12-25", porque as três features mudam juntas.

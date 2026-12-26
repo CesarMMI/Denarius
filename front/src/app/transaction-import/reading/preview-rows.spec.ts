@@ -30,13 +30,14 @@ describe('toImportRow', () => {
 		expect(toImportRow(buildImportPreviewLine({ looksLikeBalance: true })).isBalance).toBe(true);
 	});
 
-	it('should carry the possible duplicate, with and without description', () => {
-		const withDescription = toImportRow(
-			buildImportPreviewLine({ duplicateOf: { transactionId: 't1', description: 'Padaria' } }),
-		);
-		expect(withDescription.duplicateOf).toEqual({ description: 'Padaria' });
-		const without = toImportRow(buildImportPreviewLine({ duplicateOf: { transactionId: 't2', description: null } }));
-		expect(without.duplicateOf).toEqual({ description: null });
+	it('should carry the description of the possible duplicate', () => {
+		const row = toImportRow(buildImportPreviewLine({ duplicateOf: { transactionId: 't1', description: 'Padaria' } }));
+		expect(row.duplicateOf).toEqual({ description: 'Padaria' });
+	});
+
+	it('should read a line without a description as invalid, with the reason of the API (scenario 39)', () => {
+		const row = toImportRow(buildImportPreviewLine({ error: 'A descrição da transação é obrigatória.' }));
+		expect(row).toMatchObject({ description: null, reason: 'A descrição da transação é obrigatória.' });
 	});
 
 	it('should leave out the duplicate when the API points none', () => {
@@ -44,12 +45,13 @@ describe('toImportRow', () => {
 	});
 
 	it.each(['America/Sao_Paulo', 'Pacific/Kiritimati', 'Pacific/Pago_Pago', 'Asia/Tokyo', 'UTC'])(
-		'should give the day of the API in the time zone %s',
+		'should give the day of the API, with and without a time, in the time zone %s',
 		(zone) => {
 			vi.stubEnv('TZ', zone);
 			try {
 				// Guard: the zone is in effect (a local midnight is not UTC midnight outside UTC).
 				expect(new Date(2026, 10, 5).getTimezoneOffset() === 0).toBe(zone === 'UTC');
+				expect(toImportRow(buildImportPreviewLine({ date: '2026-11-05' })).date).toBe('2026-11-05');
 				expect(toImportRow(buildImportPreviewLine({ date: '2026-11-05T00:00:00' })).date).toBe('2026-11-05');
 				expect(toImportRow(buildImportPreviewLine({ date: '2027-01-01T00:00:00' })).date).toBe('2027-01-01');
 			} finally {

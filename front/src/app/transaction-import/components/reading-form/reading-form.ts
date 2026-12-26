@@ -17,9 +17,6 @@ import {
 } from '../../reading/reading-draft';
 import { DateFormat, ValueFormat } from '../../types/import-layout';
 
-/** The value of "Nenhuma" in the description select, which cannot hold `null`. */
-const NO_COLUMN = 0;
-
 const MAX_COLUMNS = 100;
 
 const COLUMN_OF: Record<ColumnRole, 'dateColumn' | 'valueColumn' | 'descriptionColumn'> = {
@@ -54,8 +51,6 @@ export class ReadingForm {
 	/** Locks every field. */
 	readonly disabled = input(false);
 
-	protected readonly noColumn = NO_COLUMN;
-
 	protected readonly form = new FormGroup({
 		separator: new FormControl<SeparatorOption>('semicolon', { nonNullable: true }),
 		otherSeparator: new FormControl('', { nonNullable: true }),
@@ -66,7 +61,7 @@ export class ReadingForm {
 		dateFormat: new FormControl<DateFormat>('dayMonthYear', { nonNullable: true }),
 		valueColumn: new FormControl<number | null>(null),
 		valueFormat: new FormControl<ValueFormat>('commaDecimal', { nonNullable: true }),
-		descriptionColumn: new FormControl(NO_COLUMN, { nonNullable: true }),
+		descriptionColumn: new FormControl<number | null>(null),
 		invertSign: new FormControl(false, { nonNullable: true }),
 	});
 
@@ -100,12 +95,11 @@ export class ReadingForm {
 
 	/** The draft as the fields hold it now. */
 	private draftOf(): ReadingDraft {
-		const value = this.form.getRawValue();
-		return { ...value, descriptionColumn: value.descriptionColumn === NO_COLUMN ? null : value.descriptionColumn };
+		return this.form.getRawValue();
 	}
 
 	private write(draft: ReadingDraft) {
-		this.form.setValue({ ...draft, descriptionColumn: draft.descriptionColumn ?? NO_COLUMN }, { emitEvent: false });
+		this.form.setValue(draft, { emitEvent: false });
 	}
 
 	/** The person changed a field: the draft follows, and a column given to a role is taken from the role that had it. */

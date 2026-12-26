@@ -138,7 +138,7 @@ export class ImportPage {
 	protected readonly selectedLayout = computed(
 		() => this.layoutList().find((layout) => layout.id === this.layoutChoice()) ?? null,
 	);
-	/** A saved layout shows its definition closed; "Nova definição" shows it open (FR-027). */
+	/** A saved layout shows its definition closed; "Nova definição", and a layout to complete, show it open (FR-027, FR-062). */
 	protected readonly definitionOpen = linkedSignal(() => this.layoutChoice() === NEW_DEFINITION);
 
 	protected readonly accountId = signal<string | null>(null);
@@ -462,6 +462,7 @@ export class ImportPage {
 			if (this.accountList().some(({ id }) => id === layout.defaultAccountId)) this.accountId.set(layout.defaultAccountId);
 			if (this.categoryList().some(({ id }) => id === layout.defaultCategoryId))
 				this.categoryId.set(layout.defaultCategoryId);
+			if (draftToReading(this.draft()) === null) this.definitionOpen.set(true);
 		}
 		this.discardRead();
 		if (this.file()) this.startRead('new');
@@ -563,7 +564,10 @@ export class ImportPage {
 		);
 	}
 
-	/** Takes the definition, the account and the category back to the layout, and reads again if the definition changed (FR-036). */
+	/**
+	 * Takes the definition, the account and the category back to the layout, and reads again if the definition changed
+	 * (FR-036). A layout without the column of the description has nothing to read: it goes back to asking for it (FR-063).
+	 */
 	protected discardChanges() {
 		const layout = this.selectedLayout();
 		if (!layout || this.importing()) return;
@@ -581,7 +585,12 @@ export class ImportPage {
 			this.categoryId.set(categoryId);
 			this.preview()?.setDefaultCategory(categoryId);
 		}
-		if (this.file()) this.settleDefinition(accountChanged);
+		if (draftToReading(this.draft()) === null) {
+			this.definitionOpen.set(true);
+			this.discardRead();
+		} else if (this.file()) {
+			this.settleDefinition(accountChanged);
+		}
 		// A field the layout leaves empty is filled in "Arquivo" (FR-054).
 		if (accountId === null || categoryId === null) this.step.set(FILE_STEP);
 	}

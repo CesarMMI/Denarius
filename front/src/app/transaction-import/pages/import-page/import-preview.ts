@@ -26,18 +26,13 @@ export interface ImportSummary {
 const BALANCE_WARNING = 'Parece uma linha de saldo';
 const ITEM_ERROR_KEY = /^items\[(\d+)\]$/;
 
-/** Whether the row can be sent: it has no reason to be invalid. */
-function isValid(row: ImportRow): row is ImportRow & { date: string; value: number } {
-	return row.reason === null && row.date !== null && row.value !== null;
+/** Whether the row can be sent: it has no reason to be invalid, and it has all a transaction needs. */
+function isValid(row: ImportRow): row is ImportRow & { date: string; description: string; value: number } {
+	return row.reason === null && row.date !== null && row.description !== null && row.value !== null;
 }
 
-/** The date of the file as an instant at midnight UTC, so the day is the same in any time zone. */
-function toIsoDate(date: string) {
-	return `${date}T00:00:00.000Z`;
-}
-
-function duplicateWarning(description: string | null) {
-	return description ? `Possível duplicada de: ${description}` : 'Possível duplicada de uma transação sem descrição';
+function duplicateWarning(description: string) {
+	return `Possível duplicada de: ${description}`;
 }
 
 /**
@@ -213,7 +208,7 @@ export class ImportPreview {
 			if (!categoryId || !isValid(row)) return [];
 			items.push({
 				description: row.description,
-				date: toIsoDate(row.date),
+				date: row.date,
 				value: row.value,
 				categoryId,
 				accountId,

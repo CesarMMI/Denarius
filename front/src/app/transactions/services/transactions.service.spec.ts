@@ -16,7 +16,7 @@ describe('TransactionsService', () => {
 		categoryId: MERCADO_ID,
 		accountId: CORRENTE_ID,
 		value: -186.42,
-		date: '2026-09-24T00:00:00.000Z',
+		date: '2026-09-24',
 	};
 
 	let service: TransactionsService;

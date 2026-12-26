@@ -4,7 +4,7 @@ export interface ImportRow {
 	line: number;
 	/** `YYYY-MM-DD`, the day the API read; `null` when the line is invalid. */
 	date: string | null;
-	/** Cleaned; `null` when empty. */
+	/** Cleaned; `null` when the line is invalid. */
 	description: string | null;
 	/** Negative is an expense; `null` when the line is invalid. */
 	value: number | null;
@@ -13,7 +13,7 @@ export interface ImportRow {
 	/** A valid row that looks like a balance line. */
 	isBalance: boolean;
 	/** The registered transaction the row may repeat, as the API read it with an account; absent when none (or not read yet). */
-	duplicateOf?: { description: string | null };
+	duplicateOf?: { description: string };
 }
 
 export type RowFilter = 'all' | 'selected' | 'warning' | 'invalid';

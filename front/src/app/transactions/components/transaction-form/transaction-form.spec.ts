@@ -37,7 +37,7 @@ describe('TransactionForm', () => {
 		categoryId: SALARIO_ID,
 		accountId: POUPANCA_ID,
 		value: -186.42,
-		date: '2026-09-24T00:00:00Z',
+		date: '2026-09-24',
 	});
 
 	let fixture: ComponentFixture<TransactionForm>;
@@ -142,7 +142,7 @@ describe('TransactionForm', () => {
 			expect(element.querySelector('mat-error')?.textContent).toBe('Informe um valor válido');
 		});
 
-		it('should save an expense as a negative value with the day as UTC midnight', async () => {
+		it('should save an expense as a negative value, with the day and the description without the spaces around it', async () => {
 			await type('value', '12,50');
 			await type('description', '  Pão  ');
 			await save();
@@ -156,13 +156,13 @@ describe('TransactionForm', () => {
 			});
 		});
 
-		it('should save an income as a positive value and a blank description as null', async () => {
+		it('should save an income as a positive value', async () => {
 			await setSign('Entrada');
 			await type('value', '8600');
-			await type('description', '   ');
+			await type('description', 'Salário');
 			await save();
 
-			expect(close).toHaveBeenCalledWith(expect.objectContaining({ value: 8600, description: null }));
+			expect(close).toHaveBeenCalledWith(expect.objectContaining({ value: 8600, description: 'Salário' }));
 		});
 
 		it('should close without a result when cancelled', () => {
@@ -173,8 +173,59 @@ describe('TransactionForm', () => {
 		});
 	});
 
+	describe('requiring the description (FR-045)', () => {
+		beforeEach(async () => {
+			await render(undefined);
+			await type('value', '12,50');
+		});
+
+		const hint = () => element.querySelector('mat-hint')?.textContent?.trim();
+
+		it.each([
+			['empty', ''],
+			['with only spaces', '   '],
+			['with only no-break spaces', '\u00a0\u00a0'],
+		])('should not save it %s, and say it in the field', async (_, description) => {
+			await type('description', description);
+			await save();
+
+			expect(saveRequest).not.toHaveBeenCalled();
+			expect(close).not.toHaveBeenCalled();
+			expect(errors()).toEqual(['Informe uma descrição']);
+		});
+
+		it('should save once the description is typed (scenario 34)', async () => {
+			await save();
+			expect(errors()).toEqual(['Informe uma descrição']);
+
+			await type('description', 'Pão');
+			expect(errors()).toEqual([]);
+
+			await save();
+			expect(close).toHaveBeenCalledWith(expect.objectContaining({ description: 'Pão' }));
+		});
+
+		it('should mark the field as required, like the others', () => {
+			expect(input('description').required).toBe(true);
+		});
+
+		it('should show the error only after the field is left, in the place of the counter', async () => {
+			expect(errors()).toEqual([]);
+			expect(hint()).toBe('0/255');
+
+			input('description').dispatchEvent(new Event('blur'));
+			await fixture.whenStable();
+
+			expect(errors()).toEqual(['Informe uma descrição']);
+			expect(hint()).toBeUndefined();
+		});
+	});
+
 	describe('validating', () => {
-		beforeEach(() => render(undefined));
+		beforeEach(async () => {
+			await render(undefined);
+			await type('description', 'Pão');
+		});
 
 		it('should not save without a date', async () => {
 			await type('value', '12,50');
@@ -251,6 +302,7 @@ describe('TransactionForm', () => {
 		await render(undefined, []);
 
 		await type('value', '12,50');
+		await type('description', 'Pão');
 		await save();
 
 		expect(close).not.toHaveBeenCalled();
@@ -261,6 +313,7 @@ describe('TransactionForm', () => {
 		await render(undefined, categories, []);
 
 		await type('value', '12,50');
+		await type('description', 'Pão');
 		await save();
 
 		expect(close).not.toHaveBeenCalled();
@@ -272,6 +325,7 @@ describe('TransactionForm', () => {
 
 		expect(select('Conta').textContent).toContain('Poupança');
 		await type('value', '12,50');
+		await type('description', 'Pão');
 		await save();
 		expect(close).toHaveBeenCalledWith(expect.objectContaining({ accountId: POUPANCA_ID }));
 	});
@@ -304,11 +358,14 @@ describe('TransactionForm', () => {
 	});
 
 	describe('typing the date', () => {
-		beforeEach(() => render(undefined));
+		beforeEach(async () => {
+			await render(undefined);
+			await type('description', 'Pão');
+		});
 
 		it.each([
-			['05/10/2026', '2026-10-05T00:00:00.000Z'],
-			['5/9/2026', '2026-09-05T00:00:00.000Z'],
+			['05/10/2026', '2026-10-05'],
+			['5/9/2026', '2026-09-05'],
 		])('should save a typed date as day/month/year: %s', async (typed, date) => {
 			await type('value', '12,50');
 			await type('date', typed);
@@ -365,7 +422,7 @@ describe('TransactionForm', () => {
 				categoryId: SALARIO_ID,
 				accountId: POUPANCA_ID,
 				value: 200,
-				date: '2026-09-24T00:00:00.000Z',
+				date: '2026-09-24',
 			});
 		});
 
@@ -379,10 +436,28 @@ describe('TransactionForm', () => {
 			expect(close).toHaveBeenCalledWith(expect.objectContaining({ value: 8600 }));
 		});
 
-		it('should prefill a transaction without description', async () => {
-			await render({ ...feira, description: null });
+		it('should not save when the description is erased (scenario 35)', async () => {
+			await render(feira);
 
-			expect(input('description').value).toBe('');
+			await type('description', '');
+			await save();
+
+			expect(saveRequest).not.toHaveBeenCalled();
+			expect(close).not.toHaveBeenCalled();
+			expect(errors()).toEqual(['Informe uma descrição']);
+		});
+
+		describe.each(['America/Sao_Paulo', 'UTC', 'Asia/Tokyo'])('in the time zone %s (SC-016)', (zone) => {
+			beforeEach(() => vi.stubEnv('TZ', zone));
+			afterEach(() => vi.unstubAllEnvs());
+
+			it.each(['2026-09-24', '2026-09-24T00:00:00Z'])('should show and send the day of %s', async (date) => {
+				await render({ ...feira, date });
+				expect(input('date').value).toBe('24/09/2026');
+
+				await save();
+				expect(close).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-09-24' }));
+			});
 		});
 	});
 
@@ -414,6 +489,7 @@ describe('TransactionForm', () => {
 			response = new Subject();
 			saveRequest.mockReturnValue(response);
 			await type('value', '12,50');
+			await type('description', 'Pão');
 			await save();
 		});
 

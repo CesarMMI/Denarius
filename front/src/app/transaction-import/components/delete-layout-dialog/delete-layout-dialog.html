@@ -1,0 +1,16 @@
+<h2 mat-dialog-title>Excluir o layout {{ data.name }}?</h2>
+
+<mat-dialog-content>
+	<p>Esta ação não pode ser desfeita.</p>
+	<p>Um layout sem a coluna da descrição não pode ser restaurado.</p>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+	<button matButton mat-dialog-close cdkFocusInitial [disabled]="deleting()">Cancelar</button>
+	<button matButton="filled" [disabled]="deleting()" (click)="confirm()">
+		@if (deleting()) {
+			<mat-progress-spinner mode="indeterminate" diameter="18" />
+		}
+		Excluir
+	</button>
+</mat-dialog-actions>
