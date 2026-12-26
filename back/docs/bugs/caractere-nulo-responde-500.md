@@ -27,7 +27,7 @@ Reproduzido em 2026-12-26 em `7038ed4`, por HTTP, com um banco descartável e da
 
 ## Correção aplicada
 
-- `Name` e `Description` recusam o caractere nulo, e as três listas usam `ToSearchText` (`Application/Shared/SearchText.cs`). Falhavam antes: `NameTests.Constructor_NameWithTheNullCharacter_ThrowsDomainException`, os casos novos de `DescriptionTests.RejectedDescriptions` e `Execute_With(Name|Description)WithTheNullCharacter_IsRefusedWithoutSearching`, nas três listas.
+- `Name` e `Description` recusam o caractere nulo, e as três listas usam `ToSearchText` (`Application/Shared/SearchText.cs`). Commit: `a0693c0`. Falhavam antes: `NameTests.Constructor_NameWithTheNullCharacter_ThrowsDomainException`, os casos novos de `DescriptionTests.RejectedDescriptions` e `Execute_With(Name|Description)WithTheNullCharacter_IsRefusedWithoutSearching`, nas três listas.
 
 ## Verificação
 
