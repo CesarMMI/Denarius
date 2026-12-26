@@ -1,6 +1,6 @@
 using Denarius.Domain.Shared;
 
-namespace Denarius.Domain.Imports;
+namespace Denarius.Application.Imports.Preview;
 
 /// <summary>
 /// A record read with the definition of a layout: valid, with the date, description and value, or invalid, with only the reason.

@@ -1,6 +1,7 @@
+using Denarius.Application.Imports.Preview;
 using Denarius.Domain.Imports;
 
-namespace Denarius.Domain.Tests.Imports;
+namespace Denarius.Application.Tests.Imports.Preview;
 
 public class ImportLineReaderTests
 {
@@ -157,26 +158,6 @@ public class ImportLineReaderTests
         Assert.Equal(joined, reader.Read(new ImportRecord(1, ["xx", " ", "0,00"], false, 2)).Error);
         Assert.False(reader.Read(new ImportRecord(1, ["05/11/2026", "SALDO", "1,00"], false, 2)).LooksLikeBalance);
     }
-
-    // Blank
-
-    [Theory]
-    [InlineData(true, "")]
-    [InlineData(true, "   ")]
-    [InlineData(true, "", "", "")]
-    [InlineData(true, "", " ", "\t")]
-    [InlineData(false, "", "x")]
-    [InlineData(false, " ")]
-    public void IsBlank_FollowsTheRule(bool expected, params string[] cells)
-        => Assert.Equal(expected, new ImportRecord(1, cells).IsBlank);
-
-    [Fact]
-    public void IsBlank_FilledExtraColumn_IsNotBlank()
-        => Assert.False(new ImportRecord(1, ["", ""], HasExtraColumn: true).IsBlank);
-
-    [Fact]
-    public void IsBlank_NoCells_IsBlank()
-        => Assert.True(new ImportRecord(1, []).IsBlank);
 
     // Dates
 

@@ -1,7 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using Denarius.Domain.Shared;
+using DomainImports = Denarius.Domain.Imports;
 
-namespace Denarius.Domain.Imports;
+namespace Denarius.Application.Imports.Preview;
 
 /// <summary>
 /// Reads one record of a tabular file with the definition of a layout (the same for every tabular format).
@@ -20,17 +21,17 @@ public sealed class ImportLineReader
     // The integer digits of the largest value a transaction accepts.
     private const int MaxIntegerDigits = 13;
 
-    private readonly ImportReading _reading;
-    private readonly ImportLayoutField _dateField;
-    private readonly ImportLayoutField _valueField;
-    private readonly ImportLayoutField _descriptionField;
+    private readonly DomainImports.ImportReading _reading;
+    private readonly DomainImports.ImportLayoutField _dateField;
+    private readonly DomainImports.ImportLayoutField _valueField;
+    private readonly DomainImports.ImportLayoutField _descriptionField;
 
-    public ImportLineReader(ImportReading reading)
+    public ImportLineReader(DomainImports.ImportReading reading)
     {
         _reading = reading ?? throw new ArgumentNullException(nameof(reading));
-        _dateField = reading.Fields.Single(field => field.Destination == ImportFieldDestination.Date);
-        _valueField = reading.Fields.Single(field => field.Destination == ImportFieldDestination.Value);
-        _descriptionField = reading.Fields.Single(field => field.Destination == ImportFieldDestination.Description);
+        _dateField = reading.Fields.Single(field => field.Destination == DomainImports.ImportFieldDestination.Date);
+        _valueField = reading.Fields.Single(field => field.Destination == DomainImports.ImportFieldDestination.Value);
+        _descriptionField = reading.Fields.Single(field => field.Destination == DomainImports.ImportFieldDestination.Description);
     }
 
     public ImportLine Read(ImportRecord record)
@@ -72,7 +73,7 @@ public sealed class ImportLineReader
 
     // Dates
 
-    private static bool TryReadDate(string text, ImportDateFormat format, out DateOnly date)
+    private static bool TryReadDate(string text, DomainImports.ImportDateFormat format, out DateOnly date)
     {
         date = default;
 
@@ -109,12 +110,12 @@ public sealed class ImportLineReader
 
         switch (format)
         {
-            case ImportDateFormat.DayMonthYear:
+            case DomainImports.ImportDateFormat.DayMonthYear:
                 dayText = first;
                 monthText = second;
                 yearText = third;
                 break;
-            case ImportDateFormat.MonthDayYear:
+            case DomainImports.ImportDateFormat.MonthDayYear:
                 monthText = first;
                 dayText = second;
                 yearText = third;
@@ -181,7 +182,7 @@ public sealed class ImportLineReader
     /// Reads the value from the text, with no rounding and no overflow. The <paramref name="error"/> is <see cref="InvalidValueMessage"/>
     /// or, for a text that has the shape of a number but breaks a rule of <see cref="Money"/>, the message of the rule.
     /// </summary>
-    private static bool TryReadValue(string text, ImportValueFormat format, out decimal value, [NotNullWhen(false)] out string? error)
+    private static bool TryReadValue(string text, DomainImports.ImportValueFormat format, out decimal value, [NotNullWhen(false)] out string? error)
     {
         value = 0;
         error = InvalidValueMessage;
@@ -211,7 +212,7 @@ public sealed class ImportLineReader
         if (hasSign && parentheses)
             return false;
 
-        var (thousands, decimalSeparator) = format == ImportValueFormat.CommaDecimal ? ('.', ',') : (',', '.');
+        var (thousands, decimalSeparator) = format == DomainImports.ImportValueFormat.CommaDecimal ? ('.', ',') : (',', '.');
 
         var decimalIndex = span.IndexOf(decimalSeparator);
         ReadOnlySpan<char> integerPart = span;

@@ -1,4 +1,5 @@
 using System.Text;
+using Denarius.Application.Imports.Preview;
 using Denarius.Application.Shared;
 using Denarius.Domain.Imports;
 using Denarius.Infrastructure.Imports;
@@ -264,6 +265,14 @@ public class DelimitedTextReaderTests(ITestOutputHelper output)
         var records = Read("a;b;c;\"\"\na;b;c;\" \"\na;b;c;\"x\"\na;b;c;\"\"\"\"");
 
         Assert.Equal(["1:a|b|c", "2:a|b|c", "3:a|b|c+", "4:a|b|c+"], Describe(records));
+    }
+
+    [Fact]
+    public void Read_ANonBreakingSpace_IsContentAndNotBlank()
+    {
+        var records = Read("\u00a0\na;b;c");
+
+        Assert.Equal(["1:\u00a0", "2:a|b|c"], Describe(records));
     }
 
     [Fact]
