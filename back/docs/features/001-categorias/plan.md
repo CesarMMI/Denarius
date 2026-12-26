@@ -152,3 +152,9 @@ As tarefas abaixo dependem das peças comuns da 005 (T002, T004, T006 e T009 de 
 - [X] T014 Implementar: `CreateCategoryOutput` e `UpdateCategoryOutput`
 - [X] T015 Suíte completa verde, build sem avisos e nenhuma migration pendente
 - [X] T016 Atualizar os documentos vivos (obrigatória): em `docs/api.md`, a regra sobre as respostas do `POST` e do `PUT` e a exceção em "Compatibilidade". `docs/dominio/` não muda, porque o que a resposta traz não é regra da entidade
+
+## Alteração de 2026-12-25: excluir com transações
+
+**Spec**: cenários 4 e 13 a 19, FR-009, FR-021 a FR-028, SC-003, SC-009 a SC-012 · **Contrato**: [contracts/categories-api.yaml](./contracts/categories-api.yaml) (3.1.0)
+
+É parte de uma entrega única com as contas: a conferência com as regras, as decisões, os riscos e as tarefas estão no [plano das contas](../004-contas/plan.md#alteração-de-2026-12-25-excluir-com-transações).

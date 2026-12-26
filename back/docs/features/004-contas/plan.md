@@ -218,3 +218,110 @@ As tarefas abaixo dependem das peças comuns da 005 (T002, T004, T006 e T009 de 
 - [X] T032 Implementar: `CreateAccountOutput` e `UpdateAccountOutput`, com `CreateAccountUseCaseTests` adaptado: `Execute_ValidInput_PersistsAccountWithZeroBalances` passa a `Execute_ValidInput_PersistsAccountAndReturnsOutput`, como em categorias
 - [X] T033 Suíte completa verde, build sem avisos e nenhuma migration pendente
 - [X] T034 Atualizar os documentos vivos (obrigatória): em `docs/api.md`, a regra sobre as respostas do `POST` e do `PUT` e a exceção em "Compatibilidade". `docs/dominio/` não muda, porque o que a resposta traz não é regra da entidade
+
+## Alteração de 2026-12-25: excluir com transações
+
+**Spec** (aprovada pelo usuário em 2026-12-25, como este plano): cenários 7 e 14 a 20, FR-007, FR-008, FR-025 a FR-032, SC-004, SC-009 a SC-012; na [001](../001-categorias/spec.md), cenários 4 e 13 a 19, FR-009, FR-021 a FR-028, SC-003, SC-009 a SC-012 · **Contratos**: [accounts-api.yaml](./contracts/accounts-api.yaml) (3.1.0) e [categories-api.yaml](../001-categorias/contracts/categories-api.yaml) (3.1.0)
+
+É uma entrega só, sem migration. O plano e as tarefas das duas features ficam aqui; o plano da 001 aponta para esta seção.
+
+### Conferência com as regras
+
+- Camadas (B1): os casos de uso decidem (escolha, destino, recusa); o `Infrastructure` trava, move e apaga; o controller só lê a escolha da query.
+- Compatibilidade da API (B2): **aditiva**. Dois parâmetros opcionais no `DELETE` de contas e de categorias; sem eles, as mesmas respostas (FR-031).
+- Migrations (B3): nenhuma. As chaves estrangeiras (`RESTRICT` nas transações, `SET NULL` nos layouts) e os índices de `AccountId` e `CategoryId` já existem.
+- Segurança (II): a escolha é validada na entrada e no caso de uso. O SQL das travas é fixo, com o id como parâmetro (`ExecuteSqlAsync` com interpolação). Nada novo em log (FR-032).
+- Performance (III): SC-011, com um comando por operação, sem carregar as transações. Num rascunho descartável com 20.000 transações (2026-12-25, Debug), excluir 10.000 levou de 17 a 231 ms, e mover, de 157 a 227 ms.
+- Dependência nova: nenhuma.
+
+### Mudanças
+
+O que segue vale para contas; em categorias é igual, com os nomes trocados.
+
+- **Domínio**:
+  - `IUnitOfWork.ExecuteInTransactionAsync(Func<Task> work)`: roda `work` numa transação do banco e a confirma no fim; uma exceção desfaz tudo.
+  - `IAccountRepository.LockForDeletionAsync(Guid id, Guid? destinationId)`: até o fim da transação, ninguém usa nem exclui a conta, e ninguém exclui o destino.
+  - `ITransactionRepository`: `DeleteByAccountIdAsync(id)` e `MoveToAccountAsync(id, destinationId)`.
+- **Aplicação**: `DeleteAccountInput` ganha `DeleteTransactions` (falso por padrão) e `MoveTransactionsTo` (`Guid?`). O `DeleteAccountUseCase` valida a escolha e, dentro da transação: trava, lê a conta (404), aplica a escolha ou recusa, exclui e salva.
+- **Infraestrutura**: `UnitOfWork`, `AccountRepository`, `CategoryRepository` e `TransactionRepository`, com `ExecuteDeleteAsync` e `ExecuteUpdateAsync`.
+- **API**: `DELETE api/accounts/{id}?deleteTransactions=true` ou `?moveTransactionsTo={id}`. Um atributo novo em `Binding/`, `SingleQueryValueAttribute`, recusa um parâmetro repetido ou sem valor.
+
+| Erro (400) | Mensagem |
+| --- | --- |
+| As duas escolhas | "Escolha só uma opção: excluir as transações ou movê-las." |
+| Destino só com zeros | "A conta de destino é obrigatória." |
+| Destino igual à conta | "A conta de destino deve ser diferente da conta excluída." |
+| Destino inexistente | "Conta de destino não encontrada." |
+| Parâmetro repetido ou sem valor | "Informe um só valor em deleteTransactions." ou "Informe um só valor em moveTransactionsTo.", em `errors`, na chave do parâmetro |
+
+Um valor que não dá para ler (`deleteTransactions=1`, id malformado) recebe a validação padrão do MVC, como nos outros parâmetros. A recusa sem escolha mantém a mensagem de hoje.
+
+### Decisões
+
+- **Escolha na query, e não no corpo.** Um corpo no `DELETE` não tem significado definido no HTTP, e há proxies e clientes que o descartam: o pedido chegaria "sem escolha". Descartado também um endpoint novo (`POST .../delete`): seriam duas formas de excluir a mesma conta.
+- **Travar antes de olhar.** A conta é lida com `FOR UPDATE` e o destino com `FOR KEY SHARE`, a trava que a própria chave estrangeira usa. Quem registra uma transação na conta espera a exclusão, ou é esperado por ela; quem registra no destino não espera. As duas travas são pedidas na ordem dos ids, para dois pedidos cruzados não esperarem um pelo outro. O EF Core não oferece essas travas em LINQ, por isso o SQL.
+- **Também sem escolha.** A exclusão de hoje passa pela mesma transação e pela mesma trava. Dois pedidos simultâneos passam a dar 204 e 404, em vez de 204 e 500.
+- **Descartado: isolamento serializável.** Não pede SQL, mas faz uma das operações falhar e exige repeti-la no código.
+- **Mover direto no banco, e não pela entidade.** Carregar 10.000 transações para trocar um campo contraria a III. O que `Transaction.Update` garante ao trocar de conta (id não vazio, `UpdatedAt` novo) fica garantido pela conferência do destino e pelo próprio comando.
+- **`AppException` nas recusas da escolha.** Escolher o que fazer com as transações é da operação, e não regra da entidade. O destino inexistente não usa `NotFoundException`, porque responde 400 (FR-027).
+- **Parâmetro repetido recusado num atributo.** O MVC usa em silêncio o primeiro valor de um parâmetro repetido e trata um destino sem valor como ausente (conferido em 2026-12-25), o que a spec proíbe numa operação definitiva. O atributo vale só para estes parâmetros; os das listas não mudam.
+- **Dois casos de uso parecidos, sem uma base comum.** Já é assim hoje, e as mensagens e os repositórios são diferentes.
+
+### Testes previstos
+
+| Camada | Testes |
+| --- | --- |
+| Application | `DeleteAccountUseCaseTests` e `DeleteCategoryUseCaseTests`: cada escolha chama só o seu comando, antes de excluir; sem escolha, recusa ou exclui como hoje; as duas escolhas juntas e o destino vazio ou igual são recusados antes da transação do banco; o destino inexistente é recusado depois da trava e da conferência da conta (404), sem mover nem excluir, com e sem transações (FR-025 a FR-027) |
+| Infrastructure | `DeleteWithTransactionsTests` (novo, em `Persistence/`), com os casos de uso reais no banco: cenários 14 a 16, 19 e 20 (13 a 15, 18 e 19 em categorias), com saldos, totais, relatórios, verificação de possíveis duplicadas, layouts, `CreatedAt` e `UpdatedAt` (FR-029, FR-030, SC-009); falha antes de confirmar não muda nada (cenário 18, SC-010); as disputas do SC-012, nas duas ordens, com os resultados da tabela abaixo |
+| WebAPI | `AccountsControllerTests` e `CategoriesControllerTests`: o `Input` de cada query válida; 400 para repetido (mesmo valor, valores diferentes e outra caixa), sem valor e malformado, sem chamar o caso de uso. `OpenApiDocumentTests`: os dois parâmetros opcionais no `DELETE` das duas rotas |
+
+Resultado de cada disputa, conforme quem chega antes. Em nenhum caso sobra transação órfã:
+
+| Outra operação | A exclusão chega antes | A outra chega antes |
+| --- | --- | --- |
+| Excluir a mesma conta, com a mesma escolha ou outra | a outra: 404 | a exclusão: 404 |
+| Excluir B movendo para A, contra excluir A movendo para B | a outra: 400, destino não encontrado | a exclusão: 400, destino não encontrado |
+| Excluir o destino junto com as transações | as duas valem, e as movidas saem com o destino | a exclusão: 400, destino não encontrado |
+| Registrar uma transação na conta, ou trocar uma para ela | a outra: 500, nada gravado | a transação segue a escolha |
+| Trocar uma transação da conta para outra conta | ao excluir, a outra: 500, porque a transação já saiu; ao mover, a troca vale | a transação fica fora da exclusão |
+| Excluir uma transação da conta | ao excluir, a outra: 500; ao mover, vale | as duas valem |
+
+Para uma disputa não depender da sorte, quem chega antes fica parado sem confirmar, e o teste só segue quando `pg_stat_activity` mostra a outra operação esperando. A exclusão para num `IUnitOfWork` de teste; as outras rodam dentro de uma transação aberta pelo teste no contexto delas. Se a outra operação não precisa esperar (registrar no destino, por exemplo), o teste confere que ela termina.
+
+Os testes atuais de exclusão continuam, com as mesmas verificações. Só a preparação muda: o `IUnitOfWork` simulado precisa executar o que recebe em `ExecuteInTransactionAsync`.
+
+### Riscos
+
+- **Quem perde a disputa por uma transação ou por um layout recebe 500.** Registrar, trocar ou excluir uma transação e salvar um layout conferem primeiro e gravam depois. Se a conta ou a transação sai nesse intervalo, o banco recusa a gravação, e a resposta é o erro genérico, e não o 404 que viria um instante depois. Já é assim hoje; os dados ficam certos (FR-028), e repetir o pedido dá a resposta certa. Traduzir esses erros mudaria outras rotas, o que o FR-031 descarta.
+- **Duas exclusões que alcançam as mesmas transações** (uma conta e uma categoria, ou uma exclusão em massa) podem travar uma à outra. O PostgreSQL desfaz uma delas por inteiro, que responde 500 e pode ser repetida.
+- **Não há volta.** Excluir as transações é definitivo (spec). O que protege é a escolha explícita e a recusa de um pedido malformado.
+
+### Tarefas
+
+Regras dos dois lotes: o banco local (`back/.data`) tem dados reais. Não subir nem executar o `db`, a `api` ou o `migrate` do compose. Os testes sobem o próprio PostgreSQL.
+
+#### Lote 1: contas e as peças comuns
+
+- [ ] T035 Teste: `DeleteAccountUseCaseTests` (FR-008, FR-025 a FR-027)
+- [ ] T036 Teste: `DeleteWithTransactionsTests`, na parte de contas, com as possíveis duplicadas e a tabela das disputas (cenários 14 a 16, 18 a 20, FR-028 a FR-030, SC-004, SC-009, SC-010, SC-012)
+- [ ] T037 Teste: `AccountsControllerTests` e `OpenApiDocumentTests` (cenário 17, FR-026, FR-031)
+- [ ] T038 Implementar: `IUnitOfWork.ExecuteInTransactionAsync`, a trava, os dois comandos por conta, o `Input` e o caso de uso
+- [ ] T039 Implementar: `SingleQueryValueAttribute` e o `DELETE` do `AccountsController`
+- [ ] T040 Suíte verde (`docker compose run --rm test`), build sem avisos e nenhuma migration pendente
+
+#### Lote 2: categorias
+
+- [ ] T041 Teste: `DeleteCategoryUseCaseTests` (FR-009, FR-021 a FR-023 da 001)
+- [ ] T042 Teste: `DeleteWithTransactionsTests`, na parte de categorias, com os relatórios de meses passados, as possíveis duplicadas e a mesma tabela (cenários 13 a 15 e 17 a 19, FR-024 a FR-026, SC-003, SC-009, SC-010, SC-012 da 001)
+- [ ] T043 Teste: `CategoriesControllerTests` e `OpenApiDocumentTests` (cenário 16, FR-022, FR-027 da 001)
+- [ ] T044 Implementar: a trava, os dois comandos por categoria, o `Input`, o caso de uso e o `DELETE` do `CategoriesController`
+- [ ] T045 Suíte verde e build sem avisos
+
+#### Depois dos lotes (agente principal)
+
+- [ ] T046 Conferir os dois contratos contra o OpenAPI gerado
+- [ ] T047 Num PostgreSQL descartável, com a API em `Release`: comparar as respostas de antes e de agora aos mesmos pedidos sem escolha (FR-031), conferir que o log não traz ids nem dados das transações (FR-032) e medir o SC-011 nas duas rotas
+- [ ] T048 Atualizar a skill `add-use-case`: quando usar `ExecuteInTransactionAsync`
+- [ ] T049 No `ROADMAP.md`, deixar no R12 e no R13 só a parte que falta; no `CHANGELOG.md`, registrar a entrega
+- [ ] T050 Atualizar os documentos vivos (obrigatória): em `docs/api.md`, a regra da exclusão (`:64`), o erro do parâmetro repetido e a adição em "Compatibilidade"; em `docs/dominio/layout-de-importacao.md:59`, a menção à recusa. `transacao.md`, `conta.md` e `categoria.md` não mudam: a escolha é da operação, e a regra de que toda transação tem conta e categoria continua a mesma
+- [ ] T051 Suíte completa e revisão final

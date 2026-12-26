@@ -17,7 +17,9 @@ info:
     respostas do POST e do PUT, onde vinham sempre zerados e verdadeiro, mesmo com transações. É INCOMPATÍVEL. Sai
     sem versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é
     o consumidor ler esses valores na listagem, que não muda.
-  version: "3.0.0"
+    A 3.1.0 (2026-12-25, alteração da feature 004) acrescenta ao DELETE dois parâmetros opcionais, deleteTransactions e
+    moveTransactionsTo, para excluir uma conta com transações. É compatível: sem eles, nada muda.
+  version: "3.1.0"
 paths:
   /api/accounts:
     get:
@@ -155,15 +157,40 @@ paths:
     delete:
       summary: Excluir uma conta
       operationId: deleteAccount
+      description: >
+        Sem transações, a conta é excluída, com ou sem escolha. Com transações de qualquer data, é preciso escolher o que
+        fazer com elas: excluí-las junto (deleteTransactions) ou movê-las para outra conta (moveTransactionsTo). As duas
+        opções são definitivas e tudo ou nada, e valem para as transações que existirem na hora. Mover muda, em cada
+        transação, só a conta e o updatedAt. Os layouts de importação que têm a conta como padrão ficam sem padrão.
       parameters:
         - $ref: '#/components/parameters/AccountId'
+        - name: deleteTransactions
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: >
+            Com true, exclui todas as transações da conta junto. false é o mesmo que não enviar.
+        - name: moveTransactionsTo
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: >
+            Id da conta que recebe todas as transações. Deve existir e ser diferente da excluída.
       responses:
         '204':
           description: Conta excluída.
         '400':
           description: >
-            A conta tem pelo menos uma transação, de qualquer data ("Não é possível excluir uma conta que
-            possui transações associadas.").
+            A conta tem transações, e o pedido não traz a escolha ("Não é possível excluir uma conta que possui
+            transações associadas."); vieram as duas escolhas ("Escolha só uma opção: excluir as transações ou
+            movê-las."); ou o destino tem só zeros ("A conta de destino é obrigatória."), é a própria conta ("A conta
+            de destino deve ser diferente da conta excluída.") ou não existe ("Conta de destino não encontrada.").
+            Um parâmetro repetido, sem valor ou malformado também é recusado, com o motivo em errors, na chave dele.
+            As escolhas inválidas são recusadas mesmo sem transações. Nada muda em nenhum desses casos.
           content:
             application/problem+json:
               schema:
@@ -240,7 +267,9 @@ components:
                 pedido.
             canDelete:
               type: boolean
-              description: Falso quando a conta tem alguma transação, de qualquer data; não depende do mês pedido.
+              description: >
+                Falso quando a conta tem alguma transação, de qualquer data; não depende do mês pedido. Diz se ela pode ser
+                excluída sem escolher o que fazer com as transações.
           required: [balance, monthBalance, currentBalance, canDelete]
     AccountInput:
       type: object

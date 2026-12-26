@@ -17,7 +17,9 @@ info:
     PUT, onde vinham sempre zerados e verdadeiro, mesmo com transações. É INCOMPATÍVEL. Sai sem versionar a rota, por
     exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é o consumidor ler esses
     valores na listagem, que não muda.
-  version: "3.0.0"
+    A 3.1.0 (2026-12-25, alteração da feature 001) acrescenta ao DELETE dois parâmetros opcionais, deleteTransactions e
+    moveTransactionsTo, para excluir uma categoria com transações. É compatível: sem eles, nada muda.
+  version: "3.1.0"
 paths:
   /api/categories:
     get:
@@ -147,15 +149,40 @@ paths:
     delete:
       summary: Excluir uma categoria
       operationId: deleteCategory
+      description: >
+        Sem transações, a categoria é excluída, com ou sem escolha. Com transações de qualquer data, é preciso escolher o que
+        fazer com elas: excluí-las junto (deleteTransactions) ou movê-las para outra categoria (moveTransactionsTo). As duas
+        opções são definitivas e tudo ou nada, e valem para as transações que existirem na hora. Mover muda, em cada
+        transação, só a categoria e o updatedAt. Os layouts de importação que têm a categoria como padrão ficam sem padrão.
       parameters:
         - $ref: '#/components/parameters/CategoryId'
+        - name: deleteTransactions
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: >
+            Com true, exclui todas as transações da categoria junto. false é o mesmo que não enviar.
+        - name: moveTransactionsTo
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: >
+            Id da categoria que recebe todas as transações. Deve existir e ser diferente da excluída.
       responses:
         '204':
           description: Categoria excluída.
         '400':
           description: >
-            A categoria tem pelo menos uma transação, de qualquer data ("Não é possível excluir uma categoria que
-            possui transações associadas.").
+            A categoria tem transações, e o pedido não traz a escolha ("Não é possível excluir uma categoria que possui
+            transações associadas."); vieram as duas escolhas ("Escolha só uma opção: excluir as transações ou
+            movê-las."); ou o destino tem só zeros ("A categoria de destino é obrigatória."), é a própria categoria ("A categoria
+            de destino deve ser diferente da categoria excluída.") ou não existe ("Categoria de destino não encontrada.").
+            Um parâmetro repetido, sem valor ou malformado também é recusado, com o motivo em errors, na chave dele.
+            As escolhas inválidas são recusadas mesmo sem transações. Nada muda em nenhum desses casos.
           content:
             application/problem+json:
               schema:
@@ -211,7 +238,9 @@ components:
               format: decimal
             canDelete:
               type: boolean
-              description: É false quando a categoria tem transações em algum mês, independentemente do dateRef.
+              description: >
+                É false quando a categoria tem transações em algum mês, independentemente do dateRef. Diz se ela pode ser
+                excluída sem escolher o que fazer com as transações.
           required: [transactionCount, balance, canDelete]
     CreateCategoryInput:
       type: object
