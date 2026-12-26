@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -9,6 +9,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { finalize, Observable, tap } from 'rxjs';
+import { rowDeletion } from '../../../shared/delete-with-transactions/row-deletion';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { infiniteList } from '../../../shared/paging/infinite-list';
 import { ListCounter } from '../../../shared/paging/list-counter/list-counter';
@@ -20,6 +21,7 @@ import { CategoriesTable } from '../../components/categories-table/categories-ta
 import { CategoryForm, CategoryFormData } from '../../components/category-form/category-form';
 import { CategoriesService } from '../../services/categories.service';
 import { Category } from '../../../shared/categories/category';
+import { CategoryListService } from '../../../shared/categories/category-list.service';
 import { CategoryFilters } from '../../types/category-filters';
 
 @Component({
@@ -41,6 +43,7 @@ import { CategoryFilters } from '../../types/category-filters';
 })
 export class CategoriesPage {
 	private readonly categoriesService = inject(CategoriesService);
+	private readonly categoryListService = inject(CategoryListService);
 	private readonly dialog = inject(MatDialog);
 	private readonly snackBar = inject(MatSnackBar);
 
@@ -68,12 +71,31 @@ export class CategoriesPage {
 	/** The ids of the loaded rows, which the counter looks at. */
 	protected readonly loadedIds = computed(() => this.categories.items().map((category) => category.id));
 
-	/** The ids of the categories being deleted, from the click until they leave the list or the API refuses. */
-	protected readonly deleting = signal<ReadonlySet<string>>(new Set());
 	/** How many undone deletions are being restored; they may overlap. */
 	protected readonly restoring = signal(0);
 
+	private readonly reloadButton = viewChild.required('reloadButton', { read: ElementRef });
+	/** "Excluir" of a row: at once, or through a dialog when it has transactions. */
+	protected readonly deletion = rowDeletion<Category>({
+		list: this.categories,
+		selection: this.selection,
+		reloadButton: this.reloadButton,
+		delete: (id, choice) => this.categoriesService.delete(id, choice),
+		countTransactions: (id) => this.categoriesService.countTransactions(id),
+		listAll: () => this.categoryListService.listAll(),
+		restore: ({ name, color }) => this.restore(this.categoriesService.create({ name, color })),
+		noun: 'categoria',
+		moveWarning: 'Os gastos por categoria dos relatórios mudam, também os de meses passados.',
+		deleteWarning: 'Os saldos das contas e os relatórios mudam, também os de meses passados.',
+	});
+
+	protected reload() {
+		this.deletion.cancel();
+		this.categories.reload();
+	}
+
 	protected openForm(category?: Category) {
+		this.deletion.cancel();
 		const data: CategoryFormData = {
 			category,
 			save: (input) =>
@@ -82,29 +104,6 @@ export class CategoriesPage {
 					: this.save(this.categoriesService.create(input), 'Categoria criada.'),
 		};
 		this.dialog.open(CategoryForm, { data });
-	}
-
-	/** The API refuses to delete a category with transactions, and its error says so. */
-	protected delete({ id, name, color }: Category) {
-		// Another request for the same row would be refused, and its error would replace the offer to undo.
-		if (this.deleting().has(id)) return;
-		this.deleting.update((ids) => new Set(ids).add(id));
-		this.categoriesService.delete(id).subscribe({
-			// The id stays in `deleting`, so the row stays blocked until it leaves the list: ids are never reused.
-			next: () => {
-				this.selection.forget(id);
-				this.categories.reload();
-				// The API has no undelete, so undoing creates the category again.
-				this.snackBar
-					.open('Categoria excluída.', 'Desfazer', { duration: 5000 })
-					.onAction()
-					.subscribe(() => this.restore(this.categoriesService.create({ name, color })));
-			},
-			error: (error: HttpErrorResponse) => {
-				this.deleting.update((ids) => new Set([...ids].filter((other) => other !== id)));
-				this.showError(error, 'Não foi possível excluir a categoria.');
-			},
-		});
 	}
 
 	private restore(request: Observable<unknown>) {
@@ -120,7 +119,7 @@ export class CategoriesPage {
 			tap({
 				next: () => {
 					this.snackBar.open(message, undefined, { duration: 3000 });
-					this.categories.reload();
+					this.reload();
 				},
 				error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível salvar a categoria.'),
 			}),

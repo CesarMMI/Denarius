@@ -1,5 +1,5 @@
 <app-page-header text="Categorias">
-	<button matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="categories.reload()">
+	<button #reloadButton matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="reload()">
 		<mat-icon>refresh</mat-icon>
 	</button>
 	<button matButton="filled" (click)="openForm()">
@@ -21,9 +21,9 @@
 			[list]="categories"
 			[selection]="selection"
 			[(sort)]="sort"
-			[deleting]="deleting()"
+			[deleting]="deletion.deleting()"
 			(edit)="openForm($event)"
-			(delete)="delete($event)"
+			(delete)="deletion.delete($event)"
 		/>
 		<app-list-more [list]="categories" [scroller]="rows" itemsName="categorias" />
 	</div>

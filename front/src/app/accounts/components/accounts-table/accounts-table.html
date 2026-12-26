@@ -106,12 +106,10 @@
 				<button
 					matIconButton
 					aria-label="Excluir"
-					[matTooltip]="
-						account.canDelete ? 'Excluir' : 'Não é possível excluir uma conta com transações, mesmo que em outros meses.'
-					"
-					[disabled]="!account.canDelete || beingDeleted"
+					matTooltip="Excluir"
+					[disabled]="beingDeleted"
 					disabledInteractive
-					(click)="account.canDelete && !beingDeleted && delete.emit(account)"
+					(click)="!beingDeleted && delete.emit(account)"
 				>
 					@if (beingDeleted) {
 						<mat-progress-spinner mode="indeterminate" diameter="20" />

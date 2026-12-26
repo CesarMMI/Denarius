@@ -1,0 +1,48 @@
+<h2 mat-dialog-title>Excluir a {{ data.noun }} {{ data.name }}?</h2>
+
+<mat-dialog-content>
+	<div [id]="descriptionId">
+		<p>Esta {{ data.noun }} tem {{ count }}, somando todos os meses.</p>
+		<p>Esta ação não pode ser desfeita.</p>
+	</div>
+
+	@if (data.destinations.length) {
+		<mat-radio-group
+			aria-label="O que fazer com as transações"
+			[value]="action()"
+			[disabled]="deleting()"
+			(change)="setAction($event.value)"
+		>
+			<mat-radio-button value="move">Mover para outra {{ data.noun }}</mat-radio-button>
+			<mat-radio-button value="delete">Excluir as transações também</mat-radio-button>
+		</mat-radio-group>
+
+		@if (action() === 'move') {
+			<mat-form-field>
+				<mat-label>{{ data.noun === 'conta' ? 'Conta' : 'Categoria' }} de destino</mat-label>
+				<mat-select [formControl]="destination">
+					@for (option of data.destinations; track option.id) {
+						<mat-option [value]="option.id">{{ option.name }}</mat-option>
+					}
+				</mat-select>
+				<mat-error>Escolha uma {{ data.noun }} de destino</mat-error>
+			</mat-form-field>
+		}
+	} @else {
+		<p>Não há outra {{ data.noun }} para onde mover as transações.</p>
+	}
+
+	<!-- Always there, so that screen readers announce the text when the option changes. -->
+	<p class="warning" aria-live="polite">{{ warning() }}</p>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+	<button matButton mat-dialog-close cdkFocusInitial [disabled]="deleting()">Cancelar</button>
+	<!-- There is no <form> on purpose: in one, Enter on an option would confirm the deletion. -->
+	<button matButton="filled" type="button" [disabled]="deleting()" (click)="confirm()">
+		@if (deleting()) {
+			<mat-progress-spinner mode="indeterminate" diameter="18" />
+		}
+		{{ action() === 'move' ? 'Mover e excluir' : 'Excluir tudo' }}
+	</button>
+</mat-dialog-actions>

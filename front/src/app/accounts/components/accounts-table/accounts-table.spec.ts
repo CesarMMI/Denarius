@@ -173,17 +173,17 @@ describe('AccountsTable', () => {
 		expect(remove).toHaveBeenCalledWith(carteira);
 	});
 
-	it('should disable deleting an account with transactions and say why', () => {
+	it('should let an account with transactions be deleted like the others (FR-020)', () => {
 		const remove = vi.fn();
 		fixture.componentInstance.delete.subscribe(remove);
 		const [withTransactions, withoutTransactions] = [rowButton(0, 'Excluir'), rowButton(1, 'Excluir')];
 
 		withTransactions.click();
 
-		expect(remove).not.toHaveBeenCalled();
-		expect(withTransactions.getAttribute('aria-disabled')).toBe('true');
+		expect(remove).toHaveBeenCalledExactlyOnceWith(corrente);
+		expect(withTransactions.getAttribute('aria-disabled')).toBeNull();
 		expect(withoutTransactions.getAttribute('aria-disabled')).toBeNull();
-		expect(tooltip(withTransactions)).toBe('Não é possível excluir uma conta com transações, mesmo que em outros meses.');
+		expect(tooltip(withTransactions)).toBe('Excluir');
 		expect(tooltip(withoutTransactions)).toBe('Excluir');
 		expect(tooltip(rowButton(0, 'Editar'))).toBe('Editar');
 	});

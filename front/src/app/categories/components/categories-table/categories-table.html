@@ -88,12 +88,10 @@
 				<button
 					matIconButton
 					aria-label="Excluir"
-					[matTooltip]="
-						category.canDelete ? 'Excluir' : 'Não é possível excluir uma categoria com transações, mesmo que em outros meses.'
-					"
-					[disabled]="!category.canDelete || beingDeleted"
+					matTooltip="Excluir"
+					[disabled]="beingDeleted"
 					disabledInteractive
-					(click)="category.canDelete && !beingDeleted && delete.emit(category)"
+					(click)="!beingDeleted && delete.emit(category)"
 				>
 					@if (beingDeleted) {
 						<mat-progress-spinner mode="indeterminate" diameter="20" />

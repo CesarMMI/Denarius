@@ -1,0 +1,28 @@
+:host {
+	overflow-wrap: anywhere;
+}
+
+/* A fixed width, so that the buttons do not move sideways when the option, and its text, changes. */
+mat-dialog-content {
+	box-sizing: border-box;
+	width: 448px;
+	max-width: 100%;
+}
+
+mat-radio-group {
+	display: flex;
+	flex-direction: column;
+}
+
+mat-form-field {
+	width: 100%;
+	margin-top: 0.5rem;
+}
+
+.warning {
+	margin-bottom: 0;
+
+	&:empty {
+		margin: 0;
+	}
+}

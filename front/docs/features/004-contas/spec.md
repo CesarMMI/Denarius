@@ -88,3 +88,27 @@ A lista de contas adota o padrão de listas da [005](../005-paginacao/spec.md) (
 
 - **FR-019**: A lista de contas DEVE seguir a rolagem infinita, a seleção, a ordenação por coluna, os filtros à vista, o cabeçalho fixo e o contador da [005](../005-paginacao/spec.md) (FR-014 a FR-030). As colunas ordenáveis são "Nome" (o padrão, de A a Z), "Saldo atual", "Saldo no fim do mês" e "Movimento do mês"; o contador conta "contas" ("1 conta"); e o checkbox de cada linha se chama "Selecionar <nome>". O "Mês" conta como filtro: mudá-lo volta ao topo e limpa a seleção.
 - **SC-010**: Abrir a página de contas traz da API no máximo 50 contas, qualquer que seja a quantidade.
+
+## Alteração de 2026-12-25: excluir com transações
+
+A API passou a aceitar a exclusão de uma conta com transações, desde que o pedido diga o que fazer com elas: excluí-las junto ou movê-las para outra conta ([contrato 3.1.0](../../../../back/docs/features/004-contas/contracts/accounts-api.yaml)). A página deixa de bloquear o "Excluir" e pede essa escolha num diálogo, igual ao da página de categorias ([001](../001-categorias/spec.md), alteração de 2026-12-25).
+
+Esta alteração substitui a exclusão bloqueada: o cenário 7, "o bloqueio da exclusão" e a dica do FR-004, o "só pode ser excluída depois de ficar sem transações" dos Casos-limite e o SC-005. Excluir uma conta sem transações continua igual, com "Desfazer" (cenário 6).
+
+### Cenários
+
+15. **Mover**: "Excluir" na conta "Carteira", com 1.234 transações, abre "Excluir a conta Carteira?", com "Mover para outra conta" já marcada. Com "Banco" no campo "Conta de destino", "Mover e excluir" passa as transações para "Banco", e a página mostra "Conta excluída. Transações movidas para Banco.". Os três saldos de "Banco" passam a incluir as transações movidas. Os relatórios não mudam, porque não separam as contas, e por isso não há aviso nesta opção.
+16. **Excluir junto**: com "Excluir as transações também", o diálogo avisa "O saldo desta conta deixa de existir, e os relatórios mudam, também os de meses passados.". "Excluir tudo" exclui a conta e as transações, e a página mostra "Conta e transações excluídas.".
+
+### Requisitos
+
+- **FR-020**: A exclusão de uma conta DEVE seguir as regras da exclusão de uma categoria com transações ([001](../001-categorias/spec.md), FR-027 a FR-034, com os cenários 11 a 19 e os casos-limite deles), com os textos trocados para conta: "Excluir a conta <nome>?", "Esta conta tem N transações, somando todos os meses.", "Mover para outra conta", "Conta de destino", "Escolha uma conta de destino", "Não há outra conta para onde mover as transações.", "Conta excluída. Transações movidas para <destino>.", "Conta e transações excluídas.", "Não foi possível buscar as transações da conta. Tente novamente.", "A conta já tinha sido excluída. Confira as transações.", o endereço `/transactions?accountId=<id>` e o aviso do cenário 16. "Mover para outra conta" não tem aviso.
+
+### Critérios de sucesso
+
+- **SC-011**: 100% das exclusões de uma conta com transações passam pelo diálogo e por uma confirmação, e nenhuma transação é excluída ou movida sem a escolha do usuário.
+- **SC-012**: Com 20.000 transações e 50 contas, o diálogo abre em até 1 s depois do clique, no ambiente local de desenvolvimento, sem trazer da API a lista de transações.
+
+### Fora de escopo
+
+O mesmo da alteração das categorias: mudar o back, excluir várias contas de uma vez, mover só parte das transações e avisar dos layouts de importação que ficam sem a conta padrão.

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -10,6 +10,7 @@ import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { finalize, Observable, tap } from 'rxjs';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
+import { rowDeletion } from '../../../shared/delete-with-transactions/row-deletion';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { infiniteList } from '../../../shared/paging/infinite-list';
 import { ListCounter } from '../../../shared/paging/list-counter/list-counter';
@@ -21,6 +22,7 @@ import { AccountsFilters } from '../../components/accounts-filters/accounts-filt
 import { AccountsTable } from '../../components/accounts-table/accounts-table';
 import { AccountsService } from '../../services/accounts.service';
 import { Account } from '../../../shared/accounts/account';
+import { AccountListService } from '../../../shared/accounts/account-list.service';
 import { AccountFilters } from '../../types/account-filters';
 
 @Component({
@@ -42,6 +44,7 @@ import { AccountFilters } from '../../types/account-filters';
 })
 export class AccountsPage {
 	private readonly accountsService = inject(AccountsService);
+	private readonly accountListService = inject(AccountListService);
 	private readonly dialog = inject(MatDialog);
 	private readonly snackBar = inject(MatSnackBar);
 
@@ -73,12 +76,30 @@ export class AccountsPage {
 	/** The ids of the loaded rows, which the counter looks at. */
 	protected readonly loadedIds = computed(() => this.accounts.items().map((account) => account.id));
 
-	/** The ids of the accounts being deleted, from the click until they leave the list or the API refuses. */
-	protected readonly deleting = signal<ReadonlySet<string>>(new Set());
 	/** How many undone deletions are being restored; they may overlap. */
 	protected readonly restoring = signal(0);
 
+	private readonly reloadButton = viewChild.required('reloadButton', { read: ElementRef });
+	/** "Excluir" of a row: at once, or through a dialog when it has transactions. */
+	protected readonly deletion = rowDeletion<Account>({
+		list: this.accounts,
+		selection: this.selection,
+		reloadButton: this.reloadButton,
+		delete: (id, choice) => this.accountsService.delete(id, choice),
+		countTransactions: (id) => this.accountsService.countTransactions(id),
+		listAll: () => this.accountListService.listAll(),
+		restore: ({ name, color }) => this.restore(this.accountsService.create({ name, color })),
+		noun: 'conta',
+		deleteWarning: 'O saldo desta conta deixa de existir, e os relatórios mudam, também os de meses passados.',
+	});
+
+	protected reload() {
+		this.deletion.cancel();
+		this.accounts.reload();
+	}
+
 	protected openForm(account?: Account) {
+		this.deletion.cancel();
 		const data: AccountFormData = {
 			account,
 			save: (input) =>
@@ -87,29 +108,6 @@ export class AccountsPage {
 					: this.save(this.accountsService.create(input), 'Conta criada.'),
 		};
 		this.dialog.open(AccountForm, { data });
-	}
-
-	/** The API refuses to delete an account with transactions, and its error says so. */
-	protected delete({ id, name, color }: Account) {
-		// Another request for the same row would be refused, and its error would replace the offer to undo.
-		if (this.deleting().has(id)) return;
-		this.deleting.update((ids) => new Set(ids).add(id));
-		this.accountsService.delete(id).subscribe({
-			// The id stays in `deleting`, so the row stays blocked until it leaves the list: ids are never reused.
-			next: () => {
-				this.selection.forget(id);
-				this.accounts.reload();
-				// The API has no undelete, so undoing creates the account again.
-				this.snackBar
-					.open('Conta excluída.', 'Desfazer', { duration: 5000 })
-					.onAction()
-					.subscribe(() => this.restore(this.accountsService.create({ name, color })));
-			},
-			error: (error: HttpErrorResponse) => {
-				this.deleting.update((ids) => new Set([...ids].filter((other) => other !== id)));
-				this.showError(error, 'Não foi possível excluir a conta.');
-			},
-		});
 	}
 
 	private restore(request: Observable<unknown>) {
@@ -125,7 +123,7 @@ export class AccountsPage {
 			tap({
 				next: () => {
 					this.snackBar.open(message, undefined, { duration: 3000 });
-					this.accounts.reload();
+					this.reload();
 				},
 				error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível salvar a conta.'),
 			}),

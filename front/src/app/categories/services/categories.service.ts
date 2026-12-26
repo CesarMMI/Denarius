@@ -2,7 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Sort } from '@angular/material/sort';
 import { DateUtils } from '../../shared/date/utils/date-utils';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
+import { TransactionsChoice } from '../../shared/delete-with-transactions/transactions-choice';
 import { PagedList, PageRequest } from '../../shared/paging/paged-list';
 import { Category, CategoryInput } from '../../shared/categories/category';
 import { CategoryFilters } from '../types/category-filters';
@@ -32,7 +33,14 @@ export class CategoriesService {
 		return this.httpClient.put<Category>(`categories/${id}`, category);
 	}
 
-	delete(id: string) {
-		return this.httpClient.delete<void>(`categories/${id}`);
+	/** The API refuses to delete a category with transactions without the `choice` of what to do with them. */
+	delete(id: string, choice?: TransactionsChoice) {
+		return this.httpClient.delete<void>(`categories/${id}`, { params: { ...choice } });
+	}
+
+	/** How many transactions the category has, of every month: the total of the list, asking for a single one. */
+	countTransactions(id: string): Observable<number> {
+		const params = new HttpParams().set('categoryId', id).set('page', 1).set('pageSize', 1);
+		return this.httpClient.get<PagedList<unknown>>('transactions', { params }).pipe(map(({ total }) => total));
 	}
 }

@@ -2,7 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Sort } from '@angular/material/sort';
 import { DateUtils } from '../../shared/date/utils/date-utils';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
+import { TransactionsChoice } from '../../shared/delete-with-transactions/transactions-choice';
 import { PagedList, PageRequest } from '../../shared/paging/paged-list';
 import { Account, AccountInput } from '../../shared/accounts/account';
 import { AccountFilters } from '../types/account-filters';
@@ -33,7 +34,14 @@ export class AccountsService {
 		return this.httpClient.put<Account>(`accounts/${id}`, account);
 	}
 
-	delete(id: string) {
-		return this.httpClient.delete<void>(`accounts/${id}`);
+	/** The API refuses to delete an account with transactions without the `choice` of what to do with them. */
+	delete(id: string, choice?: TransactionsChoice) {
+		return this.httpClient.delete<void>(`accounts/${id}`, { params: { ...choice } });
+	}
+
+	/** How many transactions the account has, of every month: the total of the list, asking for a single one. */
+	countTransactions(id: string): Observable<number> {
+		const params = new HttpParams().set('accountId', id).set('page', 1).set('pageSize', 1);
+		return this.httpClient.get<PagedList<unknown>>('transactions', { params }).pipe(map(({ total }) => total));
 	}
 }

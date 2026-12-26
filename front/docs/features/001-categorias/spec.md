@@ -103,3 +103,52 @@ A lista de categorias adota o padrão de listas da [005](../005-paginacao/spec.m
 
 - **FR-026**: A lista de categorias DEVE seguir a rolagem infinita, a seleção, a ordenação por coluna, os filtros à vista, o cabeçalho fixo e o contador da [005](../005-paginacao/spec.md) (FR-014 a FR-030). As colunas ordenáveis são "Nome" (o padrão, de A a Z), "Transações" e "Saldo"; o contador conta "categorias" ("1 categoria"); e o checkbox de cada linha se chama "Selecionar <nome>".
 - **SC-012**: Abrir a página de categorias traz da API no máximo 50 categorias, qualquer que seja a quantidade.
+
+## Alteração de 2026-12-25: excluir com transações
+
+A API passou a aceitar a exclusão de uma categoria com transações, desde que o pedido diga o que fazer com elas: excluí-las junto ou movê-las para outra categoria ([contrato 3.1.0](../../../../back/docs/features/001-categorias/contracts/categories-api.yaml)). A página deixa de bloquear o "Excluir" e pede essa escolha num diálogo. As duas opções valem para as transações de todos os meses e não têm volta.
+
+Esta alteração substitui a exclusão bloqueada: o cenário 7, o "Excluir" ainda desabilitado do cenário 8, o botão desabilitado e a dica do bloqueio (FR-012 e FR-020), o caso-limite do "Excluir" desabilitado e o SC-003. Muda também o FR-014 na exclusão: um 404 passa a recarregar a lista (FR-032), e um 400 na exclusão na hora leva ao diálogo no lugar da mensagem (FR-033). Excluir uma categoria sem transações continua igual, com "Desfazer" (cenário 6, FR-013 e SC-004), a não ser quando ela já não existe (FR-032).
+
+### Cenários
+
+11. **Excluir com transações**: "Excluir" numa categoria com transações, de qualquer mês, mostra o andamento na linha e abre o diálogo "Excluir a categoria Lazer?". Ele diz "Esta categoria tem 1.234 transações, somando todos os meses." e "Esta ação não pode ser desfeita.", e oferece "Mover para outra categoria", já marcada, com o campo "Categoria de destino" vazio, e "Excluir as transações também".
+12. **Mover**: com o destino escolhido, "Mover e excluir" passa todas as transações para ele e exclui a categoria. Enquanto "Mover para outra categoria" está marcada, o diálogo avisa "Os gastos por categoria dos relatórios mudam, também os de meses passados.". O diálogo fecha, a página mostra "Categoria excluída. Transações movidas para Mercado." e a lista recarrega, com as transações já somadas em "Mercado". Sem destino, o campo mostra "Escolha uma categoria de destino", e nada é enviado.
+13. **Excluir junto**: marcar "Excluir as transações também" tira o campo do destino e mostra o aviso "Os saldos das contas e os relatórios mudam, também os de meses passados.". "Excluir tudo" exclui a categoria e as transações, e a página mostra "Categoria e transações excluídas.".
+14. **Sem para onde mover**: na única categoria cadastrada, o diálogo diz "Não há outra categoria para onde mover as transações." e oferece só excluir tudo, com o mesmo aviso.
+15. **Desistir**: "Cancelar", Esc ou um clique fora fecham o diálogo sem enviar nada, e a linha volta ao normal.
+16. **Falha antes do diálogo**: se a quantidade ou as outras categorias não puderem ser buscadas, a página mostra "Não foi possível buscar as transações da categoria. Tente novamente." com "Fechar". O diálogo não abre, e nada é excluído.
+17. **Falha ao confirmar**: sem resposta da API, ou com um erro dela, o diálogo continua aberto, com a escolha feita, e a página mostra a mensagem da API ou "Não foi possível excluir a categoria.". Como a exclusão pode ter acontecido sem a resposta chegar, "Cancelar" depois disso recarrega a lista.
+18. **Tela desatualizada ao confirmar**: se o destino foi excluído em outra aba, o diálogo fecha, a página mostra "Categoria de destino não encontrada." e a lista recarrega. Se foi a própria categoria, a mensagem é "A categoria já tinha sido excluída. Confira as transações.".
+19. **Lista desatualizada**: se a lista mostra a categoria sem transações e ela já tem alguma, a recusa da API abre o diálogo do cenário 11, em vez de só mostrar o erro. No caso contrário, em que a categoria já não tem nenhuma, "Excluir" a exclui na hora, com "Desfazer", como no cenário 6.
+
+Casos-limite:
+
+- A quantidade é a do momento em que o diálogo abre. A escolha vale para todas as transações que existirem na confirmação, inclusive as registradas depois em outra aba.
+- A quantidade do diálogo soma todos os meses e todas as contas, e por isso pode ser maior que a da linha, que segue o "Mês".
+- Passar para "Excluir as transações também" e voltar mantém o destino escolhido e tira a mensagem de erro do campo.
+- Sair da página pelo "Voltar" do navegador fecha o diálogo sem enviar nada. Com o pedido já enviado, ele continua, e a mensagem do resultado aparece na página em que o usuário estiver.
+- Não há tempo máximo de espera, nem na busca nem na confirmação, como na exclusão em massa das transações.
+- Um nome longo quebra a linha no título e nas opções do destino. Destinos com o mesmo nome não se distinguem, como no formulário da transação.
+- Um endereço salvo com a categoria excluída (`/transactions?categoryId=<id>`) mostra a lista de transações vazia, como hoje.
+
+### Requisitos
+
+- **FR-027**: "Excluir" DEVE ficar habilitado em todas as linhas, com a dica "Excluir". Numa categoria sem transações em nenhum mês, DEVE excluir na hora (FR-012 e FR-013); nas outras, DEVE levar ao diálogo do FR-029, e nada é excluído nem movido sem a confirmação dele.
+- **FR-028**: Antes de abrir o diálogo, a página DEVE buscar a quantidade de transações da categoria, de todos os meses e sem os filtros da lista, e as outras categorias, em ordem de nome, com o andamento na linha como no FR-012. Se uma das buscas falhar, DEVE mostrar por 5 segundos, com "Fechar", "Não foi possível buscar as transações da categoria. Tente novamente.", sem abrir o diálogo. Mudar um filtro ou a ordenação, usar outra ação da página ("Recarregar", "Nova categoria", "Editar" ou "Excluir" de outra linha, ou "Desfazer"), uma recarga da lista iniciada depois do clique ou sair da página DEVE cancelar a busca, sem abrir o diálogo, como no FR-039 das [transações](../002-transacoes/spec.md). Uma recarga que já estava em andamento no clique NÃO DEVE cancelá-la ao terminar.
+- **FR-029**: O diálogo DEVE mostrar o nome da categoria, a quantidade com separador de milhar ("1 transação" no singular), "Esta ação não pode ser desfeita." e as duas opções do cenário 11, com "Mover para outra categoria" marcada. O campo "Categoria de destino", obrigatório para mover, DEVE listar todas as categorias menos a excluída e começar vazio. Cada opção DEVE mostrar o seu aviso (cenários 12 e 13). Sem outra categoria, DEVE valer o cenário 14. O botão que confirma DEVE dizer o que faz: "Mover e excluir" ou "Excluir tudo".
+- **FR-030**: O foco DEVE começar em "Cancelar". Confirmar sem o destino DEVE mostrar "Escolha uma categoria de destino" no campo, levar o foco a ele e não enviar nada. Durante a espera pela API, DEVE valer a regra do FR-010: um spinner no botão, e nem um segundo clique, nem "Cancelar", nem Esc, nem um clique fora têm efeito; as opções e o destino também não mudam. Enter numa das opções NÃO DEVE confirmar. Para leitores de tela, o grupo das opções DEVE se chamar "O que fazer com as transações", a quantidade e "Esta ação não pode ser desfeita." DEVEM ser lidas ao abrir, e a troca do aviso DEVE ser anunciada.
+- **FR-031**: Depois de aceita, o diálogo DEVE fechar, a página DEVE recarregar a lista e mostrar por 3 segundos "Categoria excluída. Transações movidas para <destino>." ou "Categoria e transações excluídas.", sem "Desfazer", e o foco DEVE ir para "Recarregar", como na exclusão em massa das transações.
+- **FR-032**: Numa falha ao confirmar, o diálogo DEVE continuar aberto com a escolha, pronto para tentar de novo, e a página DEVE mostrar a mensagem do FR-014; fechá-lo depois disso DEVE recarregar a lista e levar o foco a "Recarregar", porque a linha pode já não existir. Quando a API recusar porque a tela está desatualizada (400 ou 404), o diálogo DEVE fechar, a lista DEVE recarregar, o foco DEVE ir para "Recarregar" e a mensagem DEVE ser a da API (400) ou "A categoria já tinha sido excluída. Confira as transações." (404), por 5 segundos e com "Fechar". Um 404 na exclusão na hora, sem o diálogo, também DEVE recarregar a lista, com a mensagem do FR-014. Sem falha antes, "Cancelar", Esc e um clique fora DEVEM devolver o foco ao "Excluir" da linha.
+- **FR-033**: Quando a API recusar (400) a exclusão na hora de uma categoria que a lista mostrava sem transações, a página DEVE seguir o FR-028 no lugar de mostrar o erro. Quando a busca do FR-028 não encontrar transações, a página DEVE excluir a categoria na hora (FR-013); se a API recusar também essa exclusão, DEVE valer o FR-014.
+- **FR-034**: A página DEVE usar só o que a API já oferece, sem mudar o back: a escolha na exclusão (contrato 3.1.0) e o total da lista de transações.
+
+### Critérios de sucesso
+
+- **SC-013**: 100% das exclusões de uma categoria com transações passam pelo diálogo e por uma confirmação, e nenhuma transação é excluída ou movida sem a escolha do usuário.
+- **SC-014**: Mover as transações e excluir a categoria leva quatro ações a partir da lista: "Excluir", abrir o campo, escolher o destino e "Mover e excluir".
+- **SC-015**: Com 20.000 transações e 50 categorias, o diálogo abre em até 1 s depois do clique, no ambiente local de desenvolvimento, sem trazer da API a lista de transações.
+
+### Fora de escopo
+
+Mudar o back; excluir várias categorias de uma vez; mover só parte das transações; e avisar que os layouts de importação que tinham a categoria como padrão ficam sem ela, o que já acontece hoje ao excluir uma categoria sem transações.

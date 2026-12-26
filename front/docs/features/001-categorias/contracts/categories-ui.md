@@ -94,3 +94,24 @@ Vale sobre as tabelas acima, segundo o contrato `categories-api.yaml` 2.0.0 e a 
 
 - **Módulos compartilhados**: `Category`, `CategoryInput` e `buildCategory` estão em `shared/categories/` (`category.ts` e `category-fixture.ts`), e nenhuma outra feature importa de `categories/`. Isso encerra a exceção à F1 da seção "Módulos que outras features importam", acima.
 - **`listAll()`**: sai do `CategoriesService` e vai para o `CategoryListService` (`shared/categories/category-list.service.ts`), com a mesma requisição e a mesma resposta da tabela da alteração de 2026-11-16. O `CategoriesService` fica com `list`, `create`, `update` e `delete`.
+
+## Alteração de 2026-12-25: excluir com transações
+
+Vale sobre as tabelas acima, segundo o contrato `categories-api.yaml` 3.1.0. A página de contas usa as mesmas peças, com os textos trocados para conta ([004](../../004-contas/spec.md), FR-020).
+
+| Método do service       | Requisição                                                                                                | Resposta usada |
+| ----------------------- | --------------------------------------------------------------------------------------------------------- | -------------- |
+| `delete(id, choice?)`   | `DELETE {apiUrl}/categories/{id}`, com `?deleteTransactions=true` ou `?moveTransactionsTo=<id>` na escolha | `204`          |
+| `countTransactions(id)` | `GET {apiUrl}/transactions?categoryId=<id>&page=1&pageSize=1`                                             | só o `total`   |
+
+- **`app-categories-table`**: `delete` é emitido em qualquer linha, com ou sem transações, menos na que está em exclusão.
+- **`rowDeletion`** (`shared/delete-with-transactions/row-deletion.ts`): conduz a exclusão, do clique ao resultado. A página lhe entrega a lista, a seleção, as chamadas dos services, os textos e o botão "Recarregar", e chama `cancel()` ao abrir o formulário e em toda recarga que ela mesma pede: "Recarregar" e depois de criar, editar ou restaurar. O "Desfazer" já cancela por conta própria.
+- **`app-delete-with-transactions-dialog`** (diálogo do `MatDialog`): recebe o nome, a quantidade, os destinos, os avisos e o `delete(choice)`; `afterClosed()` devolve `true` quando a linha saiu ou a tela estava desatualizada, e nada ao cancelar.
+
+| Situação                                    | Texto                                                                        | Ação     | Duração |
+| ------------------------------------------- | ---------------------------------------------------------------------------- | -------- | ------- |
+| Transações movidas                          | "Categoria excluída. Transações movidas para <destino>."                     | —        | 3 s     |
+| Transações excluídas junto                  | "Categoria e transações excluídas."                                          | —        | 3 s     |
+| Falha ao buscar a quantidade ou os destinos | "Não foi possível buscar as transações da categoria. Tente novamente."       | "Fechar" | 5 s     |
+| Destino que não existe mais (400)           | `detail` da API ("Categoria de destino não encontrada.")                     | "Fechar" | 5 s     |
+| Categoria que não existe mais (404)         | "A categoria já tinha sido excluída. Confira as transações."                 | "Fechar" | 5 s     |

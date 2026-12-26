@@ -157,19 +157,17 @@ describe('CategoriesTable', () => {
 		expect(remove).toHaveBeenCalledWith(educacao);
 	});
 
-	it('should disable deleting a category with transactions and say why', () => {
+	it('should let a category with transactions be deleted like the others (FR-027)', () => {
 		const remove = vi.fn();
 		fixture.componentInstance.delete.subscribe(remove);
 		const [withTransactions, withoutTransactions] = [rowButton(0, 'Excluir'), rowButton(1, 'Excluir')];
 
 		withTransactions.click();
 
-		expect(remove).not.toHaveBeenCalled();
-		expect(withTransactions.getAttribute('aria-disabled')).toBe('true');
+		expect(remove).toHaveBeenCalledExactlyOnceWith(mercado);
+		expect(withTransactions.getAttribute('aria-disabled')).toBeNull();
 		expect(withoutTransactions.getAttribute('aria-disabled')).toBeNull();
-		expect(tooltip(withTransactions)).toBe(
-			'Não é possível excluir uma categoria com transações, mesmo que em outros meses.',
-		);
+		expect(tooltip(withTransactions)).toBe('Excluir');
 		expect(tooltip(withoutTransactions)).toBe('Excluir');
 	});
 
@@ -216,10 +214,8 @@ describe('CategoriesTable', () => {
 			expect(rowButton(2, 'Editar').getAttribute('aria-disabled')).toBeNull();
 			expect(spinnerIn(rowButton(2, 'Excluir'))).toBeNull();
 			expect(spinnerIn(rowButton(0, 'Excluir'))).toBeNull();
-			expect(rowButton(0, 'Excluir').getAttribute('aria-disabled')).toBe('true');
-			expect(tooltip(rowButton(0, 'Excluir'))).toBe(
-				'Não é possível excluir uma categoria com transações, mesmo que em outros meses.',
-			);
+			expect(rowButton(0, 'Excluir').getAttribute('aria-disabled')).toBeNull();
+			expect(tooltip(rowButton(0, 'Excluir'))).toBe('Excluir');
 			expect(tooltip(rowButton(1, 'Excluir'))).toBe('Excluir');
 			expect(tooltip(rowButton(2, 'Excluir'))).toBe('Excluir');
 

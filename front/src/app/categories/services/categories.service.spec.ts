@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { buildCategory } from '../../shared/categories/category-fixture';
+import { TransactionsChoice } from '../../shared/delete-with-transactions/transactions-choice';
 import { CategoriesService } from './categories.service';
 
 describe('CategoriesService', () => {
@@ -117,7 +118,31 @@ describe('CategoriesService', () => {
 
 		const req = httpTesting.expectOne(`${baseUrl}/${category.id}`);
 		expect(req.request.method).toBe('DELETE');
+		expect(req.request.params.keys()).toEqual([]);
 		req.flush(null, { status: 204, statusText: 'No Content' });
 		expect(completed).toBe(true);
+	});
+
+	it.each<[TransactionsChoice, string]>([
+		[{ deleteTransactions: true }, 'deleteTransactions=true'],
+		[{ moveTransactionsTo: 'other' }, 'moveTransactionsTo=other'],
+	])('delete should tell what to do with the transactions: %o (FR-034)', (choice, params) => {
+		service.delete('one', choice).subscribe();
+
+		const req = httpTesting.expectOne((request) => request.url === `${baseUrl}/one`);
+		expect(req.request.method).toBe('DELETE');
+		expect(req.request.params.toString()).toBe(params);
+		req.flush(null, { status: 204, statusText: 'No Content' });
+	});
+
+	it('countTransactions should read the total of the category, of every month, without its transactions (FR-028, SC-015)', () => {
+		let count: number | undefined;
+		service.countTransactions('one').subscribe((value) => (count = value));
+
+		const req = httpTesting.expectOne((request) => request.url === 'transactions');
+		expect(req.request.method).toBe('GET');
+		expect(req.request.params.toString()).toBe('categoryId=one&page=1&pageSize=1');
+		req.flush({ items: [{ id: 't1' }], total: 1234 });
+		expect(count).toBe(1234);
 	});
 });

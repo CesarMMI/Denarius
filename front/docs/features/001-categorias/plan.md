@@ -131,3 +131,67 @@ Entrega o FR-025 e o SC-011 da spec. Encerra a exceção à F1 de `transactions/
 ## Alteração de 2026-12-18: rolagem infinita, seleção e ordenação por coluna
 
 Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-rolagem-infinita-seleção-e-ordenação-por-coluna), que reúne as peças comuns e as adoções das três listas.
+
+## Alteração de 2026-12-25: excluir com transações
+
+Entrega os FR-027 a FR-034 e os SC-013 a SC-015 da spec, e também o FR-020, o SC-011 e o SC-012 das [contas](../004-contas/spec.md): as duas páginas mudam do mesmo jeito, e as tarefas das duas ficam aqui. Depende do contrato 3.1.0 do back, já na `main` (`91c7ef8`). Feature pequena, com um portão só; mesmo assim passou pelo `reviewer` antes dele, porque a tela passa a apagar dados sem volta. Specs e plano aprovados pelo usuário em 2026-12-25.
+
+### Conferência com as regras
+
+- **Organização (F1)**: o diálogo e a condução da exclusão servem a duas features e ficam em `shared/`, sem HTTP: as chamadas ficam nos services de cada feature, e a página as entrega à peça comum. Nenhuma feature importa de outra.
+- **Contrato (F2 e IV)**: só o que já existe: `DELETE …?deleteTransactions=true` ou `?moveTransactionsTo=<id>` (3.1.0), o `total` de `GET transactions?categoryId=<id>` (ou `accountId`) e o `listAll()` de `shared/`. O back não muda.
+- **Rotas e banco (F2 e F3)**: nada muda. Se o back voltar à versão anterior à 3.1.0, ele ignora os parâmetros e recusa a exclusão com 400: nada se perde.
+- **Material (F4)**: `MatDialog`, `MatRadio`, `MatSelect` e `MatFormField`. O `MatRadio` é novo no projeto, mas vem do pacote já instalado. Código próprio: só o layout do diálogo.
+- **Segurança (II)**: nomes por interpolação. A escolha é explícita: o service só envia um dos parâmetros quando o recebe, e a API recusa os dois juntos.
+- **Performance (III)**: duas leituras em paralelo antes do diálogo (SC-015): o total, com uma transação por página, e os destinos, de 100 em 100. O `MatRadio` só entra nos chunks de contas e de categorias.
+
+### Mudanças
+
+- **`shared/delete-with-transactions/`** (nova):
+  - `transactions-choice.ts`: `TransactionsChoice`, que é `{ deleteTransactions: true }` ou `{ moveTransactionsTo: string }`;
+  - `delete-with-transactions-dialog.{ts,html,scss}`: o diálogo (FR-029 e FR-030), de apresentação. Recebe o nome, a quantidade, os destinos, os textos e a função que envia a escolha;
+  - `row-deletion.ts`: `rowDeletion(options)`, no molde de `infiniteList` e `listSelection`. Guarda as linhas em exclusão (`deleting`, hoje em cada página) e conduz a exclusão na hora, a preparação, o cancelamento, o diálogo e as recusas (FR-027, FR-028 e FR-031 a FR-033). A página entrega a lista, a seleção, as chamadas do service, os textos, o que o "Desfazer" faz e o botão que recebe o foco.
+- **`AccountsService`** e **`CategoriesService`**: `delete(id, choice?)` e `countTransactions(id)`.
+- **`accounts-table`** e **`categories-table`**: o "Excluir" deixa de olhar o `canDelete`; a linha em exclusão continua bloqueada, com o spinner.
+- **`accounts-page`** e **`categories-page`**: trocam o `delete` e o `deleting` próprios pelo `rowDeletion`; "Recarregar", o formulário e o "Desfazer" cancelam a preparação.
+- **`docs/design.md`**, "Confirmação": o diálogo que pede uma escolha antes de apagar.
+- **`contracts/categories-ui.md`**: o `delete` da tabela, o diálogo e as mensagens.
+
+### Decisões
+
+- **Uma peça comum para conduzir a exclusão, e não uma cópia em cada página.** Hoje as duas páginas repetem o `delete`. Com a preparação, o cancelamento e as recusas, seriam cerca de 100 linhas em dobro, numa ação que apaga dados: um acerto feito só de um lado seria um defeito sério. As transações e os layouts continuam com a exclusão deles, que é outra.
+- **A busca vem antes do diálogo**, com o andamento na linha, como na exclusão em massa das transações. Abrir o diálogo antes e carregar dentro dele pediria mais estados (carregando, falha, sem transações) num diálogo destrutivo.
+- **A quantidade vem do `total` de `GET transactions`**, e não do `transactionCount` das categorias, que segue o mês do filtro, e que a lista de contas nem tem.
+- **400 e 404 ao confirmar fecham o diálogo.** O que ele mostra já não vale (destino ou categoria que não existem mais), e tentar de novo falharia sempre. As outras falhas o deixam aberto. O front olha só o status, e não o texto da API.
+- **400 na exclusão na hora leva à preparação**, uma vez só: sem a escolha, a única recusa possível é a das transações. Uma segunda recusa mostra o erro, para não entrar em ciclo.
+- **Só uma recarga iniciada depois do clique cancela a preparação.** Nas transações, o botão da exclusão em massa fica desabilitado durante a recarga, e aqui o "Excluir" da linha não. Por isso, quem pede a recarga cancela a preparação antes (a página e o próprio `rowDeletion`), em vez de observar o `reloading()`, como faz a `transactions-page`: senão, o fim de uma recarga em andamento tiraria o spinner sem abrir o diálogo. Uma nova consulta (filtro ou ordenação) cancela pelo `query` da lista.
+- **O botão que confirma é `type="button"`**, e o diálogo não tem envio de formulário: num `<form>`, Enter sobre uma opção confirmaria a exclusão (FR-030).
+- **Só o destino fica por escolher**: com um destino já marcado, um clique distraído moveria tudo para a primeira categoria da lista.
+
+### Testes previstos
+
+- `delete-with-transactions-dialog.spec.ts`: os textos de 1 e de 1.234 transações; as opções, o aviso de cada uma e a ausência dele nas contas; sem destinos; destino obrigatório, com o erro e o foco; o destino mantido ao trocar de opção; a escolha enviada em cada caso; espera, falha e nova tentativa; Enter numa opção; foco inicial; descrição e nome do grupo.
+- `row-deletion.spec.ts`: cada caminho do FR-027, do FR-028 e do FR-031 ao FR-033, com os cancelamentos, a recarga já em andamento no clique, o "Voltar" com o diálogo aberto e com o pedido enviado, a recarga ao cancelar depois de uma falha e o foco em cada saída.
+- Services: os parâmetros do `DELETE` em cada escolha e sem ela, e o `countTransactions`.
+- Páginas: a ligação com o `rowDeletion` (textos, chamadas e cancelamento). Os testes atuais da exclusão na hora e do "Desfazer" continuam como estão.
+- **Testes que mudam de expectativa**, porque conferiam o bloqueio:
+  - `accounts-table.spec.ts:176` e `categories-table.spec.ts:160` e `:209` (o "Excluir" desabilitado e a dica);
+  - `accounts-page.spec.ts:456` e `categories-page.spec.ts:500` (a recusa por transações passa a abrir o diálogo);
+  - `accounts-page.spec.ts:582` e `:599` e `categories-page.spec.ts:626` e `:643` usam um 400 como recusa qualquer: passam a usar um 500, com as mesmas verificações.
+
+### Riscos
+
+- **Exclusão sem volta**: a confirmação é a única proteção. Por isso, o foco inicial fica em "Cancelar", Enter não confirma e a opção marcada é a que preserva as transações.
+- **A quantidade pode mudar entre abrir e confirmar**: aceito na spec do back; vale para um usuário só.
+- **Mover para uma categoria não deixa rastro**: depois, nada indica de onde cada transação veio. O diálogo avisa que os gastos por categoria mudam.
+
+### Tarefas
+
+- [X] T010 [P] Testes: `categories.service.spec.ts` e `accounts.service.spec.ts` (FR-028, FR-034). Implementar: `TransactionsChoice`, `delete(id, choice?)` e `countTransactions(id)`.
+- [X] T011 Testes: `delete-with-transactions-dialog.spec.ts` (FR-029, FR-030; FR-020 das contas). Implementar: o diálogo.
+- [X] T012 Testes: `row-deletion.spec.ts` (FR-027, FR-028, FR-031 a FR-033, SC-013). Implementar: `rowDeletion`.
+- [X] T013 Testes: `categories-table.spec.ts` e `categories-page.spec.ts` (FR-027, FR-028, FR-031). Implementar: a tabela e a página de categorias.
+- [X] T014 Testes: `accounts-table.spec.ts` e `accounts-page.spec.ts` (FR-020 e SC-011 das contas). Implementar: a tabela e a página de contas.
+- [X] T015 Verificação: suíte, lint e build pelo compose, sem aviso de budget; nenhum import entre features; o tempo até o diálogo abrir com 20.000 transações e 50 contas e categorias, num banco descartável (SC-015; SC-012 das contas). Medido em 2026-12-25: até 0,07 s nas categorias e 0,11 s nas contas.
+- [X] T016 Teste de uso com o `end-user`, num banco descartável com dados fictícios: os cenários 11 a 19 e os 15 e 16 das contas.
+- [X] T017 Atualizar `docs/design.md` ("Confirmação"), `contracts/categories-ui.md`, o `ROADMAP.md` (saem o R12, o R13 e a etapa E) e o `CHANGELOG.md`.

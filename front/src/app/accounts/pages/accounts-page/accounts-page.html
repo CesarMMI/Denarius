@@ -1,5 +1,5 @@
 <app-page-header text="Contas">
-	<button matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="accounts.reload()">
+	<button #reloadButton matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="reload()">
 		<mat-icon>refresh</mat-icon>
 	</button>
 	<button matButton="filled" (click)="openForm()">
@@ -22,9 +22,9 @@
 			[selection]="selection"
 			[(sort)]="sort"
 			[month]="filters().month!"
-			[deleting]="deleting()"
+			[deleting]="deletion.deleting()"
 			(edit)="openForm($event)"
-			(delete)="delete($event)"
+			(delete)="deletion.delete($event)"
 		/>
 		<app-list-more [list]="accounts" [scroller]="rows" itemsName="contas" />
 	</div>

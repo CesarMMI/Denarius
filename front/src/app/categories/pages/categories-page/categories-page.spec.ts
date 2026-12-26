@@ -11,6 +11,10 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, Subject, of } from 'rxjs';
+import {
+	DeleteWithTransactionsDialog,
+	DeleteWithTransactionsDialogData,
+} from '../../../shared/delete-with-transactions/delete-with-transactions-dialog';
 import { FakeIntersectionObserver } from '../../../shared/paging/testing/fake-intersection-observer';
 import { CategoriesFilters } from '../../components/categories-filters/categories-filters';
 import { CategoryForm } from '../../components/category-form/category-form';
@@ -169,6 +173,25 @@ describe('CategoriesPage', () => {
 
 	function failWithoutResponse(req: TestRequest) {
 		req.error(new ProgressEvent('error'), { status: 0, statusText: '' });
+	}
+
+	/** What is read before the dialog of a deletion opens: how many transactions the row has, and where they may go. */
+	function preparationRequests(id: string): TestRequest[] {
+		return [
+			httpTesting.expectOne(`transactions?categoryId=${id}&page=1&pageSize=1`),
+			httpTesting.expectOne(`${baseUrl}?orderBy=name&asc=true&page=1&pageSize=100`),
+		];
+	}
+
+	function answerPreparation(id: string, count: number) {
+		const [transactions, all] = preparationRequests(id);
+		transactions.flush({ items: [], total: count });
+		all.flush(page([mercado, educacao]));
+	}
+
+	/** What the page gave the last dialog. */
+	function dialogData(): DeleteWithTransactionsDialogData {
+		return dialog.open.mock.lastCall![1].data;
 	}
 
 	/** Answers the form as the user would: saves `input` through the `save` the page gave it, or cancels. */
@@ -497,10 +520,10 @@ describe('CategoriesPage', () => {
 			await flushList([mercado, { ...educacao, id: 'educacao-2' }]);
 		});
 
-		it('should show why the API refuses to delete a category with transactions', () => {
+		it('should ask what to do with the transactions when the API refuses because of them (scenario 19)', () => {
+			dialogReturns(undefined);
 			// The list is stale: the category gained transactions after it loaded.
 			rowButton(1, 'Excluir').click();
-
 			httpTesting
 				.expectOne(`${baseUrl}/${educacao.id}`)
 				.flush(
@@ -508,11 +531,11 @@ describe('CategoriesPage', () => {
 					{ status: 400, statusText: 'Bad Request' },
 				);
 
-			expect(snackBar.open).toHaveBeenCalledWith(
-				'Não é possível excluir uma categoria que possui transações associadas.',
-				'Fechar',
-				{ duration: 5000 },
-			);
+			answerPreparation(educacao.id, 2);
+
+			expect(snackBar.open).not.toHaveBeenCalled();
+			expect(dialog.open).toHaveBeenCalledOnce();
+			expect(dialogData()).toMatchObject({ name: educacao.name, count: 2, destinations: [mercado] });
 			expectNoListRequest();
 		});
 
@@ -557,6 +580,109 @@ describe('CategoriesPage', () => {
 					duration: 5000,
 				});
 				expectNoListRequest();
+			});
+		});
+	});
+
+	describe('deleting a category with transactions', () => {
+		beforeEach(() => flushList([mercado, educacao]));
+
+		/** The outcome of the dialog, told once it closes. */
+		let closed: Subject<boolean | undefined>;
+
+		beforeEach(() => {
+			closed = new Subject();
+			dialog.open.mockReturnValue({ afterClosed: () => closed, close: vi.fn() });
+		});
+
+		it('should open the dialog with the transactions of every month and the other rows (FR-028, FR-029)', () => {
+			rowButton(0, 'Excluir').click();
+			fixture.detectChanges();
+			expect(rowButton(0, 'Excluir').querySelector('mat-progress-spinner')).not.toBeNull();
+			expect(dialog.open).not.toHaveBeenCalled();
+
+			answerPreparation(mercado.id, 1234);
+
+			expect(dialog.open).toHaveBeenCalledExactlyOnceWith(DeleteWithTransactionsDialog, expect.anything());
+			expect(dialogData()).toEqual({
+				noun: 'categoria',
+				name: 'Mercado',
+				count: 1234,
+				destinations: [educacao],
+				moveWarning: 'Os gastos por categoria dos relatórios mudam, também os de meses passados.',
+				deleteWarning: 'Os saldos das contas e os relatórios mudam, também os de meses passados.',
+				delete: expect.any(Function),
+			});
+		});
+
+		it('should send the choice, reload the list and focus "Recarregar" (FR-031)', async () => {
+			rowButton(0, 'Excluir').click();
+			answerPreparation(mercado.id, 3);
+
+			dialogData().delete({ moveTransactionsTo: educacao.id }).subscribe();
+			const req = httpTesting.expectOne((request) => request.method === 'DELETE');
+			expect(req.request.urlWithParams).toBe(`${baseUrl}/${mercado.id}?moveTransactionsTo=${educacao.id}`);
+			req.flush(null, { status: 204, statusText: 'No Content' });
+			closed.next(true);
+
+			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+				`Categoria excluída. Transações movidas para ${educacao.name}.`,
+				undefined,
+				{ duration: 3000 },
+			);
+			expect(document.activeElement).toBe(headerButton('Recarregar'));
+			await flushList([educacao]);
+			expect(column('name')).toEqual([educacao.name]);
+		});
+
+		describe('cancelled before the dialog opens (FR-028)', () => {
+			/** The reads for the dialog, once cancelled, and the row back to normal. */
+			function expectCancelled(reads: TestRequest[]) {
+				expect(reads).toHaveLength(2);
+				expect(reads.every((read) => read.cancelled)).toBe(true);
+				fixture.detectChanges();
+				expect(rowButton(0, 'Excluir').querySelector('mat-progress-spinner')).toBeNull();
+			}
+
+			it('should give it up on "Recarregar"', async () => {
+				rowButton(0, 'Excluir').click();
+				const reads = preparationRequests(mercado.id);
+
+				headerButton('Recarregar')!.click();
+
+				expectCancelled(reads);
+				expect(dialog.open).not.toHaveBeenCalled();
+				await flushList([mercado, educacao]);
+			});
+
+			it('should give it up when a row restored by an earlier "Desfazer" reloads the list', async () => {
+				rowButton(1, 'Excluir').click();
+				httpTesting.expectOne(`${baseUrl}/${educacao.id}`).flush(null, { status: 204, statusText: 'No Content' });
+				await flushList([mercado]);
+				snackBarAction.next();
+				const restoration = httpTesting.expectOne({ method: 'POST', url: baseUrl });
+				rowButton(0, 'Excluir').click();
+				const reads = preparationRequests(mercado.id);
+
+				restoration.flush(educacao, { status: 201, statusText: 'Created' });
+
+				expectCancelled(reads);
+				expect(dialog.open).not.toHaveBeenCalled();
+				await flushList([mercado, educacao]);
+			});
+
+			it.each([
+				['"Nova categoria"', () => button('Nova categoria').click()],
+				['"Editar"', () => rowButton(1, 'Editar').click()],
+			])('should give it up on %s, whose form opens alone', (_, act) => {
+				rowButton(0, 'Excluir').click();
+				const reads = preparationRequests(mercado.id);
+
+				act();
+
+				expectCancelled(reads);
+				expect(dialog.open).toHaveBeenCalledOnce();
+				expect(dialog.open).not.toHaveBeenCalledWith(DeleteWithTransactionsDialog, expect.anything());
 			});
 		});
 	});
@@ -636,15 +762,15 @@ describe('CategoriesPage', () => {
 			expect(petsRequests).toHaveLength(1);
 
 			educacaoRequest.flush(null, noContent);
-			petsRequests[0].flush({ status: 400, detail: 'Recusada.' }, { status: 400, statusText: 'Bad Request' });
+			petsRequests[0].flush({ status: 500, detail: 'Recusada.' }, { status: 500, statusText: 'Server Error' });
 			await flushList([mercado, pets]);
 		});
 
 		it('should enable "Excluir" again when the deletion is refused', async () => {
 			rowButton(1, 'Excluir').click();
 			deleteRequests(educacao.id)[0].flush(
-				{ status: 400, detail: 'Não é possível excluir uma categoria que possui transações associadas.' },
-				{ status: 400, statusText: 'Bad Request' },
+				{ status: 500, detail: 'Ocorreu um erro interno.' },
+				{ status: 500, statusText: 'Server Error' },
 			);
 			await fixture.whenStable();
 

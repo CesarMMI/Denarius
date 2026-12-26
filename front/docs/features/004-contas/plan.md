@@ -156,3 +156,7 @@ Entrega o FR-018 e o SC-009 da spec. Encerra a exceção à F1 de 2026-11-11. É
 ## Alteração de 2026-12-18: rolagem infinita, seleção e ordenação por coluna
 
 Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-rolagem-infinita-seleção-e-ordenação-por-coluna), que reúne as peças comuns e as adoções das três listas.
+
+## Alteração de 2026-12-25: excluir com transações
+
+Entregue pelo plano da [001](../001-categorias/plan.md#alteração-de-2026-12-25-excluir-com-transações), que reúne as peças comuns e as tarefas das duas páginas (o FR-020, o SC-011 e o SC-012 desta spec estão nas T010 a T017).
