@@ -23,7 +23,7 @@ Nothing catches exceptions in a controller: they reach `GlobalExceptionHandler` 
 
 | Throw | Where | Status |
 |---|---|---|
-| `DomainException` (`Denarius.Domain.Shared`) | a domain rule: entity/value object validation, or a rule a use case checks against the repository (`DeleteAccountUseCase.cs:15-16`) | 400 |
+| `DomainException` (`Denarius.Domain.Shared`) | a domain rule: entity/value object validation, or a rule a use case checks against the repository (`DeleteAccountUseCase`) | 400 |
 | `NotFoundException` (`Denarius.Application.Shared`) | a use case whose `GetByIdAsync` returns `null` (`UpdateAccountUseCase.cs:11-12`) | 404 |
 | `AppException` (same namespace) | invalid input that is not a domain rule (`CheckTransactionBatchUseCase.cs:13`) | 400 |
 | anything else | — | 500, generic message |

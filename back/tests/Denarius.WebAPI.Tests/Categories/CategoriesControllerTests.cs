@@ -212,6 +212,97 @@ public class CategoriesControllerTests
     }
 
     [Fact]
+    public async Task Delete_UnknownCategory_Returns404()
+    {
+        using var host = await CreateHostAsync(delete: _ => throw new NotFoundException("Categoria não encontrada."));
+
+        var response = await host.GetTestClient().DeleteAsync($"/api/categories/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    private const string CategoryId = "11111111-1111-1111-1111-111111111111";
+    private const string DestinationId = "22222222-2222-2222-2222-222222222222";
+
+    [Theory]
+    [InlineData("", false, null)]
+    [InlineData("?deleteTransactions=true", true, null)]
+    [InlineData("?deleteTransactions=True", true, null)]
+    [InlineData("?deleteTransactions=false", false, null)]
+    [InlineData("?DeleteTransactions=true", true, null)]
+    [InlineData($"?moveTransactionsTo={DestinationId}", false, DestinationId)]
+    [InlineData($"?movetransactionsto={DestinationId}", false, DestinationId)]
+    [InlineData($"?moveTransactionsTo={CategoryId}", false, CategoryId)]
+    [InlineData("?moveTransactionsTo=00000000-0000-0000-0000-000000000000", false, "00000000-0000-0000-0000-000000000000")]
+    [InlineData($"?deleteTransactions=true&moveTransactionsTo={DestinationId}", true, DestinationId)]
+    public async Task Delete_PassesTheChoiceToUseCase(string query, bool deleteTransactions, string? destination)
+    {
+        DeleteCategoryInput? received = null;
+        using var host = await CreateHostAsync(delete: input => received = input);
+
+        var response = await host.GetTestClient().DeleteAsync($"/api/categories/{CategoryId}{query}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(new DeleteCategoryInput(Guid.Parse(CategoryId), deleteTransactions, destination is null ? null : Guid.Parse(destination)), received);
+    }
+
+    [Theory]
+    [InlineData("deleteTransactions=true&deleteTransactions=true", "deleteTransactions")]
+    [InlineData("deleteTransactions=false&deleteTransactions=true", "deleteTransactions")]
+    [InlineData("deleteTransactions=true&DeleteTransactions=true", "deleteTransactions")]
+    [InlineData("deleteTransactions=", "deleteTransactions")]
+    [InlineData("deleteTransactions", "deleteTransactions")]
+    [InlineData("deleteTransactions=%20", "deleteTransactions")]
+    [InlineData($"moveTransactionsTo={DestinationId}&moveTransactionsTo={DestinationId}", "moveTransactionsTo")]
+    [InlineData($"moveTransactionsTo={DestinationId}&moveTransactionsTo={CategoryId}", "moveTransactionsTo")]
+    [InlineData($"moveTransactionsTo={DestinationId}&MoveTransactionsTo={DestinationId}", "moveTransactionsTo")]
+    [InlineData("moveTransactionsTo=", "moveTransactionsTo")]
+    [InlineData("moveTransactionsTo", "moveTransactionsTo")]
+    [InlineData("moveTransactionsTo=%20", "moveTransactionsTo")]
+    public async Task Delete_RepeatedOrEmptyChoice_Returns400WithoutCallingUseCase(string query, string key)
+    {
+        var called = false;
+        using var host = await CreateHostAsync(delete: _ => called = true);
+
+        var response = await host.GetTestClient().DeleteAsync($"/api/categories/{CategoryId}?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(called);
+        var problem = JsonSerializer.Deserialize<ValidationProblemDetails>(await response.Content.ReadAsStringAsync())!;
+        Assert.Equal([key], problem.Errors.Keys);
+        Assert.Equal([$"Informe um só valor em {key}."], problem.Errors[key]);
+    }
+
+    [Theory]
+    [InlineData("deleteTransactions=1", "deleteTransactions")]
+    [InlineData("deleteTransactions=yes", "deleteTransactions")]
+    [InlineData("moveTransactionsTo=abc", "moveTransactionsTo")]
+    [InlineData("moveTransactionsTo=123", "moveTransactionsTo")]
+    public async Task Delete_UnreadableChoice_Returns400WithoutCallingUseCase(string query, string key)
+    {
+        var called = false;
+        using var host = await CreateHostAsync(delete: _ => called = true);
+
+        var response = await host.GetTestClient().DeleteAsync($"/api/categories/{CategoryId}?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(called);
+        var problem = JsonSerializer.Deserialize<ValidationProblemDetails>(await response.Content.ReadAsStringAsync())!;
+        Assert.Equal([key], problem.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task Delete_UseCaseRefusesTheChoice_Returns400()
+    {
+        using var host = await CreateHostAsync(delete: _ => throw new AppException("Categoria de destino não encontrada."));
+
+        var response = await host.GetTestClient().DeleteAsync($"/api/categories/{CategoryId}?moveTransactionsTo={DestinationId}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Categoria de destino não encontrada.", (await ReadProblemDetailsAsync(response)).Detail);
+    }
+
+    [Fact]
     public async Task List_NoFilters_Returns200WithArray()
     {
         var outputs = new[] { MakeItem(name: "A"), MakeItem(name: "B") };

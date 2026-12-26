@@ -25,6 +25,38 @@ public class TransactionRepository(DenariusDbContext context) : Repository<Trans
         return await Context.Set<Transaction>().Where(t => ids.Contains(t.Id)).ExecuteDeleteAsync();
     }
 
+    public async Task DeleteByAccountIdAsync(Guid accountId)
+    {
+        await Context.Set<Transaction>().Where(t => t.AccountId == accountId).ExecuteDeleteAsync();
+    }
+
+    public async Task MoveToAccountAsync(Guid accountId, Guid destinationId)
+    {
+        var updatedAt = DateTime.UtcNow;
+
+        await Context.Set<Transaction>()
+            .Where(t => t.AccountId == accountId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(t => t.AccountId, destinationId)
+                .SetProperty(t => t.UpdatedAt, updatedAt));
+    }
+
+    public async Task DeleteByCategoryIdAsync(Guid categoryId)
+    {
+        await Context.Set<Transaction>().Where(t => t.CategoryId == categoryId).ExecuteDeleteAsync();
+    }
+
+    public async Task MoveToCategoryAsync(Guid categoryId, Guid destinationId)
+    {
+        var updatedAt = DateTime.UtcNow;
+
+        await Context.Set<Transaction>()
+            .Where(t => t.CategoryId == categoryId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(t => t.CategoryId, destinationId)
+                .SetProperty(t => t.UpdatedAt, updatedAt));
+    }
+
     public async Task<PagedResult<Transaction>> ListAsync(TransactionListQuery query, Page page)
     {
         var transactions = Context.Set<Transaction>().AsNoTracking();

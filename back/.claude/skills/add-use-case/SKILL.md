@@ -13,6 +13,7 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
 
 - If the operation targets one entity by id (`GetById`, `Update`, `Delete`), a missing id throws `NotFoundException` with a pt-BR message, as in `UpdateAccountUseCase.cs:11-12`. Any other exception type or status code is a contract change: ask the user.
 - If the input references **another** entity by id, check it with `EnsureExistsAsync` (`Application/Shared/ExistenceChecks.cs`; add an overload for a new entity), which asks the database only whether the row exists. An empty id of a required reference goes to the entity, which rejects it as missing (400): see `TransactionReferences.cs`.
+- If the operation writes in more than one step (an `ExecuteDeleteAsync` or `ExecuteUpdateAsync` in a repository, which are saved at once, plus a `SaveChangesAsync`), run all of it inside `IUnitOfWork.ExecuteInTransactionAsync`, so that a failure undoes everything. A single `SaveChangesAsync` is already atomic and needs none. What the operation checks before writing is read inside the transaction, after a row lock when another request could change it (`DeleteAccountUseCase`, `AccountRepository.LockForDeletionAsync`).
 - If the operation mutates the entity, check whether `{Entity}.cs` already exposes a method for it (e.g. `Update(...)`). If not, add that domain method first — use cases should not mutate entity state directly, they call entity methods.
 
 ## Steps
@@ -58,7 +59,7 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
 
 ## Testing
 
-After wiring the use case, use the **write-tests** skill to add a `{Verb}{Entity}UseCaseTests` covering: the happy path (output shape + `Received(1)` on the repository call, or the new state of the loaded entity on an update, and on `SaveChangesAsync`), and one case per `DomainException`/`NotFoundException` (`DidNotReceive()` on persistence calls). Add the action's status codes (success, 400, 404) to `{Entity}sControllerTests` in `Denarius.WebAPI.Tests`, and the line of the endpoint to `OpenApiDocumentTests.Responses_AreTheStatusesOfTheEndpoint`. If the entity gained a new method (e.g. `Update`) to support this use case, cover it in `Denarius.Domain.Tests` too, and add the update to `EditedColumnsTests` (see **write-tests**).
+After wiring the use case, use the **write-tests** skill to add a `{Verb}{Entity}UseCaseTests` covering: the happy path (output shape + `Received(1)` on the repository call, or the new state of the loaded entity on an update, and on `SaveChangesAsync`), and one case per `DomainException`/`NotFoundException` (`DidNotReceive()` on persistence calls). With `ExecuteInTransactionAsync`, the substitute has to run the work it receives (`DeleteAccountUseCaseTests`), and the all-or-nothing and the locks are tested against the database (`DeleteWithTransactionsTests`). Add the action's status codes (success, 400, 404) to `{Entity}sControllerTests` in `Denarius.WebAPI.Tests`, and the line of the endpoint to `OpenApiDocumentTests.Responses_AreTheStatusesOfTheEndpoint`. If the entity gained a new method (e.g. `Update`) to support this use case, cover it in `Denarius.Domain.Tests` too, and add the update to `EditedColumnsTests` (see **write-tests**).
 
 ## Common Mistakes
 

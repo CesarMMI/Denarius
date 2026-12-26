@@ -6,6 +6,10 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 
 ## Não lançado
 
+### Adicionado
+
+- **Excluir uma conta ou uma categoria com transações** (`back`, R12 e R13): a exclusão aceita uma escolha, `deleteTransactions=true`, que exclui todas as transações junto, ou `moveTransactionsTo={id}`, que as move para outra conta ou categoria. As duas são definitivas e tudo ou nada. Sem a escolha, a API continua recusando, então nada muda para quem já a usa. Um layout de importação que tinha a conta ou a categoria como padrão fica sem padrão. Contratos de contas e de categorias 3.1.0.
+
 ### Alterado
 
 - **Pastas por contexto no `Domain` e no `Application`** (`back`, R21, `bb74065`): o que é de um assunto fica junto (`Accounts`, `Categories`, `Transactions`, `Imports` e `Reports`), e o que vários usam fica em `Shared`. No `Application`, cada operação tem a sua pasta, com o caso de uso e os tipos de entrada e saída dela. Só mudam as pastas e os namespaces: a API, o banco e as regras são os mesmos.

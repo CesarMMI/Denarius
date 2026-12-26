@@ -129,6 +129,30 @@ public class OpenApiDocumentTests
     [Theory]
     [InlineData("/api/accounts/{id}")]
     [InlineData("/api/categories/{id}")]
+    public async Task Deletions_TakeTheChoiceAboutTheTransactionsAsOptionalQueryParameters(string path)
+    {
+        var document = await GetDocumentAsync();
+
+        var parameters = document["paths"]![path]!["delete"]!["parameters"]!.AsArray()
+            .ToDictionary(p => p!["name"]!.GetValue<string>(), p => p!);
+
+        Assert.Equal(["id", "deleteTransactions", "moveTransactionsTo"], parameters.Keys);
+        Assert.All(parameters.Values.Skip(1), parameter =>
+        {
+            Assert.Equal("query", parameter["in"]!.GetValue<string>());
+            Assert.False(parameter["required"]?.GetValue<bool>() ?? false);
+        });
+        var delete = parameters["deleteTransactions"]["schema"]!;
+        Assert.Contains("boolean", delete["type"]!.ToJsonString());
+        Assert.False(delete["default"]!.GetValue<bool>());
+        var move = parameters["moveTransactionsTo"]["schema"]!;
+        Assert.Contains("string", move["type"]!.ToJsonString());
+        Assert.Equal("uuid", move["format"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("/api/accounts/{id}")]
+    [InlineData("/api/categories/{id}")]
     [InlineData("/api/transactions/{id}")]
     [InlineData("/api/imports/layouts/{id}")]
     public async Task Updates_TakeTheIdFromTheRouteAndNotFromTheBody(string path)

@@ -24,6 +24,24 @@ public interface ITransactionRepository : IRepository<Transaction>
     /// </summary>
     Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids);
 
+    /// <summary>Deletes every transaction of the account in a single command. It does not go through the unit of work.</summary>
+    Task DeleteByAccountIdAsync(Guid accountId);
+
+    /// <summary>
+    /// Moves every transaction of the account to the destination in a single command, changing only the account and the update
+    /// time. The destination must exist. It does not go through the unit of work.
+    /// </summary>
+    Task MoveToAccountAsync(Guid accountId, Guid destinationId);
+
+    /// <summary>Deletes every transaction of the category in a single command. It does not go through the unit of work.</summary>
+    Task DeleteByCategoryIdAsync(Guid categoryId);
+
+    /// <summary>
+    /// Moves every transaction of the category to the destination in a single command, changing only the category and the update
+    /// time. The destination must exist. It does not go through the unit of work.
+    /// </summary>
+    Task MoveToCategoryAsync(Guid categoryId, Guid destinationId);
+
     // The report queries add up the transactions dated from day `from` through day `to`, and give money out (negative
     // values) as a positive amount.
 

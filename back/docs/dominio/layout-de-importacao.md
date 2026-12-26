@@ -56,7 +56,7 @@ A parte de leitura de um layout (`ImportReading`; no texto delimitado, `Delimite
 - Layout inexistente: `NotFoundException` ("Layout de importação não encontrado."). Categoria ou conta padrão inexistente: `NotFoundException` ("Categoria não encontrada." ou "Conta não encontrada."), como na criação de uma transação.
 - **Edição:** substitui todos os dados, inclusive a lista de campos, sem mudar o formato.
 - **Exclusão:** sem restrição, e não afeta nenhuma transação.
-- **Exclusão da categoria ou da conta padrão:** o layout continua existindo, sem o padrão (FK com `ON DELETE SET NULL`). O layout não impede a exclusão, e as regras de exclusão da categoria e da conta (ter transações) continuam valendo.
+- **Exclusão da categoria ou da conta padrão:** o layout continua existindo, sem o padrão (FK com `ON DELETE SET NULL`). O layout não impede a exclusão.
 - **Listagem:** ordem fixa pelo nome (alfabética, conforme a seção [Ordenação](../api.md#ordenação) do `api.md`), depois pela data de criação e pelo id, todos crescentes. Contagem, ordem e paginação são feitas no banco ([Paginação](../api.md#paginação), 10 por página sem parâmetros).
 
 ## Origem

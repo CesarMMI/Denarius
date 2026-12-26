@@ -2,6 +2,7 @@ using Denarius.Application.Categories.Create;
 using Denarius.Application.Categories.Delete;
 using Denarius.Application.Categories.List;
 using Denarius.Application.Categories.Update;
+using Denarius.WebAPI.Binding;
 using Denarius.WebAPI.OpenApi;
 using Microsoft.AspNetCore.Mvc;
 
@@ -43,9 +44,9 @@ public class CategoriesController(ICreateCategoryUseCase createCategoryUseCase, 
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(Guid id)
+    public async Task<IActionResult> Delete(Guid id, [SingleQueryValue] bool deleteTransactions = false, [SingleQueryValue] Guid? moveTransactionsTo = null)
     {
-        await deleteCategoryUseCase.Execute(new DeleteCategoryInput(id));
+        await deleteCategoryUseCase.Execute(new DeleteCategoryInput(id, deleteTransactions, moveTransactionsTo));
         return NoContent();
     }
 }

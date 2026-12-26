@@ -12,7 +12,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | --- | --- |
 | 3. Consultas e relatórios | As consultas do `TransactionRepository` e os relatórios. Pelo código, o resumo e a comparação acumulada de `0001-01` respondem 500, porque pedem o mês anterior, que não existe; a série de receitas e despesas tem o mesmo problema quando recua além do ano 1 |
 | 4. Importação | Tudo, inclusive os layouts antigos sem campo de descrição, mantidos por enquanto; o documento do layout, que ainda descreve a leitura do arquivo e a listagem; e, na tela, trocar para um layout sem conta e sem categoria padrão, que mantém as da tela e já mostra "Alterações não salvas: conta e categoria", e "Descartar alterações" as esvazia e volta ao Arquivo |
-| 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta |
+| 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta; e o 500 de quem registra, troca ou exclui uma transação, ou salva um layout, no instante em que a conta ou a categoria dela é excluída (nada é gravado, e repetir o pedido dá a resposta certa) |
 | 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); dois rótulos cortados: "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas; a rolagem lateral das transações numa janela de 1024 px; e "Conta" repetido no resumo da Conferência ("Conta Conta corrente") |
 | 7. Harness | `AGENTS.md`, skills, agentes e templates (R14) |
 
@@ -22,24 +22,22 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13 | Feature grande: back primeiro, depois front |
+| E. Excluir conta e categoria com transações, apagando-as ou movendo-as: falta o front | R12, R13 | Feature do front, com spec própria |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
 
 ## Itens
 
 ### Entidades `Account`, `Category` e `ImportLayout`
 
-**R12. Excluir uma conta com transações** (decidido)
-Hoje a exclusão é recusada (FR-008 e SC-004 da spec 004, que também descarta "reatribuir e excluir"). O usuário passa a escolher entre excluir todas as transações dela ou movê-las para outra conta. As duas opções são definitivas e tudo ou nada.
-- É funcionalidade, e não regra da entidade: vai para a spec 004 e para o caso de uso. No domínio fica só a regra que ela respeita, em `transacao.md`: toda transação pertence a uma conta e a uma categoria existentes.
-- A conta de destino deve existir e ser diferente da excluída.
-- Sugestão: a API pede a escolha explicitamente, com `?deleteTransactions=true` ou `?moveTransactionsTo={id}`, e sem nenhuma delas continua a recusar. A mudança fica aditiva, e um consumidor atual não apaga dados sem querer.
-- O front de hoje exclui sem confirmação quando `canDelete` é verdadeiro, então o back não pode só passar a devolvê-lo sempre verdadeiro. O front novo pede a escolha num diálogo, com a quantidade de transações, e sem "Desfazer", que só recria a conta vazia.
-- A decidir no plan: mover direto no banco ou pela entidade, com um método próprio, e atualizar o `UpdatedAt` das transações movidas.
-- O `IUnitOfWork` precisa oferecer uma transação de banco. O `DeleteByIdsAsync` grava na hora, fora dele: num teste, o `SaveChangesAsync` seguinte falhou e as transações continuaram excluídas. Hoje não há problema, porque a exclusão em massa só faz isso, mas aqui as transações e a conta precisam sair juntas.
+**R12. Excluir uma conta com transações, nas telas** (decidido)
+A API já aceita a escolha entre excluir todas as transações da conta e movê-las para outra (spec 004 do back). Falta o front, com spec própria.
+- A tela de hoje exclui sem confirmação quando `canDelete` é verdadeiro e recusa quando é falso. Com transações, ela passa a pedir a escolha num diálogo, com a quantidade de transações, e sem "Desfazer", que só recriaria a conta vazia.
+- A quantidade não vem na listagem de contas: é o `total` de `GET api/transactions?accountId={id}`. Entre abrir o diálogo e confirmar ela pode mudar, e a exclusão vale para as transações que existirem na hora.
+- Um layout de importação que tinha a conta como padrão fica sem padrão, também quando as transações são movidas.
 
-**R13. Excluir uma categoria com transações** (decidido)
-As mesmas duas opções e as mesmas regras do R12, na spec 001 (FR-009 e SC-003, que também descarta "reatribuir e excluir").
+**R13. Excluir uma categoria com transações, nas telas** (decidido)
+As mesmas duas opções do R12, já na API (spec 001 do back).
+- A `transactionCount` da listagem de categorias segue o mês do filtro; a quantidade de todas as datas é o `total` de `GET api/transactions?categoryId={id}`.
 - O diálogo deve avisar que excluir as transações muda o saldo das contas e os relatórios de meses passados; mover para outra categoria não muda saldo nenhum. Sugestão: mover como opção já selecionada.
 
 ### Harness

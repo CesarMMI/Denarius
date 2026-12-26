@@ -8,6 +8,31 @@ namespace Denarius.Infrastructure.Repositories;
 
 public class AccountRepository(DenariusDbContext context) : Repository<Account>(context), IAccountRepository
 {
+    public async Task LockForDeletionAsync(Guid id, Guid? destinationId)
+    {
+        // Two requests that cross (A into B and B into A) lock the rows in the same order, the one of the ids, so that neither
+        // waits for the other forever.
+        if (destinationId is { } destination && destination.CompareTo(id) < 0)
+        {
+            await LockDestinationAsync(destination);
+            await LockDeletedAsync(id);
+            return;
+        }
+
+        await LockDeletedAsync(id);
+        if (destinationId is { } after)
+            await LockDestinationAsync(after);
+    }
+
+    // EF Core has no row locks in LINQ. The interpolated id is sent as a parameter.
+
+    private Task LockDeletedAsync(Guid id) =>
+        Context.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Accounts" WHERE "Id" = {id} FOR UPDATE""");
+
+    /// <summary>The lock the foreign key itself takes: it keeps the account from being deleted, and not from being used.</summary>
+    private Task LockDestinationAsync(Guid id) =>
+        Context.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Accounts" WHERE "Id" = {id} FOR KEY SHARE""");
+
     public async Task<PagedResult<AccountBalances>> ListWithBalancesAsync(AccountListQuery query, Page page)
     {
         var monthStart = query.MonthStart;

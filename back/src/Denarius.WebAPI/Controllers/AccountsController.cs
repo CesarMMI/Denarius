@@ -2,6 +2,7 @@ using Denarius.Application.Accounts.Create;
 using Denarius.Application.Accounts.Delete;
 using Denarius.Application.Accounts.List;
 using Denarius.Application.Accounts.Update;
+using Denarius.WebAPI.Binding;
 using Denarius.WebAPI.OpenApi;
 using Microsoft.AspNetCore.Mvc;
 
@@ -43,9 +44,9 @@ public class AccountsController(ICreateAccountUseCase createAccountUseCase, IUpd
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(Guid id)
+    public async Task<IActionResult> Delete(Guid id, [SingleQueryValue] bool deleteTransactions = false, [SingleQueryValue] Guid? moveTransactionsTo = null)
     {
-        await deleteAccountUseCase.Execute(new DeleteAccountInput(id));
+        await deleteAccountUseCase.Execute(new DeleteAccountInput(id, deleteTransactions, moveTransactionsTo));
         return NoContent();
     }
 }

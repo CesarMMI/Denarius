@@ -302,26 +302,26 @@ Regras dos dois lotes: o banco local (`back/.data`) tem dados reais. Não subir 
 
 #### Lote 1: contas e as peças comuns
 
-- [ ] T035 Teste: `DeleteAccountUseCaseTests` (FR-008, FR-025 a FR-027)
-- [ ] T036 Teste: `DeleteWithTransactionsTests`, na parte de contas, com as possíveis duplicadas e a tabela das disputas (cenários 14 a 16, 18 a 20, FR-028 a FR-030, SC-004, SC-009, SC-010, SC-012)
-- [ ] T037 Teste: `AccountsControllerTests` e `OpenApiDocumentTests` (cenário 17, FR-026, FR-031)
-- [ ] T038 Implementar: `IUnitOfWork.ExecuteInTransactionAsync`, a trava, os dois comandos por conta, o `Input` e o caso de uso
-- [ ] T039 Implementar: `SingleQueryValueAttribute` e o `DELETE` do `AccountsController`
-- [ ] T040 Suíte verde (`docker compose run --rm test`), build sem avisos e nenhuma migration pendente
+- [X] T035 Teste: `DeleteAccountUseCaseTests` (FR-008, FR-025 a FR-027)
+- [X] T036 Teste: `DeleteWithTransactionsTests`, na parte de contas, com as possíveis duplicadas e a tabela das disputas (cenários 14 a 16, 18 a 20, FR-028 a FR-030, SC-004, SC-009, SC-010, SC-012)
+- [X] T037 Teste: `AccountsControllerTests` e `OpenApiDocumentTests` (cenário 17, FR-026, FR-031)
+- [X] T038 Implementar: `IUnitOfWork.ExecuteInTransactionAsync`, a trava, os dois comandos por conta, o `Input` e o caso de uso
+- [X] T039 Implementar: `SingleQueryValueAttribute` e o `DELETE` do `AccountsController`
+- [X] T040 Suíte verde (`docker compose run --rm test`), build sem avisos e nenhuma migration pendente
 
 #### Lote 2: categorias
 
-- [ ] T041 Teste: `DeleteCategoryUseCaseTests` (FR-009, FR-021 a FR-023 da 001)
-- [ ] T042 Teste: `DeleteWithTransactionsTests`, na parte de categorias, com os relatórios de meses passados, as possíveis duplicadas e a mesma tabela (cenários 13 a 15 e 17 a 19, FR-024 a FR-026, SC-003, SC-009, SC-010, SC-012 da 001)
-- [ ] T043 Teste: `CategoriesControllerTests` e `OpenApiDocumentTests` (cenário 16, FR-022, FR-027 da 001)
-- [ ] T044 Implementar: a trava, os dois comandos por categoria, o `Input`, o caso de uso e o `DELETE` do `CategoriesController`
-- [ ] T045 Suíte verde e build sem avisos
+- [X] T041 Teste: `DeleteCategoryUseCaseTests` (FR-009, FR-021 a FR-023 da 001)
+- [X] T042 Teste: `DeleteWithTransactionsTests`, na parte de categorias, com os relatórios de meses passados, as possíveis duplicadas e a mesma tabela (cenários 13 a 15 e 17 a 19, FR-024 a FR-026, SC-003, SC-009, SC-010, SC-012 da 001)
+- [X] T043 Teste: `CategoriesControllerTests` e `OpenApiDocumentTests` (cenário 16, FR-022, FR-027 da 001)
+- [X] T044 Implementar: a trava, os dois comandos por categoria, o `Input`, o caso de uso e o `DELETE` do `CategoriesController`
+- [X] T045 Suíte verde e build sem avisos
 
 #### Depois dos lotes (agente principal)
 
-- [ ] T046 Conferir os dois contratos contra o OpenAPI gerado
-- [ ] T047 Num PostgreSQL descartável, com a API em `Release`: comparar as respostas de antes e de agora aos mesmos pedidos sem escolha (FR-031), conferir que o log não traz ids nem dados das transações (FR-032) e medir o SC-011 nas duas rotas
-- [ ] T048 Atualizar a skill `add-use-case`: quando usar `ExecuteInTransactionAsync`
-- [ ] T049 No `ROADMAP.md`, deixar no R12 e no R13 só a parte que falta; no `CHANGELOG.md`, registrar a entrega
-- [ ] T050 Atualizar os documentos vivos (obrigatória): em `docs/api.md`, a regra da exclusão (`:64`), o erro do parâmetro repetido e a adição em "Compatibilidade"; em `docs/dominio/layout-de-importacao.md:59`, a menção à recusa. `transacao.md`, `conta.md` e `categoria.md` não mudam: a escolha é da operação, e a regra de que toda transação tem conta e categoria continua a mesma
-- [ ] T051 Suíte completa e revisão final
+- [X] T046 Conferir os dois contratos contra o OpenAPI gerado
+- [X] T047 Num PostgreSQL descartável, com a API em `Release`: comparar as respostas de antes e de agora aos mesmos pedidos sem escolha (FR-031), conferir que o log não traz ids nem dados das transações (FR-032) e medir o SC-011 nas duas rotas. Resultado: 342 respostas idênticas, nenhum dado no log, e medianas de 23 ms (excluir) e 201 ms (mover) em contas, 31 ms e 193 ms em categorias
+- [X] T048 Atualizar a skill `add-use-case`: quando usar `ExecuteInTransactionAsync`
+- [X] T049 No `ROADMAP.md`, deixar no R12 e no R13 só a parte que falta; no `CHANGELOG.md`, registrar a entrega
+- [X] T050 Atualizar os documentos vivos (obrigatória): em `docs/api.md`, a regra da exclusão (`:64`), o erro do parâmetro repetido e a adição em "Compatibilidade"; em `docs/dominio/layout-de-importacao.md:59`, a menção à recusa. `transacao.md`, `conta.md` e `categoria.md` não mudam: a escolha é da operação, e a regra de que toda transação tem conta e categoria continua a mesma
+- [X] T051 Suíte completa e revisão final
