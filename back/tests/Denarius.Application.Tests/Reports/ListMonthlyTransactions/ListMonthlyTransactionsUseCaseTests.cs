@@ -1,7 +1,6 @@
 using Denarius.Application.Reports;
 using Denarius.Application.Reports.ListMonthlyTransactions;
 using Denarius.Application.Shared;
-using Denarius.Application.Transactions;
 using NSubstitute;
 
 namespace Denarius.Application.Tests.Reports.ListMonthlyTransactions;
@@ -52,9 +51,9 @@ public class ListMonthlyTransactionsUseCaseTests
         Assert.Equal("Mercado", expense.CategoryName);
         Assert.Equal("#43A047", expense.Color);
         Assert.Equal("#1E88E5", output.First().Color);
-        Assert.Equal(TransactionType.Out, expense.Type);
+        Assert.Equal(MonthlyTransactionType.Out, expense.Type);
         Assert.Equal(50m, expense.Amount);
-        Assert.Equal(TransactionType.In, output.First().Type);
+        Assert.Equal(MonthlyTransactionType.In, output.First().Type);
         Assert.Equal(8000m, output.First().Amount);
     }
 

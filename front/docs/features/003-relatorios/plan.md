@@ -1,6 +1,6 @@
 # Plano: Painel de relatórios
 
-**Spec**: [spec.md](./spec.md) · **Entregue em**: `257afad`, e o chip e o divisor da lista de transações em `2171566` · **Contrato consumido**: [back/docs/features/003-relatorios/contracts/reports-api.yaml](../../../../back/docs/features/003-relatorios/contracts/reports-api.yaml), com o `color` de [monthly-transactions-api.yaml](../../../../back/docs/features/003-relatorios/contracts/monthly-transactions-api.yaml)
+**Spec**: [spec.md](./spec.md) · **Entregue em**: `257afad`, e o chip e o divisor da lista de transações em `2171566` · **Contrato consumido**: [back/docs/features/003-relatorios/contracts/reports-api.yaml](../../../../back/docs/features/003-relatorios/contracts/reports-api.yaml)
 
 ## Conferência com as regras
 

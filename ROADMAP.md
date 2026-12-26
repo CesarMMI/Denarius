@@ -10,7 +10,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 
 | Parte | O que ver |
 | --- | --- |
-| 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26; os achados que restam são os itens R24 e R27. Falta a leitura do usuário |
+| 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26; o achado que resta é o item R24. Falta a leitura do usuário |
 | 4. Importação | Tudo, inclusive os layouts antigos sem campo de descrição, mantidos por enquanto; o layout que perde a conta ou a categoria padrão quando ela é excluída, sem nenhum aviso; o documento do layout, que ainda descreve a leitura do arquivo e a listagem; e, na tela, trocar para um layout sem conta e sem categoria padrão, que mantém as da tela e já mostra "Alterações não salvas: conta e categoria", e "Descartar alterações" as esvazia e volta ao Arquivo |
 | 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta; e o 500 de quem registra, troca ou exclui uma transação, ou salva um layout, no instante em que a conta ou a categoria dela é excluída (nada é gravado, e repetir o pedido dá a resposta certa) |
 | 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); dois rótulos cortados: "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas; a rolagem lateral das transações numa janela de 1024 px; "Conta" repetido no resumo da Conferência ("Conta Conta corrente") e no título ao excluir ("Excluir a conta Conta corrente?"); um nome de 100 letras sem espaços, que alarga as tabelas e tira as ações da vista; e o botão das ações sem volta ("Excluir tudo"), que tem a mesma cor dos outros |
@@ -22,7 +22,7 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| G. Consultas e relatórios | R24; R27 | R24: bug. O R27 não muda as respostas da API |
+| G. Consultas e relatórios | R24 | Bug |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
 
 ## Itens
@@ -31,9 +31,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 **R24. Relatório que recua para antes do ano 1 responde 500** (proposto)
 O resumo e o acumulado de `0001-01` pedem o mês anterior, que não existe. A série de 12 meses falha de `0001-01` a `0001-11`, e a de 24 até `0002-11`. Os outros dois relatórios e as listagens funcionam. Sugestão: responder 400 com uma mensagem, num só lugar, o `YearMonth.AddMonths`. Gravidade baixa, porque ninguém tem dados nesse mês.
-
-**R27. Um só contrato dos relatórios** (proposto)
-O `reports-api.yaml` (1.1.0) ainda descreve as transações do mês com data e hora, descrição anulável e sem a cor; o que vale está no `monthly-transactions-api.yaml` (2.0.0). Juntar os dois, o que muda o FR-022 da spec 003. No OpenAPI, o `type` de cada transação do mês aceita `all`, que nunca é devolvido e que o contrato não tem, porque o enum é o mesmo do filtro da lista.
 
 ### Harness
 

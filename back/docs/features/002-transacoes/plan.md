@@ -234,7 +234,7 @@ As tarefas abaixo dependem das peças comuns da 005 (T002, T004, T006 e T009 de 
 
 ## Alteração de 2026-12-25: descrição obrigatória e data como dia
 
-**Spec**: cenários 4, 11 e 19 a 24, FR-001, FR-006, FR-018, FR-032 a FR-036, SC-019 a SC-022; na [006](../006-importacao-de-transacoes/spec.md), cenários 13 e 24 a 28, FR-020, FR-027, FR-030, FR-035 a FR-037, SC-009 a SC-011; na [003](../003-relatorios/spec.md), FR-024 e SC-011 · **Contratos**: [transactions-api.yaml](./contracts/transactions-api.yaml) (5.0.0), [transaction-batch-api.yaml](../006-importacao-de-transacoes/contracts/transaction-batch-api.yaml) (2.0.0), [import-api.yaml](../006-importacao-de-transacoes/contracts/import-api.yaml) (2.0.0) e [monthly-transactions-api.yaml](../003-relatorios/contracts/monthly-transactions-api.yaml) (2.0.0)
+**Spec**: cenários 4, 11 e 19 a 24, FR-001, FR-006, FR-018, FR-032 a FR-036, SC-019 a SC-022; na [006](../006-importacao-de-transacoes/spec.md), cenários 13 e 24 a 28, FR-020, FR-027, FR-030, FR-035 a FR-037, SC-009 a SC-011; na [003](../003-relatorios/spec.md), FR-024 e SC-011 · **Contratos**: [transactions-api.yaml](./contracts/transactions-api.yaml) (5.0.0), [transaction-batch-api.yaml](../006-importacao-de-transacoes/contracts/transaction-batch-api.yaml) (2.0.0), [import-api.yaml](../006-importacao-de-transacoes/contracts/import-api.yaml) (2.0.0) e [reports-api.yaml](../003-relatorios/contracts/reports-api.yaml) (2.0.0)
 
 É uma entrega só, com uma migration. O plano e as tarefas das três features ficam aqui; os planos da 003 e da 006 apontam para esta seção.
 

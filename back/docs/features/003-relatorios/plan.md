@@ -1,6 +1,6 @@
 # Plano: Relatórios financeiros
 
-**Spec**: [spec.md](./spec.md) · **Entregue em**: `9a4452a`, com a alteração dos lançamentos futuros em `916b9cc` e a cor da categoria nas transações do mês em `876417c` · **Contrato**: [contracts/reports-api.yaml](./contracts/reports-api.yaml), [contracts/monthly-transactions-api.yaml](./contracts/monthly-transactions-api.yaml) · **Pesquisa**: [research.md](./research.md)
+**Spec**: [spec.md](./spec.md) · **Entregue em**: `9a4452a`, com a alteração dos lançamentos futuros em `916b9cc` e a cor da categoria nas transações do mês em `876417c` · **Contrato**: [contracts/reports-api.yaml](./contracts/reports-api.yaml) · **Pesquisa**: [research.md](./research.md)
 
 ## Conferência com as regras
 
@@ -17,7 +17,7 @@
 - **Infraestrutura**: as quatro consultas em `TransactionRepository` e a migration do índice em `Transactions.Date` (`timestamp with time zone`, dias à meia-noite UTC).
 - **API**: `ReportsController` em `api/reports` (`summary`, `expensesByCategory`, `incomeVsExpense`, `cumulativeExpenses`, `transactions`), descrito em `contracts/reports-api.yaml`. Contratos existentes inalterados (FR-017).
 - **Lançamentos futuros (2026-10-09)**: só dois casos de uso mudaram, sem consulta, migration nem DTO novos. `GetCumulativeExpenseComparisonUseCase.Accumulate` estende a série do mês atual até a última despesa do mês (considerando só as chaves do mês acumulado), e `GetMonthlySummaryUseCase.ProjectAsync` soma `TotalExpense − expenseToDate` à projeção. Só as descrições do contrato mudaram.
-- **Cor da categoria (2026-11-07)**: `ITransactionRepository.GetWithCategoryNameAsync` virou `GetWithCategoryAsync` e devolve `(Transaction, Category)`; `MonthlyTransactionOutput` ganhou `Color`, lido de `Category.Color.HexCode`; `ListMonthlyTransactionsUseCase` usa o método novo. Sem consulta, migration, rota ou parâmetro novo. O contrato está em `contracts/monthly-transactions-api.yaml` (só a operação e o schema alterados), que estende o `reports-api.yaml`.
+- **Cor da categoria (2026-11-07)**: `ITransactionRepository.GetWithCategoryNameAsync` virou `GetWithCategoryAsync` e devolve `(Transaction, Category)`; `MonthlyTransactionOutput` ganhou `Color`, lido de `Category.Color.HexCode`; `ListMonthlyTransactionsUseCase` usa o método novo. Sem consulta, migration, rota ou parâmetro novo. O contrato foi entregue em `contracts/monthly-transactions-api.yaml` (só a operação e o schema alterados; juntado ao `reports-api.yaml` em 2026-12-26), que estende o `reports-api.yaml`.
 - **Documentos vivos**: as convenções e regras gerais dos relatórios (mês `yyyy-MM`, entrada "Outras", série de meses) estão em [`docs/api.md`](../../api.md); o detalhe de cada relatório está nesta spec.
 
 ## Decisões
@@ -53,7 +53,7 @@ Escritos antes do código, vistos falhar.
 
 ## Alteração de 2026-12-25: data como dia
 
-**Spec**: cenário 7 de "Transações do mês", FR-024, SC-011 · **Contrato**: [monthly-transactions-api.yaml](./contracts/monthly-transactions-api.yaml) (2.0.0)
+**Spec**: cenário 7 de "Transações do mês", FR-024, SC-011 · **Contrato**: [reports-api.yaml](./contracts/reports-api.yaml) (2.0.0)
 
 Só o relatório de transações do mês muda, no formato da data e na descrição sempre preenchida. É parte de uma entrega única com as transações e a importação: a conferência com as regras, as decisões, os riscos e as tarefas estão no [plano das transações](../002-transacoes/plan.md#alteração-de-2026-12-25-descrição-obrigatória-e-data-como-dia).
 
@@ -64,3 +64,11 @@ Refatoração, sem mudança na spec nem nos contratos (itens R25 e R26 do roadma
 - **`IReportQueries`**, em `Application/Reports`, recebe as quatro consultas que estavam no `ITransactionRepository`, com um tipo com nome para cada resultado no lugar das tuplas. O `ReportQueries`, em `Infrastructure/Reports`, a implementa. A [pesquisa](./research.md#agregação-no-banco) tinha rejeitado essa interface porque todas as de repositório ficavam no `Domain`; a regra B1 agora separa os repositórios das entidades das consultas só de leitura.
 - **Ordem no banco**: as despesas por categoria (maior valor, nome na ordem alfabética portuguesa, categoria mais antiga, id) e as transações do mês (data e registro mais recentes, id) saem ordenadas da consulta, com a mesma ordem de antes. O nome deixa de depender da cultura do servidor, e o empate total ganha uma ordem fixa.
 - **Testes**: a ordem é conferida em `ReportQueriesTests`, contra o PostgreSQL; os dos casos de uso conferem que ela é mantida.
+
+## Alteração de 2026-12-26: um só contrato
+
+**Spec**: FR-022 · Item R27 do roadmap. As respostas da API não mudam.
+
+- **Contrato**: o `monthly-transactions-api.yaml` (1.2.0 e 2.0.0) foi juntado ao `reports-api.yaml`, que passa de 1.1.0 a 2.0.0 e deixa de descrever a data com hora, a descrição anulável e a transação sem cor. O arquivo antigo está no histórico do git.
+- **`MonthlyTransactionType`**: o relatório usava o enum do filtro da lista de transações, e o OpenAPI oferecia um `all` que ele nunca devolve. O enum próprio tem só `in` e `out`.
+- **Verificação**: `OpenApiDocumentTests.ReportTransactions_AreEitherInOrOut`, e a comparação campo a campo do contrato com o OpenAPI gerado, sem diferenças.

@@ -8,8 +8,14 @@ info:
     é decimal e a despesa é sempre um valor positivo; os percentuais estão na escala 0-100,
     arredondados para duas casas decimais. As datas das transações são dias do calendário e nunca são
     deslocadas por fuso horário.
-  # 1.1.0 (2026-10-09): lançamentos futuros na série acumulada e na projeção do mês atual; formato igual.
-  version: "1.1.0"
+    A 1.1.0 (2026-10-09, alteração da feature 003) inclui os lançamentos futuros na série acumulada e na projeção do mês
+    atual, com o mesmo formato.
+    A 1.2.0 (2026-11-07, alteração da feature 003) acrescenta color a cada transação do mês. É compatível.
+    A 2.0.0 (2026-12-25, alteração da feature 003) devolve date de cada transação do mês como um dia (AAAA-MM-DD), sem
+    hora nem fuso, e description sempre preenchida. É INCOMPATÍVEL no formato da data. Sai sem versionar a rota, por
+    exceção à B2 aprovada pelo usuário em 2026-12-25; o caminho de migração é o consumidor ler date como um dia. Os
+    outros relatórios não mudam.
+  version: "2.0.0"
 paths:
   /api/reports/summary:
     get:
@@ -112,7 +118,7 @@ paths:
         - $ref: '#/components/parameters/Month'
       responses:
         '200':
-          description: As transações do mês.
+          description: As transações do mês, cada uma com a cor da sua categoria.
           content:
             application/json:
               schema:
@@ -301,13 +307,18 @@ components:
           format: uuid
         date:
           type: string
-          format: date-time
-          description: O dia do calendário, à meia-noite UTC (como em TransactionOutput).
+          format: date
+          description: O dia do calendário, sem hora nem fuso.
         description:
           type: string
-          nullable: true
+          description: Sempre preenchida.
         categoryName:
           type: string
+        color:
+          type: string
+          pattern: '^#[0-9A-F]{6}$'
+          example: '#43A047'
+          description: A cor atual da categoria da transação. Nunca nula.
         type:
           type: string
           enum: [in, out]
@@ -316,7 +327,7 @@ components:
           type: number
           format: decimal
           description: O tamanho do valor, sempre positivo.
-      required: [id, date, description, categoryName, type, amount]
+      required: [id, date, description, categoryName, color, type, amount]
     ValidationProblemDetails:
       type: object
       description: Problema de validação da RFC 7807, como produzido pelo [ApiController] para uma query inválida.

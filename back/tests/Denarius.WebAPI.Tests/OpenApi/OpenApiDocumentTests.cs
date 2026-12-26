@@ -86,6 +86,18 @@ public class OpenApiDocumentTests
         Assert.Equal(expected, string.Join(", ", values));
     }
 
+    /// <summary>Each transaction is one or the other: only the filter of the list has an <c>all</c>.</summary>
+    [Fact]
+    public async Task ReportTransactions_AreEitherInOrOut()
+    {
+        var document = await GetDocumentAsync();
+
+        var item = Resolve(document, SuccessSchema(document, "/api/reports/transactions", "get")["items"]!);
+        var values = Resolve(document, item["properties"]!["type"]!)["enum"]!.AsArray().Select(v => v!.GetValue<string>());
+
+        Assert.Equal(["in", "out"], values);
+    }
+
     [Fact]
     public async Task DeleteTransactionBatch_DescribesTheRouteOfTheContract()
     {

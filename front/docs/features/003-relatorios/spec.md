@@ -41,7 +41,7 @@ Uma página `/reports` que mostre, de relance, como está um mês das finanças 
 - **FR-014**: Cada linha da lista de transações do mês DEVE exibir a descrição da transação dentro de um chip com a cor da categoria, no mesmo estilo do chip de categoria da tabela da página de Transações.
 - **FR-015**: Sem descrição, o chip DEVE mostrar o nome da categoria.
 - **FR-016**: O nome da categoria DEVE deixar de aparecer numa linha separada abaixo da descrição.
-- **FR-017**: A cor do chip DEVE ser a que a API devolve para a transação (campo `color`, ver [monthly-transactions-api.yaml](../../../../back/docs/features/003-relatorios/contracts/monthly-transactions-api.yaml)); o front não a infere de outra fonte.
+- **FR-017**: A cor do chip DEVE ser a que a API devolve para a transação (campo `color`, ver [reports-api.yaml](../../../../back/docs/features/003-relatorios/contracts/reports-api.yaml)); o front não a infere de outra fonte.
 - **FR-018**: Entre duas linhas seguidas da lista com o mesmo dia NÃO DEVE haver divisor; entre dias diferentes DEVE haver. A lista cobre um único mês, então dia e mês bastam.
 - **FR-019**: O chip DEVE respeitar a largura da coluna: descrição longa é cortada por reticências, sem rolagem horizontal nova.
 - **FR-020**: Valor, data, ordenação, o limite de 10 linhas, "Ver todas" e os estados vazio, de carga e de erro da lista DEVEM permanecer como estão.
