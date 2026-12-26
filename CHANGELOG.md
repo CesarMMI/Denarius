@@ -30,6 +30,7 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 - **Datas só com o dia nas telas** (`front`, R06, `2c62aa2`): o front envia `2026-11-30`, sem hora, e mostra cada transação no dia certo em qualquer fuso do computador.
 - **Migration `RequireTransactionDescriptionAndStoreDateAsDay`** (`back`, R06 e R08, `076a42a`): faz as duas mudanças de dados acima. Desfazê-la não recupera as descrições que faltavam nem a hora das datas, então faça uma cópia do banco antes de aplicá-la.
 - **Consultas dos relatórios numa interface própria, já ordenadas pelo banco** (`back`, R25 e R26, `cb2a7bb`): saem do `ITransactionRepository`, que fica só com o que é da transação, e vão para o `IReportQueries`, em `Application/Reports`. As despesas por categoria e as transações do mês, que eram ordenadas em memória, saem do banco na mesma ordem, que deixa de depender do idioma configurado no servidor. As respostas da API são as mesmas. O `back/AGENTS.md` passa a dizer onde fica cada interface: a do repositório de uma entidade, no `Domain`; a de uma consulta só de leitura, no `Application`.
+- **Trava da exclusão num só lugar** (`back`, R28): a ordem em que a exclusão com transações reserva a conta ou a categoria e o destino, que evita que dois pedidos cruzados se bloqueiem, estava copiada nos dois repositórios. Agora fica no `DeletionLock`, e cada repositório só informa o seu SQL. O comportamento é o mesmo.
 
 ### Corrigido
 
