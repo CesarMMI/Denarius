@@ -15,7 +15,9 @@ info:
     hora nem fuso, e description sempre preenchida. É INCOMPATÍVEL no formato da data. Sai sem versionar a rota, por
     exceção à B2 aprovada pelo usuário em 2026-12-25; o caminho de migração é o consumidor ler date como um dia. Os
     outros relatórios não mudam.
-  version: "2.0.0"
+    A 2.1.0 (2026-12-26, back/docs/bugs/relatorio-antes-do-ano-1-responde-500.md) diz que o 400 inclui o relatório que
+    precisa de meses fora do calendário, de 0001-01 a 9999-12, que antes respondia 500. É compatível.
+  version: "2.1.0"
 paths:
   /api/reports/summary:
     get:
@@ -34,7 +36,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/MonthlySummaryOutput'
         '400':
-          $ref: '#/components/responses/InvalidMonth'
+          $ref: '#/components/responses/InvalidMonthOrPeriod'
   /api/reports/expensesByCategory:
     get:
       summary: Despesas por categoria
@@ -83,7 +85,8 @@ paths:
         '400':
           description: >
             `month` não é um mês YYYY-MM válido, ou `months` não é um número entre 1 e 24 (problema
-            de validação do model binding produzido pelo [ApiController]).
+            de validação do model binding produzido pelo [ApiController]); ou a série começaria antes de
+            0001-01, com o motivo em `detail`, sem `errors`.
           content:
             application/problem+json:
               schema:
@@ -106,7 +109,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CumulativeExpenseComparisonOutput'
         '400':
-          $ref: '#/components/responses/InvalidMonth'
+          $ref: '#/components/responses/InvalidMonthOrPeriod'
   /api/reports/transactions:
     get:
       summary: Transações do mês
@@ -144,6 +147,14 @@ components:
       description: >
         `month` não é um mês YYYY-MM válido (problema de validação do model binding produzido pelo
         [ApiController]; o caso de uso não é chamado).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ValidationProblemDetails'
+    InvalidMonthOrPeriod:
+      description: >
+        `month` não é um mês YYYY-MM válido, como em InvalidMonth; ou é 0001-01, que não tem mês anterior
+        para comparar, com o motivo em `detail`, sem `errors`.
       content:
         application/problem+json:
           schema:
@@ -336,8 +347,12 @@ components:
           type: integer
         title:
           type: string
+        detail:
+          type: string
+          description: O motivo, quando ele não é de um parâmetro só.
         errors:
           type: object
+          description: Os motivos por parâmetro.
           additionalProperties:
             type: array
             items:

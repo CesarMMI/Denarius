@@ -173,6 +173,22 @@ public class GetCumulativeExpenseComparisonUseCaseTests
     }
 
     [Fact]
+    public async Task Execute_FirstMonthOfTheCalendar_IsRefusedBecauseThereIsNoMonthBefore()
+    {
+        await Assert.ThrowsAsync<AppException>(() => _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = new YearMonth(1, 1) }));
+
+        await _reportQueries.DidNotReceive().SumExpensesByDayAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>());
+    }
+
+    [Fact]
+    public async Task Execute_SecondMonthOfTheCalendar_ReadsFromItsFirstDay()
+    {
+        await _useCase.Execute(new GetCumulativeExpenseComparisonInput { Month = new YearMonth(1, 2) });
+
+        await _reportQueries.Received(1).SumExpensesByDayAsync(new DateOnly(1, 1, 1), new DateOnly(1, 2, 28));
+    }
+
+    [Fact]
     public async Task Execute_WithoutMonth_ComparesTheCurrentMonthInSaoPaulo()
     {
         _timeProvider.GetUtcNow().Returns(new DateTimeOffset(2026, 10, 1, 2, 0, 0, TimeSpan.Zero));

@@ -106,6 +106,29 @@ public class GetIncomeVsExpenseUseCaseTests
             output);
     }
 
+    [Theory]
+    [InlineData(1, 1, 2)]
+    [InlineData(1, 11, 12)]
+    [InlineData(2, 11, 24)]
+    public async Task Execute_SeriesStartingBeforeTheCalendar_IsRefused(int year, int month, int months)
+    {
+        await Assert.ThrowsAsync<AppException>(() => _useCase.Execute(new GetIncomeVsExpenseInput { Month = new YearMonth(year, month), Months = months }));
+
+        await _reportQueries.DidNotReceive().SumByMonthAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>());
+    }
+
+    [Theory]
+    [InlineData(1, 1, 1)]
+    [InlineData(1, 12, 12)]
+    [InlineData(2, 12, 24)]
+    public async Task Execute_SeriesStartingInTheFirstMonthOfTheCalendar_ReturnsEveryMonth(int year, int month, int months)
+    {
+        var output = (await _useCase.Execute(new GetIncomeVsExpenseInput { Month = new YearMonth(year, month), Months = months })).ToList();
+
+        Assert.Equal(months, output.Count);
+        Assert.Equal("0001-01", output[0].Month);
+    }
+
     [Fact]
     public async Task Execute_WithoutMonth_EndsInTheCurrentMonthInSaoPaulo()
     {

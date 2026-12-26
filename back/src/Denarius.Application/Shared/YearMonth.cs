@@ -21,7 +21,16 @@ public readonly record struct YearMonth : IComparable<YearMonth>
         FirstDay = new DateOnly(year, month, 1);
     }
 
-    public YearMonth AddMonths(int months) => FromDate(FirstDay.AddMonths(months));
+    /// <summary>Refuses a month before January of the year 1 or after December of 9999: neither exists.</summary>
+    public YearMonth AddMonths(int months)
+    {
+        // The months counted from 0001-01, which is zero.
+        var index = (Year - 1) * 12 + Month - 1 + months;
+        if (index is < 0 or >= 9999 * 12)
+            throw new AppException("O período pedido inclui meses fora do calendário, que vai de 0001-01 a 9999-12.");
+
+        return new YearMonth(index / 12 + 1, index % 12 + 1);
+    }
 
     public static YearMonth FromDate(DateOnly date) => new(date.Year, date.Month);
 

@@ -50,7 +50,7 @@ Dar ao painel de relatórios cinco relatórios somente leitura, um por necessida
 
 - O mês é `YYYY-MM` (`2026-09`); `2026-9`, `2026-13`, `09-2026`, `2026-09-01` ou texto são rejeitados em todos os relatórios. Sem mês, vale o mês atual em São Paulo: às 22:00 de 30 de setembro lá ainda é setembro, mesmo que seja 1º de outubro em UTC.
 - A data de uma transação é um dia do calendário, e não um instante: 1º de setembro pertence a setembro em qualquer fuso.
-- Um mês sem transações devolve totais zerados, listas vazias e séries zeradas, nunca um erro.
+- Um mês sem transações devolve totais zerados, listas vazias e séries zeradas, nunca um erro (salvo se o relatório precisar de meses fora do calendário, ver "Regras de negócio e erros").
 - A taxa de poupança sem receita e a variação a partir de um valor anterior zero são não aplicáveis (sem valor), nunca zero, infinito ou erro. A variação é medida pelo tamanho do valor anterior, então um saldo de −100,00 para 50,00 é um aumento de 150%.
 - Projeção do mês atual: o ritmo só conta despesas com data até hoje, e hoje conta como dia decorrido (no dia 1º, a despesa do dia vezes os dias do mês). Despesa lançada para depois de hoje no mesmo mês é tratada como certa: soma-se à projeção, fora do ritmo, sem contar duas vezes. Uma despesa única até hoje (o aluguel) entra no ritmo e é extrapolada; o usuário aceitou essa regra simples. No dia 1º, sem despesa até hoje, a projeção é só a soma das lançadas para depois. Despesas de meses seguintes não entram no mês atual, nem na série nem na projeção. Só a despesa é projetada; a receita do mês é tida como conhecida.
 - O mês anterior a janeiro é dezembro do ano anterior, no resumo e no acumulado; a série de meses atravessa a virada do ano do mesmo jeito.
@@ -91,13 +91,14 @@ Dar ao painel de relatórios cinco relatórios somente leitura, um por necessida
 - Entrada e saída seguem o sinal do valor da transação ([transação](../../dominio/transacao.md)); a despesa é informada como positiva. Moeda única implícita (BRL), uso single-tenant.
 - Percentuais na escala 0–100 (25,5 é 25,5%), com duas casas. A taxa de poupança (saldo ÷ receita × 100) pode ser negativa quando a despesa passa da receita.
 - Mês inválido e quantidade de meses fora de 1 a 24 respondem 400 (`ValidationProblemDetails`), sem executar o relatório.
+- O calendário vai de janeiro do ano 1 a dezembro de 9999. Um relatório que precisa de meses fora dele responde 400 com o motivo: o resumo e as despesas acumuladas de `0001-01`, que não tem mês anterior, e a série de receitas e despesas que começaria antes dele (2026-12-26).
 - A cor da transação do mês nunca é nula: toda transação pertence a uma categoria, que sempre tem cor (o `null` de "Outras", no relatório por categoria, não se aplica aqui). A cor não é dado sensível e não há entrada nova.
 
 ## Critérios de sucesso
 
 - **SC-001**: O usuário vê a receita, a despesa, o saldo, a taxa de poupança, a projeção e a comparação com o mês anterior de um mês numa única solicitação.
 - **SC-002**: Cada relatório responde em menos de um segundo com um histórico de 10.000 transações.
-- **SC-003**: 100% dos meses sem movimentação devolvem zeros ou listas vazias em vez de erros, e 100% dos meses ou quantidades de meses inválidos são rejeitados com uma explicação.
+- **SC-003**: 100% dos meses sem movimentação devolvem zeros ou listas vazias em vez de erros (salvo os relatórios que precisam de meses fora do calendário), e 100% dos meses ou quantidades de meses inválidos são rejeitados com uma explicação.
 - **SC-004**: Um ano de receitas e despesas volta como exatamente 12 meses consecutivos, sem lacunas, quaisquer que sejam os meses com movimentação.
 - **SC-005**: A soma dos valores do relatório de despesas por categoria é sempre igual à despesa total dele e à despesa total do mês no resumo.
 - **SC-006**: Em 100% dos casos, o último valor da série acumulada do mês atual é igual à despesa total do mês no resumo, inclusive com despesas lançadas para depois de hoje.

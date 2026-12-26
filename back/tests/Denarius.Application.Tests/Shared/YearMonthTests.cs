@@ -43,6 +43,30 @@ public class YearMonthTests
     }
 
     [Theory]
+    [InlineData(1, 2, -1, 1, 1)]
+    [InlineData(1, 12, -11, 1, 1)]
+    [InlineData(2, 12, -23, 1, 1)]
+    [InlineData(9999, 11, 1, 9999, 12)]
+    [InlineData(1, 1, 9998 * 12 + 11, 9999, 12)]
+    [InlineData(9999, 12, -(9998 * 12 + 11), 1, 1)]
+    public void AddMonths_ReachesBothEndsOfTheCalendar(int year, int month, int months, int expectedYear, int expectedMonth)
+    {
+        Assert.Equal(new YearMonth(expectedYear, expectedMonth), new YearMonth(year, month).AddMonths(months));
+    }
+
+    [Theory]
+    [InlineData(1, 1, -1)]
+    [InlineData(1, 11, -11)]
+    [InlineData(2, 11, -23)]
+    [InlineData(9999, 12, 1)]
+    public void AddMonths_OutsideTheCalendar_IsRefused(int year, int month, int months)
+    {
+        var exception = Assert.Throws<AppException>(() => new YearMonth(year, month).AddMonths(months));
+
+        Assert.Equal("O período pedido inclui meses fora do calendário, que vai de 0001-01 a 9999-12.", exception.Message);
+    }
+
+    [Theory]
     [InlineData(2026, 9, 30)]
     [InlineData(2026, 10, 31)]
     [InlineData(2026, 2, 28)]
