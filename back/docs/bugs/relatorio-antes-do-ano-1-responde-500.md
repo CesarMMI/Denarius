@@ -28,7 +28,7 @@ Aprovada pelo usuário em 2026-12-26.
 
 ## Correção aplicada
 
-- `YearMonth.AddMonths` confere os limites do calendário. Falhavam antes: `YearMonthTests.AddMonths_OutsideTheCalendar_IsRefused`, `Execute_FirstMonthOfTheCalendar_*` (resumo e acumulado) e `GetIncomeVsExpenseUseCaseTests.Execute_SeriesStartingBeforeTheCalendar_IsRefused`.
+- `YearMonth.AddMonths` confere os limites do calendário. Commit: `98f8206`. Falhavam antes: `YearMonthTests.AddMonths_OutsideTheCalendar_IsRefused`, `Execute_FirstMonthOfTheCalendar_*` (resumo e acumulado) e `GetIncomeVsExpenseUseCaseTests.Execute_SeriesStartingBeforeTheCalendar_IsRefused`.
 
 ## Verificação
 
