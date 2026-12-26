@@ -25,7 +25,7 @@ Nothing catches exceptions in a controller: they reach `GlobalExceptionHandler` 
 |---|---|---|
 | `DomainException` (`Denarius.Domain.Shared`) | a domain rule: entity/value object validation, or a rule a use case checks against the repository (`DeleteAccountUseCase`) | 400 |
 | `NotFoundException` (`Denarius.Application.Shared`) | a use case whose `GetByIdAsync` returns `null` (`UpdateAccountUseCase.cs:11-12`) | 404 |
-| `AppException` (same namespace) | invalid input that is not a domain rule (`CheckTransactionBatchUseCase.cs:13`) | 400 |
+| `AppException` (same namespace) | invalid input that is not a domain rule (`CreateTransactionBatchUseCase.cs:16`) | 400 |
 | anything else | — | 500, generic message |
 
 Messages are pt-BR (they go to the client as `detail`) and carry no financial data, since exceptions are logged (see `BatchValidationException.cs:3-6`). A new exception type or status code is a contract change (B2): ask the user first.

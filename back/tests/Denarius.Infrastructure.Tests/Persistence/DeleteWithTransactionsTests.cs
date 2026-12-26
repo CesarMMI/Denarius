@@ -1,19 +1,23 @@
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Denarius.Application;
 using Denarius.Application.Accounts.List;
+using Denarius.Application.Imports.Preview;
 using Denarius.Application.Reports;
-using Denarius.Application.Transactions.CheckBatch;
 using Denarius.Application.Transactions.Create;
 using Denarius.Domain.Accounts;
 using Denarius.Domain.Categories;
 using Denarius.Domain.Imports;
 using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
+using Denarius.Infrastructure.Imports;
 using Denarius.Infrastructure.Persistence;
 using Denarius.Infrastructure.Reports;
 using Denarius.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using AppImports = Denarius.Application.Imports;
 
 namespace Denarius.Infrastructure.Tests.Persistence;
 
@@ -68,6 +72,7 @@ public partial class DeleteWithTransactionsTests(PostgreSqlFixture fixture) : IC
         services.AddScoped<ICategoryRepository>(_ => new CategoryRepository(context));
         services.AddScoped<ITransactionRepository>(_ => new TransactionRepository(context));
         services.AddScoped<IReportQueries>(_ => new ReportQueries(context));
+        services.AddSingleton<IDelimitedTextReader, DelimitedTextReader>();
         services.AddScoped<IImportLayoutRepository>(_ => new ImportLayoutRepository(context));
         services.AddScoped<IUnitOfWork>(_ => wrap is null ? new UnitOfWork(context) : wrap(new UnitOfWork(context)));
         return services.BuildServiceProvider();
@@ -130,12 +135,28 @@ public partial class DeleteWithTransactionsTests(PostgreSqlFixture fixture) : IC
     private Task<ListAccountsOutput> ListAccountsAsync() =>
         RunAsync<IListAccountsUseCase, ListAccountsOutput>(u => u.Execute(new ListAccountsInput()));
 
+    /// <summary>The possible duplicates of these transactions, read from a file with one line for each, with this account.</summary>
     private async Task<IReadOnlyList<Guid>> DuplicatesAsync(Account account, params Transaction[] candidates)
     {
-        var output = await RunAsync<ICheckTransactionBatchUseCase, CheckTransactionBatchOutput>(u => u.Execute(new CheckTransactionBatchInput(
-            candidates.Select(t => new CheckTransactionBatchItemInput(account.Id, Sent(t.Date), t.Value.Amount)).ToList())));
+        var file = string.Join('\n', candidates.Select(t => string.Create(CultureInfo.InvariantCulture, $"{t.Date:yyyy-MM-dd};Linha;{t.Value.Amount}")));
+        var reading = new AppImports.ImportReadingInput(
+            AppImports.ImportFormat.DelimitedText,
+            new AppImports.DelimitedTextOptionsInput(";", 3),
+            SkippedLines: 0,
+            HasHeader: false,
+            InvertSign: false,
+            [
+                new(1, AppImports.ImportFieldDestination.Date, DateFormat: AppImports.ImportDateFormat.YearMonthDay),
+                new(2, AppImports.ImportFieldDestination.Description),
+                new(3, AppImports.ImportFieldDestination.Value, ValueFormat: AppImports.ImportValueFormat.DotDecimal)
+            ]);
 
-        return output.Duplicates.Select(d => d.TransactionId).ToList();
+        var output = await RunAsync<IPreviewImportUseCase, PreviewImportOutput>(u =>
+            u.Execute(new PreviewImportInput(new MemoryStream(Encoding.UTF8.GetBytes(file)), reading, account.Id)));
+
+        // A line that could not be read would never be pointed out, and the test would pass for the wrong reason.
+        Assert.Equal(candidates.Select(t => ((DateOnly?)t.Date, (decimal?)t.Value.Amount)), output.Lines.Select(l => (l.Date, l.Value)));
+        return output.Lines.Where(l => l.DuplicateOf is not null).Select(l => l.DuplicateOf!.TransactionId).ToList();
     }
 
     /// <summary>The saved layout, whose update time a deletion does not change.</summary>

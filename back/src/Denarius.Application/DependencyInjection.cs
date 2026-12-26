@@ -17,8 +17,6 @@ using Denarius.Application.Reports.GetExpensesByCategory;
 using Denarius.Application.Reports.GetIncomeVsExpense;
 using Denarius.Application.Reports.GetMonthlySummary;
 using Denarius.Application.Reports.ListMonthlyTransactions;
-using Denarius.Application.Transactions;
-using Denarius.Application.Transactions.CheckBatch;
 using Denarius.Application.Transactions.Create;
 using Denarius.Application.Transactions.CreateBatch;
 using Denarius.Application.Transactions.Delete;
@@ -51,7 +49,6 @@ public static class DependencyInjection
         services.AddScoped<IDeleteTransactionUseCase, DeleteTransactionUseCase>();
         services.AddScoped<IListTransactionsUseCase, ListTransactionsUseCase>();
         services.AddScoped<ICreateTransactionBatchUseCase, CreateTransactionBatchUseCase>();
-        services.AddScoped<ICheckTransactionBatchUseCase, CheckTransactionBatchUseCase>();
         services.AddScoped<IDeleteTransactionBatchUseCase, DeleteTransactionBatchUseCase>();
 
         services.AddScoped<ICreateImportLayoutUseCase, CreateImportLayoutUseCase>();

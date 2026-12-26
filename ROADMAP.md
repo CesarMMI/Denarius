@@ -11,7 +11,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | Parte | O que ver |
 | --- | --- |
 | 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26, com os achados já entregues. Falta a leitura do usuário |
-| 4. Importação | Back: primeira leitura feita em 2026-12-26, com os itens R32 e R33; falta a leitura do usuário. Front: tudo, inclusive a linha inválida em que aspas sem par juntaram várias, que a tela conta como uma só; o layout que perde a conta ou a categoria padrão quando ela é excluída, sem nenhum aviso (a lista de layouts da API já traz os padrões de cada um), e, na tela, trocar para um layout sem conta e sem categoria padrão, que mantém as da tela e já mostra "Alterações não salvas: conta e categoria", e "Descartar alterações" as esvazia e volta ao Arquivo |
+| 4. Importação | Back: primeira leitura feita em 2026-12-26, com o item R33; falta a leitura do usuário. Front: tudo, inclusive a linha inválida em que aspas sem par juntaram várias, que a tela conta como uma só; o layout que perde a conta ou a categoria padrão quando ela é excluída, sem nenhum aviso (a lista de layouts da API já traz os padrões de cada um), e, na tela, trocar para um layout sem conta e sem categoria padrão, que mantém as da tela e já mostra "Alterações não salvas: conta e categoria", e "Descartar alterações" as esvazia e volta ao Arquivo |
 | 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta; o OpenAPI, que mostra como opcionais campos que os lotes exigem, e o contrato dos layouts, que não diz o 400 de um id malformado; e o 500 de quem registra, troca ou exclui uma transação, ou salva um layout, no instante em que a conta ou a categoria dela é excluída (nada é gravado, e repetir o pedido dá a resposta certa) |
 | 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); dois rótulos cortados: "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas; a rolagem lateral das transações numa janela de 1024 px; "Conta" repetido no resumo da Conferência ("Conta Conta corrente") e no título ao excluir ("Excluir a conta Conta corrente?"); um nome de 100 letras sem espaços, que alarga as tabelas e tira as ações da vista; e o botão das ações sem volta ("Excluir tudo"), que tem a mesma cor dos outros |
 | 7. Harness | `AGENTS.md`, skills, agentes e templates (R14) |
@@ -22,15 +22,12 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| G. Importação no back | R32 e R33 | Mudam o contrato |
+| G. Importação no back | R33 | Muda o contrato |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
 
 ## Itens
 
 ### Importação no back
-
-**R32. `POST api/transactions/batch/duplicates` sem uso** (proposto)
-A leitura do arquivo aponta as possíveis duplicadas desde 2026-12-13 (`730a3d4`), e nenhuma tela chama mais este endpoint. Sugestão: tirá-lo, com o caso de uso `CheckBatch`, e manter a regra, que a leitura usa. É incompatível (B2), e a decisão de 2026-12-12 foi mantê-lo.
 
 **R33. Apoio aos layouts sem campo de descrição** (proposto)
 Os layouts salvos no banco local já têm o campo (conferido em 2026-12-25), então o apoio aos antigos (006 FR-035) não atende nenhum dado. No back é pouco: uma ressalva no contrato e testes. No front são o diálogo de exclusão, a coluna que abre vazia e seus testes. Sugestão: tirar dos dois na leitura do front.

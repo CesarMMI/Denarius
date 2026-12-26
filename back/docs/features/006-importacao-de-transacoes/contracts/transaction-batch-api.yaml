@@ -2,11 +2,10 @@ openapi: 3.0.3
 info:
   title: API de lotes de transações do Denarius
   description: >
-    Contrato dos endpoints de lote de transações (feature back/docs/features/006-importacao-de-transacoes),
-    implementados por Denarius.WebAPI.Controllers.TransactionsController. Um lote registra de uma vez até 2.000
-    transações, todas ou nenhuma, e pode ser verificado antes, sem gravar nada, para apontar os itens que parecem já
-    registrados. A API recebe os itens já estruturados e não recebe arquivos. As duas rotas são novas (aditivas) e
-    não mudam as demais.
+    Contrato do registro de um lote de transações (feature back/docs/features/006-importacao-de-transacoes),
+    implementado por Denarius.WebAPI.Controllers.TransactionsController. Um lote registra de uma vez até 2.000
+    transações, todas ou nenhuma. A rota recebe os itens já estruturados e não recebe arquivos; as possíveis duplicadas
+    de um arquivo vêm na leitura dele (import-api.yaml).
     A 1.1.0 (2026-12-19, back/docs/bugs/data-sem-utc-responde-500) aceita no registro a data sem fuso e a data com um
     fuso diferente de `Z`, que antes respondiam 500, e faz a verificação comparar o dia como escrito, sem converter o
     fuso. É uma mudança compatível: a data com `Z` continua igual.
@@ -16,7 +15,13 @@ info:
     por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é o consumidor enviar sempre uma descrição.
     A 2.1.0 (2026-12-26, back/docs/bugs/caractere-nulo-responde-500) recusa com 400 o item com o caractere nulo (U+0000) na
     descrição, que antes respondia 500. É compatível: nenhum outro lote muda de resposta.
-  version: "2.1.0"
+    A 3.0.0 (2026-12-26, FR-040 e FR-041) retira POST /api/transactions/batch/duplicates, a verificação de um lote, que
+    passa a responder 404, sem corpo. É INCOMPATÍVEL e sai sem versionar a rota, por exceção à B2 aprovada pelo usuário em
+    2026-12-26. O caminho de migração é o consumidor ler o arquivo, uma vez por conta, em POST /api/imports/preview, que
+    aponta as possíveis duplicadas pela mesma regra. Lá, accountId é opcional, e sem ele nada é apontado, sem erro; e cada
+    apontamento vem na linha (line, a do arquivo, a partir de 1), e não pela posição no lote (index, a partir de 0). O
+    registro não muda.
+  version: "3.0.0"
 paths:
   /api/transactions/batch:
     post:
@@ -61,47 +66,6 @@ paths:
           description: >
             Erro inesperado, por exemplo na gravação, com o detail genérico "Ocorreu um erro inesperado.". Nenhuma
             transação do lote fica registrada.
-  /api/transactions/batch/duplicates:
-    post:
-      summary: Verificar as possíveis duplicadas de um lote
-      operationId: checkTransactionBatchDuplicates
-      description: >
-        Não grava nada. Aponta os itens que coincidem com uma transação já registrada: mesma conta, mesmo dia do
-        calendário e mesmo valor (com o sinal), sem olhar descrição nem categoria. Cada transação registrada
-        corresponde a no máximo um item: os itens são considerados na ordem do lote e, entre as transações
-        registradas que coincidem com eles, a registrada antes é associada primeiro. Itens iguais entre si não são
-        duplicadas uns dos outros. Um item com conta inexistente, ou com um valor que nenhuma transação pode ter
-        (zero, mais de duas casas decimais ou acima do limite), não é apontado e não é erro.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TransactionBatchCheckRequest'
-      responses:
-        '200':
-          description: Os itens apontados, em ordem crescente de posição. Lista vazia quando nenhum coincide.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TransactionBatchDuplicates'
-        '400':
-          description: >
-            Lote recusado. Com o detail "O lote deve ter de 1 a 2.000 transações." quando items falta, está vazio ou
-            tem mais de 2.000 itens. Com o detail "O lote tem itens inválidos." e o campo errors quando algum item é
-            nulo ("O item do lote é obrigatório.") ou não tem conta ("A conta da transação é obrigatória."), data
-            ("A data da transação é obrigatória.") ou valor ("O valor da transação é obrigatório."), sob a chave
-            items[i] (posição a partir de 0). Corpo
-            malformado ou campo de tipo errado: validação padrão do MVC. Nenhuma resposta de erro repete os dados dos
-            itens.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/BatchProblemDetails'
-        '413':
-          description: >
-            Corpo acima de 4 MB (4.194.304 bytes), com o detail "O corpo da requisição passa do tamanho
-            permitido.". Nada é registrado.
 components:
   schemas:
     TransactionBatchRequest:
@@ -152,53 +116,6 @@ components:
         created:
           type: integer
           description: A quantidade de transações registradas, igual à de itens do lote.
-    TransactionBatchCheckRequest:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          minItems: 1
-          maxItems: 2000
-          items:
-            $ref: '#/components/schemas/TransactionBatchCheckItem'
-    TransactionBatchCheckItem:
-      type: object
-      nullable: true
-      required: [accountId, date, value]
-      properties:
-        accountId:
-          type: string
-          format: uuid
-        date:
-          type: string
-          format: date-time
-          description: Vale o dia do calendário como escrito; a hora e o fuso são ignorados na comparação.
-        value:
-          type: number
-          description: Comparado com o sinal.
-    TransactionBatchDuplicates:
-      type: object
-      required: [duplicates]
-      properties:
-        duplicates:
-          type: array
-          items:
-            $ref: '#/components/schemas/TransactionBatchDuplicate'
-    TransactionBatchDuplicate:
-      type: object
-      required: [index, transactionId, description]
-      properties:
-        index:
-          type: integer
-          description: A posição do item no lote, a partir de 0.
-        transactionId:
-          type: string
-          format: uuid
-          description: A transação já registrada com que o item coincide.
-        description:
-          type: string
-          description: A descrição dessa transação registrada.
     BatchProblemDetails:
       type: object
       properties:

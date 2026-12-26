@@ -1,4 +1,3 @@
-using Denarius.Application.Transactions.CheckBatch;
 using Denarius.Application.Transactions.Create;
 using Denarius.Application.Transactions.CreateBatch;
 using Denarius.Application.Transactions.Delete;
@@ -18,7 +17,6 @@ public class TransactionsController(
     IDeleteTransactionUseCase deleteTransactionUseCase,
     IListTransactionsUseCase listTransactionsUseCase,
     ICreateTransactionBatchUseCase createTransactionBatchUseCase,
-    ICheckTransactionBatchUseCase checkTransactionBatchUseCase,
     IDeleteTransactionBatchUseCase deleteTransactionBatchUseCase) : ControllerBase
 {
     /// <summary>The largest legitimate batch (2,000 items, descriptions fully escaped) is about 3.4 MB.</summary>
@@ -52,17 +50,6 @@ public class TransactionsController(
     {
         var output = await createTransactionBatchUseCase.Execute(input);
         return StatusCode(StatusCodes.Status201Created, output);
-    }
-
-    [HttpPost("batch/duplicates")]
-    [RequestSizeLimit(BatchBodyLimit)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesProblem(StatusCodes.Status400BadRequest)]
-    [ProducesProblem(StatusCodes.Status413PayloadTooLarge)]
-    public async Task<ActionResult<CheckTransactionBatchOutput>> CheckBatch([FromBody] CheckTransactionBatchInput input)
-    {
-        var output = await checkTransactionBatchUseCase.Execute(input);
-        return Ok(output);
     }
 
     [HttpPost("batch/delete")]

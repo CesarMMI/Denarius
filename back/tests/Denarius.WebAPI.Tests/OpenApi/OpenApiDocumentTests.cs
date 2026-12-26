@@ -217,7 +217,6 @@ public class OpenApiDocumentTests
     [InlineData("put", "/api/transactions/{id}", "200, 400, 404")]
     [InlineData("delete", "/api/transactions/{id}", "204, 400, 404")]
     [InlineData("post", "/api/transactions/batch", "201, 400, 413")]
-    [InlineData("post", "/api/transactions/batch/duplicates", "200, 400, 413")]
     [InlineData("post", "/api/transactions/batch/delete", "200, 400, 413")]
     [InlineData("get", "/api/imports/layouts", "200, 400")]
     [InlineData("get", "/api/imports/layouts/{id}", "200, 400, 404")]
@@ -318,7 +317,6 @@ public class OpenApiDocumentTests
     [InlineData("post", "/api/transactions", "date")]
     [InlineData("put", "/api/transactions/{id}", "date")]
     [InlineData("post", "/api/transactions/batch", "items.[].date")]
-    [InlineData("post", "/api/transactions/batch/duplicates", "items.[].date")]
     public async Task DatesOfTheRequests_KeepTheDateAndTimeFormat(string method, string path, string property)
     {
         var document = await GetDocumentAsync();
@@ -333,7 +331,6 @@ public class OpenApiDocumentTests
     [InlineData("put", "/api/transactions/{id}", "description")]
     [InlineData("get", "/api/transactions", "items.[].description")]
     [InlineData("get", "/api/reports/transactions", "[].description")]
-    [InlineData("post", "/api/transactions/batch/duplicates", "duplicates.[].description")]
     public async Task DescriptionsOfTheResponses_AreNeverNull(string method, string path, string property)
     {
         var document = await GetDocumentAsync();

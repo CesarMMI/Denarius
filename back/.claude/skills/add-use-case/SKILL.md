@@ -23,7 +23,7 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
    - `{Verb}{Entity}Input.cs`: also when it is only an id (`DeleteAccountInput`). With an id and a body, the id is a `[JsonIgnore]` property that the controller fills from the route (`UpdateAccountInput`).
    - The input of a query string (`List`, reports) has `init` properties with their defaults and no constructor, because the endpoint binds it with `[FromQuery]`; a paged one inherits `PageInput` (`ListAccountsInput`). An enum in it (the `orderBy`) has the `JsonStringEnumConverter` and the camelCase names (`AccountOrderField`): without them, the OpenAPI shows it as a number.
    - `{Verb}{Entity}Output.cs`: unless the operation returns nothing. A `List` returns `List{Entity}sOutput`, a `PagedOutput` of `List{Entity}sItemOutput`, both in the same file (`ListAccountsOutput.cs`).
-   - Only a type that is a **part** of the input or output of several operations stays at the root of the context (`ImportReadingInput`, `TransactionBatchDuplicateOutput`).
+   - Only a type that is a **part** of the input or output of several operations stays at the root of the context (`ImportReadingInput`).
 
 2. **Use case interface + implementation** in `Application/{Entity}s/{Verb}/`:
    ```csharp

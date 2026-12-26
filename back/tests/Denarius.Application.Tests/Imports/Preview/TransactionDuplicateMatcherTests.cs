@@ -1,9 +1,9 @@
-using Denarius.Application.Transactions;
+using Denarius.Application.Imports.Preview;
 using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
 using NSubstitute;
 
-namespace Denarius.Application.Tests.Transactions;
+namespace Denarius.Application.Tests.Imports.Preview;
 
 public class TransactionDuplicateMatcherTests
 {
@@ -70,11 +70,16 @@ public class TransactionDuplicateMatcherTests
     }
 
     [Fact]
-    public async Task MatchAsync_OtherAccountOrDayOrValue_MatchesNothing()
+    public async Task MatchAsync_OtherAccountDayValueOrSign_MatchesNothing()
     {
         Register("A", Day, -42.90m);
 
-        var matches = await MatchAsync(Key(account: Guid.NewGuid()), Key(day: Day.AddDays(1)), Key(value: -42.91m));
+        var matches = await MatchAsync(
+            Key(account: Guid.NewGuid()),
+            Key(day: Day.AddDays(-1)),
+            Key(day: Day.AddDays(1)),
+            Key(value: -42.91m),
+            Key(value: 42.90m));
 
         Assert.Empty(matches);
     }
@@ -101,16 +106,16 @@ public class TransactionDuplicateMatcherTests
     }
 
     [Fact]
-    public async Task MatchAsync_AsksOnceWithTheAccountsTheDayRangeAndTheValues()
+    public async Task MatchAsync_AsksOnceWithTheDistinctAccountsAndValuesAndTheDayRange()
     {
         var other = Guid.NewGuid();
 
         await MatchAsync(Key(Day, -1m), Key(Day.AddDays(9), -1m, other), Key(Day.AddDays(-3), -2m));
 
         var asked = Assert.Single(_asked);
-        Assert.Equivalent(new[] { _account, other }, asked.Accounts);
+        Assert.Equivalent(new[] { _account, other }, asked.Accounts, strict: true);
         Assert.Equal(Day.AddDays(-3), asked.From);
         Assert.Equal(Day.AddDays(9), asked.To);
-        Assert.Equivalent(new[] { -1m, -2m }, asked.Values);
+        Assert.Equivalent(new[] { -1m, -2m }, asked.Values, strict: true);
     }
 }

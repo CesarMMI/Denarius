@@ -17,7 +17,9 @@ info:
     formato ou status muda.
     A 2.2.0 (2026-12-26, back/docs/bugs/caractere-nulo-responde-500) recusa com 400 o nome de um layout com o caractere nulo
     (U+0000), que antes respondia 500. É compatível: nenhum outro pedido muda de resposta.
-  version: "2.2.0"
+    A 2.2.1 (2026-12-26, FR-041) descreve aqui a regra das possíveis duplicadas, antes citada do contrato dos lotes, que a
+    retirou. Nenhuma resposta muda.
+  version: "2.2.1"
 paths:
   /api/imports/layouts:
     get:
@@ -153,9 +155,12 @@ paths:
         Lê o arquivo com a definição de leitura enviada (de um layout salvo ou ainda não salvo) e devolve cada linha
         de dados interpretada, na ordem do arquivo, sem gravar nada. O arquivo fica só na memória: não é gravado em
         disco, no banco nem nos logs, e o nome dele não é usado. A extensão e o Content-Type do arquivo são
-        ignorados. Com accountId, as linhas válidas que não parecem saldo vêm com a possível duplicada, pelas regras
-        de POST /api/transactions/batch/duplicates, como itens de um lote na ordem do arquivo; uma conta inexistente
-        não aponta nada e não é erro.
+        ignorados. Com accountId, cada linha válida que não parece saldo vem com a possível duplicada, se houver: a
+        transação já registrada na mesma conta, no mesmo dia do calendário e com o mesmo valor (com o sinal), sem olhar
+        descrição nem categoria. Cada transação registrada corresponde a no máximo uma linha: as linhas são consideradas
+        na ordem do arquivo e, entre as transações registradas que coincidem com elas, a registrada antes é associada
+        primeiro. Linhas iguais entre si não são duplicadas umas das outras. Uma conta inexistente não aponta nada e não
+        é erro.
       requestBody:
         required: true
         content:
@@ -175,7 +180,7 @@ paths:
                 accountId:
                   type: string
                   format: uuid
-                  description: Opcional. A conta das possíveis duplicadas.
+                  description: Opcional. A conta das possíveis duplicadas; sem ela, nenhuma linha é apontada.
             encoding:
               reading:
                 contentType: application/json
@@ -406,7 +411,9 @@ components:
       type: object
       nullable: true
       required: [transactionId, description]
-      description: A transação registrada com que a linha coincide; nulo sem accountId ou sem coincidência.
+      description: >
+        A transação registrada com que a linha coincide; nulo sem accountId, sem coincidência ou numa linha que não é
+        comparada (inválida ou com looksLikeBalance).
       properties:
         transactionId:
           type: string

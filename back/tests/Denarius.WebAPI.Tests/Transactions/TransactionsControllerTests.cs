@@ -7,7 +7,6 @@ using System.Text.Json.Nodes;
 using Denarius.Application;
 using Denarius.Application.Shared;
 using Denarius.Application.Transactions;
-using Denarius.Application.Transactions.CheckBatch;
 using Denarius.Application.Transactions.Create;
 using Denarius.Application.Transactions.CreateBatch;
 using Denarius.Application.Transactions.Delete;
@@ -49,7 +48,6 @@ public class TransactionsControllerTests
         Action<DeleteTransactionInput>? delete = null,
         Func<ListTransactionsInput, ListTransactionsOutput>? list = null,
         Func<CreateTransactionBatchInput, CreateTransactionBatchOutput>? createBatch = null,
-        Func<CheckTransactionBatchInput, CheckTransactionBatchOutput>? checkBatch = null,
         Func<DeleteTransactionBatchInput, DeleteTransactionBatchOutput>? deleteBatch = null)
     {
         var host = await new HostBuilder()
@@ -68,8 +66,6 @@ public class TransactionsControllerTests
                         list ?? (_ => throw new InvalidOperationException("List not configured for this test."))));
                     services.AddSingleton<ICreateTransactionBatchUseCase>(new FakeCreateTransactionBatchUseCase(
                         createBatch ?? (_ => throw new InvalidOperationException("CreateBatch not configured for this test."))));
-                    services.AddSingleton<ICheckTransactionBatchUseCase>(new FakeCheckTransactionBatchUseCase(
-                        checkBatch ?? (_ => throw new InvalidOperationException("CheckBatch not configured for this test."))));
                     services.AddSingleton<IDeleteTransactionBatchUseCase>(new FakeDeleteTransactionBatchUseCase(
                         deleteBatch ?? (_ => throw new InvalidOperationException("DeleteBatch not configured for this test."))));
                     services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -813,47 +809,17 @@ public class TransactionsControllerTests
     }
 
     [Fact]
-    public async Task CheckBatch_ValidBody_PassesTheItemsAndReturns200WithTheDuplicates()
+    public async Task BatchDuplicates_IsNoLongerARoute_Returns404WithoutABody()
     {
-        CheckTransactionBatchInput? received = null;
-        var accountId = Guid.NewGuid();
-        var registeredId = Guid.NewGuid();
-        using var host = await CreateHostAsync(checkBatch: input =>
-        {
-            received = input;
-            return new CheckTransactionBatchOutput([new TransactionBatchDuplicateOutput(0, registeredId, "Farmácia"), new TransactionBatchDuplicateOutput(2, registeredId, "Cinema")]);
-        });
-        var client = host.GetTestClient();
+        using var host = await CreateHostAsync();
 
-        var response = await client.PostAsJsonAsync("/api/transactions/batch/duplicates", new
+        var response = await host.GetTestClient().PostAsJsonAsync("/api/transactions/batch/duplicates", new
         {
-            items = new object?[] { new { accountId, date = ValidDate, value = -42.90m }, new { accountId, date = ValidDate }, null }
+            items = new[] { new { accountId = Guid.NewGuid(), date = ValidDate, value = -42.90m } }
         });
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var duplicates = json.RootElement.GetProperty("duplicates").EnumerateArray()
-            .Select(d => (d.GetProperty("index").GetInt32(), d.GetProperty("transactionId").GetGuid(), d.GetProperty("description").GetString()))
-            .ToList();
-        Assert.Equal([(0, registeredId, "Farmácia"), (2, registeredId, "Cinema")], duplicates);
-        Assert.Equal(
-            new CheckTransactionBatchItemInput?[] { new(accountId, ValidDate, -42.90m), new(accountId, ValidDate, null), null },
-            received!.Items!);
-    }
-
-    [Fact]
-    public async Task CheckBatch_InvalidItems_Returns400WithTheErrorsByItem()
-    {
-        using var host = await CreateHostAsync(checkBatch: _ => throw new BatchValidationException(new Dictionary<string, string[]>
-        {
-            ["items[0]"] = ["O valor da transação é obrigatório."]
-        }));
-        var client = host.GetTestClient();
-
-        var response = await client.PostAsJsonAsync("/api/transactions/batch/duplicates", new { items = new[] { new { accountId = Guid.NewGuid(), date = ValidDate } } });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(["O valor da transação é obrigatório."], (await ReadValidationProblemAsync(response)).Errors["items[0]"]);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsByteArrayAsync());
     }
 
     private static StringContent Json(string body) => new(body, System.Text.Encoding.UTF8, "application/json");
@@ -978,24 +944,20 @@ public class TransactionsControllerTests
         using var host = await CreateHostAsync(
             delete: input => deleted.Add(input.Id),
             createBatch: input => new CreateTransactionBatchOutput(input.Items!.Count),
-            checkBatch: _ => new CheckTransactionBatchOutput([]),
             deleteBatch: _ => throw new InvalidOperationException("Only the new route may reach it."));
         var client = host.GetTestClient();
         var id = Guid.NewGuid();
 
         var single = await client.DeleteAsync($"/api/transactions/{id}");
         var created = await client.PostAsJsonAsync("/api/transactions/batch", new { items = new[] { BatchItem } });
-        var checkedBatch = await client.PostAsJsonAsync("/api/transactions/batch/duplicates", new { items = new object[] { new { accountId = Guid.NewGuid(), date = ValidDate, value = 1m } } });
 
         Assert.Equal(HttpStatusCode.NoContent, single.StatusCode);
         Assert.Equal([id], deleted);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, checkedBatch.StatusCode);
     }
 
     [Theory]
     [InlineData("api/transactions/batch")]
-    [InlineData("api/transactions/batch/duplicates")]
     [InlineData("api/transactions/batch/delete")]
     public async Task BatchEndpoints_LimitTheRequestBodyTo4MB(string route)
     {
@@ -1035,11 +997,6 @@ public class TransactionsControllerTests
     private sealed class FakeCreateTransactionBatchUseCase(Func<CreateTransactionBatchInput, CreateTransactionBatchOutput> handler) : ICreateTransactionBatchUseCase
     {
         public Task<CreateTransactionBatchOutput> Execute(CreateTransactionBatchInput input) => Task.FromResult(handler(input));
-    }
-
-    private sealed class FakeCheckTransactionBatchUseCase(Func<CheckTransactionBatchInput, CheckTransactionBatchOutput> handler) : ICheckTransactionBatchUseCase
-    {
-        public Task<CheckTransactionBatchOutput> Execute(CheckTransactionBatchInput input) => Task.FromResult(handler(input));
     }
 
     private sealed class FakeDeleteTransactionBatchUseCase(Func<DeleteTransactionBatchInput, DeleteTransactionBatchOutput> handler) : IDeleteTransactionBatchUseCase

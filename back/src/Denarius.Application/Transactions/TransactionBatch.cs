@@ -1,6 +1,6 @@
 namespace Denarius.Application.Transactions;
 
-/// <summary>The limits of a batch of transactions, registered or checked at once.</summary>
+/// <summary>The limits of a batch of transactions, registered or deleted at once.</summary>
 public static class TransactionBatch
 {
     public const int MaxItems = 2000;

@@ -8,7 +8,6 @@ using Denarius.Application.Reports.GetIncomeVsExpense;
 using Denarius.Application.Reports.GetMonthlySummary;
 using Denarius.Application.Reports.ListMonthlyTransactions;
 using Denarius.Application.Shared;
-using Denarius.Application.Transactions.CheckBatch;
 using Denarius.Application.Transactions.Create;
 using Denarius.Application.Transactions.Delete;
 using Denarius.Application.Transactions.Update;

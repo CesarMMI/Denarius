@@ -1,7 +1,6 @@
 using Denarius.Application.Imports;
 using Denarius.Application.Imports.Preview;
 using Denarius.Application.Shared;
-using Denarius.Application.Transactions;
 using Denarius.Domain.Imports;
 using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
@@ -377,6 +376,17 @@ public class PreviewImportUseCaseTests
         Assert.True(output.Lines[0].LooksLikeBalance);
         Assert.All(output.Lines, l => Assert.Null(l.DuplicateOf));
         Assert.Empty(_transactionRepository.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Execute_LinesNotCheckedBeforeAnEqualOne_PointsOutTheDuplicateOnTheRightLine()
+    {
+        var registered = Register("FARMACIA", Day, -42.90m);
+        _reader.Records = [Record(1, description: "SALDO ANTERIOR"), Record(2, date: "99/99/2026"), Record(3)];
+
+        var output = await Execute(account: _account);
+
+        Assert.Equal([null, null, registered.Id], output.Lines.Select(l => l.DuplicateOf?.TransactionId));
     }
 
     [Fact]

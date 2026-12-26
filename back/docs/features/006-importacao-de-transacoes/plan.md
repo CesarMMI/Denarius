@@ -419,3 +419,61 @@ As tarefas a partir do T015 são da extensão, em lotes para o `implementer`. Ca
 - [X] T041 Implementar as mudanças
 - [X] T042 Suíte completa e build; repetir os arquivos difíceis da revisão de 2026-12-26 e medir o SC-007 e o SC-008 num banco descartável. Resultado: 1.834 testes; nos arquivos da revisão, só mudou o que tinha aspas soltas em duas linhas; com 100.000 transações, 2.000 linhas em até 22 ms e os piores arquivos de 5 MB em até 155 ms (medianas), como antes
 - [X] T043 Atualizar `docs/dominio/layout-de-importacao.md` (cabeçalho, aspas e ordem dos motivos), o `ROADMAP.md` e o `CHANGELOG.md`
+
+## Alteração de 2026-12-26: retirada da verificação de um lote
+
+**Spec** (aprovada pelo usuário em 2026-12-26, como este plano): cenários 8 a 11, 33 e 34, FR-009 a FR-013, FR-032, FR-040, FR-041, SC-003, SC-004, SC-014 · **Contratos**: [transaction-batch-api.yaml](./contracts/transaction-batch-api.yaml) (3.0.0) e [import-api.yaml](./contracts/import-api.yaml) (2.2.1, só o texto) · **Roadmap**: R32
+
+O que as seções anteriores dizem da verificação (`CheckBatch`, `batch/duplicates`) é o histórico do lote e deixa de valer.
+
+### Conferência com as regras
+
+- **Arquitetura** (`back/AGENTS.md`)**:** o que só uma operação usa fica na pasta dela. O pareamento das duplicadas estava na raiz de `Transactions` porque tinha dois usos; com um só, vai para `Imports/Preview`.
+- **B2:** **incompatível**, porque retira um endpoint sem versioná-lo. É a exceção que o usuário aprovou com a spec. O caminho de migração está no FR-041.
+- **B3:** sem migration.
+- **I (testes):** a remoção começa por dois testes que falham. Os testes que saem conferem só o endpoint; o que neles é da regra continua coberto (tabela abaixo).
+- **II e III:** um endpoint a menos exposto; nenhuma consulta nova nem mais cara.
+
+### Mudanças
+
+- **Application:** saem `Transactions/CheckBatch/` (4 arquivos) e o registro no DI. `TransactionDuplicateMatcher` vai para `Imports/Preview/`, e o resultado dele deixa de ser o `TransactionBatchDuplicateOutput`, público, e vira o `TransactionDuplicateMatch`, interno, no mesmo arquivo.
+- **WebAPI:** sai a ação `CheckBatch` do `TransactionsController`. O limite de 4 MB continua, porque o registro e a exclusão em massa o usam.
+- **Domain e Infrastructure:** nada muda; a leitura usa `ITransactionRepository.ListForDuplicateCheckAsync`.
+- **API:** `docs/api.md`, nas convenções dos lotes, na regra da leitura de um arquivo e em "Compatibilidade".
+
+### Decisões
+
+- **A consulta continua aceitando várias contas,** embora a leitura passe uma só. Restringi-la mudaria o repositório e os testes dele sem mudar o resultado.
+- **O endereço retirado responde 404, e não 410.** Uma rota só para dizer que a outra saiu seria mais um endpoint para manter.
+- **A regra fica escrita no contrato da importação,** que antes a citava do contrato dos lotes.
+
+### Testes previstos
+
+| Projeto | O que muda |
+| --- | --- |
+| WebAPI | Falham primeiro: `RoutingExtensionsTests`, com a lista de rotas sem `batch/duplicates`, e `TransactionsControllerTests`, com o `POST` nela respondendo 404 sem corpo (cenário 33). Saem os dois `CheckBatch_*`, a verificação dentro de `DeleteBatch_DoesNotChangeTheOtherRoutes` e os casos da rota em `BatchEndpoints_LimitTheRequestBodyTo4MB` e no `OpenApiDocumentTests` (três) |
+| Application | `TransactionDuplicateMatcherTests` muda de pasta e ganha o que só os testes que saem cobriam: o sinal trocado, o dia anterior e a consulta sem contas nem valores repetidos. `CheckTransactionBatchUseCaseTests` sai |
+| Infrastructure | `DeleteWithTransactionsTests` confere as possíveis duplicadas depois de excluir ou mover com o `IPreviewImportUseCase` e um arquivo, no lugar do `CheckBatch`, com as mesmas verificações |
+
+O que os `CheckTransactionBatchUseCaseTests` cobrem e onde fica:
+
+| Assunto | Depois |
+| --- | --- |
+| Coincidência, pareamento um a um e ordem | `TransactionDuplicateMatcherTests` e `PreviewImportUseCaseTests` |
+| Outra conta, dia, valor ou sinal; conta inexistente | os mesmos, com os casos acrescentados |
+| Linhas de saldo e inválidas antes de uma igual à registrada (cenário 34) | `PreviewImportUseCaseTests`, com um caso novo: a verificação não tinha essas linhas |
+| Uma só consulta, com o período do lote | `TransactionDuplicateMatcherTests` |
+| Valor que nenhuma transação pode ter, dia 31/12/9999, data com hora ou fuso | não chegam mais ao pareamento: só linhas válidas são comparadas, e a leitura só aceita anos de 1900 a 2999 e devolve um dia. A consulta continua testada com esse valor e esse dia (`TransactionRepositoryTests`) |
+| Lote vazio, acima de 2.000 ou com campo ausente | deixam de existir com o endpoint; o registro tem os seus |
+
+### Riscos
+
+- **Consumidor desconhecido da rota:** passa a receber 404. Na API não há como saber quem a usa; o usuário confirmou a retirada.
+- **Quem monta um lote sem ler um arquivo, ou muda uma linha depois de ler,** perde a verificação prévia (FR-041).
+
+### Tarefas
+
+- [X] T044 Testes da tabela acima: os dois do WebAPI, e vê-los falhar; e os do `Application` e do `Infrastructure`, que passam antes e depois (cenários 8 a 11, 33 e 34, FR-009 a FR-013, FR-032, FR-040)
+- [X] T045 Retirar o endpoint, o caso de uso e os testes dele; mover o pareamento para `Imports/Preview`; ajustar os comentários que citam a verificação (`TransactionBatch.cs:3` e `TransactionDuplicateMatcher.cs:8`)
+- [X] T046 Suíte completa e build; comparar a API de antes e de depois num banco descartável, com os arquivos da revisão de 2026-12-26 e as demais rotas (SC-014), e o OpenAPI com os dois contratos. Resultado: 1.816 testes (saíram 28 casos do `CheckBatch` e 6 da rota no WebAPI, e entraram 2); 343 pedidos às demais rotas, os arquivos da revisão e 6 leituras com possíveis duplicadas respondem o mesmo; do OpenAPI só saem a rota e os quatro schemas dela
+- [X] T047 Atualizar `docs/api.md`, as skills `scaffold-entity` (cita `CheckTransactionBatchUseCase.cs:13`) e `add-use-case` (cita `TransactionBatchDuplicateOutput`), o `ROADMAP.md` e o `CHANGELOG.md` (obrigatória)
