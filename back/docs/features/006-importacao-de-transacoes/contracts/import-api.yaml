@@ -15,7 +15,9 @@ info:
     migração é o consumidor incluir o campo de descrição em cada definição que enviar e ler date como um dia.
     A 2.1.0 (2026-12-26, FR-038) acrescenta dois motivos a error, de uma linha com aspas sem par. É compatível: nenhum campo,
     formato ou status muda.
-  version: "2.1.0"
+    A 2.2.0 (2026-12-26, back/docs/bugs/caractere-nulo-responde-500) recusa com 400 o nome de um layout com o caractere nulo
+    (U+0000), que antes respondia 500. É compatível: nenhum outro pedido muda de resposta.
+  version: "2.2.0"
 paths:
   /api/imports/layouts:
     get:
@@ -228,7 +230,8 @@ components:
           type: string
           description: >
             Obrigatório, sem espaços nas pontas, de 1 a 100 caracteres depois de tirá-los; não precisa ser único.
-            Mensagens: "O nome não pode ser vazio." e "O nome não pode ter mais que 100 caracteres.".
+            Mensagens: "O nome não pode ser vazio.", "O nome não pode ter mais que 100 caracteres." e, com o caractere nulo
+            (U+0000), "O nome tem um caractere inválido.".
         defaultCategoryId:
           type: string
           format: uuid

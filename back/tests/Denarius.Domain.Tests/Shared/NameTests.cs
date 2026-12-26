@@ -32,6 +32,31 @@ public class NameTests
         Assert.Equal("O nome não pode ter mais que 100 caracteres.", exception.Message);
     }
 
+    [Theory]
+    [InlineData("a\0b")]
+    [InlineData("a\0")]
+    [InlineData("\0")]
+    public void Constructor_NameWithTheNullCharacter_ThrowsDomainException(string value)
+    {
+        var exception = Assert.Throws<DomainException>(() => new Name(value));
+
+        Assert.Equal("O nome tem um caractere inválido.", exception.Message);
+    }
+
+    [Fact]
+    public void Constructor_LongNameWithTheNullCharacter_GivesTheLengthAsTheReason()
+    {
+        var exception = Assert.Throws<DomainException>(() => new Name(new string('a', 100) + "\0"));
+
+        Assert.Equal("O nome não pode ter mais que 100 caracteres.", exception.Message);
+    }
+
+    [Fact]
+    public void Constructor_NameWithAnotherControlCharacter_KeepsIt()
+    {
+        Assert.Equal("a\u0007b", new Name("a\u0007b").Value);
+    }
+
     [Fact]
     public void Constructor_NameAtMaxLength_KeepsTheName()
     {

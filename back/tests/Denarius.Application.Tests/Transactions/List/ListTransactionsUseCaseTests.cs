@@ -1,5 +1,6 @@
 using Denarius.Application.Transactions;
 using Denarius.Application.Transactions.List;
+using Denarius.Application.Shared;
 using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
 using NSubstitute;
@@ -198,5 +199,16 @@ public class ListTransactionsUseCaseTests
         await _useCase.Execute(new ListTransactionsInput());
 
         Assert.Null(_query?.AccountId);
+    }
+
+    [Theory]
+    [InlineData("a\0b")]
+    [InlineData(" \0 ")]
+    public async Task Execute_WithDescriptionWithTheNullCharacter_IsRefusedWithoutSearching(string text)
+    {
+        var exception = await Assert.ThrowsAsync<AppException>(() => _useCase.Execute(new ListTransactionsInput { Description = text }));
+
+        Assert.Equal("O texto da busca tem um caractere inválido.", exception.Message);
+        await _transactionRepository.DidNotReceive().ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>());
     }
 }

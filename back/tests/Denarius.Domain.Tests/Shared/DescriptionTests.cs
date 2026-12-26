@@ -6,6 +6,7 @@ public class DescriptionTests
 {
     private const string RequiredMessage = "A descrição da transação é obrigatória.";
     private const string TooLongMessage = "A descrição da transação não pode ter mais que 255 caracteres.";
+    private const string InvalidCharacterMessage = "A descrição da transação tem um caractere inválido.";
 
     /// <summary>Every character .NET counts as white space: the Unicode spaces, the tab and the line breaks among them.</summary>
     private static readonly char[] WhiteSpaces = Enumerable.Range(char.MinValue, char.MaxValue + 1).Select(i => (char)i).Where(char.IsWhiteSpace).ToArray();
@@ -16,6 +17,7 @@ public class DescriptionTests
         { "  Mercado  ", "Mercado" },
         { "\t\r\nPadaria São João\u00A0", "Padaria São João" },
         { "a  b", "a  b" },
+        { "a\u0007b", "a\u0007b" },
         { new string('a', 255), new string('a', 255) },
         { "  " + new string('a', 255) + "\t", new string('a', 255) }
     };
@@ -30,7 +32,11 @@ public class DescriptionTests
                 { "", RequiredMessage },
                 { "   ", RequiredMessage },
                 { new string(WhiteSpaces), RequiredMessage },
-                { new string('a', 256), TooLongMessage }
+                { new string('a', 256), TooLongMessage },
+                { new string('a', 255) + "\0", TooLongMessage },
+                { "a\0b", InvalidCharacterMessage },
+                { "a\0", InvalidCharacterMessage },
+                { "\0", InvalidCharacterMessage }
             };
 
             foreach (var space in WhiteSpaces)

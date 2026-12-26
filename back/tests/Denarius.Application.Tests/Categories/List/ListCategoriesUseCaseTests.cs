@@ -1,4 +1,5 @@
 using Denarius.Application.Categories.List;
+using Denarius.Application.Shared;
 using Denarius.Domain.Categories;
 using Denarius.Domain.Shared;
 using NSubstitute;
@@ -176,5 +177,16 @@ public class ListCategoriesUseCaseTests
         Assert.Equal(new Page(4, 10), _page);
         Assert.Equal(lazer.Id, Assert.Single(output.Items).Id);
         Assert.Equal(33, output.Total);
+    }
+
+    [Theory]
+    [InlineData("a\0b")]
+    [InlineData(" \0 ")]
+    public async Task Execute_WithNameWithTheNullCharacter_IsRefusedWithoutSearching(string text)
+    {
+        var exception = await Assert.ThrowsAsync<AppException>(() => _useCase.Execute(new ListCategoriesInput { Name = text }));
+
+        Assert.Equal("O texto da busca tem um caractere inválido.", exception.Message);
+        await _categoryRepository.DidNotReceive().ListWithUsageAsync(Arg.Any<CategoryListQuery>(), Arg.Any<Page>());
     }
 }

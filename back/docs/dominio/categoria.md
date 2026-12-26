@@ -13,7 +13,7 @@ Rótulo definido pelo usuário para agrupar transações, com um nome e uma cor.
 
 ## Regras
 
-- Nome vazio, só com espaços ou acima de 100 caracteres é recusado (`DomainException`).
+- Um nome ou uma cor fora das regras de [nome](objetos-de-valor/nome.md) e de [cor](objetos-de-valor/cor.md) é recusado (`DomainException`).
 
 ## Origem
 

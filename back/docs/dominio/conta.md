@@ -14,7 +14,7 @@ Onde o dinheiro está (conta corrente, carteira, poupança), com um nome e uma c
 ## Regras
 
 - **Saldo:** é sempre a soma dos valores das [transações](transacao.md) da conta. Não é armazenado e não pode ser informado nem alterado diretamente: uma conta nova tem saldo zero, e só criar, editar, mover ou excluir transações o muda.
-- Nome vazio, só com espaços ou acima de 100 caracteres é recusado (`DomainException`).
+- Um nome ou uma cor fora das regras de [nome](objetos-de-valor/nome.md) e de [cor](objetos-de-valor/cor.md) é recusado (`DomainException`).
 
 ## Origem
 

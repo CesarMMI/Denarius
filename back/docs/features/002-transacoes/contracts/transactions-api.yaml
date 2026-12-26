@@ -43,7 +43,10 @@ info:
     entrada continua aceitando a data com ou sem hora e fuso, mas só o dia é guardado. Toda transação passa a ter
     descrição: as que não tinham receberam o nome da categoria delas. Sai sem versionar a rota, por exceção à B2 aprovada
     pelo usuário em 2026-12-25. O caminho de migração é o consumidor enviar sempre uma descrição e ler date como um dia.
-  version: "5.0.0"
+    A 5.1.0 (2026-12-26, back/docs/bugs/caractere-nulo-responde-500) recusa com 400 o caractere nulo (U+0000) na
+    descrição de uma transação e no texto buscado na listagem, que antes respondia 500. É compatível: nenhum outro pedido
+    muda de resposta.
+  version: "5.1.0"
 paths:
   /api/transactions:
     get:
@@ -125,7 +128,8 @@ paths:
           description: >
             Valor desconhecido de type ou orderBy (inclusive um número fora do enum), um categoryId ou
             accountId malformado, ou page e pageSize fora da faixa (problema de validação do model binding
-            produzido pelo [ApiController]).
+            produzido pelo [ApiController]). Ou description com o caractere nulo: "O texto da busca tem um caractere
+            inválido.".
           content:
             application/problem+json:
               schema:
@@ -336,6 +340,7 @@ components:
           description: >
             Obrigatória desde a 5.0.0, sem contar os espaços das pontas, que são removidos. Ausente, nula, vazia ou só
             com espaços: 400 "A descrição da transação é obrigatória.". Acima de 255 caracteres: 400.
+            Com o caractere nulo (U+0000): 400 "A descrição da transação tem um caractere inválido.".
         date:
           type: string
           format: date-time
@@ -373,6 +378,7 @@ components:
           description: >
             Obrigatória desde a 5.0.0, sem contar os espaços das pontas, que são removidos. Ausente, nula, vazia ou só
             com espaços: 400 "A descrição da transação é obrigatória.". Acima de 255 caracteres: 400.
+            Com o caractere nulo (U+0000): 400 "A descrição da transação tem um caractere inválido.".
         date:
           type: string
           format: date-time

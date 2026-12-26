@@ -44,7 +44,7 @@ Registrar, listar, editar e excluir transações financeiras (uma a uma ou vári
 - **FR-010**: O sistema DEVE permitir editar descrição, data, valor e/ou categoria a qualquer momento, com a mesma validação da criação.
 - **FR-011**: O sistema DEVE permitir excluir uma transação de forma definitiva, sem restrição baseada em outros dados.
 - **FR-012**: O sistema DEVE rejeitar editar ou excluir uma transação inexistente (ou já excluída), com um resultado claro de "não encontrada".
-- **FR-013**: O sistema DEVE permitir buscar na lista por parte da descrição, sem diferenciar maiúsculas de minúsculas nem acentos, depois de remover os espaços das pontas do texto. Todos os caracteres do texto, inclusive `%`, `_` e `\`, valem como texto, sem curingas.
+- **FR-013**: O sistema DEVE permitir buscar na lista por parte da descrição, sem diferenciar maiúsculas de minúsculas nem acentos, depois de remover os espaços das pontas do texto. Todos os caracteres do texto, inclusive `%`, `_` e `\`, valem como texto, sem curingas; só o caractere nulo (U+0000) é recusado, com o motivo (alterado em 2026-12-26).
 - **FR-014**: O sistema DEVE permitir restringir a lista a um único mês do calendário.
 - **FR-015**: O sistema DEVE permitir restringir a lista a todas as transações, só ao dinheiro recebido (valor positivo) ou só ao gasto (valor negativo).
 - **FR-016**: O sistema DEVE permitir restringir a lista a uma única categoria.

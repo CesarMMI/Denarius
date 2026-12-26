@@ -14,7 +14,9 @@ info:
     como um dia, no registro e na verificação. É INCOMPATÍVEL: um item sem descrição (ausente, nula, vazia ou só com
     espaços) é inválido, e o dia 0001-01-01 com hora, antes aceito, conta como data ausente. Sai sem versionar as rotas,
     por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é o consumidor enviar sempre uma descrição.
-  version: "2.0.0"
+    A 2.1.0 (2026-12-26, back/docs/bugs/caractere-nulo-responde-500) recusa com 400 o item com o caractere nulo (U+0000) na
+    descrição, que antes respondia 500. É compatível: nenhum outro lote muda de resposta.
+  version: "2.1.0"
 paths:
   /api/transactions/batch:
     post:
@@ -123,6 +125,7 @@ components:
           description: >
             Obrigatória desde a 2.0.0, sem contar os espaços das pontas, que são removidos. Ausente, nula, vazia ou só com
             espaços: "A descrição da transação é obrigatória.". No máximo 255 caracteres.
+            Com o caractere nulo (U+0000): "A descrição da transação tem um caractere inválido.".
         date:
           type: string
           format: date-time

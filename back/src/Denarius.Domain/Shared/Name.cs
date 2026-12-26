@@ -17,6 +17,10 @@ public sealed record Name
         if (value.Length > MaxLength)
             throw new DomainException($"O nome não pode ter mais que {MaxLength} caracteres.");
 
+        // The null character is not text, and cannot be stored.
+        if (value.Contains('\0'))
+            throw new DomainException("O nome tem um caractere inválido.");
+
         Value = value;
     }
 

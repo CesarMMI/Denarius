@@ -19,7 +19,9 @@ info:
     o consumidor ler esses valores na listagem, que não muda.
     A 3.1.0 (2026-12-25, alteração da feature 004) acrescenta ao DELETE dois parâmetros opcionais, deleteTransactions e
     moveTransactionsTo, para excluir uma conta com transações. É compatível: sem eles, nada muda.
-  version: "3.1.0"
+    A 3.2.0 (2026-12-26, back/docs/bugs/caractere-nulo-responde-500) recusa com 400 o caractere nulo (U+0000) no nome
+    de uma conta e no texto buscado na listagem, que antes respondia 500. É compatível: nenhum outro pedido muda de resposta.
+  version: "3.2.0"
 paths:
   /api/accounts:
     get:
@@ -91,7 +93,8 @@ paths:
           description: >
             Valor desconhecido de balanceSign ou orderBy (inclusive um número fora do enum), dateRef ou
             withTransaction malformados, ou page e pageSize fora da faixa (validação do model binding
-            produzida pelo [ApiController]).
+            produzida pelo [ApiController]). Ou name com o caractere nulo: "O texto da busca tem um caractere
+            inválido.".
           content:
             application/problem+json:
               schema:

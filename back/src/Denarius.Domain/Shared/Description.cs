@@ -9,6 +9,7 @@ public sealed record Description
 
     public const string RequiredMessage = "A descrição da transação é obrigatória.";
     public static readonly string MaxLengthMessage = $"A descrição da transação não pode ter mais que {MaxLength} caracteres.";
+    public const string InvalidCharacterMessage = "A descrição da transação tem um caractere inválido.";
 
     public string Value { get; }
 
@@ -45,6 +46,10 @@ public sealed record Description
         if (value.Length == 0)
             return RequiredMessage;
 
-        return value.Length > MaxLength ? MaxLengthMessage : null;
+        if (value.Length > MaxLength)
+            return MaxLengthMessage;
+
+        // The null character is not text, and cannot be stored.
+        return value.Contains('\0') ? InvalidCharacterMessage : null;
     }
 }

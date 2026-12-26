@@ -9,11 +9,10 @@ internal class ListCategoriesUseCase(ICategoryRepository categoryRepository) : I
     {
         // Only the year and the month of the date count, whatever its kind.
         var month = input.DateRef is { } dateRef ? new YearMonth(dateRef.Year, dateRef.Month) : (YearMonth?)null;
-        var name = input.Name?.Trim();
 
         var categories = await categoryRepository.ListWithUsageAsync(new CategoryListQuery
         {
-            Name = string.IsNullOrEmpty(name) ? null : name,
+            Name = input.Name.ToSearchText(),
             From = month?.FirstDay,
             To = month?.LastDay,
             WithTransaction = input.WithTransaction,

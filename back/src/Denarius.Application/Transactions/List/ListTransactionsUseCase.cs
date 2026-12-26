@@ -11,7 +11,7 @@ internal class ListTransactionsUseCase(ITransactionRepository transactionReposit
 
         var query = new TransactionListQuery
         {
-            Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim(),
+            Description = input.Description.ToSearchText(),
             From = month?.FirstDay,
             To = month?.LastDay,
             Type = input.Type switch

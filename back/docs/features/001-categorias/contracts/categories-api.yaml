@@ -19,7 +19,9 @@ info:
     valores na listagem, que não muda.
     A 3.1.0 (2026-12-25, alteração da feature 001) acrescenta ao DELETE dois parâmetros opcionais, deleteTransactions e
     moveTransactionsTo, para excluir uma categoria com transações. É compatível: sem eles, nada muda.
-  version: "3.1.0"
+    A 3.2.0 (2026-12-26, back/docs/bugs/caractere-nulo-responde-500) recusa com 400 o caractere nulo (U+0000) no nome
+    de uma categoria e no texto buscado na listagem, que antes respondia 500. É compatível: nenhum outro pedido muda de resposta.
+  version: "3.2.0"
 paths:
   /api/categories:
     get:
@@ -83,7 +85,8 @@ paths:
         '400':
           description: >
             Valor desconhecido de orderBy (inclusive um número fora do enum), dateRef ou withTransaction malformados, ou
-            page e pageSize fora da faixa (validação do model binding produzida pelo [ApiController]).
+            page e pageSize fora da faixa (validação do model binding produzida pelo [ApiController]). Ou name com o
+            caractere nulo: "O texto da busca tem um caractere inválido.".
           content:
             application/problem+json:
               schema:

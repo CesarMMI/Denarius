@@ -11,14 +11,12 @@ internal class ListAccountsUseCase(IAccountRepository accountRepository, TimePro
         // Only the year and the month of the date count, whatever its kind.
         var month = input.DateRef is { } dateRef ? new YearMonth(dateRef.Year, dateRef.Month) : YearMonth.FromDate(today);
 
-        var name = input.Name?.Trim();
-
         var accounts = await accountRepository.ListWithBalancesAsync(new AccountListQuery
         {
             MonthStart = month.FirstDay,
             MonthEnd = month.LastDay,
             Today = today,
-            Name = string.IsNullOrEmpty(name) ? null : name,
+            Name = input.Name.ToSearchText(),
             WithTransaction = input.WithTransaction,
             BalanceSign = input.BalanceSign switch
             {
