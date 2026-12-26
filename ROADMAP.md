@@ -22,7 +22,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| D. Aplicar no banco local a migration da descrição obrigatória e da data como dia | T060 do [plan do back](back/docs/features/002-transacoes/plan.md) | Com cópia de segurança e o ok do usuário; até lá, nenhum `docker compose up` com esse código |
 | E. Excluir conta e categoria com transações, apagando-as ou movendo-as | R12, R13 | Feature grande: back primeiro, depois front |
 | F. Rever o harness como um todo | R14 | Trivial; mudança de regra pede aprovação |
 
