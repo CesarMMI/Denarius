@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Denarius.WebAPI.Binding;
 using Denarius.WebAPI.Controllers;
 using Denarius.WebAPI.Middleware;
 using Denarius.WebAPI.Routing;
@@ -42,7 +43,7 @@ internal static class ImportsTestSupport
                 {
                     configure(services);
                     services.AddErrorHandling();
-                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(ImportsController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).UseInvalidRequestAnswers().AddApplicationPart(typeof(ImportsController).Assembly);
                 });
                 webHost.Configure(app =>
                 {

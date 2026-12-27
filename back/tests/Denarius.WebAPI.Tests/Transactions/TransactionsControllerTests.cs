@@ -17,6 +17,7 @@ using Denarius.Domain.Accounts;
 using Denarius.Domain.Categories;
 using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
+using Denarius.WebAPI.Binding;
 using Denarius.WebAPI.Controllers;
 using Denarius.WebAPI.Middleware;
 using Denarius.WebAPI.Routing;
@@ -69,7 +70,7 @@ public class TransactionsControllerTests
                     services.AddSingleton<IDeleteTransactionBatchUseCase>(new FakeDeleteTransactionBatchUseCase(
                         deleteBatch ?? (_ => throw new InvalidOperationException("DeleteBatch not configured for this test."))));
                     services.AddErrorHandling();
-                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(TransactionsController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).UseInvalidRequestAnswers().AddApplicationPart(typeof(TransactionsController).Assembly);
                 });
                 webHost.Configure(app =>
                 {
@@ -449,7 +450,7 @@ public class TransactionsControllerTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(captured);
         Assert.Equal("Merc", captured!.Description);
-        Assert.Equal(new DateTime(2026, 9, 1), captured.DateRef!.Value.Date);
+        Assert.Equal(new DateOnly(2026, 9, 1), captured.DateRef);
         Assert.Equal(TransactionType.Out, captured.Type);
         Assert.Equal(categoryId, captured.CategoryId);
         Assert.Equal(accountId, captured.AccountId);
@@ -629,7 +630,7 @@ public class TransactionsControllerTests
                     services.AddSingleton(unitOfWork);
                     services.AddSingleton((Store)unitOfWork);
                     services.AddErrorHandling();
-                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(TransactionsController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).UseInvalidRequestAnswers().AddApplicationPart(typeof(TransactionsController).Assembly);
                 });
                 webHost.Configure(app =>
                 {
@@ -736,7 +737,7 @@ public class TransactionsControllerTests
         Assert.Equal(3, received!.Items!.Count);
         Assert.Equal(new CreateTransactionInput("Padaria", ValidDate, -12.50m, categoryId, accountId), received.Items[0]);
         Assert.Null(received.Items[1]);
-        Assert.Equal(new CreateTransactionInput(null, ValidDate, 1500m, categoryId, accountId), received.Items[2]);
+        Assert.Equal(new CreateTransactionInput(null!, ValidDate, 1500m, categoryId, accountId), received.Items[2]);
     }
 
     [Fact]

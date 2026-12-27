@@ -156,11 +156,25 @@ public class CreateTransactionUseCaseTests
     {
         var category = ValidCategory;
         _categoryRepository.ExistsAsync(category.Id).Returns(true);
-        var input = new CreateTransactionInput(description, DateTime.UtcNow, 150.75m, category.Id, _account.Id);
+        var input = new CreateTransactionInput(description!, DateTime.UtcNow, 150.75m, category.Id, _account.Id);
 
         var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
 
         Assert.Equal(TransactionDescriptions.RequiredMessage, exception.Message);
+        await _transactionRepository.DidNotReceive().AddAsync(Arg.Any<Transaction>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Execute_MissingDescription_ThrowsAsAnEmptyOneAndDoesNotPersist()
+    {
+        var category = ValidCategory;
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
+        var input = new CreateTransactionInput(null!, new DateTime(2026, 9, 15), 150.75m, category.Id, _account.Id);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
+
+        Assert.Equal(Description.RequiredMessage, exception.Message);
         await _transactionRepository.DidNotReceive().AddAsync(Arg.Any<Transaction>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }

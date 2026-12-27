@@ -13,7 +13,7 @@ builder.Services
     .AddInfrastructure(builder.Configuration)
     .AddCorsPolicy(builder.Configuration)
     .AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries())
-    .UseFixedJsonErrors();
+    .UseInvalidRequestAnswers();
 
 builder.Services
     .AddErrorHandling()

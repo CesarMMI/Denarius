@@ -48,7 +48,7 @@ public class CreateTransactionBatchUseCaseTests
     }
 
     private CreateTransactionInput Item(string? description = "Padaria", decimal value = -12.50m, Guid? category = null, Guid? account = null) =>
-        new(description, Date, value, category ?? _category, account ?? _account);
+        new(description!, Date, value, category ?? _category, account ?? _account);
 
     private static CreateTransactionBatchInput Batch(params CreateTransactionInput?[] items) => new(items);
 

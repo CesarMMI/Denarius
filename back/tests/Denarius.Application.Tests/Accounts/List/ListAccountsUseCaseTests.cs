@@ -79,13 +79,10 @@ public class ListAccountsUseCaseTests
         Assert.Equal(new DateOnly(2026, 9, 10), _query?.Today);
     }
 
-    [Theory]
-    [InlineData(DateTimeKind.Utc)]
-    [InlineData(DateTimeKind.Unspecified)]
-    [InlineData(DateTimeKind.Local)]
-    public async Task Execute_WithDateRef_UsesItsMonthButKeepsToday(DateTimeKind kind)
+    [Fact]
+    public async Task Execute_WithDateRef_UsesItsMonthButKeepsToday()
     {
-        await _useCase.Execute(new ListAccountsInput { DateRef = DateTime.SpecifyKind(new DateTime(2026, 3, 31, 23, 0, 0), kind) });
+        await _useCase.Execute(new ListAccountsInput { DateRef = new DateOnly(2026, 3, 31) });
 
         Assert.Equal(new DateOnly(2026, 3, 1), _query?.MonthStart);
         Assert.Equal(new DateOnly(2026, 3, 31), _query?.MonthEnd);
@@ -95,7 +92,7 @@ public class ListAccountsUseCaseTests
     [Fact]
     public async Task Execute_WithDateRefInTheLastMonthOfTheCalendar_AsksForTheWholeMonth()
     {
-        await _useCase.Execute(new ListAccountsInput { DateRef = new DateTime(9999, 12, 15) });
+        await _useCase.Execute(new ListAccountsInput { DateRef = new DateOnly(9999, 12, 15) });
 
         Assert.Equal(new DateOnly(9999, 12, 1), _query?.MonthStart);
         Assert.Equal(new DateOnly(9999, 12, 31), _query?.MonthEnd);

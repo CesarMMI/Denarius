@@ -190,8 +190,6 @@ public class ImportLayoutsControllerTests
     // What the contract marks as required, and what is not a valid value, is the MVC validation (400), and the use case is not called.
     public static TheoryData<string> MissingProperties =>
     [
-        "name",
-        "reading",
         "reading/format",
         "reading/skippedLines",
         "reading/hasHeader",
@@ -214,6 +212,20 @@ public class ImportLayoutsControllerTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(0, calls.Total);
+    }
+
+    // The name and the reading are the use case's to refuse, with the reason of the rule.
+    [Theory]
+    [InlineData("name", "O nome não pode ser vazio.")]
+    [InlineData("reading", "A definição da leitura é obrigatória.")]
+    public async Task Create_MissingNameOrReading_Returns400WithTheReasonOfTheRule(string path, string detail)
+    {
+        using var host = await CreateRealLayoutsHostAsync();
+
+        var response = await host.GetTestClient().PostAsync("/api/imports/layouts", Json(Without(ValidLayoutJson, path)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(detail, (await ReadProblemAsync(response)).Detail);
     }
 
     [Theory]
@@ -268,15 +280,14 @@ public class ImportLayoutsControllerTests
     }
 
     [Fact]
-    public async Task Create_ReadingNull_Returns400()
+    public async Task Create_ReadingNull_Returns400WithTheReasonOfTheRule()
     {
-        var calls = new Calls();
-        using var host = await CreateLayoutsHostAsync(calls);
+        using var host = await CreateRealLayoutsHostAsync();
 
         var response = await host.GetTestClient().PostAsync("/api/imports/layouts", Json(With(ValidLayoutJson, "reading", null)));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(0, calls.Total);
+        Assert.Equal("A definição da leitura é obrigatória.", (await ReadProblemAsync(response)).Detail);
     }
 
     [Fact]
@@ -445,8 +456,18 @@ public class ImportLayoutsControllerTests
         Assert.Equal("O formato de um layout não pode ser alterado.", (await ReadProblemAsync(response)).Detail);
     }
 
+    [Fact]
+    public async Task Update_MissingReading_Returns400WithTheReasonOfTheRule()
+    {
+        using var host = await CreateRealLayoutsHostAsync();
+
+        var response = await host.GetTestClient().PutAsync($"/api/imports/layouts/{Guid.NewGuid()}", Json(Without(ValidLayoutJson, "reading")));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("A definição da leitura é obrigatória.", (await ReadProblemAsync(response)).Detail);
+    }
+
     [Theory]
-    [InlineData("reading")]
     [InlineData("reading/format")]
     [InlineData("reading/hasHeader")]
     public async Task Update_MissingRequiredProperty_Returns400AndDoesNotCallTheUseCase(string path)

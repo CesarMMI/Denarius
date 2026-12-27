@@ -7,8 +7,8 @@ internal class ListCategoriesUseCase(ICategoryRepository categoryRepository) : I
 {
     public async Task<ListCategoriesOutput> Execute(ListCategoriesInput input)
     {
-        // Only the year and the month of the date count, whatever its kind.
-        var month = input.DateRef is { } dateRef ? new YearMonth(dateRef.Year, dateRef.Month) : (YearMonth?)null;
+        // Only the year and the month of the date count.
+        var month = input.DateRef is { } dateRef ? YearMonth.FromDate(dateRef) : (YearMonth?)null;
 
         var categories = await categoryRepository.ListWithUsageAsync(new CategoryListQuery
         {

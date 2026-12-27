@@ -8,8 +8,8 @@ internal class ListAccountsUseCase(IAccountRepository accountRepository, TimePro
     public async Task<ListAccountsOutput> Execute(ListAccountsInput input)
     {
         var today = timeProvider.GetTodayInSaoPaulo();
-        // Only the year and the month of the date count, whatever its kind.
-        var month = input.DateRef is { } dateRef ? new YearMonth(dateRef.Year, dateRef.Month) : YearMonth.FromDate(today);
+        // Only the year and the month of the date count.
+        var month = input.DateRef is { } dateRef ? YearMonth.FromDate(dateRef) : YearMonth.FromDate(today);
 
         var accounts = await accountRepository.ListWithBalancesAsync(new AccountListQuery
         {

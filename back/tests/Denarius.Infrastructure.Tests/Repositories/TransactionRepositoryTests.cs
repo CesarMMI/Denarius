@@ -927,11 +927,8 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         Assert.Equal(2, page.Total);
     }
 
-    [Theory]
-    [InlineData(DateTimeKind.Unspecified)]
-    [InlineData(DateTimeKind.Utc)]
-    [InlineData(DateTimeKind.Local)]
-    public async Task UseCase_WithDateRefOfAnyKind_ListsTheSameMonth(DateTimeKind kind)
+    [Fact]
+    public async Task UseCase_WithDateRef_ListsItsWholeMonth()
     {
         var category = await AddCategoryAsync();
         await AddAsync(category,
@@ -945,9 +942,8 @@ public class TransactionRepositoryTests(PostgreSqlFixture fixture) : IClassFixtu
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var useCase = scope.ServiceProvider.GetRequiredService<IListTransactionsUseCase>();
-        var dateRef = DateTime.SpecifyKind(new DateTime(2026, 3, 15, 12, 0, 0), kind);
 
-        var output = await useCase.Execute(new ListTransactionsInput { DateRef = dateRef });
+        var output = await useCase.Execute(new ListTransactionsInput { DateRef = new DateOnly(2026, 3, 15) });
 
         Assert.Equal(["fim de março", "início de março"], output.Items.Select(t => t.Description));
     }

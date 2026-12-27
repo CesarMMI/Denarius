@@ -18,4 +18,5 @@ Os documentos anteriores a 2026-10-04 citam os princípios da constituição 1.0
 - **`specs/` e `bugs/`:** hoje `docs/features/` e `docs/bugs/`.
 - **Skills `speckit-*`:** o fluxo antigo, trocado pelas skills `feature` e `bug`.
 - **`tasks.md`, `quickstart.md`, `data-model.md` e `checklists/`:** removidos na conversão de 2026-11-09. Estão no histórico do git, por exemplo em `8b26163`. Os `plan.md` convertidos de features já entregues não têm tarefas.
+- **`UseFixedJsonErrors` e `InvalidJsonBodyTests`:** hoje `UseInvalidRequestAnswers` e `InvalidRequestTests` (feature 007), com outras mensagens.
 - **Relatórios de bug anteriores a 2026-11-09:** são pastas `<slug>/` com `assessment.md`, `fix.md` e `test.md`.

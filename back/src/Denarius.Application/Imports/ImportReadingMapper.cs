@@ -9,8 +9,11 @@ namespace Denarius.Application.Imports;
 /// </summary>
 internal static class ImportReadingMapper
 {
-    public static DomainImports.ImportReading ToDomain(this ImportReadingInput input)
+    public static DomainImports.ImportReading ToDomain(this ImportReadingInput? input)
     {
+        if (input is null)
+            throw new DomainException("A definição da leitura é obrigatória.");
+
         var fields = input.Fields?.Select(ToDomain);
 
         switch (input.Format)

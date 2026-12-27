@@ -2,6 +2,7 @@ using System.Net;
 using System.Reflection;
 using System.Text.Json;
 using Denarius.Application.Shared;
+using Denarius.WebAPI.Binding;
 using Denarius.WebAPI.Routing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -62,6 +63,7 @@ public class PageInputBindingTests
                 {
                     services.AddProblemDetails();
                     services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries())
+                        .UseInvalidRequestAnswers()
                         .ConfigureApplicationPartManager(manager =>
                         {
                             manager.ApplicationParts.Clear();

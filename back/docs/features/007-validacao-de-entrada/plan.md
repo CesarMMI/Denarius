@@ -68,25 +68,25 @@
 
 ### Lote 1: resposta a um pedido inválido
 
-- [ ] T001 Teste: `InvalidRequestTests`, como em "Testes previstos", vistos falhar; os hosts de teste passam a usar `UseInvalidRequestAnswers()` (FR-001 a FR-007, FR-009, FR-011, SC-001)
-- [ ] T002 Teste, no `Application`: textos ausentes nas quatro entidades, layout com a definição nula e a ordem com o 404 (FR-004)
-- [ ] T003 Implementar: `InvalidRequestExtensions`, `ValidationMessageProvider`, `JsonFormFieldModelBinder`, os `Input` de layouts e de transações e o `ImportReadingMapper`; remover o `JsonBodyExtensions`
-- [ ] T004 Suíte verde (`docker compose run --rm test`)
+- [X] T001 Teste: `InvalidRequestTests`, como em "Testes previstos", vistos falhar; os hosts de teste passam a usar `UseInvalidRequestAnswers()` (FR-001 a FR-007, FR-009, FR-011, SC-001)
+- [X] T002 Teste, no `Application`: textos ausentes nas quatro entidades, layout com a definição nula e a ordem com o 404 (FR-004)
+- [X] T003 Implementar: `InvalidRequestExtensions`, `ValidationMessageProvider`, `JsonFormFieldModelBinder`, os `Input` de layouts e de transações e o `ImportReadingMapper`; remover o `JsonBodyExtensions`
+- [X] T004 Suíte verde (`docker compose run --rm test`)
 
 ### Lote 2: mês das listagens
 
-- [ ] T005 Teste: formas aceitas e recusadas de `dateRef` nas três listas, e o vazio, vistas falhar, e o mês filtrado quando a hora e o fuso levam a outro dia em UTC (FR-008)
-- [ ] T006 Implementar: `DateRef` como `DateOnly?`, os três casos de uso e o `DayModelBinder`
-- [ ] T007 Suíte verde
+- [X] T005 Teste: formas aceitas e recusadas de `dateRef` nas três listas, e o vazio, vistas falhar, e o mês filtrado quando a hora e o fuso levam a outro dia em UTC (FR-008)
+- [X] T006 Implementar: `DateRef` como `DateOnly?`, os três casos de uso e o `DayModelBinder`
+- [X] T007 Suíte verde
 
 ### Lote 3: OpenAPI
 
-- [ ] T008 Teste: obrigatórios dos `*Output`, números, padrões do layout, `description` e `dateRef`, vistos falhar (FR-010, SC-002)
-- [ ] T009 Implementar: `OutputSchemaTransformer`
-- [ ] T010 Suíte verde
+- [X] T008 Teste: obrigatórios dos `*Output`, números, padrões do layout, `description` e `dateRef`, vistos falhar (FR-010, SC-002)
+- [X] T009 Implementar: `OutputSchemaTransformer`
+- [X] T010 Suíte verde
 
 ### Depois dos lotes (agente principal)
 
-- [ ] T011 Repetir por HTTP, num banco descartável, os pedidos da comparação e conferir os contratos contra o OpenAPI (SC-001, SC-003)
-- [ ] T012 Atualizar `docs/api.md` (obrigatória): `dateRef`, números e `description` em "Convenções" e "Regras que cruzam endpoints"; "Paginação" e "Ordenação"; e a seção "Erros", com as mensagens e as chaves num lugar só. Nas outras specs, o que deixa de valer: a "validação padrão do MVC" na 006 (erro do lote) e as chaves do corpo no "Fora de escopo" da 005
-- [ ] T013 Tirar R50, R51 e R52 do `ROADMAP.md`, com as menções a eles, e registrá-los no `CHANGELOG.md` como **Incompatível**
+- [X] T011 Repetir por HTTP, num banco descartável, os pedidos da comparação e conferir os contratos contra o OpenAPI (SC-001, SC-003)
+- [X] T012 Atualizar `docs/api.md` (obrigatória): `dateRef`, números e `description` em "Convenções" e "Regras que cruzam endpoints"; "Paginação" e "Ordenação"; e a seção "Erros", com as mensagens e as chaves num lugar só. Nas outras specs, o que deixa de valer: a "validação padrão do MVC" na 006 (erro do lote) e as chaves do corpo no "Fora de escopo" da 005
+- [X] T013 Tirar R50, R51 e R52 do `ROADMAP.md`, com as menções a eles, e registrá-los no `CHANGELOG.md` como **Incompatível**

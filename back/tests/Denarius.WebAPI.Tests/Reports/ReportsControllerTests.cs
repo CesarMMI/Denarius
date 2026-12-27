@@ -7,6 +7,7 @@ using Denarius.Application.Reports.GetIncomeVsExpense;
 using Denarius.Application.Reports.GetMonthlySummary;
 using Denarius.Application.Reports.ListMonthlyTransactions;
 using Denarius.Application.Shared;
+using Denarius.WebAPI.Binding;
 using Denarius.WebAPI.Controllers;
 using Denarius.WebAPI.Middleware;
 using Denarius.WebAPI.Routing;
@@ -73,7 +74,7 @@ public class ReportsControllerTests
                     services.AddSingleton<IListMonthlyTransactionsUseCase>(new FakeListMonthlyTransactionsUseCase(
                         transactions ?? (_ => throw new InvalidOperationException("Transactions not configured for this test."))));
                     services.AddErrorHandling();
-                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(ReportsController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).UseInvalidRequestAnswers().AddApplicationPart(typeof(ReportsController).Assembly);
                 });
                 webHost.Configure(app =>
                 {

@@ -65,4 +65,19 @@ public class UpdateCategoryUseCaseTests
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = category.Id }));
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
+
+    [Theory]
+    [InlineData(null, "#00FF00", "O nome não pode ser vazio.")]
+    [InlineData("Novo", null, "A cor não pode ser vazia.")]
+    public async Task Execute_MissingNameOrColor_ThrowsAsAnEmptyOneAndDoesNotPersist(string? name, string? color, string message)
+    {
+        var category = new Category(new Name("Nome"), new Color("#FF0000"));
+        _categoryRepository.GetByIdAsync(category.Id).Returns(category);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(new UpdateCategoryInput(name!, color!) { Id = category.Id }));
+
+        Assert.Equal(message, exception.Message);
+        Assert.Equal("Nome", category.Name.Value);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
 }

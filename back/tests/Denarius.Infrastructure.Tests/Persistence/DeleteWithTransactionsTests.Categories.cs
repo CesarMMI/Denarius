@@ -65,7 +65,7 @@ public partial class DeleteWithTransactionsTests
     private async Task<TwoCategories> SeedTwoCategoriesAsync() => await AddSnacksAsync(await SeedMarketAsync());
 
     private Task<ListCategoriesOutput> ListCategoriesAsync(DateOnly? month = null) =>
-        RunAsync<IListCategoriesUseCase, ListCategoriesOutput>(u => u.Execute(new ListCategoriesInput { DateRef = month?.ToDateTime(TimeOnly.MinValue) }));
+        RunAsync<IListCategoriesUseCase, ListCategoriesOutput>(u => u.Execute(new ListCategoriesInput { DateRef = month }));
 
     /// <summary>Every report, of the current month and of the past one.</summary>
     private async Task<string> ReportsAsync()

@@ -53,4 +53,19 @@ public class UpdateAccountUseCaseTests
         await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(new UpdateAccountInput(" ", "#00FF00") { Id = account.Id }));
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
+
+    [Theory]
+    [InlineData(null, "#00FF00", "O nome não pode ser vazio.")]
+    [InlineData("Novo", null, "A cor não pode ser vazia.")]
+    public async Task Execute_MissingNameOrColor_ThrowsAsAnEmptyOneAndDoesNotPersist(string? name, string? color, string message)
+    {
+        var account = new Account(new Name("Nome"), new Color("#FF0000"));
+        _accountRepository.GetByIdAsync(account.Id).Returns(account);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(new UpdateAccountInput(name!, color!) { Id = account.Id }));
+
+        Assert.Equal(message, exception.Message);
+        Assert.Equal("Nome", account.Name.Value);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
 }

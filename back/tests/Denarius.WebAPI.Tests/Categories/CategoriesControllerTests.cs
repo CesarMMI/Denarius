@@ -9,6 +9,7 @@ using Denarius.Application.Categories.Update;
 using Denarius.Application.Shared;
 using Denarius.Domain.Categories;
 using Denarius.Domain.Shared;
+using Denarius.WebAPI.Binding;
 using Denarius.WebAPI.Controllers;
 using Denarius.WebAPI.Middleware;
 using Denarius.WebAPI.Routing;
@@ -52,7 +53,7 @@ public class CategoriesControllerTests
                     services.AddSingleton<IListCategoriesUseCase>(new FakeListCategoriesUseCase(
                         list ?? (_ => throw new InvalidOperationException("List not configured for this test."))));
                     services.AddErrorHandling();
-                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(CategoriesController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).UseInvalidRequestAnswers().AddApplicationPart(typeof(CategoriesController).Assembly);
                 });
                 webHost.Configure(app =>
                 {
@@ -333,7 +334,7 @@ public class CategoriesControllerTests
         Assert.NotNull(captured);
         Assert.Equal("Laz", captured!.Name);
         Assert.True(captured.WithTransaction);
-        Assert.Equal(new DateTime(2026, 9, 1), captured.DateRef!.Value.Date);
+        Assert.Equal(new DateOnly(2026, 9, 1), captured.DateRef);
         Assert.Equal(CategoryOrderField.Balance, captured.OrderBy);
         Assert.False(captured.Asc);
     }

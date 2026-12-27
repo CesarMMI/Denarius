@@ -7,7 +7,7 @@ internal class ListTransactionsUseCase(ITransactionRepository transactionReposit
 {
     public async Task<ListTransactionsOutput> Execute(ListTransactionsInput input)
     {
-        var month = input.DateRef is { } dateRef ? new YearMonth(dateRef.Year, dateRef.Month) : (YearMonth?)null;
+        var month = input.DateRef is { } dateRef ? YearMonth.FromDate(dateRef) : (YearMonth?)null;
 
         var query = new TransactionListQuery
         {

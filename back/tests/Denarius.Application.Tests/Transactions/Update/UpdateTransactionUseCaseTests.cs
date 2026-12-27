@@ -185,7 +185,7 @@ public class UpdateTransactionUseCaseTests
         var transaction = new Transaction(new Description("Compras"), Registered, new Money(150.75m), category.Id, _account.Id);
         _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
         _categoryRepository.ExistsAsync(category.Id).Returns(true);
-        var input = new UpdateTransactionInput(description, DateTime.UtcNow, 42.5m, category.Id, _account.Id);
+        var input = new UpdateTransactionInput(description!, DateTime.UtcNow, 42.5m, category.Id, _account.Id);
 
         var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = transaction.Id }));
 
@@ -193,6 +193,22 @@ public class UpdateTransactionUseCaseTests
         Assert.Equal("Compras", transaction.Description.Value);
         Assert.Equal(Registered, transaction.Date);
         Assert.Equal(150.75m, transaction.Value.Amount);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Execute_MissingDescription_ThrowsAsAnEmptyOneAndDoesNotPersist()
+    {
+        var category = ValidCategory;
+        var transaction = new Transaction(new Description("Compras"), Registered, new Money(150.75m), category.Id, _account.Id);
+        _transactionRepository.GetByIdAsync(transaction.Id).Returns(transaction);
+        _categoryRepository.ExistsAsync(category.Id).Returns(true);
+        var input = new UpdateTransactionInput(null!, Registered.ToDateTime(TimeOnly.MinValue), 150.75m, category.Id, _account.Id);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input with { Id = transaction.Id }));
+
+        Assert.Equal(Description.RequiredMessage, exception.Message);
+        Assert.Equal("Compras", transaction.Description.Value);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
 }

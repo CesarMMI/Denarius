@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Denarius.WebAPI.Binding;
 using Denarius.WebAPI.Controllers;
 using Denarius.WebAPI.OpenApi;
 using Denarius.WebAPI.Routing;
@@ -20,7 +21,7 @@ public class OpenApiDocumentTests
                 webHost.UseTestServer();
                 webHost.ConfigureServices(services =>
                 {
-                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(ImportsController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).UseInvalidRequestAnswers().AddApplicationPart(typeof(ImportsController).Assembly);
                     services.AddOpenApiDocument();
                 });
                 webHost.Configure(app =>
@@ -352,6 +353,76 @@ public class OpenApiDocumentTests
         Assert.Equal("\"string\"", duplicate["type"]!.ToJsonString());
     }
 
+    [Fact]
+    public async Task Successes_AlwaysSendEveryField()
+    {
+        var document = await GetDocumentAsync();
+
+        var optional = new SortedSet<string>(StringComparer.Ordinal);
+        var visited = new HashSet<string>();
+        var successes = Operations(document)
+            .Select(operation => operation.Responses.Single(response => response.Key.StartsWith('2')).Value!["content"]?["application/json"]?["schema"]);
+        foreach (var schema in successes.OfType<JsonNode>())
+            CollectOptionalFields(document, schema, "", visited, optional);
+
+        // The definition of the reading is the same object in the input, where these two may be missing.
+        Assert.Equal(["ImportLayoutFieldInput.dateFormat", "ImportLayoutFieldInput.valueFormat"], optional);
+    }
+
+    [Fact]
+    public async Task Numbers_AreNeverAlsoText()
+    {
+        var document = await GetDocumentAsync();
+
+        var numbers = SchemasOfNumbers(document).ToList();
+
+        Assert.NotEmpty(numbers);
+        Assert.Empty(numbers
+            .Where(number => number.Schema["type"]!.ToJsonString().Contains("\"string\"") || number.Schema["pattern"] is not null)
+            .Select(number => number.Path));
+    }
+
+    [Theory]
+    [InlineData("post", "/api/imports/layouts")]
+    [InlineData("put", "/api/imports/layouts/{id}")]
+    public async Task ImportLayouts_TakeTheDefaultsAsOptional(string method, string path)
+    {
+        var document = await GetDocumentAsync();
+
+        var body = Follow(document, RequestSchema(document, path, method), "");
+
+        Assert.Superset(new HashSet<string> { "defaultCategoryId", "defaultAccountId" }, Properties(body).ToHashSet());
+        Assert.Equal(["name", "reading"], body["required"]!.AsArray().Select(r => r!.GetValue<string>()).Order());
+    }
+
+    [Theory]
+    [InlineData("post", "/api/transactions", "description")]
+    [InlineData("put", "/api/transactions/{id}", "description")]
+    [InlineData("post", "/api/transactions/batch", "items.[].description")]
+    public async Task DescriptionsOfTheRequests_AreNeverNull(string method, string path, string property)
+    {
+        var document = await GetDocumentAsync();
+
+        var description = Follow(document, RequestSchema(document, path, method), property);
+
+        Assert.Equal("\"string\"", description["type"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("/api/accounts")]
+    [InlineData("/api/categories")]
+    [InlineData("/api/transactions")]
+    public async Task MonthsOfTheLists_AreDates(string path)
+    {
+        var document = await GetDocumentAsync();
+
+        var parameter = document["paths"]![path]!["get"]!["parameters"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == "dateRef")!;
+        var schema = Resolve(document, parameter["schema"]!);
+
+        Assert.Contains("\"string\"", schema["type"]!.ToJsonString());
+        Assert.Equal("date", schema["format"]?.GetValue<string>());
+    }
+
     private static IEnumerable<(string Name, JsonObject Responses)> Operations(JsonNode document) =>
         from path in document["paths"]!.AsObject()
         from operation in path.Value!.AsObject()
@@ -361,6 +432,56 @@ public class OpenApiDocumentTests
     {
         var success = document["paths"]![path]![method]!["responses"]!.AsObject().Single(response => response.Key.StartsWith('2')).Value!;
         return Resolve(document, success["content"]!["application/json"]!["schema"]!);
+    }
+
+    private static JsonNode RequestSchema(JsonNode document, string path, string method) =>
+        document["paths"]![path]![method]!["requestBody"]!["content"]!["application/json"]!["schema"]!;
+
+    /// <summary>The fields that are not required in the schema and in everything inside it, named after their component.</summary>
+    private static void CollectOptionalFields(JsonNode document, JsonNode schema, string name, HashSet<string> visited, ISet<string> optional)
+    {
+        if (schema["$ref"]?.GetValue<string>() is { } reference)
+        {
+            name = reference.Split('/').Last();
+            if (!visited.Add(name))
+                return;
+            schema = Resolve(document, schema);
+        }
+
+        foreach (var combination in (string[])["allOf", "anyOf", "oneOf"])
+            foreach (var part in schema[combination]?.AsArray() ?? [])
+                CollectOptionalFields(document, part!, name, visited, optional);
+
+        if (schema["items"] is { } items)
+            CollectOptionalFields(document, items, $"{name}[]", visited, optional);
+
+        var required = schema["required"]?.AsArray().Select(r => r!.GetValue<string>()).ToHashSet() ?? [];
+        foreach (var (property, value) in schema["properties"]?.AsObject() ?? [])
+        {
+            if (!required.Contains(property))
+                optional.Add($"{name}.{property}");
+            CollectOptionalFields(document, value!, $"{name}.{property}", visited, optional);
+        }
+    }
+
+    /// <summary>Every schema of the document with a number among its types, wherever it is.</summary>
+    private static IEnumerable<(string Path, JsonObject Schema)> SchemasOfNumbers(JsonNode? node)
+    {
+        if (node is JsonObject schema && schema["type"] is JsonValue or JsonArray)
+        {
+            var type = schema["type"]!.ToJsonString();
+            if (type.Contains("\"integer\"") || type.Contains("\"number\""))
+                yield return (schema.GetPath(), schema);
+        }
+
+        var children = node switch
+        {
+            JsonObject parent => parent.Select(property => property.Value),
+            JsonArray list => list,
+            _ => []
+        };
+        foreach (var number in children.SelectMany(SchemasOfNumbers))
+            yield return number;
     }
 
     private static IEnumerable<string> Properties(JsonNode schema) => schema["properties"]!.AsObject().Select(property => property.Key);

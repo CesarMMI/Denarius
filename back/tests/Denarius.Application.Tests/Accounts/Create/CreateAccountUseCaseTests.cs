@@ -37,4 +37,17 @@ public class CreateAccountUseCaseTests
         await _accountRepository.DidNotReceive().AddAsync(Arg.Any<Account>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
+
+    [Theory]
+    [InlineData(null, "#FF0000", "O nome não pode ser vazio.")]
+    [InlineData("Nome", null, "A cor não pode ser vazia.")]
+    [InlineData(null, null, "O nome não pode ser vazio.")]
+    public async Task Execute_MissingNameOrColor_ThrowsAsAnEmptyOneAndDoesNotPersist(string? name, string? color, string message)
+    {
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(new CreateAccountInput(name!, color!)));
+
+        Assert.Equal(message, exception.Message);
+        await _accountRepository.DidNotReceive().AddAsync(Arg.Any<Account>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
 }

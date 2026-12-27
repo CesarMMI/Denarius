@@ -9,6 +9,7 @@ using Denarius.Application.Accounts.Update;
 using Denarius.Application.Shared;
 using Denarius.Domain.Accounts;
 using Denarius.Domain.Shared;
+using Denarius.WebAPI.Binding;
 using Denarius.WebAPI.Controllers;
 using Denarius.WebAPI.Middleware;
 using Denarius.WebAPI.Routing;
@@ -51,7 +52,7 @@ public class AccountsControllerTests
                     services.AddSingleton<IListAccountsUseCase>(new FakeListAccountsUseCase(
                         list ?? (_ => throw new InvalidOperationException("List not configured for this test."))));
                     services.AddErrorHandling();
-                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(AccountsController).Assembly);
+                    services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).UseInvalidRequestAnswers().AddApplicationPart(typeof(AccountsController).Assembly);
                 });
                 webHost.Configure(app =>
                 {
@@ -346,7 +347,7 @@ public class AccountsControllerTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("Ban", captured!.Name);
-        Assert.Equal(new DateTime(2026, 9, 1), captured.DateRef!.Value.Date);
+        Assert.Equal(new DateOnly(2026, 9, 1), captured.DateRef);
         Assert.True(captured.WithTransaction);
         Assert.Equal(AccountBalanceSign.Negative, captured.BalanceSign);
         Assert.Equal(AccountOrderField.CurrentBalance, captured.OrderBy);

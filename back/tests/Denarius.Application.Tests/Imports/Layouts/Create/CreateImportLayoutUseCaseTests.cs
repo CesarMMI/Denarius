@@ -125,4 +125,37 @@ public class CreateImportLayoutUseCaseTests
         await _layoutRepository.DidNotReceiveWithAnyArgs().AddAsync(default!);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
+
+    [Fact]
+    public async Task Execute_MissingName_ThrowsAsAnEmptyOneAndDoesNotPersist()
+    {
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(ImportLayoutTestData.CreateInput() with { Name = null! }));
+
+        Assert.Equal("O nome não pode ser vazio.", exception.Message);
+        await _layoutRepository.DidNotReceiveWithAnyArgs().AddAsync(default!);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
+
+    // The definition is checked before the name, so it is the reason given when both are missing.
+    [Fact]
+    public async Task Execute_MissingReadingAndName_ThrowsTheReasonOfTheReadingAndDoesNotPersist()
+    {
+        var input = ImportLayoutTestData.CreateInput() with { Name = null!, Reading = null! };
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
+
+        Assert.Equal("A definição da leitura é obrigatória.", exception.Message);
+        await _layoutRepository.DidNotReceiveWithAnyArgs().AddAsync(default!);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Execute_MissingReadingWithAnUnknownCategory_ThrowsNotFoundException()
+    {
+        var input = ImportLayoutTestData.CreateInput(categoryId: Guid.NewGuid()) with { Reading = null! };
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input));
+
+        Assert.Equal("Categoria não encontrada.", exception.Message);
+    }
 }

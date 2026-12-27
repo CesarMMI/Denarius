@@ -2,9 +2,9 @@ using System.Text.Json.Serialization;
 
 namespace Denarius.Application.Imports.Layouts.Create;
 
-/// <summary>A name, optional defaults and the reading. The name and the reading are required in the JSON.</summary>
+/// <summary>A name, optional defaults and the reading. A missing name or reading is refused by the use case, with the reason of its rule.</summary>
 public record CreateImportLayoutInput(
-    [property: JsonRequired] string Name,
-    Guid? DefaultCategoryId,
-    Guid? DefaultAccountId,
-    [property: JsonRequired] ImportReadingInput Reading);
+    string Name,
+    ImportReadingInput Reading,
+    Guid? DefaultCategoryId = null,
+    Guid? DefaultAccountId = null);

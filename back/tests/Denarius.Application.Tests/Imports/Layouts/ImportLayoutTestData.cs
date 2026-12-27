@@ -25,10 +25,10 @@ internal static class ImportLayoutTestData
         => new(ImportFormat.DelimitedText, new DelimitedTextOptionsInput(separator, columnCount), skippedLines, hasHeader, invertSign, fields ?? Fields());
 
     public static CreateImportLayoutInput CreateInput(string name = "Extrato TXT", Guid? categoryId = null, Guid? accountId = null, ImportReadingInput? reading = null)
-        => new(name, categoryId, accountId, reading ?? Reading());
+        => new(name, reading ?? Reading(), categoryId, accountId);
 
     public static UpdateImportLayoutInput UpdateInput(Guid id, string name = "Extrato TXT", Guid? categoryId = null, Guid? accountId = null, ImportReadingInput? reading = null)
-        => new(name, categoryId, accountId, reading ?? Reading()) { Id = id };
+        => new(name, reading ?? Reading(), categoryId, accountId) { Id = id };
 
     public static DomainImports.DelimitedTextImportLayout Layout(string name = "Extrato TXT", Guid? categoryId = null, Guid? accountId = null)
         => new(new Name(name), categoryId, accountId, new DomainImports.DelimitedTextReading(

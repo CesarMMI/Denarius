@@ -112,4 +112,48 @@ public class UpdateImportLayoutUseCaseTests
         Assert.Equal("Extrato TXT", _layout.Name.Value);
         await _unitOfWork.DidNotReceive().SaveChangesAsync();
     }
+
+    [Fact]
+    public async Task Execute_MissingName_ThrowsAsAnEmptyOneAndLeavesTheLayoutAsItWas()
+    {
+        var input = ImportLayoutTestData.UpdateInput(_layout.Id) with { Name = null! };
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
+
+        Assert.Equal("O nome não pode ser vazio.", exception.Message);
+        Assert.Equal("Extrato TXT", _layout.Name.Value);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Execute_MissingReadingAndName_ThrowsTheReasonOfTheReadingAndLeavesTheLayoutAsItWas()
+    {
+        var input = ImportLayoutTestData.UpdateInput(_layout.Id) with { Name = null!, Reading = null! };
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _useCase.Execute(input));
+
+        Assert.Equal("A definição da leitura é obrigatória.", exception.Message);
+        Assert.Equal("Extrato TXT", _layout.Name.Value);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Execute_MissingReadingWithAnUnknownCategory_ThrowsNotFoundException()
+    {
+        var input = ImportLayoutTestData.UpdateInput(_layout.Id, categoryId: Guid.NewGuid()) with { Reading = null! };
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input));
+
+        Assert.Equal("Categoria não encontrada.", exception.Message);
+    }
+
+    [Fact]
+    public async Task Execute_MissingReadingOfAnUnknownLayout_ThrowsNotFoundException()
+    {
+        var input = ImportLayoutTestData.UpdateInput(Guid.NewGuid()) with { Reading = null! };
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => _useCase.Execute(input));
+
+        Assert.Equal("Layout de importação não encontrado.", exception.Message);
+    }
 }

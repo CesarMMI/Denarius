@@ -57,7 +57,7 @@ public class ListCategoriesUseCaseTests
             new CategoryUsage(mercado, 0, 0m, false)
         ], 2));
 
-        var output = await _useCase.Execute(new ListCategoriesInput { DateRef = new DateTime(2026, 8, 28) });
+        var output = await _useCase.Execute(new ListCategoriesInput { DateRef = new DateOnly(2026, 8, 28) });
 
         Assert.False(output.Items.Single(o => o.Name == "Lazer").CanDelete);
         Assert.True(output.Items.Single(o => o.Name == "Mercado").CanDelete);
@@ -124,13 +124,10 @@ public class ListCategoriesUseCaseTests
         Assert.Equal(withTransaction, _query?.WithTransaction);
     }
 
-    [Theory]
-    [InlineData(DateTimeKind.Unspecified)]
-    [InlineData(DateTimeKind.Utc)]
-    [InlineData(DateTimeKind.Local)]
-    public async Task Execute_WithDateRef_AsksForItsWholeMonth(DateTimeKind kind)
+    [Fact]
+    public async Task Execute_WithDateRef_AsksForItsWholeMonth()
     {
-        await _useCase.Execute(new ListCategoriesInput { DateRef = DateTime.SpecifyKind(new DateTime(2026, 8, 28, 15, 0, 0), kind) });
+        await _useCase.Execute(new ListCategoriesInput { DateRef = new DateOnly(2026, 8, 28) });
 
         Assert.Equal(new DateOnly(2026, 8, 1), _query?.From);
         Assert.Equal(new DateOnly(2026, 8, 31), _query?.To);
@@ -139,7 +136,7 @@ public class ListCategoriesUseCaseTests
     [Fact]
     public async Task Execute_WithDateRefInTheLastMonthOfTheCalendar_AsksForTheWholeMonth()
     {
-        await _useCase.Execute(new ListCategoriesInput { DateRef = new DateTime(9999, 12, 15) });
+        await _useCase.Execute(new ListCategoriesInput { DateRef = new DateOnly(9999, 12, 15) });
 
         Assert.Equal(new DateOnly(9999, 12, 1), _query?.From);
         Assert.Equal(new DateOnly(9999, 12, 31), _query?.To);

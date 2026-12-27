@@ -160,7 +160,7 @@ public partial class EditedColumnsTests(PostgreSqlFixture fixture) : IClassFixtu
             new(2, Application.Imports.ImportFieldDestination.Description)
         ]);
 
-        var updated = await RunAsync<IUpdateImportLayoutUseCase>(u => u.Execute(new UpdateImportLayoutInput("Banco", null, null, reading) { Id = layout.Id }));
+        var updated = await RunAsync<IUpdateImportLayoutUseCase>(u => u.Execute(new UpdateImportLayoutInput("Banco", reading) { Id = layout.Id }));
 
         Assert.Equal(["SkippedLines", "UpdatedAt"], Assert.Single(updated).Value);
         var saved = Assert.IsType<DelimitedTextImportLayout>(await ReadAsync<ImportLayout>(layout.Id));

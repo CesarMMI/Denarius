@@ -30,8 +30,9 @@ public class JsonFormFieldModelBinder(IOptions<JsonOptions> options) : IModelBin
         catch (JsonException exception)
         {
             // The path ("$.fields[0].destination") names the property, never the value.
-            var path = exception.Path is { Length: > 1 } p ? p[1..] : "";
-            return Fail(bindingContext, name + path, $"O JSON do campo {name} é inválido.");
+            var property = InvalidRequestExtensions.ToField(exception.Path ?? "");
+            var field = property.Length is 0 ? name : $"{name}.{property}";
+            return Fail(bindingContext, field, $"O campo {field} é inválido ou está incompleto.");
         }
 
         return model is null

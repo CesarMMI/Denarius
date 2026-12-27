@@ -98,4 +98,14 @@ public class ImportReadingMapperTests
         Assert.Equal(ImportDateFormat.YearMonthDay, input.Fields![0]!.DateFormat);
         Assert.Equal(ImportValueFormat.DotDecimal, input.Fields[2]!.ValueFormat);
     }
+
+    [Fact]
+    public void ToDomain_NullDefinition_ThrowsDomainException()
+    {
+        ImportReadingInput? input = null;
+
+        var exception = Assert.Throws<DomainException>(() => input!.ToDomain());
+
+        Assert.Equal("A definição da leitura é obrigatória.", exception.Message);
+    }
 }

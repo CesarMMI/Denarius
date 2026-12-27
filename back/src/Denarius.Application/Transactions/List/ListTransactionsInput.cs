@@ -5,7 +5,7 @@ namespace Denarius.Application.Transactions.List;
 public record ListTransactionsInput : PageInput
 {
     public string? Description { get; init; }
-    public DateTime? DateRef { get; init; }
+    public DateOnly? DateRef { get; init; }
     public Guid? CategoryId { get; init; }
     public Guid? AccountId { get; init; }
     public TransactionType Type { get; init; } = TransactionType.All;
