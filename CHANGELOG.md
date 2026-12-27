@@ -35,6 +35,7 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 - **A leitura de uma linha do extrato saiu do `Domain`** (`back`, R31, `7351dc4`): interpretar o texto de um arquivo (`R$`, parênteses, ordem da data, linha de saldo) só serve à importação, e agora fica em `Application/Imports/Preview`, junto do caso de uso que lê o arquivo. O `Domain` fica com o layout e a sua definição, e o documento do layout deixa de descrever a leitura e a listagem, que estão na spec da importação e no `api.md`. A API é a mesma.
 - **A confirmação da importação diz o que fica de fora** (`front`, R37, `c045b98`): depois dos totais, "1 linha inválida fica de fora.", com o número do filtro "Inválidas". Antes, elas podiam estar noutra página da prévia sem que a confirmação as citasse.
 - **Código repetido e sem uso da importação** (`front`, R39, `35b6c57`): a linha da prévia tinha a mesma interface com dois nomes, e duas constantes da definição de leitura estavam em dois arquivos. Agora cada uma está num lugar só. Saiu também o `decodeFile`, que só os testes chamavam, e os casos dele conferem as funções que a tela usa. Nada muda na tela.
+- **Página da importação dividida** (`front`, R36): o layout em uso e a leitura do arquivo saem de `import-page.ts` e viram duas classes de estado com testes próprios, `LayoutInUse` e `ImportRead`, no modelo do `ImportPreview`. A página cai de 693 para 421 linhas e fica com o arquivo, os passos, os diálogos, o envio e as chamadas à API. Nada muda na tela, e os testes da página passam sem alteração.
 
 ### Corrigido
 

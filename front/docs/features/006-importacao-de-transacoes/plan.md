@@ -597,3 +597,24 @@ Saem 30 casos, entram 2 e ficam 1.671. Os 2 novos passam também no código de h
 - **Suíte**: 76 arquivos e 1.671 testes, lint limpo, Prettier limpo nos arquivos da importação, build sem aviso de budget (inicial 663,93 kB).
 - **Teste de uso** (`end-user`, 2026-12-26, banco descartável, já removido): trocar de layout, descartar (depois da leitura e na hora), salvar as alterações, importar 4 transações, editar, excluir e desfazer funcionaram. Nada do que ele estranhou vem desta mudança. Quatro pontos novos foram para o `ROADMAP.md`, parte 6; o resto já estava anotado ou é o que a spec decidiu: criar um layout só na importação ("Fora de escopo"), nomes repetidos (casos-limite) e descartar que volta ao Arquivo (FR-054).
 - **Revisão final** (`reviewer`, 2026-12-26, dos dois projetos): aprovada, sem achado no front.
+
+## Alteração de 2026-12-26: a página dividida em duas classes
+
+Refatoração, sem mudar a spec nem a tela. `import-page.ts` tinha 693 linhas, e as regras de quando ler o arquivo estavam misturadas com os passos e os diálogos.
+
+- **`pages/import-page/layout-in-use.ts`** (`LayoutInUse`): o layout escolhido, a definição, a conta e a categoria, o que difere do salvo e o que sai ao trocar de layout.
+- **`pages/import-page/import-read.ts`** (`ImportRead`): o pedido de leitura, a pausa, o cancelamento, a falha e a prévia que vale.
+- **Na página** ficam o arquivo, os passos, os diálogos, as mensagens, o envio e as chamadas à API: os dois não fazem HTTP (F1).
+
+Decisões:
+
+- **As classes recebem signals e não se conhecem.** `ImportRead` lê a definição, a conta e a categoria da tela, e a página avisa o que mudou (`changeDefinition`, `changeAccount`, `restore`). Um `effect` no lugar do aviso não distinguiria a troca de layout, que lê na hora, da definição editada, que espera a pausa.
+- **Sem um componente por passo:** dividiria o HTML, e o estado, que é a parte difícil, continuaria na página.
+- **Regras com teste na classe e na página:** a repetição fica por enquanto, porque os testes da página (`import-page.spec.ts`), sem nenhuma alteração, são a prova de que nada mudou.
+
+Execução:
+
+- **Testes das classes**, escritos antes delas: 27 casos em `layout-in-use.spec.ts` e 31 em `import-read.spec.ts`, sem a tela, mais 3 no segundo depois da revisão. Oito quebras de propósito, numa cópia, foram todas pegas por eles.
+- **Suíte**: 78 arquivos e 1.725 testes, com `import-page.spec.ts` intacto; lint e Prettier limpos, build sem aviso de budget (inicial 663,93 kB, o mesmo de antes).
+- **Teste de uso** (`end-user`, 2026-12-26, banco descartável, já removido): trocar de layout, inverter o sinal e descartar, trocar a conta e a categoria, ignorar uma linha e voltar, e importar 3 transações funcionaram como antes. O que ele estranhou já é assim na `main`; dois pontos novos foram para o `ROADMAP.md`, parte 6.
+- **Revisão final** (`reviewer`, 2026-12-26): aprovada, sem diferença de comportamento. Os dois achados baixos, três caminhos sem teste na classe e um comentário impreciso, estão corrigidos.

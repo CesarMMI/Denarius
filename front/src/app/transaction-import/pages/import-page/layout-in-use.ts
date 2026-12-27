@@ -22,7 +22,7 @@ export interface LayoutLists {
 /**
  * The layout chosen in the import and what the screen has in its place: the definition, the account and the default
  * category, which the person may change. It says what differs from the layout. It does no HTTP and does not know the
- * file: the page reads it again when this changes.
+ * file: the page tells `ImportRead` what changed.
  */
 export class LayoutInUse {
 	/** `NEW_DEFINITION`, the id of a layout, or `null` while none is chosen; it starts in "Nova definição" without layouts. */
