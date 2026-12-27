@@ -35,7 +35,7 @@ const SEPARATORS: Record<Exclude<SeparatorOption, 'other'>, string> = {
 
 /** The date, the value and the description, each in its own column. */
 const MIN_COLUMNS = 3;
-const MAX_COLUMNS = 100;
+export const MAX_COLUMNS = 100;
 const MAX_SKIPPED_LINES = 100;
 
 const INVALID_SEPARATOR =
@@ -162,7 +162,8 @@ function comparable({ separator, otherSeparator, ...values }: ReadingDraft) {
 	return { ...values, separator: separatorOf({ separator, otherSeparator }) ?? otherSeparator };
 }
 
-const COLUMN_OF: Record<ColumnRole, 'dateColumn' | 'valueColumn' | 'descriptionColumn'> = {
+/** The field of the draft with the column of each role. */
+export const COLUMN_OF: Record<ColumnRole, 'dateColumn' | 'valueColumn' | 'descriptionColumn'> = {
 	date: 'dateColumn',
 	value: 'valueColumn',
 	description: 'descriptionColumn',

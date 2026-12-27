@@ -7,8 +7,10 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import {
+	COLUMN_OF,
 	ColumnRole,
 	initialReadingDraft,
+	MAX_COLUMNS,
 	ReadingDraft,
 	ReadingDraftField,
 	SeparatorOption,
@@ -16,14 +18,6 @@ import {
 	validateReadingDraft,
 } from '../../reading/reading-draft';
 import { DateFormat, ValueFormat } from '../../types/import-layout';
-
-const MAX_COLUMNS = 100;
-
-const COLUMN_OF: Record<ColumnRole, 'dateColumn' | 'valueColumn' | 'descriptionColumn'> = {
-	date: 'dateColumn',
-	value: 'valueColumn',
-	description: 'descriptionColumn',
-};
 
 const DRAFT_KEYS = Object.keys(initialReadingDraft()) as (keyof ReadingDraft)[];
 

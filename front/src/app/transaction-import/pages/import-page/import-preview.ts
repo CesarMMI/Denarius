@@ -2,19 +2,8 @@ import { computed, signal } from '@angular/core';
 import { toImportRow } from '../../reading/preview-rows';
 import { ImportRow, RowFilter } from '../../types/import';
 import { ImportPreviewLine } from '../../types/import-preview-response';
+import { PreviewEntry } from '../../types/preview';
 import { TransactionBatchItem } from '../../types/transaction-batch';
-
-/** One row of the preview with what the person sees and decides about it. */
-export interface ImportPreviewEntry {
-	/** The position in the rows of the file (not the file line: that is `row.line`). */
-	index: number;
-	row: ImportRow;
-	selected: boolean;
-	/** The category of the row, or the default one; `null` while none is chosen. */
-	categoryId: string | null;
-	/** Balance line, possible duplicate and reasons the API gave, in this order. */
-	warnings: string[];
-}
 
 /** What the confirmation shows. The totals are positive, in reais. */
 export interface ImportSummary {
@@ -64,7 +53,7 @@ export class ImportPreview {
 		this.apiErrors.set(rows.map(() => []));
 	}
 
-	readonly entries = computed<ImportPreviewEntry[]>(() => {
+	readonly entries = computed<PreviewEntry[]>(() => {
 		const selected = this.selected();
 		const own = this.ownCategories();
 		const notes = this.duplicateNotes();

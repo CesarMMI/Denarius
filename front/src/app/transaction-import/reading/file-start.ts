@@ -1,4 +1,8 @@
-import { decodeText, UNREADABLE } from './decode-file';
+import { decodeText } from './decode-file';
+
+// Control characters other than the tab and the line breaks (the C0 range, the delete and the C1 range).
+// Written with `\p{Cc}` (all control characters) minus the three allowed ones.
+const UNREADABLE = /(?![\t\n\r])\p{Cc}/u;
 
 /** A piece of a line of the start of the file: text, or the mark of a tab. */
 export interface FileStartSegment {

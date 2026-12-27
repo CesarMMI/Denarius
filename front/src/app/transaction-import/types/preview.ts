@@ -1,6 +1,6 @@
 import { ImportRow } from './import';
 
-/** One row of the preview as the table shows it. It matches the entries of `ImportPreview`. */
+/** One row of the preview with what the person sees and decides about it. */
 export interface PreviewEntry {
 	/** The position in the rows of the file (not the file line: that is `row.line`). */
 	index: number;
