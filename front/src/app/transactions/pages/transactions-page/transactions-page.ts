@@ -41,9 +41,10 @@ import { TransactionForm, TransactionFormData } from '../../components/transacti
 import { TransactionsFilters } from '../../components/transactions-filters/transactions-filters';
 import { TransactionsTable } from '../../components/transactions-table/transactions-table';
 import { TransactionsService } from '../../services/transactions.service';
-import { Transaction } from '../../types/transaction';
+import { Transaction, TransactionInput } from '../../types/transaction';
 import { MAX_DELETE } from '../../types/transaction-batch-delete';
 import { TransactionFilters } from '../../types/transaction-filters';
+import { meetsFilters } from './meets-filters';
 
 @Component({
 	selector: 'app-transactions-page',
@@ -122,7 +123,8 @@ export class TransactionsPage {
 	/** Every account, through every page, for the same uses; a transaction can't be saved without one. */
 	protected readonly accounts = rxResource({ stream: () => this.accountListService.listAll() });
 	protected readonly accountList = computed(() => (this.accounts.hasValue() ? this.accounts.value() : []));
-	/** Until the accounts first load, an empty list can't tell "no account" from "not loaded yet". */
+	/** Until both first load, an empty list can't tell "no category" or "no account" from "not loaded yet". */
+	protected readonly categoriesPending = computed(() => !this.categories.hasValue() && !this.categories.error());
 	protected readonly accountsPending = computed(() => !this.accounts.hasValue() && !this.accounts.error());
 
 	/** The total the table shows rows of; 0 when it shows none: on failure, or without the categories or accounts. */
@@ -169,7 +171,7 @@ export class TransactionsPage {
 			this.snackBar.open('Não foi possível carregar as categorias. Tente novamente.', 'Fechar', { duration: 5000 });
 			return;
 		}
-		if (this.accountsPending()) return;
+		if (this.categoriesPending() || this.accountsPending()) return;
 		if (this.accounts.error()) {
 			this.snackBar.open('Não foi possível carregar as contas. Tente novamente.', 'Fechar', { duration: 5000 });
 			return;
@@ -181,6 +183,13 @@ export class TransactionsPage {
 				.subscribe(() => this.router.navigateByUrl('/accounts'));
 			return;
 		}
+		if (!this.categoryList().length) {
+			this.snackBar
+				.open('Cadastre uma categoria antes de registrar uma transação.', 'Ver categorias', { duration: 5000 })
+				.onAction()
+				.subscribe(() => this.router.navigateByUrl('/categories'));
+			return;
+		}
 		const data: TransactionFormData = {
 			transaction,
 			categories: this.categoryList(),
@@ -188,8 +197,8 @@ export class TransactionsPage {
 			accountId: this.filters().accountId ?? '',
 			save: (input) =>
 				transaction
-					? this.save(this.transactionsService.update(transaction.id, input), 'Transação salva.')
-					: this.save(this.transactionsService.create(input), 'Transação criada.'),
+					? this.save(this.transactionsService.update(transaction.id, input), 'Transação salva', input)
+					: this.save(this.transactionsService.create(input), 'Transação criada', input),
 		};
 		this.dialog.open(TransactionForm, { data });
 	}
@@ -333,17 +342,25 @@ export class TransactionsPage {
 
 	private restore(request: Observable<unknown>) {
 		this.restoring.update((count) => count + 1);
-		this.save(request.pipe(finalize(() => this.restoring.update((count) => count - 1))), 'Transação restaurada.')
+		this.save(request.pipe(finalize(() => this.restoring.update((count) => count - 1))), 'Transação restaurada')
 			// save() already showed the error.
 			.subscribe({ error: () => undefined });
 	}
 
-	/** The request, showing the outcome: on success the message and a reload, on refusal the error. */
-	private save(request: Observable<unknown>, message: string) {
+	/**
+	 * The request, showing the outcome: on success what was done and a reload, on refusal the error. With `saved`, the
+	 * message also says when the filters in use leave it out of the list.
+	 */
+	private save(request: Observable<unknown>, done: string, saved?: TransactionInput) {
 		return request.pipe(
 			tap({
 				next: () => {
-					this.snackBar.open(message, undefined, { duration: 3000 });
+					if (saved && !meetsFilters(saved, this.filters())) {
+						const message = `${done}, mas ela não aparece com os filtros em uso.`;
+						this.snackBar.open(message, undefined, { duration: 5000 });
+					} else {
+						this.snackBar.open(`${done}.`, undefined, { duration: 3000 });
+					}
 					this.transactions.reload();
 				},
 				error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível salvar a transação.'),

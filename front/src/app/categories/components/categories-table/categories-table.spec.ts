@@ -65,6 +65,7 @@ describe('CategoriesTable', () => {
 		element = fixture.nativeElement;
 		fixture.componentRef.setInput('list', list);
 		fixture.componentRef.setInput('selection', selection);
+		fixture.componentRef.setInput('month', null);
 		fixture.componentRef.setInput('sort', { active: 'name', direction: 'asc' });
 		await fixture.whenStable();
 	});
@@ -115,6 +116,18 @@ describe('CategoriesTable', () => {
 
 	it('should link the count to the transactions of the category', () => {
 		expect(element.querySelector('tr[mat-row] a')!.getAttribute('href')).toBe('/transactions?categoryId=mercado');
+	});
+
+	it('should link the count to the transactions of the category in the month chosen', async () => {
+		const href = () => element.querySelector('tr[mat-row] a')!.getAttribute('href');
+
+		fixture.componentRef.setInput('month', new Date(2026, 2, 1));
+		await fixture.whenStable();
+		expect(href()).toBe('/transactions?categoryId=mercado&month=2026-03');
+
+		fixture.componentRef.setInput('month', null);
+		await fixture.whenStable();
+		expect(href()).toBe('/transactions?categoryId=mercado');
 	});
 
 	it('should show a spinner while the first batch loads', async () => {

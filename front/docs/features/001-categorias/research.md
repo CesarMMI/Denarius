@@ -145,7 +145,8 @@ há, o item diz isso explicitamente.
   na visão de dias que não chega ao `value` (só o `monthSelected` o grava, `month-field.html:17`) e o calendário sem
   rótulos em português (nenhum `MatDatepickerIntl` é provido no código). **Atualização (2026-10-08)**: dos três, só
   o dia escolhido na visão de dias (FR-016) continua desvio; a consulta repetida e o calendário foram corrigidos em
-  `front/docs/bugs/consulta-repetida-sem-mudanca/` e `front/docs/bugs/calendarios-em-ingles/`.
+  `front/docs/bugs/consulta-repetida-sem-mudanca/` e `front/docs/bugs/calendarios-em-ingles/`. **Atualização
+  (2026-12-27)**: o dia escolhido também foi corrigido, em `front/docs/bugs/dia-no-campo-mes.md`.
 
 ## Lista, estados e link para transações
 
@@ -164,7 +165,8 @@ há, o item diz isso explicitamente.
   `value()` em vez de `hasValue()` — lança no estado de erro (comentário em `categories-table.ts:36`); um `[disabled]`
   simples no "Excluir" — o botão desabilitado não mostraria a dica do motivo (comentário em `categories-table.html:32`);
   um spinner a cada recarga — esconderia as linhas atuais sem necessidade, o que o caso-limite da spec descarta.
-- **Desvio conhecido**: o link não leva o mês (FR-004) — fora desta feature.
+- **Desvio corrigido em 2026-12-27**: o link não levava o mês (FR-004); ver
+  `front/docs/bugs/link-da-quantidade-sem-o-mes.md`.
 
 ## Contrato consumido
 

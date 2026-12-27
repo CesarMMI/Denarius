@@ -122,9 +122,8 @@ pendência de decisão do usuário.
 - **Justificativa**: Um único signal de filtros alimenta a requisição; os componentes compartilhados evitam repetir o
   campo de mês e o menu de ordenação nas três páginas.
 - **Alternativas consideradas**: Destruir e limpar os filtros ao ocultar — contrário à FR-023, decidida como requisito.
-- **Desvios conhecidos ligados a esta decisão**: dia escolhido na visão de dias do "Mês" muda o texto do campo sem
-  mudar o filtro (FR-024; `shared/month-field/month-field.html:17` só trata `monthSelected`; deduzido, não
-  reproduzido). Corrigidos: os calendários, em português desde `front/docs/bugs/calendarios-em-ingles/`
+- **Desvios ligados a esta decisão, já corrigidos**: o dia escolhido na visão de dias do "Mês", que não mudava o filtro
+  (FR-024, `front/docs/bugs/dia-no-campo-mes.md`); os calendários, em português desde `front/docs/bugs/calendarios-em-ingles/`
   (`PtBrDatepickerIntl`, FR-030), e a consulta repetida (ver acima).
 
 ## Ordenação (FR-027)
@@ -195,8 +194,8 @@ pendência de decisão do usuário.
 - **Justificativa**: O backend devolve `ProblemDetails` com `detail` em português para as regras de negócio, e uma
   mensagem genérica para erro inesperado (`GlobalExceptionHandler`), o que cumpre o princípio II sem tratamento extra.
 - **Alternativas consideradas**: Mostrar o `title` ou o status — expõe detalhes técnicos (SC-006).
-- **Desvio conhecido**: a mensagem de sucesso não avisa quando a transação salva fica fora dos filtros em uso (FR-017;
-  `save()` em `:117-125` só recebe a mensagem fixa). Fluxo de bugs do front.
+- **Desvio corrigido em 2026-12-27**: a mensagem de sucesso não avisava quando a transação salva ficava fora dos filtros
+  em uso (FR-017); ver `front/docs/bugs/salvar-fora-do-filtro.md`.
 
 ## Etiqueta de categoria (FR-005)
 
@@ -334,10 +333,10 @@ Referência para os `/speckit-bug-assess` que vão corrigi-los; esta feature nã
 | Valores com 14 ou mais algarismos inteiros gravados diferentes do digitado (FR-014; princípio II): corrigido | Corrigido em `front/docs/bugs/valor-com-muitos-algarismos/`: o padrão do valor recusa mais de 13 algarismos inteiros, e o `parseFloat` fica exato até 9.999.999.999.999,99                                                 |
 | "Excluir" sem proteção contra clique repetido nem retorno visual (FR-020; princípio III): corrigido          | Corrigido em `front/docs/bugs/clique-repetido-em-excluir/`: `delete()` em `transactions-page.ts` ignora o id já em `deleting`; a linha mostra um spinner no "Excluir", e a restauração, uma `mat-progress-bar`             |
 | API sem validação de faixa e de escala do valor (back; princípio II): corrigido                              | Corrigido em `back/docs/bugs/valor-sem-faixa-e-escala/` (`3de4d9c`): `Transaction.ValidateValue` recusa com `400` mais de duas casas decimais e módulo acima de `Transaction.ValueMaxAbsolute`                             |
-| Diálogo fecha antes da resposta da API (FR-016)                                                              | `dialogRef.close(...)` em `submit()` de `transaction-form.ts`; chamada à API em `openForm()` de `transactions-page.ts`                                                                                                |
-| Sem aviso da transação salva fora dos filtros (FR-017)                                                       | `save()` em `transactions-page.ts`                                                                                                                                                                                    |
-| "Nova transação" sem categorias (FR-019)                                                                     | `openForm()` só trata `categories.error()` em `transactions-page.ts`; o botão não tem `disabled` (`transactions-page.html:18`)                                                                                        |
-| Dia escolhido no calendário do "Mês" não muda o filtro (FR-024, não reproduzido)                             | `shared/month-field/month-field.html:17` só trata `monthSelected`                                                                                                                                                     |
+| Diálogo fecha antes da resposta da API (FR-016): corrigido                                                   | Corrigido em `front/docs/bugs/salvar-fecha-antes-da-resposta.md`                                                                                                                                                      |
+| Sem aviso da transação salva fora dos filtros (FR-017): corrigido                                            | Corrigido em `front/docs/bugs/salvar-fora-do-filtro.md`: `meetsFilters`, ao lado de `transactions-page.ts`, compara a transação com os filtros                                                                        |
+| "Nova transação" sem categorias (FR-019): corrigido                                                          | Corrigido em `front/docs/bugs/nova-transacao-sem-categoria.md`: as categorias têm o tratamento das contas em `openForm()`                                                                                             |
+| Dia escolhido no calendário do "Mês" não muda o filtro (FR-024): corrigido                                   | Corrigido em `front/docs/bugs/dia-no-campo-mes.md`: o `MonthField` trata também o `dateChange`                                                                                                                        |
 | Calendários anunciados em inglês (FR-030): corrigido                                                         | Corrigido em `front/docs/bugs/calendarios-em-ingles/`: `PtBrDatepickerIntl` (`shared/datepicker-intl/`) provido no `MonthField` e no `TransactionForm`                                                                     |
 | Consulta repetida com a mesma ordenação, o mesmo mês ou o mesmo texto (FR-031): corrigido                    | Corrigido em `front/docs/bugs/consulta-repetida-sem-mudanca/`: `shallowEqual` (`shared/shallow-equal/`) no `equal` dos signals `filters` e `sort` de `transactions-page.ts`                                                |
 | `dateRef` declarado `date-time` no contrato do back (documentação)                                           | `back/docs/features/002-transacoes/contracts/transactions-api.yaml:27-33` e o `dateRef` de `back/docs/features/001-categorias/contracts/categories-api.yaml`                                                     |

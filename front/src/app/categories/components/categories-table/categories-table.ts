@@ -10,6 +10,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { Category } from '../../../shared/categories/category';
+import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
 import { ListSelection } from '../../../shared/paging/list-selection';
 
@@ -47,6 +48,8 @@ export class CategoriesTable {
 	readonly list = input.required<CategoriesTableList>();
 	/** The rows that are selected. */
 	readonly selection = input.required<ListSelection>();
+	/** The month of the counts, carried to the transactions they link to; null for every month. */
+	readonly month = input.required<Date | null>();
 	/** The column the rows are sorted by and its direction. */
 	readonly sort = model.required<Sort>();
 	/** The ids of the categories being deleted: their actions are disabled, and "Excluir" shows a spinner. */
@@ -55,6 +58,12 @@ export class CategoriesTable {
 	readonly delete = output<Category>();
 
 	protected readonly columns = ['select', 'name', 'transactionCount', 'balance', 'actions'];
+
+	/** Null leaves the month out of the address. */
+	protected readonly monthKey = computed(() => {
+		const month = this.month();
+		return month && DateUtils.toMonthKey(month);
+	});
 
 	protected readonly loadedIds = computed(() =>
 		this.list()

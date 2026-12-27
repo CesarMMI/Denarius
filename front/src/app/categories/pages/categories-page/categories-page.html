@@ -21,6 +21,7 @@
 			[list]="categories"
 			[selection]="selection"
 			[(sort)]="sort"
+			[month]="filters().month ?? null"
 			[deleting]="deletion.deleting()"
 			(edit)="openForm($event)"
 			(delete)="deletion.delete($event)"

@@ -43,7 +43,7 @@
 - **Link do movimento**: `month` no formato `YYYY-MM` (`DateUtils`), que é o formato que a página de transações já lê.
 - **Conta inicial da transação nova**: a página passa ao formulário o `accountId` do filtro em uso. O formulário usa essa conta se ela estiver na lista e, senão, a primeira conta (que já vem em ordem de nome da API).
 - **Carga da página de transações**: as linhas esperam as transações, as categorias e as contas, como hoje esperam as categorias (spec 002). Uma falha de qualquer uma mostra "Não foi possível carregar as transações.".
-- **"Nova transação"**: fica desabilitado até a primeira carga das contas (FR-011). As regras de falha e de lista vazia valem só para as contas. O desvio da FR-019 da 002, para as categorias, continua com o bug dele, porque mexer nisso aqui seria escopo a mais.
+- **"Nova transação"**: fica desabilitado até a primeira carga das contas (FR-011). As categorias seguem as mesmas regras desde 2026-12-27 (002 FR-019).
 
 ## Testes previstos
 

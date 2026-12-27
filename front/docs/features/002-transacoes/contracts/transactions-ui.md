@@ -46,6 +46,8 @@ Toda URL e todo parâmetro ficam nos services (`front/src/app/transactions/servi
 | `DELETE` recusado com `detail` (`404` "Transação não encontrada.")                                                                                                                       | O `detail`, com "Fechar", por 5 s                                                  |
 | `DELETE` recusado sem `detail`                                                                                                                                                           | "Não foi possível excluir a transação."                                            |
 | "Nova transação" com as categorias em falha (sem requisição)                                                                                                                             | "Não foi possível carregar as categorias. Tente novamente.", com "Fechar", por 5 s |
+| "Nova transação" sem nenhuma categoria, com alguma conta (sem requisição); até a primeira carga das duas, o botão fica desabilitado                                                      | "Cadastre uma categoria antes de registrar uma transação.", com "Ver categorias", por 5 s |
+| `POST`/`PUT` aceito, com a transação fora dos filtros em uso (FR-017)                                                                                                                    | "Transação criada, mas ela não aparece com os filtros em uso." (ou "salva"), por 5 s |
 
 Nada além do `detail` ou da mensagem padrão é exibido (SC-006). As mensagens do back (`detail`) são sempre em português;
 a recusa automática de um pedido malformado (`400` do model binding) vem sem `detail` e cai na mensagem padrão. As

@@ -49,7 +49,9 @@
 			Transações
 		</th>
 		<td mat-cell *matCellDef="let category" align="end">
-			<a routerLink="/transactions" [queryParams]="{ categoryId: category.id }">{{ category.transactionCount }}</a>
+			<a routerLink="/transactions" [queryParams]="{ categoryId: category.id, month: monthKey() }">{{
+				category.transactionCount
+			}}</a>
 		</td>
 	</ng-container>
 

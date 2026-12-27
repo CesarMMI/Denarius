@@ -39,7 +39,7 @@ Um `*.spec.ts` ao lado de cada arquivo de código (só `categories.routes.ts`, `
 
 ## Riscos
 
-- Desvios ainda abertos, cada um num fluxo de bugs próprio, sem bloquear: link da quantidade sem o mês (FR-004, `categories-table.html`); dia escolhido no `month-field` que não muda o filtro (FR-016, campo compartilhado).
+- Os dois últimos desvios foram corrigidos em 2026-12-27: [`link-da-quantidade-sem-o-mes`](../../bugs/link-da-quantidade-sem-o-mes.md) (FR-004) e [`dia-no-campo-mes`](../../bugs/dia-no-campo-mes.md) (FR-016, no campo compartilhado).
 - Trabalho futuro, em ciclos próprios (os dois primeiros itens foram entregues na alteração de 2026-11-29, T005 a T009): remover `ColorsService.reload()`, sem uso em produção (`colors.service.ts:15`); mover `Category`, a fixture e a requisição da lista para `shared/` (exceção da F1 acima); uma feature de acessibilidade (pontos da spec). As correções no `shared/month-field` e essa refatoração mexem em peças desta página e precisam rodar os specs de `categories/`.
 
 ## Verificação

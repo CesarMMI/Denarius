@@ -29,9 +29,8 @@ Desvios conhecidos do back, com destino fora desta feature (ver a tabela de desv
 
 - **Rota** `/categories`, pública, carregada sob demanda (`loadChildren` em `app.routes.ts` → `loadComponent` da
   `CategoriesPage`), com o item "Categorias" (ícone `sell`) em terceiro no menu, depois de "Relatórios" e "Transações".
-- **Endereço gerado** pelo link da quantidade: `/transactions?categoryId=<id>`. Esperado pela FR-004 (desvio
-  conhecido): `/transactions?categoryId=<id>&month=YYYY-MM` com um mês escolhido. Quem recebe esse endereço é a
-  [002-transacoes](../../002-transacoes/spec.md).
+- **Endereço gerado** pelo link da quantidade: `/transactions?categoryId=<id>`, com `&month=YYYY-MM` quando há um
+  mês escolhido (FR-004). Quem recebe esse endereço é a [002-transacoes](../../002-transacoes/spec.md).
 - **Módulos que outras features importam**: `services/categories.service.ts`, `types/category.ts` e
   `testing/category-fixture.ts` são importados por `transactions/`, com exceção à F1 registrada no plan da 003, até um
   ciclo de refatoração movê-los para `shared/` (D5 da pesquisa).
@@ -50,7 +49,7 @@ Desvios conhecidos do back, com destino fora desta feature (ver a tabela de desv
 | Componente                                   | Inputs                                          | Outputs                                     | Observações                                                                                                                                                                                    |
 | -------------------------------------------- | ----------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `app-categories-filters`                     | `filters` (`model.required<CategoryFilters>`)   | `filtersChange` (two-way)                   | "Nome" com debounce de 300 ms ou na saída do campo; "Limpar nome", "Limpar transações no período" e, pelo `app-month-field clearable`, "Limpar mês" só com o filtro preenchido                 |
-| `app-categories-table`                       | `categories: Resource<Category[] \| undefined>`; `deleting: ReadonlySet<string>` | `edit: Category`, `delete: Category`        | Colunas `name`, `transactionCount`, `balance`, `actions`; o `delete` só é emitido com `canDelete` e não é emitido para a linha em exclusão, que mostra um spinner e desabilita "Editar" e "Excluir" |
+| `app-categories-table`                       | `categories: Resource<Category[] \| undefined>`; `month: Date \| null`; `deleting: ReadonlySet<string>` | `edit: Category`, `delete: Category`        | Colunas `name`, `transactionCount`, `balance`, `actions`; o link da quantidade leva o `month`; o `delete` só é emitido com `canDelete` e não é emitido para a linha em exclusão, que mostra um spinner e desabilita "Editar" e "Excluir" |
 | `app-category-form` (diálogo do `MatDialog`) | `MAT_DIALOG_DATA: Category \| undefined`        | `afterClosed(): CategoryInput \| undefined` | Título "Nova categoria"/"Editar categoria"; "Cancelar" (`mat-dialog-close`) e "Salvar" (submit)                                                                                                |
 
 ### Componentes compartilhados usados (`front/src/app/shared/`)

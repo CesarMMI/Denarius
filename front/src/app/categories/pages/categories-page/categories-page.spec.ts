@@ -328,6 +328,15 @@ describe('CategoriesPage', () => {
 			);
 		});
 
+		it('should link the counts to the transactions of the month chosen (FR-004)', async () => {
+			filters()!.filters.update((current) => ({ ...current, month: new Date(2026, 2, 1) }));
+			await flushList([mercado]);
+
+			expect(element.querySelector('tr[mat-row] a')!.getAttribute('href')).toBe(
+				`/transactions?categoryId=${mercado.id}&month=2026-03`,
+			);
+		});
+
 		describe('when nothing changes', () => {
 			function nameInput() {
 				return element.querySelector<HTMLInputElement>('app-categories-filters input[matInput]')!;

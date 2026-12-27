@@ -13,7 +13,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26, com os achados já entregues. Falta a leitura do usuário |
 | 4. Importação | Primeira leitura feita em 2026-12-26, no back e no front, com os achados já entregues. Falta a leitura do usuário |
 | 5. Contrato | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
-| 6. Front | Primeira leitura feita em 2026-12-27, com os achados abaixo (R54 a R67). Falta a leitura do usuário |
+| 6. Front | Primeira leitura feita em 2026-12-27, com os achados abaixo (R58 a R67). Falta a leitura do usuário |
 | 7. Harness | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
 
 As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
@@ -22,7 +22,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| S. Cumprir as regras que as specs já têm | R54, R55, R56 e R57 | Bug |
 | T. Mostrar o saldo e a lista de agora | R58 | Feature pequena |
 | U. Não mudar marcações sem a pessoa ver | R59 | Feature pequena |
 | V. Um só formulário e uma só gravação | R64, R67 e R66; depois o R60, que assim se corrige uma vez só | Refatoração; o R66 muda uma linha da spec e o R60 é bug |
@@ -32,20 +31,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 ## Itens
 
 Os achados da parte 6 vêm da leitura do front fora da importação e do uso das telas com 300 transações inventadas, no `compose.uso.yaml`. O que é só aparência está em "Para o novo visual".
-
-**R54. "Mês" mostra um mês que a lista não filtra** (proposto, importância média)
-No campo "Mês", clicar no ano do calendário abre os dias. Escolher um dia muda o campo, e não o filtro: ele diz "12/2026", a lista continua com as 300 transações de todos os meses, e "Limpar mês" não aparece.
-- As specs já pedem o contrário (001 FR-016 e 002 FR-024) e anotavam o desvio como "não reproduzido". Foi reproduzido em 2026-12-27.
-- Causa: o `month-field.html` só grava no `monthSelected`. O campo é o mesmo em Transações, Categorias, Contas e Relatórios.
-
-**R55. "Nova transação" sem nenhuma categoria** (proposto, importância média)
-O diálogo abre com a lista de categorias vazia, e não há como salvar. É o que vê quem acabou de criar a primeira conta. A 002 FR-019 pede "Cadastre uma categoria antes de registrar uma transação.", com "Ver categorias", e o botão desabilitado até as categorias chegarem, como já é com as contas.
-
-**R56. O link da quantidade esquece o mês** (proposto, importância média)
-Em Categorias, com o mês 03/2026, "Mercado" mostra 4 transações, e o link abre as 37 de todos os meses. A 001 FR-004 pede `&month=YYYY-MM`, como o link de Contas já faz. O teste de `categories-table.spec.ts:116` só confere a categoria.
-
-**R57. Transação salva fora do filtro some sem aviso** (proposto, importância baixa)
-Com a lista filtrada, criar ou editar uma transação que não atende ao filtro mostra só "Transação criada.", e ela não aparece. A 002 FR-017 pede um aviso, com o texto a escolher.
 
 **R58. A tela aberta não sabe do que terminou depois da troca de tela** (proposto, importância média)
 Excluir uma transação, ir a Contas e clicar em "Desfazer" restaura a transação, mas os saldos na tela continuam os de antes até "Recarregar". O mesmo acontece quando uma importação termina depois de a pessoa sair dela.
@@ -96,6 +81,8 @@ Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria ref
 - **Botões:** o "Excluir tudo", com a mesma cor dos outros; o círculo do "Importar N transações", que empurra o texto; a dica "Excluir" de uma linha, que fica sobre a lixeira da seguinte e engole o primeiro clique.
 - **Definição de leitura:** o campo inválido que não se vê com ela fechada; a coluna que fica vazia quando outro campo a toma, sem dizer o motivo; "Salvar alterações" e "Descartar alterações", fora da vista numa janela de 768 px de altura; "Inverter o sinal dos valores", cujo efeito só se vê na Conferência; o texto do arquivo, que não mostra quais linhas são ignoradas.
 - **Gráfico "Despesas acumuladas":** os dois meses em laranjas quase iguais, e a linha arredondada (`tension` de 0,2), que parece descer.
+- **Campo "Mês":** clicar no ano, no alto do calendário, mostra os dias, e não os anos, que só vêm num segundo clique.
+- **"Nova transação":** abre sempre em "Saída", mesmo com o filtro "Entradas" em uso.
 - **Fontes:** o texto e os ícones vêm do Google Fonts, no `index.html`. Sem internet, os ícones viram palavras.
 
 ## Para decidir ao longo da revisão
@@ -104,7 +91,7 @@ Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria ref
 - **Enums repetidos no `Domain` e no `Application`:** os quatro da importação e os de ordenação têm os mesmos membros nos dois, com a conversão à mão (cerca de metade das 99 linhas do `ImportReadingMapper`). A repetição protege os nomes do JSON quando o `Domain` muda. Avaliar junto com o item acima.
 - **Specs com seções de alteração:** as 001 a 005 do front e as 002 e 006 do back ainda têm seções de alteração ou itens "Retirado". Pela regra do `AGENTS.md` ("A spec diz o que vale hoje"), cada uma é reescrita na próxima mudança dela.
 - **F4, "Angular Material primeiro":** contradiz a base escolhida para o novo visual (CDK e componentes próprios). Rever quando ele começar.
-- **Mês de Relatórios no endereço:** a página não lê nem guarda o mês nele, e `?month=` é ignorado. Sair para Transações e voltar abre de novo o mês atual.
+- **Filtros e mês no endereço:** Relatórios não lê nem guarda o mês nele, e as listas só o usam para começar. Quem segue um link de Categorias ou de Relatórios e volta encontra a tela sem o mês escolhido.
 - **Seleção em Contas e Categorias:** marcar linhas só muda o contador, porque nenhuma ação usa a seleção (005 FR-026). Decidir se ela fica no novo visual.
 - **Transferências e estornos:** hoje contam como receita ou despesa nos relatórios. Se importar, pedem um conceito próprio no domínio.
 - **Autenticação:** a aplicação supõe um único usuário e não tem login. Tratar antes de uma demo pública.

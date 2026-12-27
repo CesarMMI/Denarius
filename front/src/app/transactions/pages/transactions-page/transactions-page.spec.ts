@@ -315,6 +315,54 @@ describe('TransactionsPage', () => {
 			expect(navigate).toHaveBeenCalledWith('/accounts');
 		});
 
+		it('should not open the form without any category, and offer to see the categories', async () => {
+			const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+			expectCategories().flush(page([]));
+			expectAccounts().flush(page([corrente]));
+			await flushList([]);
+
+			button('Nova transação').click();
+
+			expect(dialog.open).not.toHaveBeenCalled();
+			expect(snackBar.open).toHaveBeenCalledWith(
+				'Cadastre uma categoria antes de registrar uma transação.',
+				'Ver categorias',
+				{ duration: 5000 },
+			);
+			snackBarAction.next();
+			expect(navigate).toHaveBeenCalledWith('/categories');
+		});
+
+		it('should ask for an account first without any account nor category', async () => {
+			expectCategories().flush(page([]));
+			expectAccounts().flush(page([]));
+			await flushList([]);
+
+			button('Nova transação').click();
+
+			expect(dialog.open).not.toHaveBeenCalled();
+			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+				'Cadastre uma conta antes de registrar uma transação.',
+				'Ver contas',
+				{ duration: 5000 },
+			);
+		});
+
+		it('should disable "Nova transação" until the categories first load', async () => {
+			const categories = expectCategories();
+			expectList().flush(page([feira]));
+			expectAccounts().flush(page([corrente]));
+			// `whenStable()` would wait on the categories still loading.
+			await settle();
+			fixture.detectChanges();
+
+			expect(button('Nova transação').disabled).toBe(true);
+
+			categories.flush(page([mercado, salario]));
+			await fixture.whenStable();
+			expect(button('Nova transação').disabled).toBe(false);
+		});
+
 		it('should say when there are no transactions', async () => {
 			await load([]);
 
@@ -797,6 +845,59 @@ describe('TransactionsPage', () => {
 
 			expect(snackBar.open).toHaveBeenCalledWith('Transação salva.', undefined, { duration: 3000 });
 			await flushList([{ ...feira, ...input }, pagamento]);
+		});
+
+		it.each([
+			['description', { description: 'feira' }],
+			['type', { type: 'in' }],
+			['category', { categoryId: SALARIO_ID }],
+			['account', { accountId: POUPANCA_ID }],
+			['month', { month: new Date(2026, 7, 1) }],
+		] as const)('should say it is not in the list when the %s of the filters leaves it out', async (_, filter) => {
+			filters()!.filters.update((current) => ({ ...current, ...filter }));
+			await flushList([]);
+			dialogReturns(input);
+			button('Nova transação').click();
+			httpTesting.expectOne(baseUrl).flush(buildTransaction({ id: CRIADA_ID, ...input }));
+
+			expect(snackBar.open).toHaveBeenCalledWith(
+				'Transação criada, mas ela não aparece com os filtros em uso.',
+				undefined,
+				{ duration: 5000 },
+			);
+			await flushList([]);
+		});
+
+		it('should say it is not in the list anymore when the edited transaction no longer meets the filters', async () => {
+			filters()!.filters.update((current) => ({ ...current, categoryId: feira.categoryId }));
+			await flushList([feira]);
+			dialogReturns({ ...input, categoryId: SALARIO_ID });
+			rowButton(0, 'Editar').click();
+			httpTesting.expectOne(`${baseUrl}/${feira.id}`).flush({ ...feira, ...input, categoryId: SALARIO_ID });
+
+			expect(snackBar.open).toHaveBeenCalledWith(
+				'Transação salva, mas ela não aparece com os filtros em uso.',
+				undefined,
+				{ duration: 5000 },
+			);
+			await flushList([]);
+		});
+
+		it('should not say so when the transaction meets every filter, whatever the case and the accents', async () => {
+			filters()!.filters.set({
+				description: ' PAO ',
+				type: 'out',
+				categoryId: MERCADO_ID,
+				accountId: CORRENTE_ID,
+				month: new Date(2026, 8, 1),
+			});
+			await flushList([feira]);
+			dialogReturns(input);
+			rowButton(0, 'Editar').click();
+			httpTesting.expectOne(`${baseUrl}/${feira.id}`).flush({ ...feira, ...input });
+
+			expect(snackBar.open).toHaveBeenCalledWith('Transação salva.', undefined, { duration: 3000 });
+			await flushList([{ ...feira, ...input }]);
 		});
 
 		it('should do nothing when the form is cancelled', async () => {

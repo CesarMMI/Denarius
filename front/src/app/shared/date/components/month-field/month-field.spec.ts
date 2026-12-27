@@ -62,6 +62,51 @@ describe('MonthField', () => {
 		expect(close).toHaveBeenCalled();
 	});
 
+	describe('a day chosen in the view of the days', () => {
+		async function chooseDay(day: string) {
+			input().click();
+			await fixture.whenStable();
+			document.querySelector<HTMLButtonElement>('.mat-calendar-period-button')!.click();
+			await fixture.whenStable();
+			Array.from(document.querySelectorAll<HTMLElement>('.mat-calendar-body-cell'))
+				.find((cell) => cell.textContent?.trim() === day)!
+				.click();
+			await fixture.whenStable();
+		}
+
+		it('should apply its month, which can then be cleared', async () => {
+			host.clearable.set(true);
+			host.month.set(new Date(2026, 8, 1));
+			await fixture.whenStable();
+			clearButton()!.click();
+			await fixture.whenStable();
+			const today = new Date();
+			const close = vi.spyOn(datepicker(), 'close');
+
+			await chooseDay('10');
+
+			expect(host.month()).toEqual(new Date(today.getFullYear(), today.getMonth(), 1));
+			expect(input().value).toBe(`${String(today.getMonth() + 1).padStart(2, '0')}/${today.getFullYear()}`);
+			expect(clearButton()).not.toBeNull();
+			expect(close).toHaveBeenCalled();
+
+			clearButton()!.click();
+			await fixture.whenStable();
+			expect(input().value).toBe('');
+		});
+
+		it('should keep the month when the day is of the month applied', async () => {
+			const applied = new Date(2026, 8, 1);
+			host.month.set(applied);
+			await fixture.whenStable();
+
+			await chooseDay('10');
+
+			expect(host.month()).toBe(applied);
+			expect(input().value).toBe('09/2026');
+		});
+	});
+
 	it('should open the year view when the input is clicked', () => {
 		const open = vi.spyOn(datepicker(), 'open').mockImplementation(() => undefined);
 

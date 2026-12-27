@@ -51,6 +51,10 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 
 ### Corrigido
 
+- **O mês do dia escolhido no calendário** (`front`, R54): no campo "Mês", clicar no ano abre os dias, e escolher um mudava o texto do campo sem mudar a lista. Agora vale o mês daquele dia, em Transações, Categorias, Contas e Relatórios.
+- **"Nova transação" sem nenhuma categoria** (`front`, R55): em vez de um diálogo que não dá para salvar, aparece "Cadastre uma categoria antes de registrar uma transação.", com "Ver categorias". O botão espera as categorias carregarem, como já esperava as contas.
+- **Link da quantidade com o mês** (`front`, R56): em Categorias, com um mês escolhido, a quantidade abre só as transações daquele mês.
+- **Aviso ao salvar uma transação fora dos filtros** (`front`, R57): a mensagem diz que ela não aparece com os filtros em uso, em vez de só "Transação criada.".
 - **Datas de registro iguais em toda resposta** (`back`, R53): criar ou editar uma conta, uma categoria, uma transação ou um layout respondia `createdAt` e `updatedAt` com 7 casas de segundo, e a lista, com 6, que é o que o banco guarda. Agora as duas trazem as mesmas 6, e quem as compara não vê mais uma mudança que não houve.
 - **Mês certo nas listas quando a data tem hora e fuso** (`back`, R51) — **Incompatível**: `dateRef=2026-01-31T23:00:00-03:00` filtrava fevereiro, e agora vale o dia como escrito, a mesma regra da data de uma transação. Outras formas, como `01/02/2026`, que era lido como 2 de janeiro, respondem 400. Quem envia só o dia (`2026-01-31`) não precisa mudar nada.
 - **Todo erro inesperado fica no log** (`back`, R48): a API respondia "Ocorreu um erro inesperado." sem registrar a causa, e só parte das falhas do banco deixava rastro, pelo EF Core. Agora tudo o que responde 500 vai para o log com a exceção inteira, e as recusas continuam fora dele. As respostas não mudam.
