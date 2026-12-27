@@ -15,7 +15,7 @@ Every spec sits next to its file and has a model in the codebase — find the cl
 |---|---|---|
 | Pure function / static class | plain `describe`, `it.each` for tables of cases | `shared/date/utils/date-utils.spec.ts` |
 | Service with `HttpClient` | `HttpTestingController`, `verify()` after each | `categories/services/categories.service.spec.ts` |
-| Service with an `httpResource` | `TestBed.tick()` then `expectOne`, settle with `ApplicationRef.whenStable()` | `shared/colors/colors.service.spec.ts` |
+| Service with a resource (`rxResource`, `httpResource`) | `TestBed.tick()` then `expectOne`, settle with `ApplicationRef.whenStable()` | `shared/colors/colors.service.spec.ts` |
 | Table of a list page | the page's list as plain signals (`items`, `total`, `firstLoading`, `error`) and a `listSelection` made in `TestBed.runInInjectionContext`, no HTTP; another feature's list as `resourceFromSnapshots(signal(...))` | `categories/components/categories-table/categories-table.spec.ts`, `transactions/components/transactions-table/transactions-table.spec.ts` |
 | Infinite list, selection | a `Host` whose `fetch` returns `Subject`s the test answers; `listSelection` in `TestBed.runInInjectionContext` | `shared/paging/infinite-list.spec.ts`, `shared/paging/list-selection.spec.ts` |
 | Component with `model`/inputs, directive | a `Host` component binding it | `shared/paging/list-more`, `shared/date/components/month-field`, `shared/mat-chip-color` specs |
@@ -25,7 +25,7 @@ Every spec sits next to its file and has a model in the codebase — find the cl
 | App shell / router | `provideRouter` with blank components | `app.spec.ts` |
 | Real routes (redirects, lazy pages) | `provideRouter(routes)` + a side-effect import of each page the navigation loads | `app.routes.spec.ts` |
 
-Read `references/recipes.md` for the skeleton of each kind before writing one from scratch.
+In a model, the setup and the helpers come before its first test. The page specs are long: read that part, about 200 lines, and only the tests closest to yours.
 
 ## How the tests read
 
@@ -34,7 +34,7 @@ Read `references/recipes.md` for the skeleton of each kind before writing one fr
 - **UI strings are asserted exactly** in pt-BR (`'Nenhuma categoria encontrada.'`, `'Categoria criada.'`), so a typo or wrong gender fails.
 - **Data comes from fixtures**: `buildCategory({ id: 'mercado', name: 'Mercado', ... })` from the feature's `testing/` folder, with readable ids. Create the fixture file when a feature lacks one.
 - **Small helpers inside the `describe`**: `column(name)`, `noDataRow()`, `rowButton(row, 'Editar' | 'Excluir')`, `headerButton(label)`, `listRequests()`, `expectList()`, `asked(req)`, `page(items, total)`, `flushList(items)`, `sortBy(label)`, `headerCheckbox()`, `rowCheckbox(name)`, `counter()`, `settle()`, `dialogReturns(result)`, `render(data)`. Reuse the names the existing specs use.
-- Specs that render money or dates call `registerLocaleData(localePt)` at the top and provide `{ provide: LOCALE_ID, useValue: 'pt-BR' }`.
+- Specs that render money or dates call `registerLocaleData(localePt)` at the top and provide `provideLocale()` (`core/providers/locale.providers.ts`).
 - Keep a test to one behavior and assert its outcome; don't snapshot whole templates or assert Material internals.
 
 ## Settling the app (zoneless)
@@ -45,6 +45,14 @@ Read `references/recipes.md` for the skeleton of each kind before writing one fr
 - **The next batch is asked when the end of the rows comes into view**, and jsdom has no `IntersectionObserver`. Stub it in `beforeEach` (`vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver); FakeIntersectionObserver.reset();`) and undo it in `afterEach` (`vi.unstubAllGlobals()`). Then `FakeIntersectionObserver.setVisible(true)`, `await settle()` (a `setTimeout`: the observer notifies after the current task) and `expectList()`. Put it back to `false` before flushing, or the next batch is asked at once.
 - Timers are real: for a 300 ms debounce, `await new Promise((r) => setTimeout(r, 300))`.
 - Things rendered in an overlay (menu items, select panels, dialogs) are outside the fixture — query `document`, or use a harness.
+
+## What the DOM doesn't show
+
+- **Color of a chip, tooltip of a button**: read them from the directive, with `injector.get(MatChipColor).color()` and `injector.get(MatTooltip).message` (`accounts-table.spec.ts`). A button with `disabledInteractive` says it is disabled in `aria-disabled`.
+- **A Material child** that would open an overlay: spy on its instance, as `month-field.spec.ts` does with the `MatDatepicker`.
+- **Numbers in the labels, in the locale of the app**: reset the `TestBed` and provide `provideLocale()` (the end of `list-selection.spec.ts`).
+- **A form that loads something itself**, like the color palette: it needs the HTTP testing providers, and a `TestBed.tick()` and an answer after it is created (`category-form.spec.ts`).
+- **"Cancelar"** closes the dialog with an empty string, not with `undefined`: assert that the result is falsy.
 
 ## Pitfalls
 

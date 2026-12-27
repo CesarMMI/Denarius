@@ -1,6 +1,6 @@
 ---
 name: write-tests
-description: Use when writing tests for Denarius entities, value objects, use cases or controllers, or when scaffolding a new test project for a layer that doesn't have one yet
+description: Use when writing tests for Denarius entities, value objects, use cases, controllers, repositories or migrations
 ---
 
 # Write Tests
@@ -12,18 +12,6 @@ Denarius uses **xUnit** + **NSubstitute**, plain `Assert.*` (no FluentAssertions
 - `tests/Denarius.Application.Tests/Accounts/*` (`UpdateAccountUseCaseTests` has the not-found case)
 - `tests/Denarius.WebAPI.Tests/Accounts/AccountsControllerTests.cs`
 - `tests/Denarius.Infrastructure.Tests/Repositories/AccountRepositoryTests.cs`; for read-only queries, `Reports/ReportQueriesTests.cs` (the order is tested here, against the database, and not in the use case)
-
-## Project Setup (only if the layer has no test project yet; all four have one today)
-
-```bash
-dotnet new xunit -o tests/Denarius.{Layer}.Tests -n Denarius.{Layer}.Tests
-rm tests/Denarius.{Layer}.Tests/UnitTest1.cs
-dotnet add tests/Denarius.{Layer}.Tests/Denarius.{Layer}.Tests.csproj reference src/Denarius.{Layer}/Denarius.{Layer}.csproj
-dotnet add tests/Denarius.{Layer}.Tests/Denarius.{Layer}.Tests.csproj package NSubstitute
-dotnet sln Denarius.slnx add tests/Denarius.{Layer}.Tests/Denarius.{Layer}.Tests.csproj --solution-folder tests
-```
-
-If the project under test has `internal` use-case implementation classes (it does, by convention — see `scaffold-entity` skill), add `[assembly: InternalsVisibleTo("Denarius.{Layer}.Tests")]` to a `src/Denarius.{Layer}/AssemblyInfo.cs` file, otherwise the test project can't construct them directly.
 
 ## Naming and Structure
 

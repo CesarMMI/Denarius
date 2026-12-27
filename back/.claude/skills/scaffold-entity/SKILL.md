@@ -104,24 +104,6 @@ To see the API running with it, use `compose.uso.yaml`, at the root of the repos
 
 `Controllers/{Entity}sController.cs` — `[ApiController] [Route("api/[controller]")]`, primary constructor injects one use case interface per action, each action calls its use case and returns `Created`/`Ok`/`NoContent` with no `try`/`catch` (errors are the `GlobalExceptionHandler`'s, see "Errors"). Each action declares its statuses with `[ProducesResponseType]` and `[ProducesProblem]` (see the **add-use-case** skill, step 4). Follow `AccountsController.cs:23-50` exactly, including the `Created($"/api/{entity}s/{output.Id}", output)` shape.
 
-## Checklist
-
-| Layer | File | Notes |
-|---|---|---|
-| Domain | `{Entity}s/{Entity}.cs` | public ctor + private EF ctor + `Update()` |
-| Domain | `{Entity}s/I{Entity}Repository.cs` | extends `IRepository<T>` |
-| Application | `{Entity}s/{Verb}/{Verb}{Entity}Input.cs` | one per use case |
-| Application | `{Entity}s/{Verb}/{Verb}{Entity}Output.cs` | one per use case that returns something; flattens value objects |
-| Application | `{Entity}s/{Verb}/I{Verb}{Entity}UseCase.cs` + impl | `internal` impl class |
-| Application | `DependencyInjection.cs` | `AddScoped` per use case |
-| Infrastructure | `Persistence/Configurations/{Entity}Configuration.cs` | maxlength/required/conversions |
-| Infrastructure | `Repositories/{Entity}Repository.cs` | one-liner |
-| Infrastructure | `Persistence/DenariusDbContext.cs` | add `DbSet` |
-| Infrastructure | `DependencyInjection.cs` | `AddScoped` repository |
-| Infrastructure | migration | `dotnet ef migrations add`, in the `migrate` container; never applied to the local database |
-| WebAPI | `Controllers/{Entity}sController.cs` | one action per use case |
-| Tests | one project per layer in `tests/` | see Testing section below |
-
 ## Testing
 
 Once the entity and its use cases exist, use the **write-tests** skill to cover them: validation rules and `Update()` behavior on the entity/value objects (`Denarius.Domain.Tests`), the happy path + each `DomainException`/`NotFoundException` for each use case with a mocked repository/unit of work (`Denarius.Application.Tests`), the status code of each action (`Denarius.WebAPI.Tests`), and the repository queries and the migration (`Denarius.Infrastructure.Tests`). Do this per use case as you add it, not as a single pass at the end.
