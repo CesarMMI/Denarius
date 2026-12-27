@@ -89,6 +89,7 @@ Toda mudança implementada por um agente segue o fluxo do seu tamanho. Na dúvid
 - Trabalho que envolve os dois projetos faz o ciclo completo no back primeiro e depois no front, com uma spec em cada projeto.
 - **Nunca crie uma feature nova se já existe uma que claramente cobre o assunto.** Antes de começar, procure em `<projeto>/docs/features/`. Uma mudança num assunto já coberto (acrescentar um campo a um relatório, mudar a apresentação de uma lista que já tem feature) entra na `spec.md`, no `plan.md`, no `research.md` e no `contracts/` da feature existente, com requisitos, critérios e tarefas novos numerados em sequência; o fluxo e os portões do tamanho da mudança valem do mesmo jeito. Só se abre uma feature nova quando o usuário pedir explicitamente ou quando o agente avaliar que o assunto merece uma: nesse caso, o agente confirma com o usuário antes de criar a pasta.
 - **A spec diz o que vale hoje.** Uma mudança edita os cenários, os requisitos e os critérios no lugar, sem seção de alteração. O que muda mantém o número; o que deixa de valer sai, e o número não é reusado. O histórico fica no git, e o motivo de cada mudança, no `plan.md`. Uma spec que ainda tem seções de alteração é reescrita na próxima mudança dela.
+- **O plan guarda decisões, e não tarefas entregues.** Ao abrir uma mudança numa feature, as tarefas já concluídas saem do `plan.md`, e a numeração continua. O motivo e as decisões ficam, e um resultado ou medição anotado só numa tarefa vai antes para as decisões.
 - Mudança permanente no domínio, na API ou na identidade visual atualiza o documento vivo correspondente: toda feature tem uma tarefa para isso no `plan.md`.
 - A entrega termina com a suíte de testes, o lint e o build do projeto afetado passando, e com um resumo para o usuário. Se a entrega resolve um item do `ROADMAP.md`, ele sai de lá e entra no `CHANGELOG.md` no mesmo commit, e a mensagem do commit cita o número dele (`R41`). O changelog e o relatório do bug não anotam o hash.
 
@@ -133,8 +134,7 @@ Nas demais features, a revisão antes do portão é uma releitura do próprio au
 
 ## Idioma
 
-- Artefatos novos (specs, plans e relatórios de bug), os documentos vivos e os `AGENTS.md` são escritos em português (pt-BR).
-- As specs já existentes, em inglês, ficam como estão. Não traduza nem reescreva esses arquivos de passagem.
+- Specs, plans, relatórios de bug, documentos vivos e os `AGENTS.md` são escritos em português (pt-BR).
 - Mantenha os identificadores dos templates: `FR-001`, `SC-001`, `T001`, `[P]`, `[X]`, `[NEEDS CLARIFICATION: …]`.
 - Nomes de pasta (`NNN-nome` das features, `<slug>` dos bugs) ficam em kebab-case e sem acentos, por exemplo `002-metas-de-orcamento`.
 - No código, siga as convenções existentes: identificadores e comentários em inglês, textos exibidos ao usuário em português.
@@ -144,4 +144,4 @@ Nas demais features, a revisão antes do portão é uma releitura do próprio au
 - Esta constituição (este arquivo, `back/AGENTS.md` e `front/AGENTS.md`) prevalece sobre convenções informais e precedentes. Numa mudança que cruza os projetos, o `AGENTS.md` de cada um governa a sua parte, e nenhum dispensa o outro.
 - Mudanças nestas regras são feitas com a aprovação do usuário e registram o motivo na mensagem do commit; o histórico do git é o registro de versões.
 - Toda revisão confere a aderência a estas regras. Uma violação bloqueia a entrega até ser corrigida ou até o usuário aprovar uma exceção registrada no `plan.md`.
-- Specs e bugs anteriores a 2026-10-04 citam as constituições 1.0.0 de cada projeto (no histórico do git, em `<projeto>/.specify/memory/constitution.md`): I (API) → IV, B2 e F2; II (fronteiras) → V, B1 e F1; III (migrations) → B3 e F3; IV (testes) → I. Os que citam `specs/`, `bugs/`, `tasks.md` ou as skills `speckit-*` descrevem o fluxo antigo: as pastas hoje estão em `docs/features/` e `docs/bugs/`. Nos relatórios de bug do front, os números das features já seguem a numeração nova (001 categorias, 002 transações, 003 relatórios), e as citações de linha em `spec.md` foram remapeadas para a versão atual (ou removidas, quando a seção não existe mais). Eles ainda mencionam por nome `tasks.md`, `quickstart.md`, `data-model.md` e `checklists/`, removidos na conversão de 2026-11-09; essas versões estão no histórico do git (por exemplo, em `8b26163`). Os relatórios de bug anteriores a essa data são pastas `<slug>/` com `assessment.md`, `fix.md` e `test.md`, e os `plan.md` convertidos de features já entregues não têm tarefas.
+- Specs, pesquisas e relatórios de bug antigos citam regras, pastas e arquivos que mudaram de nome: a correspondência está em `<projeto>/docs/historico.md`.

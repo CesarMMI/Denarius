@@ -42,6 +42,8 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 - **O fluxo que funcionou na revisão vira regra** (regras do projeto, R42): uma refatoração que não muda o comportamento dispensa spec e plan, com a proposta aprovada antes e os testes existentes como prova. Uma feature grande pode ter um portão só quando apenas remove ou corrige algo que já existe, sem migration.
 - **Regras que só o agente conhecia** (`back` e `front`, R43): o back não cita o front nem outro consumidor concreto, e a suíte completa do front roda sozinha. O `front/compose.yaml` limita o Vitest a 3 workers (`VITEST_MAX_WORKERS` muda o limite), porque o padrão podia esgotar a memória do Docker.
 - **Um commit por entrega** (regras do projeto, R44): a mensagem do commit cita o número do item, que sai do roadmap e entra aqui no mesmo commit. O changelog e o relatório de um bug deixam de anotar o hash, que pedia um segundo commit.
+- **Regras vencidas saem dos `AGENTS.md`** (`back`, `front` e regras do projeto, R45): a das specs em inglês, que não existem mais, e o parágrafo sobre as constituições antigas, que vai para o `docs/historico.md` de cada projeto. No front, a F3 deixa de exigir que ele funcione com o banco de antes e de depois de uma migration e passa a pedir que o plan diga o que acontece se ela for desfeita. No back, a regra de busca e de ordem alfabética vale para as três listas.
+- **O plan guarda decisões, e não tarefas entregues** (regras do projeto, R46): ao abrir uma mudança numa feature, as tarefas concluídas saem do plan, e os resultados anotados só nelas vão para as decisões. Cada um dos plans atuais é limpo na próxima mudança dele.
 
 ### Corrigido
 

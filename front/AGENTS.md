@@ -22,7 +22,7 @@ _Por quê:_ um link salvo que quebra é a primeira regressão que o usuário vê
 
 ### F3. Sem banco de dados
 
-- O front não tem banco. Mudança de schema é entregue no back, com rollback (B3 em `back/AGENTS.md`). Se a feature depende de uma, o `plan.md` cita a migration e o rollback, e o front funciona com o schema de antes e de depois do rollback.
+- O front não tem banco. Se a feature depende de uma migration do back, o `plan.md` cita a migration e diz o que acontece com o front se ela for desfeita.
 
 ### F4. Angular Material primeiro
 

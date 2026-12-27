@@ -11,7 +11,7 @@
 - Organização (F1): feature e pastas afetadas:
 - Contrato (F2 e IV): endpoints consumidos, só os que `back/docs/api.md` e o OpenAPI já oferecem. Se faltar algo, a mudança é do back e precisa da aprovação do usuário antes:
 - Rotas (F2): rota nova ou renomeada, e o redirecionamento do caminho antigo:
-- Banco (F3): migration necessária no back (e o rollback), ou nenhuma:
+- Banco (F3): migration do back de que a feature depende e o que acontece com o front se ela for desfeita, ou nenhuma:
 - Material (F4): componentes e tokens usados; o que é código próprio e por quê:
 - Segurança (II): sem `innerHTML` dinâmico nem `bypassSecurityTrust*`:
 - Performance (III): meta da spec, budgets do `angular.json`, carregamento sob demanda:
