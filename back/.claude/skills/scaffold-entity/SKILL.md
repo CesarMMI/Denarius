@@ -90,16 +90,15 @@ Register in `Denarius.Infrastructure/DependencyInjection.cs`:
 services.AddScoped<I{Entity}Repository, {Entity}Repository>();
 ```
 
-Generate and apply the migration (Infrastructure holds migrations, WebAPI is the startup project). From `back/`, in the `migrate` container, which has `dotnet-ef` (like the tests, don't build and load the project on the host; see `back/AGENTS.md`). Only `src/` is mounted there, so the migration lands in `src/Denarius.Infrastructure/Migrations`:
+Generate the migration (Infrastructure holds migrations, WebAPI is the startup project). From `back/`, in the `migrate` container, which has `dotnet-ef` (like the tests, don't build and load the project on the host; see `back/AGENTS.md`). Only `src/` is mounted there, so the migration lands in `src/Denarius.Infrastructure/Migrations`:
 ```bash
 docker compose run --rm --no-deps migrate dotnet ef migrations add Add{Entity} --project src/Denarius.Infrastructure --startup-project src/Denarius.WebAPI
-docker compose run --rm migrate   # starts the database and applies every migration
 ```
-To check the rollback (B3), revert to the previous migration and apply again:
+Don't apply it to the local database, which has the user's real data: neither `docker compose run --rm migrate` nor `docker compose up`, since both apply every pending migration to it. Check `Up()` and the rollback (B3) with a test in `Denarius.Infrastructure.Tests/Migrations`, which starts from the previous migration with rows already saved, migrates and reverts (model: `AddImportLayoutsMigrationTests`):
 ```bash
-docker compose run --rm migrate dotnet ef database update {PreviousMigration} --project src/Denarius.Infrastructure --startup-project src/Denarius.WebAPI
-docker compose run --rm migrate
+docker compose run --rm test --filter "FullyQualifiedName~{Migration}MigrationTests"
 ```
+To see the API running with it, use `compose.uso.yaml`, at the root of the repository. The local database gets the migration at the delivery, after a backup and the user's approval (see `back/AGENTS.md`).
 
 ### 4. WebAPI (`Denarius.WebAPI`)
 
@@ -119,7 +118,7 @@ docker compose run --rm migrate
 | Infrastructure | `Repositories/{Entity}Repository.cs` | one-liner |
 | Infrastructure | `Persistence/DenariusDbContext.cs` | add `DbSet` |
 | Infrastructure | `DependencyInjection.cs` | `AddScoped` repository |
-| Infrastructure | migration | `dotnet ef migrations add` + apply, in the `migrate` container |
+| Infrastructure | migration | `dotnet ef migrations add`, in the `migrate` container; never applied to the local database |
 | WebAPI | `Controllers/{Entity}sController.cs` | one action per use case |
 | Tests | one project per layer in `tests/` | see Testing section below |
 
@@ -135,3 +134,4 @@ Once the entity and its use cases exist, use the **write-tests** skill to cover 
 - Throwing `ArgumentException` or another unmapped exception for a rule: the handler answers 500 instead of 400.
 - Catching exceptions in the controller, or inventing an exception type/status code instead of asking the user (see "Errors").
 - Forgetting to actually run `dotnet ef migrations add` after changing the entity/configuration.
+- Trying a migration on the local database: it has real data, and a migration still under review may change it for good.

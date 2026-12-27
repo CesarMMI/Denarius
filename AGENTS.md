@@ -12,6 +12,7 @@ Este arquivo reúne as regras que valem para o repositório inteiro e o fluxo de
 | Caminho | Conteúdo |
 | --- | --- |
 | `compose.yaml` | Ambiente de desenvolvimento completo: inclui o `compose.yaml` de cada projeto e liga o `web` à `api`. É só orquestração; os projetos continuam independentes e cada um também sobe sozinho |
+| `compose.uso.yaml` | O mesmo ambiente com um banco em memória, que some ao parar: é onde um agente usa o app. O banco de desenvolvimento tem dados reais do usuário |
 | `<projeto>/Dockerfile`, `<projeto>/compose.yaml` | Ambiente de desenvolvimento do projeto em Docker. Só desenvolvimento: imagens de produção ainda não existem e serão uma feature própria |
 | `.claude/agents/` | Os agentes que fazem partes do fluxo com o contexto limpo (ver "Agentes") |
 | `.claude/skills/feature`, `.claude/skills/bug` | Os fluxos de trabalho, abaixo |

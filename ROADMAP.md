@@ -14,7 +14,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | 4. Importação | Primeira leitura feita em 2026-12-26, no back e no front, com os achados já entregues. Falta a leitura do usuário |
 | 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta; o OpenAPI, que mostra como opcionais campos que os lotes exigem, e o contrato dos layouts, que não diz o 400 de um id malformado; e o 500 de quem registra, troca ou exclui uma transação, ou salva um layout, no instante em que a conta ou a categoria dela é excluída (nada é gravado, e repetir o pedido dá a resposta certa) |
 | 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); dois rótulos cortados: "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas; a rolagem lateral das transações numa janela de 1024 px, com o filtro "Mês" cortado; "Conta" repetido no resumo da Conferência ("Conta Conta corrente") e no título ao excluir ("Excluir a conta Conta corrente?"); um nome de 100 letras sem espaços, que alarga as tabelas e tira as ações da vista; o botão das ações sem volta ("Excluir tudo"), que tem a mesma cor dos outros; o nome só com espaços, que os diálogos de conta, de categoria e de layout enviam à API, com a recusa numa mensagem no rodapé e nada no campo (a descrição da transação já é conferida na tela); os saldos de Contas e a lista de Transações, que não se atualizam sozinhos quando termina uma importação de quem saiu para lá durante o envio (só com "Recarregar"); o "Voltar" do navegador, que pula uma página depois de a pessoa recusar a saída da importação (o `canceledNavigationResolution` do Angular, hoje no padrão, tem a opção `computed`); o círculo do botão "Importar N transações", que durante o envio fica acima do texto e o empurra para baixo; a caixa do cabeçalho da prévia da importação, que marca e desmarca também as linhas que o filtro esconde (006 FR-014); a conta ou a categoria escolhida à mão, que continua ao trocar de layout sem um texto que diga isso; um campo inválido da definição de leitura, que não se vê com a definição fechada (a tela só diz "Corrija a definição de leitura para continuar."); o layout que se perde quando o "Desfazer" da exclusão falha, por exemplo porque a conta padrão dele foi excluída noutra aba; na definição de leitura, a coluna que fica vazia quando outro campo a toma, com "Informe a coluna da descrição." e sem dizer o motivo; "Inverter o sinal dos valores", cujo efeito só se vê na Conferência; os botões "Salvar alterações" e "Descartar alterações", e o aviso de que mudar a definição descarta os ajustes da Conferência, que com a definição aberta ficam abaixo dela, fora da vista numa janela de 768 px de altura (no teste de uso, a marcação de uma linha se perdeu sem a pessoa notar); o texto do arquivo na Leitura, que não mostra quais linhas são ignoradas; a tabela da Conferência, que com uma possível duplicada rola para o lado e quebra a "Situação" em cinco linhas; e o `expenses-by-category-chart.spec.ts`, fora do formato do Prettier |
-| 7. Harness | Primeira leitura feita em 2026-12-27, com os achados do R40 ao R47. Falta a leitura do usuário |
+| 7. Harness | Primeira leitura feita em 2026-12-27, com os achados do R41 ao R47. Falta a leitura do usuário |
 
 As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
 
@@ -22,7 +22,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| K. Tirar os dados reais do caminho dos testes | R40 | Trivial; muda regra, que pede aprovação do texto |
 | L. Pôr as skills do front em dia | R41 | Trivial; a linha do `front/AGENTS.md` pede aprovação do texto |
 | M. Escrever nas regras o fluxo que funcionou | R42, R43 e R44 | Trivial; muda regra, que pede aprovação do texto |
 | N. Enxugar o harness | R45, R46 e R47 | Trivial; o R45 e o R46 mudam regra |
@@ -30,13 +29,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 ## Itens
 
 ### Harness
-
-**R40. Testar num banco descartável, e não no local** (proposto, importância alta)
-O banco local tem transações reais, e o harness ainda manda usá-lo para testar.
-- A skill `scaffold-entity` aplica e reverte a migration nele (linhas 93 a 102), e o `back/AGENTS.md:72` pede o mesmo. As skills `feature` e `bug` sobem o ambiente completo para o `end-user`, que cria dados nele.
-- O `docker compose up` aplica sozinho as migrations pendentes (serviço `migrate`). Subir o app numa branch com uma migration em revisão já muda os dados reais.
-- Nesta revisão, todo teste de uso rodou num banco descartável, com um script que não está no repositório.
-- Sugestão: um `compose.uso.yaml` na raiz, que troca o banco por um em memória, sem volume; as skills e o `end-user` passam a usá-lo. O `docker compose config` confirma que o `back/.data` sai; falta subir o ambiente assim. O `Up` e o `Down` são verificados por teste no `Infrastructure.Tests`, como já fazem quatro migrations. O banco local só recebe a migration na entrega, com cópia de segurança e o ok do usuário.
 
 **R41. Pôr em dia as skills e as regras do front** (proposto, importância média)
 As skills do back mudaram junto com cada item desta revisão; as do front, não. Seguir a `scaffold-feature` hoje recria o que foi trocado:
@@ -58,7 +50,7 @@ Quem abre o repositório sem essa memória não as conhece:
 - a entrega tira o item daqui e o põe no `CHANGELOG.md`. Está no topo dos dois arquivos, mas nenhuma skill manda fazer.
 
 **R44. Hash do commit no changelog** (proposto, importância média)
-Um commit não contém o próprio hash, então cada entrega pede um segundo commit só para anotá-lo: foram 31 dos 73 desde 2026-12-25. Sugestão: pôr o número do item (`R40`) na mensagem do commit, que o `git log --grep` encontra, e deixar de anotar o hash no changelog e no relatório do bug. As entradas atuais ficam como estão.
+Um commit não contém o próprio hash, então cada entrega pede um segundo commit só para anotá-lo: foram 31 dos 73 desde 2026-12-25. Sugestão: pôr o número do item (`R41`) na mensagem do commit, que o `git log --grep` encontra, e deixar de anotar o hash no changelog e no relatório do bug. As entradas atuais ficam como estão.
 
 **R45. Regras vencidas ou que ninguém segue** (proposto, importância baixa)
 - **Specs em inglês** (seção "Idioma" do `AGENTS.md`): não existe mais nenhuma.

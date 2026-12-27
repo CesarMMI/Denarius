@@ -1,0 +1,16 @@
+# Ambiente do teste de uso: o app completo, com um banco em memória que some ao parar.
+# Os dados reais de back/.data não são montados. Só dados inventados entram aqui.
+# Uso: docker compose -f compose.uso.yaml up -d (front em http://localhost:4200, API em http://localhost:5276).
+#      docker compose -f compose.uso.yaml down   (para e apaga tudo)
+# As portas são as do ambiente de desenvolvimento, então os dois não sobem juntos.
+name: denarius-uso
+
+include:
+  - compose.yaml
+
+services:
+  db:
+    volumes: !reset []
+    ports: !reset []
+    tmpfs:
+      - /var/lib/postgresql

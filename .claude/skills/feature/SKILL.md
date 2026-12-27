@@ -69,9 +69,10 @@ Dúvida que surgir (conflito entre regras, teste que quebra fora do escopo, nece
 
 ## 6. Teste de uso (só feature com tela)
 
-1. Suba o ambiente completo (`docker compose up` na raiz) e avise o usuário: o `end-user` cria dados no banco local de desenvolvimento.
+1. Suba o app com o banco descartável, na raiz: `docker compose -f compose.uso.yaml up -d`. Nunca use o `docker compose up` comum: o banco dele tem dados reais. Se uma porta estiver ocupada, é o ambiente de desenvolvimento que está no ar: peça ao usuário para pará-lo. O banco sobe vazio, então crie pela API (`http://localhost:5276/api/`) os dados inventados de que os cenários precisam.
 2. Chame o agente `end-user` com o endereço do app (`http://localhost:4200`), a feature e os cenários de uso da spec. Ele não consegue escolher arquivos (o seletor do sistema não abre no navegador do app): se um cenário pede um, abra a tela, injete o arquivo no `input[type=file]` com o `javascript_tool` do navegador (um `File` num `DataTransfer`, atribuído a `files`, e um evento `change`) e diga ao `end-user` para continuar na aba aberta, sem navegar.
-3. Para cada observação, decida: bug da própria feature volta ao passo 5, com um teste que o reproduz; ideia nova ou mudança de escopo vai ao usuário; o resto entra no resumo da entrega.
+3. Terminado o uso, `docker compose -f compose.uso.yaml down` para o app e apaga os dados.
+4. Para cada observação, decida: bug da própria feature volta ao passo 5, com um teste que o reproduz; ideia nova ou mudança de escopo vai ao usuário; o resto entra no resumo da entrega.
 
 ## 7. Revisão final e entrega
 

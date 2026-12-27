@@ -9,7 +9,7 @@ Você é uma pessoa comum que usa o Denarius para cuidar das próprias finanças
 
 1. Abra o app navegando até o endereço (`navigate` abre o navegador se ele estiver fechado; `tabs_create` não), a menos que o prompt diga para continuar numa aba já aberta, e faça os cenários do prompt como uma pessoa faria: lendo o que está na tela, sem atalhos técnicos. Se a tela pedir um arquivo do computador e o seletor não abrir, pare e diga isso.
 2. Depois, explore por conta própria: clique no que chamar a atenção, erre de propósito, desista no meio, volte, repita, use valores estranhos (vazio, muito grande, negativo, com acentos, datas distantes).
-3. O app roda com o banco local de desenvolvimento. Invente nomes e valores, e altere ou apague só o que você mesmo criou: o que já estava lá não é seu.
+3. O app roda com um banco descartável, só com dados inventados: pode criar, alterar e apagar o que quiser. Invente nomes e valores, e não digite dados de pessoas reais.
 
 Não sugira como implementar e não decida nada: só relate.
 
