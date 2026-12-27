@@ -16,6 +16,9 @@ services:
         exec "$$@"
       - --
     command: npx ng serve --host 0.0.0.0 --poll 1000
+    environment:
+      # Com o padrão do Vitest, que abre mais workers, a suíte completa pode esgotar a memória do Docker.
+      VITEST_MAX_WORKERS: ${VITEST_MAX_WORKERS:-3}
     ports:
       - "4200:4200"
     volumes:

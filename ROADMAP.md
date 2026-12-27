@@ -14,7 +14,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | 4. Importação | Primeira leitura feita em 2026-12-26, no back e no front, com os achados já entregues. Falta a leitura do usuário |
 | 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta; o OpenAPI, que mostra como opcionais campos que os lotes exigem, e o contrato dos layouts, que não diz o 400 de um id malformado; e o 500 de quem registra, troca ou exclui uma transação, ou salva um layout, no instante em que a conta ou a categoria dela é excluída (nada é gravado, e repetir o pedido dá a resposta certa) |
 | 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); dois rótulos cortados: "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas; a rolagem lateral das transações numa janela de 1024 px, com o filtro "Mês" cortado; "Conta" repetido no resumo da Conferência ("Conta Conta corrente") e no título ao excluir ("Excluir a conta Conta corrente?"); um nome de 100 letras sem espaços, que alarga as tabelas e tira as ações da vista; o botão das ações sem volta ("Excluir tudo"), que tem a mesma cor dos outros; o nome só com espaços, que os diálogos de conta, de categoria e de layout enviam à API, com a recusa numa mensagem no rodapé e nada no campo (a descrição da transação já é conferida na tela); os saldos de Contas e a lista de Transações, que não se atualizam sozinhos quando termina uma importação de quem saiu para lá durante o envio (só com "Recarregar"); o "Voltar" do navegador, que pula uma página depois de a pessoa recusar a saída da importação (o `canceledNavigationResolution` do Angular, hoje no padrão, tem a opção `computed`); o círculo do botão "Importar N transações", que durante o envio fica acima do texto e o empurra para baixo; a caixa do cabeçalho da prévia da importação, que marca e desmarca também as linhas que o filtro esconde (006 FR-014); a conta ou a categoria escolhida à mão, que continua ao trocar de layout sem um texto que diga isso; um campo inválido da definição de leitura, que não se vê com a definição fechada (a tela só diz "Corrija a definição de leitura para continuar."); o layout que se perde quando o "Desfazer" da exclusão falha, por exemplo porque a conta padrão dele foi excluída noutra aba; na definição de leitura, a coluna que fica vazia quando outro campo a toma, com "Informe a coluna da descrição." e sem dizer o motivo; "Inverter o sinal dos valores", cujo efeito só se vê na Conferência; os botões "Salvar alterações" e "Descartar alterações", e o aviso de que mudar a definição descarta os ajustes da Conferência, que com a definição aberta ficam abaixo dela, fora da vista numa janela de 768 px de altura (no teste de uso, a marcação de uma linha se perdeu sem a pessoa notar); o texto do arquivo na Leitura, que não mostra quais linhas são ignoradas; a tabela da Conferência, que com uma possível duplicada rola para o lado e quebra a "Situação" em cinco linhas; e o `expenses-by-category-chart.spec.ts`, fora do formato do Prettier |
-| 7. Harness | Primeira leitura feita em 2026-12-27, com os achados do R42 ao R47. Falta a leitura do usuário |
+| 7. Harness | Primeira leitura feita em 2026-12-27, com os achados do R45 ao R47. Falta a leitura do usuário |
 
 As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
 
@@ -22,26 +22,11 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| M. Escrever nas regras o fluxo que funcionou | R42, R43 e R44 | Trivial; muda regra, que pede aprovação do texto |
 | N. Enxugar o harness | R45, R46 e R47 | Trivial; o R45 e o R46 mudam regra |
 
 ## Itens
 
 ### Harness
-
-**R42. Refatoração e portão único no fluxo** (proposto, importância média)
-A tabela de tamanhos do `AGENTS.md` não descreve o que funcionou nesta revisão.
-- **Refatoração sem mudança de comportamento:** a tabela só a prevê como feature grande, com spec e plan. Treze dos 14 commits de refatoração foram feitos sem eles, com os testes atuais como prova. Sugestão: uma linha própria, com a proposta aprovada antes quando a mudança é ampla, os testes sem alteração de expectativa e a revisão final.
-- **Portão único numa feature grande:** o R15, o R29, o R32 e o R33 mudaram contrato ou spec com um portão só, com o ok do usuário. Sugestão: permitir spec e plan juntos quando a mudança só remove ou corrige algo que já existe, sem migration.
-
-**R43. Regras que só existem na memória do agente** (proposto, importância média)
-Quem abre o repositório sem essa memória não as conhece:
-- os documentos do back não citam o front nem um consumidor concreto;
-- a suíte completa do front roda sozinha e com `VITEST_MAX_WORKERS=3`, porque com o padrão a memória do Docker acaba;
-- a entrega tira o item daqui e o põe no `CHANGELOG.md`. Está no topo dos dois arquivos, mas nenhuma skill manda fazer.
-
-**R44. Hash do commit no changelog** (proposto, importância média)
-Um commit não contém o próprio hash, então cada entrega pede um segundo commit só para anotá-lo: foram 31 dos 73 desde 2026-12-25. Sugestão: pôr o número do item (`R42`) na mensagem do commit, que o `git log --grep` encontra, e deixar de anotar o hash no changelog e no relatório do bug. As entradas atuais ficam como estão.
 
 **R45. Regras vencidas ou que ninguém segue** (proposto, importância baixa)
 - **Specs em inglês** (seção "Idioma" do `AGENTS.md`): não existe mais nenhuma.

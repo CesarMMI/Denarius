@@ -23,7 +23,7 @@ A correção fica com você, sem o `implementer`: um bug é curto, e passá-lo a
 
 1. Escreva primeiro o teste que reproduz o bug e rode-o: ele precisa falhar.
 2. Faça a correção mínima até o teste passar.
-3. Preencha **Correção aplicada** com o nome do teste e o commit (se o usuário pediu o commit).
+3. Preencha **Correção aplicada** com o que mudou e o nome do teste.
 
 Nenhum teste existente é apagado, ignorado ou enfraquecido.
 

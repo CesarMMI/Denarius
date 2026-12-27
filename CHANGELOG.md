@@ -2,7 +2,7 @@
 
 As mudanças entregues no Denarius a partir de 2026-12-25; as anteriores estão no histórico do git. O que falta fazer está no [ROADMAP.md](ROADMAP.md).
 
-Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (`back` ou `front`), o item do roadmap e o hash do commit. As seções possíveis são **Adicionado**, **Alterado**, **Corrigido** e **Removido**; uma mudança incompatível da API leva a marca **Incompatível**.
+Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (`back` ou `front`) e o item do roadmap. O commit se encontra pelo número do item (`git log --grep=R42`); as entradas até o R41 trazem o hash dele. As seções possíveis são **Adicionado**, **Alterado**, **Corrigido** e **Removido**; uma mudança incompatível da API leva a marca **Incompatível**.
 
 ## Não lançado
 
@@ -39,6 +39,9 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 - **A spec diz só o que vale hoje** (`front` e regras do projeto, R38, `6b81909`): uma mudança passa a editar a spec no lugar, e o histórico fica no git, por regra do `AGENTS.md`. A spec da importação no front é a primeira reescrita assim: o texto original e quatro alterações empilhadas viraram um só, por assunto, sem os 23 requisitos e critérios que não valiam mais. O destino de cada um está no fim do plan dela. Nenhum comportamento muda.
 - **Testes longe dos dados reais** (`back` e regras do projeto, R40, `4d72291`): o `compose.uso.yaml`, na raiz, sobe o app completo com um banco em memória, que some ao parar. O teste de uso das skills `feature` e `bug` passa a rodar nele, e não no banco local, que tem dados reais. Uma migration nova é verificada, na ida e na volta, por um teste no `Denarius.Infrastructure.Tests`, e só chega ao banco local na entrega, com cópia de segurança e a aprovação do usuário.
 - **Skills do front em dia** (`front`, R41, `379c3da`): a `scaffold-feature` transcrevia o código da página de categorias e ficou errada quando ela mudou: citava uma pasta que não existe mais, bloqueava "Excluir" e mostrava a data em UTC. Agora ela aponta para os arquivos e guarda só as decisões e as armadilhas, com 106 linhas no lugar de 213. A `write-front-tests` deixa de citar datas UTC e um 409 que a API não responde. O `front/AGENTS.md` passa a dizer onde fica o estado de uma página: `infiniteList` numa lista, `httpResource` numa leitura única e uma classe própria quando ele cresce demais.
+- **O fluxo que funcionou na revisão vira regra** (regras do projeto, R42): uma refatoração que não muda o comportamento dispensa spec e plan, com a proposta aprovada antes e os testes existentes como prova. Uma feature grande pode ter um portão só quando apenas remove ou corrige algo que já existe, sem migration.
+- **Regras que só o agente conhecia** (`back` e `front`, R43): o back não cita o front nem outro consumidor concreto, e a suíte completa do front roda sozinha. O `front/compose.yaml` limita o Vitest a 3 workers (`VITEST_MAX_WORKERS` muda o limite), porque o padrão podia esgotar a memória do Docker.
+- **Um commit por entrega** (regras do projeto, R44): a mensagem do commit cita o número do item, que sai do roadmap e entra aqui no mesmo commit. O changelog e o relatório de um bug deixam de anotar o hash, que pedia um segundo commit.
 
 ### Corrigido
 

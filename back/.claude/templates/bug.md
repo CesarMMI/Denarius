@@ -16,7 +16,7 @@
 
 ## Correção aplicada
 
-<!-- Teste que reproduz o bug e falhava antes (nome); commit da correção. -->
+<!-- O que mudou e o teste que reproduz o bug e falhava antes (nome). -->
 
 ## Verificação
 

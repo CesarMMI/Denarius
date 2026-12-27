@@ -1,6 +1,6 @@
 ---
 name: feature
-description: Use when a change alters application behavior, the API contract, data or security, or is a refactoring (anything beyond a trivial change or a bug). Runs the Denarius feature flow: spec, missing scenarios, plan, tasks, gates, implementation, usage test and review.
+description: Use when a change alters application behavior, the API contract, data or security (anything beyond a trivial change, a refactoring that keeps the behavior, or a bug). Runs the Denarius feature flow: spec, missing scenarios, plan, tasks, gates, implementation, usage test and review.
 ---
 
 # Fluxo de feature
@@ -16,7 +16,7 @@ Você conduz o fluxo: conversa com o usuário, escreve os artefatos e aplica os 
 3. **Número e nome** (só para uma feature nova): o próximo `NNN` é o maior número em `<projeto>/docs/features/` mais 1, com o nome em kebab-case e sem acentos (`005-metas-de-orcamento`). Crie a branch `feat/<nome>`.
 4. **Tamanho**, confirmado com o usuário:
    - **Pequena**: um só projeto, sem mudar contrato, dados nem segurança, e cabe numa tela, num endpoint ou numa regra.
-   - **Grande**: o resto (contrato, dados, segurança, refatoração ampla ou mais de um projeto). Na dúvida, grande, ou pergunte.
+   - **Grande**: o resto (contrato, dados, segurança ou mais de um projeto). Na dúvida, grande, ou pergunte.
 
 ## 2. Spec
 
@@ -45,9 +45,9 @@ Em cada portão, apresente um resumo do que foi produzido, os cenários do `scen
 | Tamanho | Portões |
 | --- | --- |
 | Pequena | 1: spec e plan aprovados juntos |
-| Grande | 2: primeiro a spec; depois o plan com as tarefas |
+| Grande | 2: primeiro a spec; depois o plan com as tarefas. Se a mudança só remove ou corrige algo que já existe, sem migration, proponha ao usuário um só, com os dois juntos |
 
-Numa feature grande, aprovado o portão 2, proponha ao usuário seguir a implementação numa sessão nova (com um pedido curto: a pasta da feature, os dois portões aprovados e seguir do passo 5) ou compactar a conversa: daqui em diante bastam os `AGENTS.md`, a spec e o plan. Não leia o código que é de um lote (isso é do `implementer`) e edite os artefatos com `Edit`, sem reescrevê-los inteiros.
+Numa feature grande, com o plan aprovado, proponha ao usuário seguir a implementação numa sessão nova (com um pedido curto: a pasta da feature, a spec e o plan aprovados e seguir do passo 5) ou compactar a conversa: daqui em diante bastam os `AGENTS.md`, a spec e o plan. Não leia o código que é de um lote (isso é do `implementer`) e edite os artefatos com `Edit`, sem reescrevê-los inteiros.
 
 ## 5. Implementar
 

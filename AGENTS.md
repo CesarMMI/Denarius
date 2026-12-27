@@ -79,16 +79,18 @@ Toda mudança implementada por um agente segue o fluxo do seu tamanho. Na dúvid
 | Tamanho | Quando | Fluxo |
 | --- | --- | --- |
 | Trivial | Só testes, estilo, textos, documentação ou configuração, sem mudar o comportamento da aplicação nem o contrato da API | TDD direto (princípio I), sem skill; entrega com suíte, lint e build passando e um resumo |
+| Refatoração | Muda o código sem mudar o comportamento, o contrato da API nem o banco | Sem skill, spec nem plan: proposta aprovada antes, testes existentes com as mesmas expectativas, suíte, lint e build passando e um resumo. Se for ampla ou delicada, também a revisão final e, com tela, o teste de uso |
 | Bug | O comportamento difere do que a spec ou o usuário espera | Skill `bug`: diagnóstico em `docs/bugs/<slug>.md`, **portão**, teste que falha, correção, verificação (com o `end-user`, num bug de tela) |
 | Feature pequena | Comportamento novo ou alterado num só projeto, sem mudar contrato, dados nem segurança, que cabe numa tela, num endpoint ou numa regra | Skill `feature`: `spec.md` (com os cenários do `scenario-finder`) e `plan.md`, **um portão** (os dois aprovados juntos), implementação, teste de uso (com tela), revisão final |
-| Feature grande | O resto: contrato, dados, segurança, refatoração ampla ou mais de um projeto | Skill `feature`: `spec.md` (com os cenários do `scenario-finder`), **portão**, `plan.md` com as tarefas em lotes, **portão**, implementação pelo `implementer`, teste de uso (com tela), revisão final |
+| Feature grande | O resto: contrato, dados, segurança ou mais de um projeto | Skill `feature`: `spec.md` (com os cenários do `scenario-finder`), **portão**, `plan.md` com as tarefas em lotes, **portão**, implementação pelo `implementer`, teste de uso (com tela), revisão final |
 
 - Em cada portão, apresente um resumo do que foi produzido, os achados da revisão (resolvidos e pendentes), as decisões tomadas e os riscos, e espere a aprovação.
+- **Portão único numa feature grande:** a spec e o plan podem ser aprovados juntos quando a mudança só remove ou corrige algo que já existe, sem migration. O agente propõe, e o usuário decide.
 - Trabalho que envolve os dois projetos faz o ciclo completo no back primeiro e depois no front, com uma spec em cada projeto.
 - **Nunca crie uma feature nova se já existe uma que claramente cobre o assunto.** Antes de começar, procure em `<projeto>/docs/features/`. Uma mudança num assunto já coberto (acrescentar um campo a um relatório, mudar a apresentação de uma lista que já tem feature) entra na `spec.md`, no `plan.md`, no `research.md` e no `contracts/` da feature existente, com requisitos, critérios e tarefas novos numerados em sequência; o fluxo e os portões do tamanho da mudança valem do mesmo jeito. Só se abre uma feature nova quando o usuário pedir explicitamente ou quando o agente avaliar que o assunto merece uma: nesse caso, o agente confirma com o usuário antes de criar a pasta.
 - **A spec diz o que vale hoje.** Uma mudança edita os cenários, os requisitos e os critérios no lugar, sem seção de alteração. O que muda mantém o número; o que deixa de valer sai, e o número não é reusado. O histórico fica no git, e o motivo de cada mudança, no `plan.md`. Uma spec que ainda tem seções de alteração é reescrita na próxima mudança dela.
 - Mudança permanente no domínio, na API ou na identidade visual atualiza o documento vivo correspondente: toda feature tem uma tarefa para isso no `plan.md`.
-- A entrega termina com a suíte de testes, o lint e o build do projeto afetado passando, e com um resumo para o usuário.
+- A entrega termina com a suíte de testes, o lint e o build do projeto afetado passando, e com um resumo para o usuário. Se a entrega resolve um item do `ROADMAP.md`, ele sai de lá e entra no `CHANGELOG.md` no mesmo commit, e a mensagem do commit cita o número dele (`R41`). O changelog e o relatório do bug não anotam o hash.
 
 ### Dúvidas
 

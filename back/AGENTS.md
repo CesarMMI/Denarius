@@ -1,6 +1,6 @@
 # Denarius — back
 
-API REST em .NET 10 (`net10.0`), com Clean Architecture, EF Core (code-first) e PostgreSQL (Npgsql). Este arquivo acrescenta as regras específicas do back às do [`AGENTS.md`](../AGENTS.md) da raiz (TDD, segurança, performance, contrato com o front e fluxo de trabalho).
+API REST em .NET 10 (`net10.0`), com Clean Architecture, EF Core (code-first) e PostgreSQL (Npgsql). Este arquivo acrescenta as regras específicas do back às do [`AGENTS.md`](../AGENTS.md) da raiz (TDD, segurança, performance, contrato da API e fluxo de trabalho).
 
 ## Arquitetura
 
@@ -30,8 +30,9 @@ _Por quê:_ as camadas mantêm a regra de negócio testável isoladamente e a in
 - Rotas, DTOs, status codes e o formato de erro (`ProblemDetails`) continuam compatíveis com os consumidores atuais (princípio IV da raiz).
 - Mudança incompatível (endpoint removido ou renomeado, formato alterado, semântica de status code diferente) só sai com versionamento e caminho de migração documentados. Adições compatíveis, como um endpoint novo ou um campo opcional, não pedem nova versão.
 - Todo contrato novo ou alterado é documentado em `docs/features/NNN-nome/contracts/`, e a convenção ou regra que vale para vários endpoints entra em `docs/api.md`.
+- O back não cita o front nem outro consumidor concreto, nem nos documentos: fala só de "o consumidor". O efeito de uma mudança no front fica na spec e no plan do front.
 
-_Por quê:_ a API é o único ponto de integração do front; uma quebra não coordenada derruba o front sem aviso.
+_Por quê:_ a API é o único ponto de integração com quem a consome; uma quebra não coordenada derruba o consumidor sem aviso.
 
 ### B3. Migrations reversíveis
 

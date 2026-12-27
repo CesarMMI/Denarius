@@ -43,7 +43,7 @@ De dentro de `front/`, `docker compose up` sobe o `ng serve` com hot reload em `
 
 De dentro de `front/`, cada comando roda no container, com o Node do projeto: `docker compose run --rm --no-deps web <comando>`. Depois de mudar o `package-lock.json`, reinicie o `web` se ele estiver rodando: o primeiro comando reinstala o `node_modules` que o `ng serve` está usando.
 
-- `npx ng test --watch=false`: a suíte inteira passa, e cada arquivo novo ou alterado tem o seu `*.spec.ts` ao lado.
+- `npx ng test --watch=false`: a suíte inteira passa, e cada arquivo novo ou alterado tem o seu `*.spec.ts` ao lado. A suíte completa roda sozinha, sem outra suíte, build ou ambiente no ar: juntos, eles esgotam a memória do Docker.
 - `npm run lint`
 - `npm run build`: sem erro de budget.
 - Se o back também mudou, `docker compose run --rm test` em `back/` passa.
