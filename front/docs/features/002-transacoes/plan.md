@@ -198,3 +198,71 @@ Decisões:
 - **As tarefas entregues (T001 a T031) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T032. As medições já estavam em "Execução" e "Resultado".
 
 Revisão final (`reviewer`, 2026-12-27): aprovada. Conferiu 231 itens das duas specs antigas, com os casos-limite e o "Fora de escopo", e nenhuma regra se perdeu. Os quatro achados, um médio e três baixos, eram citações a tarefas que saíram, a conta em três itens da 002 e as metas de tempo da 005; estão corrigidos.
+
+## Alteração de 2026-12-27: a tela aberta se atualiza sozinha
+
+R58 do `ROADMAP.md` · **Spec**: cenários 38 a 42, FR-048 a FR-052, SC-017 e SC-018, com ajustes no FR-016, no FR-031 e no SC-010, e no FR-014 da [004](../004-contas/spec.md). Feature pequena: só o front, sem mudar contrato, dados nem segurança. Spec e plan aprovados pelo usuário em 2026-12-27, num portão só.
+
+**Causa**: quem recarrega depois de uma mudança é a página que a pediu. Se a pessoa já saiu dela, a `infiniteList` destruída busca a lista de novo sem ninguém ver (`infinite-list.ts:156`), ou a página não faz nada (`row-deletion.ts:98`, `transactions-page.ts:324`, `import-page.ts:277`). A página aberta não fica sabendo.
+
+### Conferência com as regras
+
+- Organização (F1): o aviso serve a quatro features e fica em `shared/`; nenhuma feature importa outra.
+- Contrato e banco (F2, F3): nada muda. Material (F4): nenhum componente novo. Dependência nova: nenhuma.
+- Segurança (II): nenhum dado passa pelo aviso; cada tela busca os seus na API.
+- Performance (III): só nas mudanças que terminam depois da saída, a tela aberta faz as consultas de um "Recarregar" (1 em Contas e em Categorias, 3 em Transações, 5 em Relatórios, com até 100 linhas), e a consulta que ninguém via deixa de existir.
+
+### Mudanças
+
+- **`shared/late-changes/late-changes.ts`** (novo): o serviço `LateChanges`, com `notify()` e o observable `landed`, sem dados; e `reloadOnLateChange(reload)`, que a página chama no construtor e que para de ouvir quando ela é destruída.
+- **`shared/paging/infinite-list.ts`**: `reload()` numa lista destruída chama `notify()` e não busca nada. Isso cobre criar, editar, excluir uma transação e todo "Desfazer", que já passam por ele.
+- **`shared/delete-with-transactions/row-deletion.ts`**: uma exclusão aceita depois da saída chama `notify()`; as recusas seguem sem recarregar.
+- **`transactions-page.ts`**: ouve o aviso e recarrega a lista, as categorias e as contas, as duas últimas por `reloadWhenIdle`; `deleteMany` deixa de parar quando a página foi destruída; a mensagem de salvar só fala dos filtros com a página aberta (FR-052).
+- **`accounts-page.ts` e `categories-page.ts`**: ouvem o aviso e chamam o próprio `reload()`.
+- **`reports-page.ts`**: ouve o aviso e recarrega os cinco blocos por `reloadWhenIdle`.
+- **`import-page.ts`**: um envio aceito depois da saída chama `notify()`.
+- **Documentos**: `docs/design.md` ("Mensagens" e listas) e a skill `scaffold-feature` dizem que uma página com lista chama `reloadOnLateChange`.
+
+### Decisões
+
+- **Avisar só quando a página já saiu, e não em toda mudança.** A alternativa era cada service avisar sempre e a página só ouvir. É mais uniforme, mas trocaria o caminho de toda recarga de hoje e mudaria três testes do `row-deletion.spec.ts`, para resolver um caso que só existe depois da saída. Assim, uma mudança que termina na própria tela não passa pelo aviso.
+- **O aviso mora no `reload()` da lista**, porque toda página já o chama ao terminar uma mudança. Uma mudança nova ganha a regra sem ninguém lembrar dela.
+- **O aviso não diz o que mudou.** A tela aberta faz o mesmo que "Recarregar". Separar por tipo pouparia no máximo duas consultas em Transações, num caso raro, e pediria uma tabela de quem depende de quem.
+- **`reloadWhenIdle` só no aviso.** O Angular ignora um `reload()` durante uma carga, e a tela ficaria com os dados de antes (FR-050). Os botões continuam com o `reload()` simples: em Relatórios, a troca de mês chama `reload()` logo depois de mudar o mês, e a versão que espera buscaria os cinco blocos duas vezes.
+- **Um interceptor HTTP foi descartado**: saberia de toda escrita num lugar só, mas teria de reconhecer rotas (a leitura do arquivo também é um `POST`), e a regra ficaria escondida de quem lê a página.
+
+**Prova numa cópia do front**: os 1.757 testes atuais passam sem mudar nenhuma expectativa. De 14 testes novos, 10 falham no código de hoje, e os 14 passam com a solução; os outros 4 protegem o que já vale: a recusa que não atualiza nada, e as linhas, o foco e o texto em digitação de uma lista que recarrega.
+
+### Testes previstos
+
+| Arquivo | Cobre |
+| --- | --- |
+| `late-changes.spec.ts` | a página recarrega a cada aviso e para de ouvir ao ser destruída |
+| `infinite-list.spec.ts` | `reload()` depois da saída não busca nada e avisa uma vez (FR-049); com a página aberta, não avisa |
+| `row-deletion.spec.ts` | exclusão na hora e pelo diálogo aceitas depois da saída avisam; recusadas, não (FR-051) |
+| `transactions-page.spec.ts` | o aviso recarrega a lista, as categorias e as contas uma vez (SC-018), também durante a primeira carga (FR-050), mantendo filtros, ordenação e seleção (cenário 40); "Desfazer", salvar e excluir várias depois da saída avisam; a mensagem sem os filtros (FR-052); uma exclusão em preparo é cancelada (FR-039) |
+| `accounts-page.spec.ts`, `categories-page.spec.ts` | o aviso recarrega a lista uma vez, com o mês e os filtros, mantendo as linhas, o foco e o texto em digitação (cenário 40), e cancela uma exclusão em preparo |
+| `reports-page.spec.ts` | o aviso recarrega os cinco blocos uma vez, com o mês; durante a carga, cada um é lido de novo quando ela termina (FR-050); dois avisos na mesma carga custam uma leitura a mais |
+| `import-page.spec.ts` | o envio aceito depois da saída avisa uma vez (cenário 39); recusado, ou com a página aberta, não |
+
+**Execução**: 37 testes novos, com a suíte em 1.794. Nove quebras feitas de propósito numa cópia (tirar cada aviso, trocar o `reloadWhenIdle` pelo `reload()`, não cancelar o preparo) derrubam ao menos um teste cada.
+
+**Teste de uso** (2026-12-27, no banco em memória): os cenários 38 a 42 se confirmaram, e "Recarregar" não mudou nada depois de nenhuma atualização. No 39, com a API pausada entre o envio e a saída, cada bloco de Relatórios foi lido uma vez mais depois do registro (FR-050). No 42, Contas não fez nenhum pedido.
+
+**Revisão final** (`reviewer`, 2026-12-27): aprovada, com um achado baixo, uma condição que faltava na skill `scaffold-feature`, já corrigido.
+
+### Riscos
+
+- **Uma página nova que não ouve o aviso** fica como as de hoje, sem erro nenhum. A skill `scaffold-feature` passa a citá-lo.
+- **A importação é rápida demais para sair no meio.** No teste de uso, a API é pausada (`docker compose -f compose.uso.yaml pause api`) entre o envio e a troca de tela.
+
+### Tarefas
+
+- [X] T032 Testes e depois código: `late-changes.ts` e o `reload()` da `infiniteList`.
+- [X] T033 Testes e depois código: `row-deletion.ts`.
+- [X] T034 Testes e depois código: as quatro páginas que ouvem o aviso, com a mensagem do FR-052.
+- [X] T035 Testes e depois código: `import-page.ts`.
+- [X] T036 Suíte completa, lint e build.
+- [X] T037 Teste de uso no `compose.uso.yaml`: cenários 38 a 42.
+- [X] T038 Documentos: `docs/design.md`, a skill `scaffold-feature`, `ROADMAP.md` e `CHANGELOG.md`.
+- [X] T039 Revisão final do `reviewer`.

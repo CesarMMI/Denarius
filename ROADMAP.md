@@ -13,7 +13,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26, com os achados já entregues. Falta a leitura do usuário |
 | 4. Importação | Primeira leitura feita em 2026-12-26, no back e no front, com os achados já entregues. Falta a leitura do usuário |
 | 5. Contrato | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
-| 6. Front | Primeira leitura feita em 2026-12-27, com os achados abaixo (R58 a R67). Falta a leitura do usuário |
+| 6. Front | Primeira leitura feita em 2026-12-27, com os achados abaixo (R59 a R67). Falta a leitura do usuário |
 | 7. Harness | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
 
 As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
@@ -22,7 +22,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| T. Mostrar o saldo e a lista de agora | R58 | Feature pequena |
 | U. Não mudar marcações sem a pessoa ver | R59 | Feature pequena |
 | V. Um só formulário e uma só gravação | R64, R67 e R66; depois o R60, que assim se corrige uma vez só | Refatoração; o R66 muda uma linha da spec e o R60 é bug |
 | W. Pontas soltas | R61, R62 e R63 | Feature pequena |
@@ -31,11 +30,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 ## Itens
 
 Os achados da parte 6 vêm da leitura do front fora da importação e do uso das telas com 300 transações inventadas, no `compose.uso.yaml`. O que é só aparência está em "Para o novo visual".
-
-**R58. A tela aberta não sabe do que terminou depois da troca de tela** (proposto, importância média)
-Excluir uma transação, ir a Contas e clicar em "Desfazer" restaura a transação, mas os saldos na tela continuam os de antes até "Recarregar". O mesmo acontece quando uma importação termina depois de a pessoa sair dela.
-- Hoje quem recarrega é a página que ficou para trás: a `infiniteList` dela busca a lista de novo, sem ninguém ver.
-- Sugestão: um aviso comum de "as transações mudaram", que a página aberta escuta, e a `infiniteList` não buscar mais nada depois de destruída.
 
 **R59. Conferência da importação: marcações que mudam sem a pessoa ver** (proposto, importância média)
 - Mudar a definição descarta os ajustes da Conferência, e o aviso fica fora da vista com a definição aberta. No teste de uso do R36, a marcação de uma linha se perdeu sem a pessoa notar.

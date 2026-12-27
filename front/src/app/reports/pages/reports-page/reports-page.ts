@@ -5,7 +5,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { MonthField } from '../../../shared/date/components/month-field/month-field';
+import { reloadOnLateChange } from '../../../shared/late-changes/late-changes';
 import { PageHeader } from '../../../shared/page-header/page-header';
+import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
 import { CumulativeComparisonChart } from '../../components/cumulative-comparison-chart/cumulative-comparison-chart';
 import { ExpensesByCategoryChart } from '../../components/expenses-by-category-chart/expenses-by-category-chart';
@@ -61,6 +63,18 @@ export class ReportsPage {
 	protected readonly transactions = httpResource<MonthlyTransaction[]>(() =>
 		this.reportsService.transactions(this.month()),
 	);
+
+	constructor() {
+		// A block still loading may bring the numbers of before the change, so it is read again once it lands.
+		const reloads = [
+			this.summary,
+			this.expensesByCategory,
+			this.incomeVsExpense,
+			this.cumulativeExpenses,
+			this.transactions,
+		].map((block) => reloadWhenIdle(block));
+		reloadOnLateChange(() => reloads.forEach((reload) => reload()));
+	}
 
 	protected reload() {
 		this.summary.reload();

@@ -2,6 +2,7 @@ import { DestroyRef, effect, inject, Signal, signal, untracked } from '@angular/
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { filter, forkJoin, Observable, Subscription } from 'rxjs';
+import { LateChanges } from '../late-changes/late-changes';
 import { BATCH_SIZE, MAX_PAGE_SIZE, PagedList, PageRequest, withoutRepeats } from './paged-list';
 
 export interface InfiniteListOptions<T extends { id: string }, Q> {
@@ -40,7 +41,10 @@ export interface InfiniteList<T, Q> {
 	loadMore(): void;
 	/** Asks again for the batch that failed. */
 	retryMore(): void;
-	/** Brings again at least the items that are loaded (a first load when there are none). */
+	/**
+	 * Brings again at least the items that are loaded (a first load when there are none). Once the page is left, asks
+	 * for nothing and hands the reload to the page that is open (`LateChanges`).
+	 */
 	reload(): void;
 }
 
@@ -52,6 +56,8 @@ export interface InfiniteList<T, Q> {
 export function infiniteList<T extends { id: string }, Q>(options: InfiniteListOptions<T, Q>): InfiniteList<T, Q> {
 	const route = inject(ActivatedRoute);
 	const router = inject(Router);
+	const destroyRef = inject(DestroyRef);
+	const lateChanges = inject(LateChanges);
 
 	const items = signal<T[]>([]);
 	const total = signal(0);
@@ -70,7 +76,7 @@ export function infiniteList<T extends { id: string }, Q>(options: InfiniteListO
 	let firstTotal = 0;
 	let sameTotal = true;
 
-	inject(DestroyRef).onDestroy(() => running?.unsubscribe());
+	destroyRef.onDestroy(() => running?.unsubscribe());
 
 	effect(() => {
 		const current = options.query();
@@ -154,6 +160,7 @@ export function infiniteList<T extends { id: string }, Q>(options: InfiniteListO
 	}
 
 	function reload() {
+		if (destroyRef.destroyed) return lateChanges.notify();
 		const loaded = items().length;
 		if (!loaded) return firstLoad();
 

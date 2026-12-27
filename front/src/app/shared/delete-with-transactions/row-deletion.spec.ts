@@ -7,7 +7,9 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import { Subject } from 'rxjs';
+import { Mock } from 'vitest';
 import { provideLocale } from '../../core/providers/locale.providers';
+import { LateChanges } from '../late-changes/late-changes';
 import { rowDeletion } from './row-deletion';
 import { TransactionsChoice } from './transactions-choice';
 
@@ -514,6 +516,56 @@ describe('rowDeletion', () => {
 
 			expect(lastMessage()![0]).toBe(message);
 			expect(list.reload).not.toHaveBeenCalled();
+		});
+
+		describe('what the open page is told (002 FR-048)', () => {
+			let landed: Mock<() => void>;
+
+			beforeEach(() => {
+				landed = vi.fn<() => void>();
+				TestBed.inject(LateChanges).landed.subscribe(landed);
+			});
+
+			it('should tell it, once, of a deletion at once accepted after leaving', () => {
+				host.deletion.delete(vazia);
+				fixture.destroy();
+				expect(landed).not.toHaveBeenCalled();
+
+				answer(last(requests.delete), null);
+
+				expect(landed).toHaveBeenCalledOnce();
+				expect(list.reload).not.toHaveBeenCalled();
+			});
+
+			it('should tell it, once, of a deletion of the dialog accepted after leaving', async () => {
+				await openDialog();
+				await confirmDeletingAll();
+				TestBed.inject(MatDialog).closeAll();
+				fixture.destroy();
+				await settle();
+
+				answer(last(requests.delete), null);
+
+				expect(landed).toHaveBeenCalledOnce();
+			});
+
+			it.each([400, 404, 500, 0])('should not tell it of a deletion that failed (%i)', (status) => {
+				host.deletion.delete(vazia);
+				fixture.destroy();
+
+				last(requests.delete).error(refusal(status));
+
+				expect(landed).not.toHaveBeenCalled();
+			});
+
+			it('should not tell anyone while its page is open', () => {
+				host.deletion.delete(vazia);
+
+				answer(last(requests.delete), null);
+
+				expect(list.reload).toHaveBeenCalledOnce();
+				expect(landed).not.toHaveBeenCalled();
+			});
 		});
 
 		it('should reload when the request fails after the dialog closed on this same page', async () => {

@@ -10,6 +10,7 @@ import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { finalize, Observable, tap } from 'rxjs';
 import { rowDeletion } from '../../../shared/delete-with-transactions/row-deletion';
+import { reloadOnLateChange } from '../../../shared/late-changes/late-changes';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { infiniteList } from '../../../shared/paging/infinite-list';
 import { ListCounter } from '../../../shared/paging/list-counter/list-counter';
@@ -88,6 +89,10 @@ export class CategoriesPage {
 		moveWarning: 'Os gastos por categoria dos relatórios mudam, também os de meses passados.',
 		deleteWarning: 'Os saldos das contas e os relatórios mudam, também os de meses passados.',
 	});
+
+	constructor() {
+		reloadOnLateChange(() => this.reload());
+	}
 
 	protected reload() {
 		this.deletion.cancel();

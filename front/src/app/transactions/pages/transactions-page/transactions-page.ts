@@ -26,11 +26,13 @@ import { filter, finalize, Observable, Subscription, tap } from 'rxjs';
 import { AccountListService } from '../../../shared/accounts/account-list.service';
 import { CategoryListService } from '../../../shared/categories/category-list.service';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
+import { reloadOnLateChange } from '../../../shared/late-changes/late-changes';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { infiniteList } from '../../../shared/paging/infinite-list';
 import { ListCounter } from '../../../shared/paging/list-counter/list-counter';
 import { ListMore } from '../../../shared/paging/list-more/list-more';
 import { listSelection } from '../../../shared/paging/list-selection';
+import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
 import { DeleteSelectedButton } from '../../components/delete-selected-button/delete-selected-button';
 import {
@@ -141,6 +143,14 @@ export class TransactionsPage {
 	private preparation?: Subscription;
 
 	constructor() {
+		const reloadCategories = reloadWhenIdle(this.categories);
+		const reloadAccounts = reloadWhenIdle(this.accounts);
+		reloadOnLateChange(() => {
+			this.cancelPreparation();
+			this.transactions.reload();
+			reloadCategories();
+			reloadAccounts();
+		});
 		// What the read was asked for no longer holds. Loading more rows changes none of these.
 		effect(() => {
 			this.filters();
@@ -321,7 +331,6 @@ export class TransactionsPage {
 			tap({
 				next: ({ deleted }) => {
 					this.snackBar.open(this.deletedMessage(deleted), undefined, { duration: 3000 });
-					if (this.destroyRef.destroyed) return;
 					this.selection.clear();
 					this.transactions.reload();
 				},
@@ -355,7 +364,7 @@ export class TransactionsPage {
 		return request.pipe(
 			tap({
 				next: () => {
-					if (saved && !meetsFilters(saved, this.filters())) {
+					if (saved && !this.destroyRef.destroyed && !meetsFilters(saved, this.filters())) {
 						const message = `${done}, mas ela não aparece com os filtros em uso.`;
 						this.snackBar.open(message, undefined, { duration: 5000 });
 					} else {

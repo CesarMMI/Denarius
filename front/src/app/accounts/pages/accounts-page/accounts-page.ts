@@ -11,6 +11,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { finalize, Observable, tap } from 'rxjs';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { rowDeletion } from '../../../shared/delete-with-transactions/row-deletion';
+import { reloadOnLateChange } from '../../../shared/late-changes/late-changes';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { infiniteList } from '../../../shared/paging/infinite-list';
 import { ListCounter } from '../../../shared/paging/list-counter/list-counter';
@@ -92,6 +93,10 @@ export class AccountsPage {
 		noun: 'conta',
 		deleteWarning: 'O saldo desta conta deixa de existir, e os relatórios mudam, também os de meses passados.',
 	});
+
+	constructor() {
+		reloadOnLateChange(() => this.reload());
+	}
 
 	protected reload() {
 		this.deletion.cancel();

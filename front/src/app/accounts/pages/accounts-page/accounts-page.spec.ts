@@ -11,12 +11,14 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, Subject, of } from 'rxjs';
+import { Mock } from 'vitest';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import {
 	DeleteWithTransactionsDialog,
 	DeleteWithTransactionsDialogData,
 } from '../../../shared/delete-with-transactions/delete-with-transactions-dialog';
+import { LateChanges } from '../../../shared/late-changes/late-changes';
 import { FakeIntersectionObserver } from '../../../shared/paging/testing/fake-intersection-observer';
 import { AccountsFilters } from '../../components/accounts-filters/accounts-filters';
 import { AccountForm } from '../../components/account-form/account-form';
@@ -611,6 +613,17 @@ describe('AccountsPage', () => {
 				await flushList([corrente, carteira]);
 			});
 
+			it('should give it up when a change asked for in another page reloads the list (002 FR-048)', async () => {
+				rowButton(0, 'Excluir').click();
+				const reads = preparationRequests(corrente.id);
+
+				TestBed.inject(LateChanges).notify();
+
+				expectCancelled(reads);
+				expect(dialog.open).not.toHaveBeenCalled();
+				await flushList([corrente, carteira]);
+			});
+
 			it('should give it up when a row restored by an earlier "Desfazer" reloads the list', async () => {
 				rowButton(1, 'Excluir').click();
 				httpTesting.expectOne(`${baseUrl}/${carteira.id}`).flush(null, { status: 204, statusText: 'No Content' });
@@ -1136,6 +1149,65 @@ describe('AccountsPage', () => {
 				expect(counter()).toBe('2 contas · 1 selecionada');
 				expect(rowCheckbox('Conta corrente').checked).toBe(true);
 			});
+		});
+	});
+
+	describe('a change that ends after its page was left (002 FR-048)', () => {
+		let landed: Mock<() => void>;
+
+		beforeEach(async () => {
+			landed = vi.fn<() => void>();
+			TestBed.inject(LateChanges).landed.subscribe(landed);
+			await flushList([carteira]);
+		});
+
+		it('should tell the open page of an undone deletion, asking for nothing (scenario 38)', async () => {
+			rowButton(0, 'Excluir').click();
+			httpTesting.expectOne(`${baseUrl}/${carteira.id}`).flush(null, { status: 204, statusText: 'No Content' });
+			await flushList([]);
+			fixture.destroy();
+
+			snackBarAction.next();
+			const request = httpTesting.expectOne((req) => req.method === 'POST' && req.url === baseUrl);
+			expect(landed).not.toHaveBeenCalled();
+			request.flush({ ...carteira, id: 'restaurada' }, { status: 201, statusText: 'Created' });
+
+			expect(snackBar.open).toHaveBeenLastCalledWith('Conta restaurada.', undefined, { duration: 3000 });
+			expect(landed).toHaveBeenCalledOnce();
+			expectNoListRequest();
+		});
+
+		it('should tell the open page of a save accepted after leaving', () => {
+			button('Nova conta').click();
+			dialog.open.mock.lastCall![1].data.save({ name: 'Nova', color: '#1E88E5' }).subscribe();
+			const request = httpTesting.expectOne((req) => req.method === 'POST' && req.url === baseUrl);
+			fixture.destroy();
+
+			request.flush(carteira, { status: 201, statusText: 'Created' });
+
+			expect(landed).toHaveBeenCalledOnce();
+			expectNoListRequest();
+		});
+
+		it('should read the list again, once, when it is the open page, keeping what the user was doing (scenario 40)', async () => {
+			const name = element.querySelector<HTMLInputElement>('app-accounts-filters input')!;
+			const row = element.querySelector('tr[mat-row]');
+			name.focus();
+			name.value = 'Nub';
+			name.dispatchEvent(new Event('input'));
+			TestBed.tick();
+
+			TestBed.inject(LateChanges).notify();
+
+			const req = expectList();
+			expect(asked(req)).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=100`);
+			req.flush(page([carteira, corrente]));
+			await settle();
+			TestBed.tick();
+			expect(column('name')).toEqual([carteira.name, corrente.name]);
+			expect(element.querySelector('tr[mat-row]')).toBe(row);
+			expect(document.activeElement).toBe(name);
+			expect(name.value).toBe('Nub');
 		});
 	});
 

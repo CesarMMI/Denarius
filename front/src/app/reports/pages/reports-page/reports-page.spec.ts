@@ -11,6 +11,7 @@ import { provideRouter } from '@angular/router';
 import { BaseChartDirective } from 'ng2-charts';
 import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { CumulativeComparisonChart } from '../../components/cumulative-comparison-chart/cumulative-comparison-chart';
+import { LateChanges } from '../../../shared/late-changes/late-changes';
 import { ExpensesByCategoryChart } from '../../components/expenses-by-category-chart/expenses-by-category-chart';
 import { IncomeVsExpenseChart } from '../../components/income-vs-expense-chart/income-vs-expense-chart';
 import { TransactionsList } from '../../components/transactions-list/transactions-list';
@@ -173,6 +174,47 @@ describe('ReportsPage', () => {
 		headerButton('Recarregar').click();
 
 		await load();
+	});
+
+	describe('a change that ends after its page was left (002 FR-048)', () => {
+		function change() {
+			TestBed.inject(LateChanges).notify();
+		}
+
+		/** Lets the resources take what was answered, then the effects run. */
+		async function settle() {
+			await new Promise((resolve) => setTimeout(resolve));
+			TestBed.tick();
+		}
+
+		it('should read every block again, once, for the month shown (scenario 39)', async () => {
+			await load();
+			fixture.debugElement.query(By.directive(MonthField)).componentInstance.value.set(new Date(2026, 8, 1));
+			await load();
+
+			change();
+
+			for (const report of names) {
+				const req = expectReport(report);
+				expect(req.request.params.toString()).toBe('month=2026-09');
+				req.flush(reports[report]);
+			}
+			await fixture.whenStable();
+		});
+
+		it('should read again, once, what was still loading (FR-050)', async () => {
+			const stale = names.map(expectReport);
+
+			change();
+			change();
+			TestBed.tick();
+			httpTesting.expectNone((req) => req.method === 'GET');
+
+			stale.forEach((req, i) => req.flush(reports[names[i]]));
+			await settle();
+			await load();
+			httpTesting.expectNone((req) => req.method === 'GET');
+		});
 	});
 
 	it('should show every block for the month picked', async () => {

@@ -48,7 +48,7 @@ Hoje a API exige `accountId` no `POST` e no `PUT` de transações, e o front nã
 - **FR-011**: "Nova transação" NÃO DEVE abrir o diálogo enquanto as contas estiverem em falha ("Não foi possível carregar as contas. Tente novamente.", 5 s, "Fechar") ou quando não houver nenhuma conta ("Cadastre uma conta antes de registrar uma transação.", com a ação "Ver contas", que abre `/accounts`). Até a primeira carga das contas terminar, "Nova transação" DEVE ficar desabilitado, para não confundir uma lista ainda vazia com "nenhuma conta".
 - **FR-012**: A página de transações DEVE ter o filtro "Conta" ("Todas" ou uma das contas, em ordem de nome), com "Limpar conta", e DEVE aceitar `?accountId=<id>` no endereço, junto com `categoryId` e `month`, abrindo com os filtros à vista.
 - **FR-013**: "Desfazer" uma exclusão de transação DEVE recriá-la com a mesma conta, além da mesma data, valor, categoria e descrição.
-- **FR-014**: A página de transações DEVE buscar as contas só ao abrir e em "Recarregar". Uma falha das contas DEVE ser tratada como a das categorias: "Não foi possível carregar as transações.".
+- **FR-014**: A página de transações DEVE buscar as contas só ao abrir, em "Recarregar" e na atualização do FR-048 da [002](../002-transacoes/spec.md). Uma falha das contas DEVE ser tratada como a das categorias: "Não foi possível carregar as transações.".
 - **FR-015**: Os botões só com ícone DEVEM ter nome acessível, como nas outras páginas ("Recarregar", "Exibir filtros"/"Ocultar filtros", "Ordenar: …", "Editar", "Excluir", "Limpar nome", "Limpar transações", "Limpar saldo no fim do mês" e "Limpar conta").
 
 ## Critérios de sucesso

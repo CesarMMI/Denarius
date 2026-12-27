@@ -19,6 +19,7 @@ import { Router, RouterLink } from '@angular/router';
 import { catchError, Observable, of, Subject, takeUntil, tap } from 'rxjs';
 import { AccountListService } from '../../../shared/accounts/account-list.service';
 import { CategoryListService } from '../../../shared/categories/category-list.service';
+import { LateChanges } from '../../../shared/late-changes/late-changes';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { ConfirmDialog, ConfirmDialogData } from '../../components/confirm-dialog/confirm-dialog';
 import { FileStart } from '../../components/file-start/file-start';
@@ -192,6 +193,7 @@ export class ImportPage {
 	private readonly router = inject(Router);
 	private readonly destroyRef = inject(DestroyRef);
 	private readonly announcer = inject(LiveAnnouncer);
+	private readonly lateChanges = inject(LateChanges);
 	private readonly locale = inject(LOCALE_ID);
 	/** Whether a file is chosen and no import is registered: leaving then asks to discard it (FR-023). */
 	readonly hasPendingImport = computed(() => !!this.file() && !this.imported());
@@ -273,6 +275,7 @@ export class ImportPage {
 					},
 				);
 				this.importEnded.next(true);
+				if (this.destroyRef.destroyed) this.lateChanges.notify();
 				// Who left, or is leaving, already chose where to go (FR-068).
 				if (this.destroyRef.destroyed || this.router.currentNavigation()) return;
 				this.router.navigate(['/transactions'], { queryParams: { accountId } });

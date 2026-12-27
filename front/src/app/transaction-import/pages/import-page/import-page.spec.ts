@@ -9,6 +9,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Navigation, provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { provideLocale } from '../../../core/providers/locale.providers';
+import { LateChanges } from '../../../shared/late-changes/late-changes';
 import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { buildCategory } from '../../../shared/categories/category-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
@@ -3250,6 +3251,29 @@ describe('ImportPage', () => {
 
 				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('2 transações importadas.', undefined, { duration: 3000 });
 				expect(navigate).not.toHaveBeenCalled();
+			});
+
+			it('should tell the open page, once, when the batch is registered after leaving (002 FR-048)', async () => {
+				const landed = vi.fn<() => void>();
+				const request = await send();
+				TestBed.inject(LateChanges).landed.subscribe(landed);
+				fixture.destroy();
+				expect(landed).not.toHaveBeenCalled();
+
+				request.flush({ created: 2 });
+
+				expect(landed).toHaveBeenCalledOnce();
+			});
+
+			it.each([400, 500, 0])('should not tell the open page of a batch that failed (%i, 002 FR-051)', async (status) => {
+				const landed = vi.fn<() => void>();
+				const request = await send();
+				TestBed.inject(LateChanges).landed.subscribe(landed);
+				fixture.destroy();
+
+				request.error(new ProgressEvent('error'), { status, statusText: 'Error' });
+
+				expect(landed).not.toHaveBeenCalled();
 			});
 
 			it('should not take to the transactions who is leaving for another page', async () => {

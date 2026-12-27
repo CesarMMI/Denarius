@@ -61,6 +61,7 @@ src/app/{plural}/
 **Page.**
 - `filters` and `sort` use `shallowEqual`, so only a real change reloads the list and clears the selection.
 - `infiniteList` already loads the batches, starts over on a new query and reloads what was loaded without moving the scroll. Don't keep list state by hand or subscribe to `list()`.
+- A response may arrive after its page was left ("Desfazer" lives in the snackbar). The `reload()` of `infiniteList` then asks for nothing and tells the open page through `LateChanges`, so don't guard it with `destroyRef.destroyed`. A page that shows balances, counts or transactions calls `reloadOnLateChange` in its constructor with what "Recarregar" does; an `rxResource` goes through `reloadWhenIdle`, because a read under way may bring the data of before the change. A change that reloads no list, like the import, calls `notify()` itself, and only when its page was already left (`destroyRef.destroyed`).
 - `mat-paginator` (`list-paginator`, `url-paging`) is only for the import layouts and the import preview. A new list has no paginator, no sort menu and no show/hide button for the filters.
 - Errors show the `detail` of the API, already in pt-BR; the message written in the page is only the fallback.
 - The list of another feature (as transactions needs categories and accounts) is an `rxResource` over its shared full-list service: it loads on open and on "Recarregar", not with every batch. **`value()` throws while a resource is in error**, so guard it with `hasValue()` everywhere, and give the filters and the form a `computed` plain array.

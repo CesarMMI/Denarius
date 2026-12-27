@@ -11,6 +11,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { Params, provideRouter, Router } from '@angular/router';
 import { Observable, Subject, of } from 'rxjs';
+import { Mock } from 'vitest';
 import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { buildCategory } from '../../../shared/categories/category-fixture';
 import { DeleteSelectedButton } from '../../components/delete-selected-button/delete-selected-button';
@@ -21,6 +22,7 @@ import {
 import { TransactionForm } from '../../components/transaction-form/transaction-form';
 import { TransactionsFilters } from '../../components/transactions-filters/transactions-filters';
 import { buildTransaction } from '../../testing/transaction-fixture';
+import { LateChanges } from '../../../shared/late-changes/late-changes';
 import { FakeIntersectionObserver } from '../../../shared/paging/testing/fake-intersection-observer';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { Transaction } from '../../types/transaction';
@@ -1951,6 +1953,18 @@ describe('TransactionsPage', () => {
 				expectNoListRequest();
 			});
 
+			it('should tell the open page, once, when the deletion is accepted after leaving (FR-048)', () => {
+				const landed = vi.fn<() => void>();
+				TestBed.inject(LateChanges).landed.subscribe(landed);
+				const req = confirm();
+				fixture.destroy();
+				expect(landed).not.toHaveBeenCalled();
+
+				req.flush({ deleted: 3 });
+
+				expect(landed).toHaveBeenCalledOnce();
+			});
+
 			it('should only show the error when the request fails after the page was left', () => {
 				const req = confirm();
 				closed.next(undefined);
@@ -2267,6 +2281,7 @@ describe('TransactionsPage', () => {
 				['a filter changes', () => filters()!.filters.update((chosen) => ({ ...chosen, type: 'out' }))],
 				['the sort changes', () => sortBy('Valor')],
 				['"Recarregar" is used', () => headerButton('Recarregar')!.click()],
+				['a change asked for in another page ends (FR-048)', () => TestBed.inject(LateChanges).notify()],
 				[
 					'"Importar" is used',
 					() => {
@@ -2413,6 +2428,148 @@ describe('TransactionsPage', () => {
 
 				expect(document.activeElement).toBe(deleteButton());
 				expectNoDeletion();
+				expectNoListRequest();
+			});
+		});
+	});
+
+	describe('a change that ends after its page was left', () => {
+		const input = {
+			description: 'Pão',
+			categoryId: MERCADO_ID,
+			accountId: feira.accountId,
+			value: -12.5,
+			date: '2026-09-24',
+		};
+		const created = { status: 201, statusText: 'Created' };
+
+		function expectPost() {
+			return httpTesting.expectOne((req) => req.method === 'POST' && req.url === baseUrl);
+		}
+
+		describe('on the page left', () => {
+			let landed: Mock<() => void>;
+
+			beforeEach(async () => {
+				await create({ categoryId: SALARIO_ID });
+				landed = vi.fn<() => void>();
+				TestBed.inject(LateChanges).landed.subscribe(landed);
+				await load([pagamento]);
+			});
+
+			async function undoAfterLeaving() {
+				rowButton(0, 'Excluir').click();
+				httpTesting.expectOne(`${baseUrl}/${pagamento.id}`).flush(null, { status: 204, statusText: 'No Content' });
+				await flushList([]);
+				fixture.destroy();
+				snackBarAction.next();
+				return expectPost();
+			}
+
+			it('should tell the open page of an undone deletion, asking for nothing (scenario 38)', async () => {
+				const request = await undoAfterLeaving();
+				expect(landed).not.toHaveBeenCalled();
+
+				request.flush({ ...pagamento, id: RESTAURADA_ID }, created);
+
+				expect(snackBar.open).toHaveBeenLastCalledWith('Transação restaurada.', undefined, { duration: 3000 });
+				expect(landed).toHaveBeenCalledOnce();
+				expectNoListRequest();
+			});
+
+			it.each([400, 500, 0])('should only show the message when the undo fails (%i, scenario 42)', async (status) => {
+				const request = await undoAfterLeaving();
+
+				request.error(new ProgressEvent('error'), { status, statusText: 'Error' });
+
+				expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível salvar a transação.', 'Fechar', {
+					duration: 5000,
+				});
+				expect(landed).not.toHaveBeenCalled();
+				expectNoListRequest();
+			});
+
+			it('should tell the open page of a deletion accepted after leaving', () => {
+				rowButton(0, 'Excluir').click();
+				const request = httpTesting.expectOne(`${baseUrl}/${pagamento.id}`);
+				fixture.destroy();
+
+				request.flush(null, { status: 204, statusText: 'No Content' });
+
+				expect(landed).toHaveBeenCalledOnce();
+				expectNoListRequest();
+			});
+
+			it('should tell the open page of a save, and not speak of the filters left behind (FR-052)', () => {
+				button('Nova transação').click();
+				const { save } = dialog.open.mock.lastCall![1].data;
+				save(input).subscribe();
+				const request = expectPost();
+				fixture.destroy();
+
+				request.flush({ ...feira, ...input }, created);
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Transação criada.', undefined, { duration: 3000 });
+				expect(landed).toHaveBeenCalledOnce();
+				expectNoListRequest();
+			});
+		});
+
+		describe('on the open page', () => {
+			function change() {
+				TestBed.inject(LateChanges).notify();
+			}
+
+			it('should read the list, the categories and the accounts again, once (SC-018)', async () => {
+				await create();
+				await load([pagamento]);
+
+				change();
+
+				await load([feira, pagamento]);
+				expect(column('description')).toEqual(['Feira', 'Salário']);
+			});
+
+			it('should keep the filters, the sort and the selection (scenario 40)', async () => {
+				await create({ categoryId: MERCADO_ID });
+				await load([feira]);
+				sortBy('Valor');
+				await flushList([feira]);
+				rowCheckboxes()[0].click();
+				await fixture.whenStable();
+				expect(counter()).toBe('1 transação · 1 selecionada');
+
+				change();
+
+				const req = expectList();
+				expect(asked(req)).toBe(`categoryId=${MERCADO_ID}&orderBy=value&asc=false&page=1&pageSize=100`);
+				expectCategories().flush(page([mercado, salario]));
+				expectAccounts().flush(page([corrente, poupanca]));
+				req.flush(page([feira, { ...feira, id: RESTAURADA_ID }]));
+				await fixture.whenStable();
+				expect(counter()).toBe('2 transações · 1 selecionada');
+				expect(rowCheckboxes()[0].checked).toBe(true);
+			});
+
+			it('should end up with the change even while the page still loads (FR-050)', async () => {
+				await create();
+				const stale = expectList();
+				const categories = expectCategories();
+				const accounts = expectAccounts();
+
+				change();
+				change();
+
+				expect(stale.cancelled).toBe(true);
+				const list = expectList();
+				categories.flush(page([mercado]));
+				accounts.flush(page([corrente]));
+				await settle();
+				list.flush(page([feira, pagamento]));
+				expectCategories().flush(page([mercado, salario]));
+				expectAccounts().flush(page([corrente, poupanca]));
+				await fixture.whenStable();
+				expect(column('category')).toEqual(['Mercado', 'Salário']);
 				expectNoListRequest();
 			});
 		});

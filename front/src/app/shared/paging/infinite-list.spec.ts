@@ -2,6 +2,8 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
+import { Mock } from 'vitest';
+import { LateChanges } from '../late-changes/late-changes';
 import { infiniteList } from './infinite-list';
 import { PagedList, PageRequest } from './paged-list';
 
@@ -476,6 +478,37 @@ describe('infiniteList', () => {
 			expect(old.answer.observed).toBe(false);
 			expect(host.list.reloading()).toBe(false);
 			expect(asked().slice(2)).toEqual(['b:1x50']);
+		});
+	});
+
+	describe('reloading once the page was left (002 FR-049)', () => {
+		let landed: Mock<() => void>;
+
+		beforeEach(() => {
+			landed = vi.fn<() => void>();
+			TestBed.inject(LateChanges).landed.subscribe(landed);
+		});
+
+		it('should ask for nothing and hand the reload to the open page, once', () => {
+			const fixture = TestBed.createComponent(Host);
+			host = fixture.componentInstance;
+			TestBed.tick();
+			answer(last(), 0, 50, 120);
+			fixture.destroy();
+
+			host.list.reload();
+
+			expect(asked()).toEqual(['a:1x50']);
+			expect(landed).toHaveBeenCalledOnce();
+		});
+
+		it('should not tell anyone while its page is open', async () => {
+			await openWith(120);
+
+			host.list.reload();
+
+			expect(asked()).toEqual(['a:1x50', 'a:1x100']);
+			expect(landed).not.toHaveBeenCalled();
 		});
 	});
 

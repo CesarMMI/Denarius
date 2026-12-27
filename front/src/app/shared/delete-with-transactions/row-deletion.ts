@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NavigationStart, Router } from '@angular/router';
 import { filter, forkJoin, Observable, Subscription, tap } from 'rxjs';
+import { LateChanges } from '../late-changes/late-changes';
 import { InfiniteList } from '../paging/infinite-list';
 import { ListSelection } from '../paging/list-selection';
 import {
@@ -58,6 +59,7 @@ export function rowDeletion<T extends DeletableRow>(options: RowDeletionOptions<
 	const dialog = inject(MatDialog);
 	const snackBar = inject(MatSnackBar);
 	const destroyRef = inject(DestroyRef);
+	const lateChanges = inject(LateChanges);
 
 	const { noun, list } = options;
 	const Noun = noun === 'conta' ? 'Conta' : 'Categoria';
@@ -100,6 +102,12 @@ export function rowDeletion<T extends DeletableRow>(options: RowDeletionOptions<
 		list.reload();
 	}
 
+	/** The row is gone: the list is read again, here or in the page that is open by now. */
+	function reloadDeleted() {
+		if (destroyRef.destroyed) lateChanges.notify();
+		else reload();
+	}
+
 	function showError(message: string) {
 		snackBar.open(message, 'Fechar', { duration: 5000 });
 	}
@@ -120,7 +128,7 @@ export function rowDeletion<T extends DeletableRow>(options: RowDeletionOptions<
 			// The id stays in `deleting`, so the row stays blocked until it leaves the list: ids are never reused.
 			next: () => {
 				options.selection.forget(row.id);
-				reload();
+				reloadDeleted();
 				// The API has no undelete, so undoing creates the row again.
 				snackBar
 					.open(`${Noun} excluída.`, 'Desfazer', { duration: 5000 })
@@ -190,7 +198,7 @@ export function rowDeletion<T extends DeletableRow>(options: RowDeletionOptions<
 							snackBar.open(outcome(choice, destinations), undefined, { duration: 3000 });
 							mark(row.id);
 							options.selection.forget(row.id);
-							reload();
+							reloadDeleted();
 						},
 						error: (error: HttpErrorResponse) => {
 							const gone = error.status === 404;

@@ -4,7 +4,7 @@
 
 A página `/transactions`, também a página inicial, lista as transações do usuário e permite registrar, corrigir, excluir (uma, com "Desfazer", ou várias de uma vez), filtrar e ordenar, para conferir de onde veio e para onde foi o dinheiro. Consome as APIs de transações, de categorias e de contas ([`back/docs/api.md`](../../../../back/docs/api.md); contratos em [`002-transacoes`](../../../../back/docs/features/002-transacoes/contracts/), [`001-categorias`](../../../../back/docs/features/001-categorias/contracts/) e [`004-contas`](../../../../back/docs/features/004-contas/contracts/)).
 
-Três partes da página têm as regras em outra spec: a conta de cada transação, na [004](../004-contas/spec.md) (cenários 10 a 14, FR-009 a FR-014 e FR-017); a rolagem infinita, a seleção, a ordenação pelas colunas, os filtros à vista e o contador, na [005](../005-paginacao/spec.md); e o "Importar" do cabeçalho, na [006](../006-importacao-de-transacoes/spec.md).
+Três partes da página têm as regras em outra spec: a conta de cada transação, na [004](../004-contas/spec.md) (cenários 10 a 14, FR-009 a FR-014 e FR-017); a rolagem infinita, a seleção, a ordenação pelas colunas, os filtros à vista e o contador, na [005](../005-paginacao/spec.md); e o "Importar" do cabeçalho, na [006](../006-importacao-de-transacoes/spec.md). E uma regra que vale para outras telas está só aqui: a tela aberta se atualiza quando termina uma mudança pedida em outra (FR-048 a FR-052).
 
 Os cenários, os requisitos e os critérios têm número fixo: os que faltam deixaram de valer (`plan.md`, "Alteração de 2026-12-27").
 
@@ -64,6 +64,16 @@ Exemplos com 120 transações que atendem aos filtros, 50 delas carregadas.
 - **22. Endereço com filtros**: o link da quantidade de transações de uma categoria ([001](../001-categorias/spec.md)) abre a página com a categoria escolhida no filtro; com mês escolhido lá, o link traz também `&month=YYYY-MM`. O link do movimento do mês de uma conta ([004](../004-contas/spec.md)) abre com a conta e o mês, e o "Ver todas" do painel de relatórios ([003](../003-relatorios/spec.md)), com o mês.
 - **23. Mês inválido no endereço**: um mês fora do formato `YYYY-MM`, sem outro filtro, é ignorado: a lista abre sem filtro de mês.
 
+### Mudanças que terminam em outra tela
+
+A pessoa pede uma mudança numa tela e já está em outra quando a API a aceita: clicou em "Desfazer" depois de trocar de tela, ou saiu antes de a resposta chegar.
+
+- **38. "Desfazer" em outra tela**: depois de excluir uma saída de R$ 50,00 com a data de hoje, a pessoa abre "Contas" e clica em "Desfazer". Aparece "Transação restaurada.", e o "Saldo atual" da conta cai R$ 50,00 sem "Recarregar". É igual com "Transações", "Categorias" ou "Relatórios" aberta, e ao desfazer a exclusão de uma conta ou de uma categoria.
+- **39. Importação que termina depois da saída**: quem sai durante o envio e abre "Relatórios" vê ali "297 transações importadas.", e os blocos passam a contá-las.
+- **40. O que a pessoa fez continua**: na atualização, a tela mantém os filtros, o texto em digitação, a ordenação, o mês, a posição da rolagem, o foco e as linhas marcadas, e um diálogo aberto continua aberto, com o que foi digitado e as opções que tinha. A exceção é a mesma de "Recarregar": um "Excluir" que ainda prepara o seu diálogo é cancelado (FR-039, e o FR-028 da [001](../001-categorias/spec.md)).
+- **41. Tela ainda carregando**: se a API aceita a mudança enquanto a tela aberta ainda busca os dados, o que ela acaba mostrando já inclui a mudança.
+- **42. Recusa**: um "Desfazer" recusado depois da troca de tela mostra só a mensagem de erro, e a tela aberta não busca nada.
+
 ### Casos-limite
 
 **Lista e filtros**
@@ -99,6 +109,13 @@ Exemplos com 120 transações que atendem aos filtros, 50 delas carregadas.
 - Se a exclusão dá certo e a recarga falha, a mensagem de sucesso aparece do mesmo jeito, a seleção já está limpa e a lista mostra o seu erro.
 - A resposta pode se perder depois de a API excluir. A tela mostra a falha, e confirmar de novo é seguro: a API responde que não havia mais nada a excluir (cenário 29).
 
+**Mudanças que terminam em outra tela** (os quatro são aceitos)
+
+- Entre o clique em "Desfazer" e a resposta, a tela aberta não mostra o andamento: quem avisa é a mensagem do resultado.
+- Uma mudança sem resposta pode ter sido registrada. A tela aberta não se atualiza, e "Recarregar" mostra se foi; ao importar o mesmo arquivo de novo, as transações já registradas aparecem desmarcadas, como possíveis duplicadas ([006](../006-importacao-de-transacoes/spec.md)).
+- Com todas as linhas selecionadas pelo cabeçalho, as que chegam na atualização chegam marcadas, como em qualquer recarga (FR-024 da 005). O botão e o diálogo da exclusão mostram a quantidade nova.
+- Uma conta ou categoria restaurada tem outra identidade: um filtro que ainda aponta para a antiga mostra a lista vazia até ser limpo.
+
 ## Requisitos
 
 ### Página e lista
@@ -128,7 +145,7 @@ Exemplos com 120 transações que atendem aos filtros, 50 delas carregadas.
 - **FR-026**: Cada filtro preenchido DEVE oferecer um botão que o limpa ("Limpar descrição", "Limpar tipo", "Limpar categoria", "Limpar conta", "Limpar mês"), visível só enquanto o filtro está preenchido, e limpar o tipo, a categoria ou a conta NÃO DEVE abrir a lista de opções do filtro.
 - **FR-028**: A página DEVE aceitar no endereço uma categoria (`?categoryId=<id>`), uma conta (`?accountId=<id>`) e um mês (`?month=YYYY-MM`), juntos ou separados, e abrir com os filtros preenchidos com eles. A categoria vem do link da página de categorias, que leva também o mês escolhido nela ([001](../001-categorias/spec.md), FR-004); a conta, com o mês, da página de contas ([004](../004-contas/spec.md)); e o mês, também do painel de relatórios ([003](../003-relatorios/spec.md)).
 - **FR-029**: Um mês no endereço fora do formato YYYY-MM (como `setembro`, `2026-9` ou `2026-09-01`) ou com um mês inexistente (como `2026-13` ou `2026-00`) DEVE ser ignorado, como se o endereço não trouxesse mês.
-- **FR-031**: A filtragem e a ordenação DEVEM acontecer na fonte dos dados (a API), com uma única nova consulta da lista a cada mudança de filtro ou de ordenação; as categorias e as contas DEVEM ser buscadas só ao abrir a página e em "Recarregar". Escolher de novo o mesmo mês NÃO DEVE refazer a consulta, e a lista DEVE ficar como está; da mesma forma, a busca por descrição NÃO DEVE refazer a consulta quando o texto aplicado não mudou.
+- **FR-031**: A filtragem e a ordenação DEVEM acontecer na fonte dos dados (a API), com uma única nova consulta da lista a cada mudança de filtro ou de ordenação; as categorias e as contas DEVEM ser buscadas só ao abrir a página, em "Recarregar" e na atualização do FR-048. Escolher de novo o mesmo mês NÃO DEVE refazer a consulta, e a lista DEVE ficar como está; da mesma forma, a busca por descrição NÃO DEVE refazer a consulta quando o texto aplicado não mudou.
 
 ### Registrar e corrigir
 
@@ -137,7 +154,7 @@ Exemplos com 120 transações que atendem aos filtros, 50 delas carregadas.
 - **FR-014**: O formulário DEVE exigir um valor feito só de algarismos, com até duas casas decimais separadas por vírgula ou ponto, diferente de zero e com até 13 algarismos na parte inteira ("Informe um valor válido"); uma data válida, escolhida no calendário ou digitada como dia/mês/ano, com o ano em quatro algarismos e com ou sem zeros à esquerda ("Informe uma data válida" para qualquer outro formato e para as datas inexistentes); uma categoria ("Escolha uma categoria"); a conta (004, FR-010); e a descrição (FR-045). DEVE também limitar a descrição a 255 caracteres, com um contador no formato "N/255"; com algum campo inválido, "Salvar" DEVE apontar os erros, não enviar nada e manter o diálogo aberto.
 - **FR-045**: O formulário DEVE exigir a descrição, com o campo marcado como obrigatório, como os outros. Vazia ou só com espaços, inclusive o não separável, "Salvar" DEVE mostrar "Informe uma descrição" no campo e seguir o FR-014: nada é enviado, e o diálogo continua aberto.
 - **FR-015**: Ao salvar, a transação DEVE ser registrada com o valor negativo para "Saída" e positivo para "Entrada", com o dia escolhido como data e com a descrição sem os espaços das pontas.
-- **FR-016**: Depois de "Salvar", com os campos válidos, o diálogo DEVE continuar aberto até a resposta da API. Durante a espera, "Salvar" DEVE mostrar um spinner, e nem um segundo "Salvar", nem "Cancelar", nem Esc, nem um clique fora DEVEM ter efeito; assim, nenhuma resposta chega com o diálogo já fechado. Quando a API aceita, o diálogo fecha; na recusa, DEVE continuar aberto com o que foi digitado e mostrar a mensagem (FR-018). "Cancelar", ou fechar o diálogo sem um "Salvar" em andamento, NÃO DEVE salvar nada nem mostrar mensagem. A regra é a mesma da página de categorias.
+- **FR-016**: Depois de "Salvar", com os campos válidos, o diálogo DEVE continuar aberto até a resposta da API. Durante a espera, "Salvar" DEVE mostrar um spinner, e nem um segundo "Salvar", nem "Cancelar", nem Esc, nem um clique fora DEVEM ter efeito; assim, nenhuma resposta chega com o diálogo já fechado, a não ser pelo "Voltar" do navegador, que fecha o diálogo sem cancelar o pedido (FR-048). Quando a API aceita, o diálogo fecha; na recusa, DEVE continuar aberto com o que foi digitado e mostrar a mensagem (FR-018). "Cancelar", ou fechar o diálogo sem um "Salvar" em andamento, NÃO DEVE salvar nada nem mostrar mensagem. A regra é a mesma da página de categorias.
 - **FR-017**: Um salvamento bem-sucedido DEVE mostrar "Transação criada." ou "Transação salva." por 3 segundos e recarregar a lista com os filtros e a ordenação em uso. Quando a transação salva não atende aos filtros em uso, e por isso não aparece na lista recarregada, a mensagem DEVE avisar isso, por 5 segundos e sem mudar os filtros: "Transação criada, mas ela não aparece com os filtros em uso." ou "Transação salva, mas ela não aparece com os filtros em uso.".
 - **FR-018**: Um salvamento recusado DEVE mostrar, por 5 segundos e com a ação "Fechar", a mensagem da API ou, quando ela não informar o motivo, "Não foi possível salvar a transação.", sem recarregar a lista.
 - **FR-019**: Enquanto as categorias estiverem em falha, "Nova transação" NÃO DEVE abrir o diálogo e DEVE mostrar "Não foi possível carregar as categorias. Tente novamente.", por 5 segundos e com a ação "Fechar". Sem nenhuma categoria cadastrada, "Nova transação" NÃO DEVE abrir o diálogo e DEVE mostrar "Cadastre uma categoria antes de registrar uma transação.", por 5 segundos e com a ação "Ver categorias", que abre a página de categorias; sem conta e sem categoria, a mensagem é a da conta (004, FR-011). E, até a primeira carga das categorias terminar, "Nova transação" DEVE ficar desabilitado.
@@ -160,6 +177,14 @@ Exemplos com 120 transações que atendem aos filtros, 50 delas carregadas.
 - **FR-043**: Quando a API recusa ou não responde, o diálogo DEVE continuar aberto, pronto para tentar de novo, e a página DEVE mostrar, por 5 segundos e com "Fechar", a mensagem da API ou, sem motivo informado, "Não foi possível excluir as transações.", sem limpar a seleção nem recarregar a lista. Confirmar de novo DEVE pedir as mesmas transações, sem nova preparação. Fechar o diálogo depois de uma falha DEVE recarregar a lista, mantendo a seleção das que voltarem.
 - **FR-044**: As quantidades no botão, no diálogo e nas mensagens DEVEM usar a formatação pt-BR ("2.000").
 
+### Mudanças que terminam em outra tela
+
+- **FR-048**: Quando a API aceita uma mudança depois de a pessoa sair da tela em que a pediu, a tela aberta DEVE se atualizar sozinha, no máximo uma vez por mudança, com o mesmo efeito do seu "Recarregar", se for Transações, Contas, Categorias ou Relatórios. Se a atualização falhar, vale o estado de erro da tela, como em "Recarregar". As mudanças são criar, editar, excluir e restaurar uma transação, uma conta ou uma categoria, excluir várias transações e importar.
+- **FR-049**: A tela que ficou para trás NÃO DEVE buscar mais nada.
+- **FR-050**: Se a tela aberta ainda estiver buscando os dados quando a mudança é aceita, o que ela mostra ao terminar DEVE incluir a mudança. Se essa busca falhar, vale o estado de erro da tela.
+- **FR-051**: Uma mudança recusada, ou sem resposta, NÃO DEVE atualizar a tela aberta: só a mensagem aparece.
+- **FR-052**: Depois da saída, a mensagem de um salvamento aceito DEVE ser só "Transação criada." ou "Transação salva.", porque os filtros de que o FR-017 fala já não estão à vista.
+
 ## Fluxo e estados
 
 Identidade visual em [`front/docs/design.md`](../../design.md). A lista, os diálogos e os filtros seguem os cenários acima; os estados são: carregando (indicador no lugar das linhas), vazio, erro (com "Recarregar") e recarga (linhas mantidas). As mensagens (snack bars) de sucesso duram 3 segundos, ou 5 quando também avisam algo (FR-017); as de erro e a da exclusão com "Desfazer", 5. As da API são sempre em português, e sem resposta dela aparece a mensagem padrão. Filtros e ordenação valem enquanto a página está aberta: voltar a ela depois de ir a outra página começa sem filtros e das mais recentes para as mais antigas, salvo os filtros do endereço. A página não soma valores (totais ficam nos relatórios), usa sempre reais e é para navegadores desktop, sem layout para telas pequenas. A acessibilidade é a do Angular Material: o teclado é o dos componentes (foco preso no diálogo e devolvido ao fechá-lo, Enter salva), as mensagens são anunciadas, mas os estados da lista não, e o vermelho das saídas usa a cor de erro do tema, com o sinal negativo como pista adicional.
@@ -174,16 +199,18 @@ Identidade visual em [`front/docs/design.md`](../../design.md). A lista, os diá
 - **SC-006**: 100% das falhas de carregamento, de salvamento e de exclusão mostram uma mensagem ao usuário, que é a da API ou uma mensagem padrão, e nenhuma mostra detalhes técnicos, como o código de status ou a resposta bruta da API.
 - **SC-007**: Escolher de novo o mesmo mês não faz nenhuma consulta; e digitar uma busca faz no máximo uma consulta por pausa de 300 ms na digitação, e não uma por tecla, e nenhuma quando o texto aplicado não muda.
 - **SC-008**: Uma descrição, um nome de categoria ou de conta ou uma mensagem da API com marcação (por exemplo, `<b>teste</b>`) aparece literalmente, como texto, em 100% dos lugares da página: a célula "Descrição" e as etiquetas da categoria e da conta na lista; as opções e o valor escolhido dos filtros "Categoria" e "Conta" e dos mesmos campos do formulário; e as mensagens (snack bars).
-- **SC-010**: Abrir a página faz uma consulta de transações (o primeiro lote, de até 50) e as das listas completas: ⌈C/100⌉ de categorias (uma só com até 100) e as de contas ([004](../004-contas/spec.md), SC-008). Carregar um lote, mudar um filtro ou mudar a ordenação faz uma única consulta de transações, sem buscar as categorias e as contas de novo. Uma janela alta pede também os lotes que a preenchem (SC-006 da [005](../005-paginacao/spec.md)).
+- **SC-010**: Abrir a página faz uma consulta de transações (o primeiro lote, de até 50) e as das listas completas: ⌈C/100⌉ de categorias (uma só com até 100) e as de contas ([004](../004-contas/spec.md), SC-008). Carregar um lote, mudar um filtro ou mudar a ordenação faz uma única consulta de transações, sem buscar as categorias e as contas de novo; só "Recarregar" e a atualização do FR-048 as buscam. Uma janela alta pede também os lotes que a preenchem (SC-006 da [005](../005-paginacao/spec.md)).
 - **SC-011**: O usuário exclui de 1 a 2.000 transações selecionadas com dois cliques, "Excluir <N>" e a confirmação.
 - **SC-012**: Sem preparação (FR-039), a exclusão em massa faz um único pedido além da recarga da lista. A preparação, quando há, faz no máximo ⌈T/100⌉ consultas, em que T é o total da lista.
 - **SC-013**: Com 2.000 selecionadas e só 50 carregadas, o diálogo abre em até 2 s depois do clique, no ambiente local de desenvolvimento.
 - **SC-014**: Em 100% dos casos, o conjunto excluído é o que o diálogo contou, menos as que já não existiam: nenhuma desmarcada, nenhuma não carregada fora dos filtros e nenhuma surgida depois da preparação é excluída.
 - **SC-015**: 100% das transações registradas ou corrigidas pela página têm descrição, e nenhum "Salvar" sem ela chega à API.
 - **SC-016**: Com o computador em America/Sao_Paulo, em UTC e em Asia/Tokyo, o dia na lista, no formulário e no que vai à API é o mesmo em 100% das transações.
+- **SC-017**: Em 100% das mudanças do FR-048, a tela aberta mostra, sem nenhuma ação da pessoa, o que "Recarregar" mostraria.
+- **SC-018**: Cada uma dessas mudanças custa, no máximo, as consultas de um "Recarregar" da tela aberta, que se somam às de abri-la, e nenhuma da tela deixada. Uma mudança que termina na própria tela continua com as consultas de hoje.
 
 Fora o SC-013 e o SC-008 da [005](../005-paginacao/spec.md), não há meta de tempo (uso pessoal, centenas de transações por mês).
 
 ## Fora de escopo
 
-O back; melhorias de acessibilidade (teclado, anúncio dos estados da lista, prazo do "Desfazer", contraste do vermelho das saídas), numa feature própria junto com as da [001](../001-categorias/spec.md); totais e comparações; quem pode ver ou mudar as transações (aplicação de um único usuário); "Desfazer" na exclusão em massa; excluir mais de 2.000 de uma vez; outras ações em massa, como trocar a categoria ou a conta; excluir em massa categorias ou contas; mostrar no diálogo a soma ou a lista das transações; sugerir uma descrição, pela categoria ou pelas transações anteriores; distinguir na lista as descrições que vieram do nome da categoria; e levar o foco ao primeiro campo com erro.
+O back; melhorias de acessibilidade (teclado, anúncio dos estados da lista, prazo do "Desfazer", contraste do vermelho das saídas), numa feature própria junto com as da [001](../001-categorias/spec.md); totais e comparações; quem pode ver ou mudar as transações (aplicação de um único usuário); "Desfazer" na exclusão em massa; excluir mais de 2.000 de uma vez; outras ações em massa, como trocar a categoria ou a conta; excluir em massa categorias ou contas; mostrar no diálogo a soma ou a lista das transações; sugerir uma descrição, pela categoria ou pelas transações anteriores; distinguir na lista as descrições que vieram do nome da categoria; atualizar sozinhas a Importação e os Layouts, porque trocar as opções no meio da conferência mexeria no que a pessoa já escolheu (ir a outra tela e voltar as traz); perceber mudanças feitas em outra aba ou janela ("Recarregar" as traz); e levar o foco ao primeiro campo com erro.
