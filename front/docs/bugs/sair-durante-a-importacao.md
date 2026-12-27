@@ -27,7 +27,7 @@ Linhas em `5aa75f4`, antes da correção; desde `eefa16c` (2026-12-06), que crio
 
 ## Correção aplicada
 
-- **Aprovada pelo usuário em 2026-12-26**, como proposta. Doze casos falhavam antes: os de `leaveImportGuard while the batch is being sent (FR-068)`, em `leave-import.guard.spec.ts`; os de `while the batch is being sent (FR-068)`, em `import-page.spec.ts`; e `should name the action that gives up as asked`, em `confirm-dialog.spec.ts`. Na spec, em vez de um cenário 40, o cenário 12 ganhou a saída durante o envio.
+- **Aprovada pelo usuário em 2026-12-26**, como proposta (`8c03d41`). Doze casos falhavam antes: os de `leaveImportGuard while the batch is being sent (FR-068)`, em `leave-import.guard.spec.ts`; os de `while the batch is being sent (FR-068)`, em `import-page.spec.ts`; e `should name the action that gives up as asked`, em `confirm-dialog.spec.ts`. Na spec, em vez de um cenário 40, o cenário 12 ganhou a saída durante o envio.
 
 ## Verificação
 
