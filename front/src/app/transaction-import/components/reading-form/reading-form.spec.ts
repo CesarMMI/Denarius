@@ -85,7 +85,7 @@ describe('ReadingForm', () => {
 	describe('showing the draft', () => {
 		beforeEach(() => render());
 
-		it('should show the first import values (scenario 14)', async () => {
+		it('should show the first import values (FR-027)', async () => {
 			expect(await (await select('Separador')).getValueText()).toBe('Ponto e vírgula');
 			expect(await (await input('Linhas a ignorar')).getValue()).toBe('0');
 			expect(await (await checkbox('O arquivo tem cabeçalho')).isChecked()).toBe(false);

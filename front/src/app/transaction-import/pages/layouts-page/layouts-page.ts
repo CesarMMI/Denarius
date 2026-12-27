@@ -22,7 +22,7 @@ import { LayoutsTable } from '../../components/layouts-table/layouts-table';
 import { ImportLayoutsService } from '../../services/import-layouts.service';
 import { ImportLayout } from '../../types/import-layout';
 
-/** The saved layouts: they are edited and deleted here, and created only when importing a file (FR-040 to FR-043). */
+/** The saved layouts: they are edited and deleted here, and created only when importing a file (FR-041 to FR-043). */
 @Component({
 	selector: 'app-layouts-page',
 	templateUrl: './layouts-page.html',

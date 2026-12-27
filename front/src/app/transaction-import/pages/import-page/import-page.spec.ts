@@ -308,7 +308,7 @@ describe('ImportPage', () => {
 		await fixture.whenStable();
 	}
 
-	/** The state of the four actions of SC-008: the statement and the layout "Nubank", with its account and category. */
+	/** The first two actions of SC-011: the statement and the layout "Nubank", with its account and category. */
 	async function readWithNubank() {
 		create();
 		await load(undefined, undefined, [nubank, itau]);

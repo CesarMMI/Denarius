@@ -193,7 +193,7 @@ export class ImportPage {
 	private readonly destroyRef = inject(DestroyRef);
 	private readonly announcer = inject(LiveAnnouncer);
 	private readonly locale = inject(LOCALE_ID);
-	/** Whether a file is chosen and no import is registered: leaving then asks to discard it (FR-023, FR-044). */
+	/** Whether a file is chosen and no import is registered: leaving then asks to discard it (FR-023). */
 	readonly hasPendingImport = computed(() => !!this.file() && !this.imported());
 	/** The actions that save a layout need a file and a valid definition in use (FR-035, FR-036). */
 	protected readonly canSaveLayout = computed(
@@ -221,7 +221,7 @@ export class ImportPage {
 		if (step === READING_STEP) this.readingSeen.set(true);
 	}
 
-	/** Closing or reloading the tab with a preview on screen asks the browser to warn first (FR-023). */
+	/** Closing or reloading the tab with a file chosen asks the browser to warn first (FR-023). */
 	protected warnBeforeUnload(event: BeforeUnloadEvent) {
 		if (this.hasPendingImport()) event.preventDefault();
 	}
@@ -304,7 +304,7 @@ export class ImportPage {
 		this.layouts.reload();
 	}
 
-	/** Takes the file chosen; the input is emptied so choosing the same file again reads it again (FR-002). */
+	/** Takes the file chosen; the input is emptied so choosing the same file again reads it again (FR-031). */
 	protected async chooseFile(event: Event) {
 		const input = event.target as HTMLInputElement;
 		const chosen = input.files?.[0];

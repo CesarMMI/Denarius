@@ -618,3 +618,39 @@ Execução:
 - **Suíte**: 78 arquivos e 1.725 testes, com `import-page.spec.ts` intacto; lint e Prettier limpos, build sem aviso de budget (inicial 663,93 kB, o mesmo de antes).
 - **Teste de uso** (`end-user`, 2026-12-26, banco descartável, já removido): trocar de layout, inverter o sinal e descartar, trocar a conta e a categoria, ignorar uma linha e voltar, e importar 3 transações funcionaram como antes. O que ele estranhou já é assim na `main`; dois pontos novos foram para o `ROADMAP.md`, parte 6.
 - **Revisão final** (`reviewer`, 2026-12-26): aprovada, sem diferença de comportamento. Os dois achados baixos, três caminhos sem teste na classe e um comentário impreciso, estão corrigidos.
+
+## Alteração de 2026-12-27: a spec só com o que vale hoje
+
+Item R38 do `ROADMAP.md`, com a regra nova do `AGENTS.md` ("A spec diz o que vale hoje"), aprovados pelo usuário em 2026-12-27. Só documentação: nenhum comportamento muda. A [spec](./spec.md) era o texto de 2026-12-06 com quatro alterações empilhadas, cada uma com a lista do que substituía; agora é um texto só, por assunto. As seções acima deste plano citam a spec como ela era na data delas; a última versão com as alterações é a do commit `eaf7453`.
+
+O que ficou manteve o número. O que saiu, e onde está a regra de hoje:
+
+| Saiu | Hoje |
+| --- | --- |
+| FR-002 | escolher o mesmo arquivo de novo: FR-031; 5 MB: FR-033; codificação e texto legível: API |
+| FR-003, FR-004, FR-005 | a pessoa define o separador, o cabeçalho e as colunas: FR-027 e FR-028 |
+| FR-006 | FR-031 |
+| FR-007, FR-008, FR-009, FR-010, FR-012 | a API lê a data, o valor, a descrição e o saldo; a tela mostra o que ela devolve: FR-034 e FR-066 |
+| FR-016 | FR-032 |
+| FR-025 | FR-046 |
+| FR-040 | FR-047 e FR-048 |
+| FR-044 | saída: FR-023; o que o envio trava: FR-019 |
+| FR-050 | FR-056 |
+| FR-062, FR-063, FR-064, SC-014 | retirados em 2026-12-26, sem substituto |
+| SC-001, SC-002, SC-004, SC-008 | SC-005, SC-006, SC-007, SC-011 |
+| cenários 2, 14 e 17 | 28 e 29; os valores iniciais da definição: FR-027 |
+| cenários 3, 8, 13, 20, 25, 26 e 30 | FR-011 e FR-052; 21; 22 e 31; 32; 23; 1; 15 e 35 |
+| cenários 36, 37 e 38 | retirados em 2026-12-26, sem substituto |
+
+Decisões:
+
+- **Os cenários também têm número fixo**, e por isso estão numa lista com o número no texto: uma lista numerada do Markdown renumeraria os que ficaram.
+- **O que a API decide não se repete aqui:** a spec aponta para a do back, que tem as regras de leitura de um arquivo.
+- **Duas frases ficaram mais precisas, sem mudar a tela:** no FR-011, só começa marcada a linha válida sem aviso (as de saldo e as possíveis duplicadas já começavam desmarcadas, pelos FR-034 e FR-017); no FR-023, "Layouts" está entre as saídas (era do FR-044).
+- **No código**, só comentários e um título de teste, que citavam o FR-002, o FR-040, o FR-044, o SC-008 e o cenário 14.
+
+Execução:
+
+- **Comparação item a item**, por um script, entre a versão antiga e a nova: 85 requisitos e critérios (ficaram 62) e 39 cenários (ficaram 26). Todo número citado na spec e no código da importação existe na spec.
+- **Suíte**: 78 arquivos e 1.725 testes, os mesmos de antes; lint e Prettier limpos, build sem aviso de budget.
+- **Revisão final** (`reviewer`, 2026-12-27): aprovada. Conferiu 172 itens da versão antiga, com os casos-limite e o "Fora de escopo", e nenhum ficou sem destino. O único achado, baixo, era uma frase do FR-032 que estreitava o sentido, já corrigida.
