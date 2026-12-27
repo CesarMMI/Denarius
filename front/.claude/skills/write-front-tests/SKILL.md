@@ -69,7 +69,7 @@ Each of these cost an investigation; the last one hangs the test without an erro
   - the `select` column: the name of each row's checkbox, and the header's label, `checked`, `indeterminate` and `disabled` for each state;
   - sorting: which columns have a sort header, the arrow and `aria-sort` of the active one, the direction a click starts with, and the `sort` model updated.
 - **Filters**: each field updates the model; text after the pause and on blur; each clear button appears only while set and empties only its filter (`it.each`); clearing a select doesn't open it.
-- **Form**: title for new/edit; prefilled values; invalid input doesn't `close` and shows the `mat-error`; valid submit calls `save` with exactly the API input (conversions like sign, decimal comma, UTC dates, blank → `null`) and closes only once it succeeds; while saving, the actions are blocked; a refusal keeps the form open with what was typed; cancel closes without a result.
+- **Form**: title for new/edit; prefilled values; invalid input doesn't `close` and shows the `mat-error`; valid submit calls `save` with exactly the API input (conversions like sign, decimal comma, a date as `YYYY-MM-DD`, trimmed text) and closes only once it succeeds; while saving, the actions are blocked; a refusal keeps the form open with what was typed; cancel closes without a result.
 - **Page**:
   - the first request (`page=1&pageSize=50` with the default sort); spinner, rows, error + **Recarregar**;
   - the next batch once the end is in view, none after the last, and "Tentar de novo" after a failure;

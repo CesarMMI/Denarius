@@ -7,7 +7,7 @@ SPA em Angular 21 (componentes standalone, signals, signal forms e `httpResource
 ### F1. Organização das features
 
 - Cada feature vive na sua pasta em `src/app/` (`categories/`, `transactions/`, `reports/`…), dividida em `pages/`, `components/`, `services/`, `types/` e `testing/`.
-- URLs, parâmetros e chamadas HTTP ficam só nos `services/*.service.ts` da feature. As páginas guardam o estado (`httpResource`) e orquestram diálogos e snackbars; os componentes de `components/` (filtros, tabela, formulário) são de apresentação e não fazem HTTP.
+- URLs, parâmetros e chamadas HTTP ficam só nos `services/*.service.ts` da feature. As páginas guardam o estado e orquestram diálogos e snackbars: uma lista usa o `infiniteList` de `shared/paging/`, e uma leitura única, o `httpResource`. O estado que cresce demais vira uma classe ao lado da página, sem HTTP e com testes próprios, como o `ImportPreview`. Os componentes de `components/` (filtros, tabela, formulário) são de apresentação e não fazem HTTP.
 - Uma feature não importa o interior de outra; o que serve a mais de uma vai para `shared/`.
 - Uma feature nova segue o padrão existente (página, filtros, tabela, formulário em diálogo, service, types e rotas carregadas sob demanda a partir de `app.routes.ts`), usando só as partes de que precisa.
 

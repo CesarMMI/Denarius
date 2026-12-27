@@ -445,8 +445,8 @@ it('should ask for the next 50 once the end of the rows is in view', async () =>
 it('should show the API error detail and not reload when saving fails', () => {
 	dialogReturns(input);
 	button('Nova ...').click();
-	httpTesting.expectOne(baseUrl).flush({ status: 409, detail: 'Já existe ...' }, { status: 409, statusText: 'Conflict' });
-	expect(snackBar.open).toHaveBeenCalledWith('Já existe ...', 'Fechar', { duration: 5000 });
+	httpTesting.expectOne(baseUrl).flush({ status: 400, detail: 'O nome ...' }, { status: 400, statusText: 'Bad Request' });
+	expect(snackBar.open).toHaveBeenCalledWith('O nome ...', 'Fechar', { duration: 5000 });
 	expectNoListRequest();
 });
 // undo: after the DELETE and its reload, snackBarAction.next(), then expect the POST that recreates it
