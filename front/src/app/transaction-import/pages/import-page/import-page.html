@@ -70,7 +70,7 @@
 							@if (accountHint()) {
 								<mat-hint>Este layout não tem conta padrão.</mat-hint>
 							}
-							<mat-error>Informe a conta.</mat-error>
+							<mat-error>{{ accountHint() ? 'Este layout não tem conta padrão. ' : '' }}Informe a conta.</mat-error>
 						</mat-form-field>
 						<mat-form-field>
 							<mat-label>Categoria padrão</mat-label>
@@ -87,7 +87,9 @@
 							@if (categoryHint()) {
 								<mat-hint>Este layout não tem categoria padrão.</mat-hint>
 							}
-							<mat-error>Informe a categoria padrão.</mat-error>
+							<mat-error
+								>{{ categoryHint() ? 'Este layout não tem categoria padrão. ' : '' }}Informe a categoria padrão.</mat-error
+							>
 						</mat-form-field>
 					</div>
 					@if (adjusted()) {

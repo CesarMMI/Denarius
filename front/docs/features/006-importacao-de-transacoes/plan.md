@@ -475,3 +475,66 @@ A parte visual do FR-059 (o que rola e o que fica à vista, inclusive numa janel
 ## Alteração de 2026-12-25
 
 O plano e as tarefas estão no [plan de transações](../002-transacoes/plan.md), "Alteração de 2026-12-25", porque as três features mudam juntas.
+
+## Alteração de 2026-12-26: conta do layout anterior e linhas que ficam de fora
+
+**Spec**: [spec.md](./spec.md), cenários 9 e 18, FR-030, FR-069, FR-070 e SC-015, editados no lugar. Itens R35 e R37 do `ROADMAP.md`. Feature pequena: uma tela do front, sem mudar contrato, dados nem segurança. Spec e plan aprovados pelo usuário em 2026-12-26.
+
+### Conferência com as regras
+
+- Organização (F1): só a página da importação muda. Nenhuma peça nova.
+- Contrato (IV e F2) e banco (F3): nada muda. A quantidade de linhas inválidas já está na prévia (`import-preview.ts:107`).
+- Segurança (II): nada novo sai do navegador nem vai para logs.
+- Performance (III): trocar de layout continua fazendo uma leitura (SC-006).
+- Dependência nova: nenhuma.
+
+### Mudanças
+
+- **`pages/import-page/import-page.html`**: a dica do layout também no `mat-error` da conta e no da categoria, antes de "Informe a conta.".
+- **`pages/import-page/import-page.ts`**:
+  - `chooseLayout`: antes de trocar o layout, a conta e a categoria iguais às padrão do layout de que se sai ficam vazias; depois, os padrões do layout novo entram como hoje;
+  - `confirmImport`: a frase do FR-070 no fim da mensagem, depois dos totais.
+- **`docs/design.md`**: em "Configuração salva editada na tela", o que veio de uma configuração sai com ela; em "Confirmação", a mensagem diz o que a ação deixa de fora.
+
+### Decisões
+
+- **Comparar com o layout de que se sai, em vez de guardar quem preencheu o campo**: é a mesma comparação de "Alterações não salvas" (FR-036), sem estado novo. O que ela chamaria de diferença é da pessoa e fica; o resto é do layout e sai. Guardar a origem exigiria atualizá-la também ao salvar, ao descartar e ao recarregar os layouts. O custo é uma conta escolhida à mão, e igual à do layout, também sair: a pessoa a escolhe de novo, e o erro nunca é a conta errada.
+- **"Nova definição" segue a mesma regra**: ela costuma ser o começo do layout de outro banco. Manter a conta ali deixaria aberto o mesmo caminho.
+- **"Alterações não salvas" não muda**: com a regra nova, a conta só difere de um layout sem conta padrão quando a pessoa a escolheu, e o aviso leva a "Salvar alterações". A sugestão contrária, no R35, sai.
+- **A dica repetida no erro do campo** (achado do `scenario-finder`): quem já passou pela Leitura e volta para trocar de layout vê o erro do campo, e não a dica. Só com "Informe a conta.", a conta sumiria sem explicação justo na troca mais comum.
+- **A frase das inválidas fica na mensagem, e não no aviso do diálogo**: ela completa os totais do que será importado, e o aviso já tem um uso, a definição não salva (FR-039). O `confirm-dialog` não muda.
+- **Testes que mudam de expectativa**, todos em `import-page.spec.ts`, porque a spec mudou o comportamento; nenhum sai. Vistos numa cópia com a regra nova:
+  - "should go back to the initial definition on "Nova definição", keeping the account and the category, and read": a conta e a categoria do layout saem;
+  - "should ask to go through "Leitura" again after choosing …", com outro layout e com "Nova definição": o Arquivo passa a pedir a conta e a categoria antes de "Avançar";
+  - "should drop the preview and the adjustments of the rows, and read, when another layout is chosen": espera a conta do layout anterior e continuaria verde, porque lê o campo antes de o `ngModel` o atualizar. Passa a esperar o campo vazio.
+
+### Testes previstos
+
+| Arquivo | Cobre |
+| --- | --- |
+| `import-page.spec.ts`, `describe('choosing a layout')` | trocar para um layout sem padrões esvazia a conta e a categoria, mostra as dicas e lê uma vez, sem conta (FR-030, FR-069); a conta escolhida no lugar da padrão continua, com "Alterações não salvas: conta", enquanto a categoria do layout sai; a conta escolhida à mão antes de um layout com a mesma padrão, e a do layout que acabou de ser salvo, saem; um layout com padrões continua trazendo os seus; "Nova definição" segue a regra, sem dica; com o passo já tentado, o campo diz que o layout não tem conta padrão e "Informe a conta." |
+| `import-page.spec.ts`, `describe('importing')` | a frase das inválidas no singular, no plural e com milhar, e nenhuma frase sem inválidas, inclusive com linhas de saldo e duplicadas desmarcadas; com a definição não salva, a frase na mensagem e o aviso do FR-039 à parte (FR-070) |
+
+### Riscos
+
+- **Mais um campo a preencher**: quem usava o layout de um banco para importar outro, com a mesma conta, passa a escolhê-la de novo. É o preço de não importar na conta errada.
+- **Uma conta escolhida à mão continua na próxima troca**: escolhida para o "Itaú", sem padrão, ela fica ao trocar para outro layout sem padrão. É a regra pedida; "Alterações não salvas: conta" e o nome da conta, na Conferência e na confirmação, são as pistas. O mesmo vale para a conta que veio do layout quando a pessoa o salva com outra conta padrão ou com "Nenhuma": a partir daí, ela difere do layout (FR-069).
+- **Trocar de layout logo depois de salvar um**, antes de a lista chegar de novo: a comparação ainda não conhece o que foi salvo, e a conta pode ficar. São milissegundos numa API local; guardar o layout salvo à parte não compensa.
+
+### Tarefas
+
+- [X] T076 Teste: `import-page.spec.ts`, a troca de layout (FR-030, FR-069, SC-015), com os testes que mudam de expectativa
+- [X] T077 Implementar: a conta e a categoria que saem com o layout, em `chooseLayout`, e a dica no erro dos dois campos
+- [X] T078 Teste: `import-page.spec.ts`, as linhas inválidas na confirmação (FR-070)
+- [X] T079 Implementar: a frase em `confirmImport`
+- [X] T080 Suíte, lint e build verdes, sem erro de budget
+- [X] T081 Atualizar `docs/design.md`, "Configuração salva editada na tela" e "Confirmação" (obrigatória), e tirar o R35 e o R37 do `ROADMAP.md`, com a entrada no `CHANGELOG.md`
+- [X] T082 Teste de uso com o `end-user`, num banco descartável, e revisão final com o `reviewer`
+
+### Execução
+
+- **Red**: 12 casos novos ou alterados falhavam antes. O teste do "Leitura" pedida de novo (três casos) não mudou de expectativa: a conta e a categoria passaram a ser escolhidas à mão antes da troca, e por isso ficam.
+- **`import-page.scss`** (fora do previsto): sem `align-items: start`, o campo ao lado do que tem a dica esticava. Já era assim, e a mudança tornou a dica mais comum. O `reading-form` já faz o mesmo.
+- **Teste de uso** (`end-user`, 2026-12-26, banco descartável, já removido): os sete passos funcionaram, da troca de layouts à importação de 4 transações, com 2 linhas inválidas de fora. O esticado do campo saiu dali. Foram para o `ROADMAP.md`, parte 6: a caixa do cabeçalho, que age também nas linhas que o filtro esconde, e a conta escolhida à mão, que continua sem um texto que diga isso. O resto já estava anotado ou é o que a spec decidiu.
+- **Suíte**: 77 arquivos e 1.699 testes, lint limpo, Prettier limpo nos arquivos alterados, build sem aviso de budget (inicial 663,93 kB).
+- **Revisão final** (`reviewer`, 2026-12-26): aprovada, com três achados LOW nos documentos, já corrigidos: a conta que fica depois de salvar o layout com "Nenhuma" (em "Riscos"), a ordem das frases do cenário 18 e o alcance do Prettier nesta seção.

@@ -356,7 +356,15 @@ export class ImportPage {
 		return formatNumber(value, this.locale, '1.0-0');
 	}
 
-	/** Asks to confirm, with the account and the totals, and only then sends the batch. */
+	/** The invalid rows that the import leaves out, to follow the totals in the confirmation (FR-070). */
+	private leftOut(invalid: number) {
+		if (invalid === 0) return '';
+		return invalid === 1
+			? ' 1 linha inválida fica de fora.'
+			: ` ${this.quantity(invalid)} linhas inválidas ficam de fora.`;
+	}
+
+	/** Asks to confirm, with the account, the totals and what stays out, and only then sends the batch. */
 	protected confirmImport() {
 		const preview = this.preview();
 		const account = this.accountList().find(({ id }) => id === this.accountId());
@@ -365,7 +373,7 @@ export class ImportPage {
 		const money = (value: number) => formatCurrency(value, this.locale, 'R$', 'BRL');
 		const data: ConfirmDialogData = {
 			title: `${this.importLabel()} na conta ${account.name}?`,
-			message: `Entradas: ${money(income)}. Saídas: ${money(expense)}.`,
+			message: `Entradas: ${money(income)}. Saídas: ${money(expense)}.${this.leftOut(preview.counts().invalid)}`,
 			warning: this.definitionUnsaved() ? 'A definição de leitura não está salva como layout.' : undefined,
 			confirmLabel: 'Importar',
 		};
@@ -464,6 +472,7 @@ export class ImportPage {
 	protected chooseLayout(choice: string) {
 		this.readingSeen.set(false);
 		this.clearPause();
+		this.dropLayoutDefaults();
 		this.layoutChoice.set(choice);
 		if (choice === NEW_DEFINITION) {
 			this.draft.set(initialReadingDraft());
@@ -479,6 +488,14 @@ export class ImportPage {
 		}
 		this.discardRead();
 		if (this.file()) this.startRead('new');
+	}
+
+	/** The defaults of the layout being left go with it, so its account is not taken for the next bank's (FR-069). */
+	private dropLayoutDefaults() {
+		const layout = this.selectedLayout();
+		if (!layout) return;
+		if (this.accountId() === layout.defaultAccountId) this.accountId.set(null);
+		if (this.categoryId() === layout.defaultCategoryId) this.categoryId.set(null);
 	}
 
 	/** The person changed the definition: it is read only after the pause, and an invalid one takes the preview off (FR-031). */

@@ -805,18 +805,152 @@ describe('ImportPage', () => {
 			await fixture.whenStable();
 		});
 
-		it('should go back to the initial definition on "Nova definição", keeping the account and the category, and read', async () => {
+		it('should go back to the initial definition on "Nova definição", without the account and the category of the layout, and read', async () => {
 			await readWithNubank();
 
 			choose('Layout', 'Nova definição');
 
-			expect(fieldValue('Conta')).toBe('Conta corrente');
-			expect(fieldValue('Categoria padrão')).toBe('Mercado');
 			const read = expectRead();
 			expect(sent(read).reading).toEqual(buildImportReading());
-			expect(sent(read).accountId).toBe(CORRENTE_ID);
+			expect(sent(read).accountId).toBeNull();
+			flushLines(read);
+			await fieldsWritten();
+			expect(fieldValue('Conta')).toBe('');
+			expect(fieldValue('Categoria padrão')).toBe('');
+			expect(text()).not.toContain('Este layout não tem');
+		});
+
+		it('should keep the account and the category the person chose in "Nova definição" too', async () => {
+			await readWithNubank();
+			choose('Conta', 'Poupança');
+			flushLines(expectRead());
+			choose('Categoria padrão', 'Salário');
+
+			choose('Layout', 'Nova definição');
+
+			const read = expectRead();
+			expect(sent(read).accountId).toBe(POUPANCA_ID);
+			flushLines(read);
+			await fieldsWritten();
+			expect(fieldValue('Conta')).toBe('Poupança');
+			expect(fieldValue('Categoria padrão')).toBe('Salário');
+		});
+
+		it('should take off the account and the category of the layout being left when the next one has none, and read once with no account', async () => {
+			await readWithNubank();
+
+			choose('Layout', 'Itaú');
+
+			const read = expectRead();
+			expect(sent(read).accountId).toBeNull();
+			flushLines(read);
+			await fieldsWritten();
+			expect(fieldValue('Conta')).toBe('');
+			expect(fieldValue('Categoria padrão')).toBe('');
+			expect(field('Conta').textContent).toContain('Este layout não tem conta padrão.');
+			expect(field('Categoria padrão').textContent).toContain('Este layout não tem categoria padrão.');
+			expect(text()).not.toContain('Alterações não salvas');
+			expectNoRead();
+		});
+
+		it('should keep the account chosen in place of the default of the layout being left, and take only its category off', async () => {
+			await readWithNubank();
+			choose('Conta', 'Poupança');
+			flushLines(expectRead());
+
+			choose('Layout', 'Itaú');
+
+			const read = expectRead();
+			expect(sent(read).accountId).toBe(POUPANCA_ID);
+			flushLines(read);
+			await fieldsWritten();
+			expect(fieldValue('Conta')).toBe('Poupança');
+			expect(fieldValue('Categoria padrão')).toBe('');
+			expect(text()).toContain('Alterações não salvas: conta');
+			expect(text()).not.toContain('Alterações não salvas: conta e categoria');
+		});
+
+		it('should keep the category chosen in place of the default of the layout being left, and take only its account off', async () => {
+			await readWithNubank();
+			choose('Categoria padrão', 'Salário');
+
+			choose('Layout', 'Itaú');
+
+			const read = expectRead();
+			expect(sent(read).accountId).toBeNull();
+			flushLines(read);
+			await fieldsWritten();
+			expect(fieldValue('Conta')).toBe('');
+			expect(fieldValue('Categoria padrão')).toBe('Salário');
+		});
+
+		it('should take off an account chosen by hand that is also the default of the layout being left', async () => {
+			create();
+			await load(undefined, undefined, [nubank, itau]);
+			choose('Conta', 'Conta corrente');
+			await chooseFile();
+			choose('Layout', 'Nubank');
+			flushLines(expectRead());
+
+			choose('Layout', 'Itaú');
+
+			const read = expectRead();
+			expect(sent(read).accountId).toBeNull();
+			flushLines(read);
+			await fieldsWritten();
+			expect(fieldValue('Conta')).toBe('');
+		});
+
+		it('should not bring back an account that the default of a layout replaced', async () => {
+			create();
+			await load(undefined, undefined, [nubank, itau]);
+			choose('Conta', 'Poupança');
+			await chooseFile();
+			choose('Layout', 'Nubank');
+			flushLines(expectRead());
+
+			choose('Layout', 'Itaú');
+
+			const read = expectRead();
+			expect(sent(read).accountId).toBeNull();
 			flushLines(read);
 			await fixture.whenStable();
+		});
+
+		it('should take the defaults of the next layout, the same as the ones being left or not', async () => {
+			const conjunto = buildImportLayout({ id: 'conjunto', name: 'Conjunto', defaultAccountId: CORRENTE_ID });
+			const reserva = buildImportLayout({ id: 'reserva', name: 'Reserva', defaultAccountId: POUPANCA_ID });
+			create();
+			await load(undefined, undefined, [nubank, conjunto, reserva]);
+			await chooseFile();
+			choose('Layout', 'Nubank');
+			flushLines(expectRead());
+
+			choose('Layout', 'Conjunto');
+			let read = expectRead();
+			expect(sent(read).accountId).toBe(CORRENTE_ID);
+			flushLines(read);
+
+			choose('Layout', 'Reserva');
+			read = expectRead();
+			expect(sent(read).accountId).toBe(POUPANCA_ID);
+			flushLines(read);
+			await fixture.whenStable();
+		});
+
+		it('should say why the account and the category left, with what to do, when "Arquivo" was already left once', async () => {
+			await readWithNubank();
+			advance();
+			back();
+
+			choose('Layout', 'Itaú');
+			flushLines(expectRead());
+			await fieldsWritten();
+
+			expect(field('Conta').textContent).toContain('Este layout não tem conta padrão. Informe a conta.');
+			expect(field('Categoria padrão').textContent).toContain(
+				'Este layout não tem categoria padrão. Informe a categoria padrão.',
+			);
 		});
 
 		it('should drop the preview and the adjustments of the rows, and read, when another layout is chosen', async () => {
@@ -832,9 +966,10 @@ describe('ImportPage', () => {
 			expect(text()).toContain('Lendo o arquivo…');
 			const read = expectRead();
 			expect(sent(read).reading).toEqual(itau.reading);
-			expect(fieldValue('Conta')).toBe('Conta corrente');
 			flushLines(read);
 			await fixture.whenStable();
+			await fieldsWritten();
+			expect(fieldValue('Conta')).toBe('');
 			expect(checkbox(3).checked).toBe(true);
 		});
 
@@ -1595,6 +1730,29 @@ describe('ImportPage', () => {
 				expect(button('Salvar alterações')).toBeUndefined();
 			});
 
+			it('should take the account saved in the layout off when another layout, with none, is chosen', async () => {
+				await readNewDefinition([itau]);
+				choose('Conta', 'Conta corrente');
+				flushLines(expectRead());
+				choose('Categoria padrão', 'Mercado');
+				await fixture.whenStable();
+				const saved = buildImportLayout({ id: 'novo', name: 'Meu banco', defaultAccountId: CORRENTE_ID });
+				saveWith(openLayoutDialog('Salvar como layout'), inputOf(saved));
+				expectLayoutsRequest('POST', 'imports/layouts').flush(saved);
+				expectList('layouts').flush(page([itau, saved]));
+				await fixture.whenStable();
+
+				choose('Layout', 'Itaú');
+
+				const read = expectRead();
+				expect(sent(read).accountId).toBeNull();
+				flushLines(read);
+				await fieldsWritten();
+				expect(fieldValue('Conta')).toBe('');
+				// The layout was saved with no category: the one on the screen is the person's.
+				expect(fieldValue('Categoria padrão')).toBe('Mercado');
+			});
+
 			it('should ask for every page of the layouts again after saving: one request up to 100 layouts, one more for each 100', async () => {
 				await readNewDefinition();
 				const data = openLayoutDialog('Salvar como layout');
@@ -2079,6 +2237,21 @@ describe('ImportPage', () => {
 				expect(confirmationData().warning).toBe(WARNING);
 			});
 
+			it('should keep the warning apart from the invalid rows, which are in the message', async () => {
+				await readNewDefinition();
+				choose('Conta', 'Conta corrente');
+				flushLines(expectRead(), [
+					...apiLines(),
+					buildImportPreviewLine({ line: 4, error: 'Linha incompleta.', date: null, description: null, value: null }),
+				]);
+				choose('Categoria padrão', 'Mercado');
+				await fixture.whenStable();
+
+				const { message, warning } = confirmationData();
+				expect(message).toMatch(/1 linha inválida fica de fora\.$/);
+				expect(warning).toBe(WARNING);
+			});
+
 			it('should not warn with a layout as it is saved, or with a difference only in the account or the category', async () => {
 				await readWithNubank();
 				expect(confirmationData().warning).toBeUndefined();
@@ -2334,6 +2507,46 @@ describe('ImportPage', () => {
 			expect(data.message.replace(NBSP, ' ')).toBe('Entradas: R$ 5.000,00. Saídas: R$ 42,90.');
 			expect(data.confirmLabel).toBe('Importar');
 			httpTesting.expectNone('transactions/batch');
+		});
+
+		describe('the invalid rows in the confirmation (FR-070)', () => {
+			const INVALID = { error: 'Linha incompleta.', date: null, description: null, value: null };
+
+			/** Reads the lines with "Nubank", asks to import and answers "no"; returns the text of the confirmation. */
+			async function messageFor(lines: ImportPreviewLine[], label: string) {
+				create();
+				await load(undefined, undefined, [nubank]);
+				await chooseFile();
+				choose('Layout', 'Nubank');
+				flushLines(expectRead(), lines);
+				await fixture.whenStable();
+				dialog.open.mockReturnValue({ afterClosed: () => of(false) });
+				importButton(label).click();
+				return (dialog.open.mock.calls[0][1].data.message as string).replace(NBSP, ' ');
+			}
+
+			it('should say after the totals that one invalid row stays out', async () => {
+				expect(await messageFor(apiLines({ 2: INVALID }), 'Importar 1 transação')).toBe(
+					'Entradas: R$ 5.000,00. Saídas: R$ 0,00. 1 linha inválida fica de fora.',
+				);
+			});
+
+			it('should count the invalid rows in the plural, as the app writes numbers', async () => {
+				const lines = [
+					buildImportPreviewLine({ line: 1, value: -1 }),
+					...Array.from({ length: 1200 }, (_, index) => buildImportPreviewLine({ line: index + 2, ...INVALID })),
+				];
+
+				expect(await messageFor(lines, 'Importar 1 transação')).toBe(
+					'Entradas: R$ 0,00. Saídas: R$ 1,00. 1.200 linhas inválidas ficam de fora.',
+				);
+			});
+
+			it('should say nothing of the valid rows that are not selected: a balance and a possible duplicate', async () => {
+				expect(await messageFor(apiLines({ 2: { duplicateOf: PADARIA } }), 'Importar 1 transação')).toBe(
+					'Entradas: R$ 5.000,00. Saídas: R$ 0,00.',
+				);
+			});
 		});
 
 		it('should word the confirmation for a single row in the singular', async () => {
@@ -2807,6 +3020,11 @@ describe('ImportPage', () => {
 				['"Nova definição"', async () => choose('Layout', 'Nova definição')],
 			])('should ask to go through "Leitura" again after choosing %s', async (_, chooseAgain) => {
 				await readWithNubank();
+				// Chosen in place of the defaults of the layout, they stay when it changes (FR-069).
+				choose('Conta', 'Poupança');
+				flushLines(expectRead());
+				choose('Categoria padrão', 'Salário');
+				await fixture.whenStable();
 				advance();
 				back();
 
