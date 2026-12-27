@@ -32,7 +32,7 @@ Detalhadas em [research.md](./research.md); em resumo:
 
 ## Testes previstos
 
-Um `*.spec.ts` ao lado de cada arquivo (service, página, tabela, filtros e formulário, mais os de `shared/` e `app.routes.spec.ts` para a raiz). Os testes de caracterização do comportamento já existente e aceito (`research.md` → Decisões do usuário), conferidos quebrando de propósito o comportamento coberto: `categoryId` malformado e inexistente (FR-028), raiz → `/transactions` (FR-002), recarga sem indicador (FR-008), estrutura de rolagem (FR-011; a rolagem real é conferida à mão), campo "Data" vazio, formulário sem categoria, valor com ponto, milhar e sinal, contador "N/255" (FR-014), exclusão e restauração recusadas (FR-021, FR-022), `categoryId` com `month` juntos e marcação como texto (SC-008, FR-032). Cada bug corrigido tem o seu teste de reprodução. Ainda sem teste, por serem desvios abertos: FR-016, FR-017, FR-019, o zero em FR-014 e o dia escolhido no "Mês" em FR-024.
+Um `*.spec.ts` ao lado de cada arquivo (service, página, tabela, filtros e formulário, mais os de `shared/` e `app.routes.spec.ts` para a raiz). Os testes de caracterização do comportamento já existente e aceito (`research.md` → Decisões do usuário), conferidos quebrando de propósito o comportamento coberto: `categoryId` malformado e inexistente (FR-028), raiz → `/transactions` (FR-002), recarga sem indicador (FR-008), estrutura de rolagem (FR-011; a rolagem real é conferida à mão), campo "Data" vazio, formulário sem categoria, valor com ponto, milhar e sinal, contador "N/255" (FR-014), exclusão e restauração recusadas (FR-021, FR-022), `categoryId` com `month` juntos e marcação como texto (SC-008, FR-032). Cada bug corrigido tem o seu teste de reprodução.
 
 ## Riscos
 
@@ -57,19 +57,6 @@ Entrega o FR-033, o FR-034 e o SC-009 da spec com as peças genéricas da [005](
   - no `.scss`, só as linhas rolam.
 - **`transactions-table`**: recebe `Resource<PagedList<Transaction> | undefined>` para as transações. As categorias e as contas continuam `Resource<…[] | undefined>`.
 - **`contracts/transactions-ui.md`**: as requisições, as respostas, o paginador e o endereço.
-
-### Tarefas
-
-- [X] T001 Testes: `transactions.service.spec.ts` (`page` e `pageSize`). Implementar: o service.
-- [X] T002 [P] Testes: `transactions-table.spec.ts` (linhas a partir de `items`). Implementar: a tabela.
-- [X] T003 Testes: `transactions-page.spec.ts`. Cobrir:
-  - o paginador, como no T003 da 001, incluindo uma só consulta ao mudar um filtro estando na página 3;
-  - `?categoryId=…&page=2` juntos;
-  - as categorias por `listAll`, sem nova busca a cada troca de página ou de filtro;
-  - a falha de uma página das categorias virando "Não foi possível carregar as transações." e bloqueando "Nova transação".
-
-  Implementar: a página. Depende de T001 a T004 da 005, do T001 da 001 e do T013 da 004.
-- [X] T004 Atualizar `contracts/transactions-ui.md`.
 
 ## Alteração de 2026-12-18: rolagem infinita, seleção e ordenação por coluna
 
@@ -120,39 +107,17 @@ Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-
 - **Exclusão irreversível**: um erro na escolha dos ids apaga dados. Por isso os testes conferem o corpo enviado, e não só a quantidade.
 - **Teste em dados reais**: o banco local tem transações do usuário. O teste de uso e a medição usam só transações criadas para isso, num mês próprio e com esse filtro aplicado, e conferem o total do banco antes e depois.
 
-### Tarefas
-
-#### Lote 2: service, diálogo e botão
-
-- [X] T005 Testes: `transactions.service.spec.ts` (FR-037, FR-041). Implementar: os tipos, `deleteMany` e `listWhole`
-- [X] T006 [P] Testes: `delete-selected-dialog.spec.ts` (FR-040, FR-041, FR-043, FR-044). Implementar: o diálogo
-- [X] T007 [P] Testes: `delete-selected-button.spec.ts` (FR-036, FR-038, FR-039, FR-044). Implementar: o botão
-- [X] T008 Suíte, lint e build verdes
-
-#### Lote 3: página
-
-- [X] T009 Testes: `transactions-page.spec.ts` (cenários 24 a 33, FR-036 a FR-043, SC-012, SC-014)
-- [X] T010 Implementar: `transactions-page`
-- [X] T011 Suíte, lint e build verdes
-
-#### Depois dos lotes (agente principal)
-
-- [X] T012 Medir o SC-013 com 2.000 transações criadas pelo lote da API num mês próprio, e excluí-las pela tela
-- [X] T013 Teste de uso com o agente `end-user` (cenários 24 a 28), só com transações criadas para isso
-- [X] T014 Atualizar `docs/design.md` (obrigatória): a seleção pode ter ação, com o botão no cabeçalho e o motivo do limite ao lado; a desmarcada nunca é esquecida; o diálogo de confirmação que espera a resposta
-- [X] T015 Revisão final com o agente `reviewer`
-
 ### Execução
 
-- **T012 (SC-013)**: 2.000 transações num mês próprio, 100 carregadas, em 1366×768: o diálogo abriu em 69 a 273 ms (5 vezes; meta de 2 s). A exclusão das 2.000 e a lista atualizada levaram 222 ms. O total do banco voltou ao de antes (10.483) depois da medição e do teste de uso.
-- **T013 (teste de uso)**: os cenários 24 a 28 funcionaram. Corrigido: em 1024 px, o motivo do limite empurrava "Nova transação" para fora; agora ocupa duas linhas. Já existiam: em 1024 px, o filtro "Mês" e a coluna de ações ficam cortados. Marcar todas em dois cliques é o FR-023 da 005.
+- **SC-013**: 2.000 transações num mês próprio, 100 carregadas, em 1366×768: o diálogo abriu em 69 a 273 ms (5 vezes; meta de 2 s). A exclusão das 2.000 e a lista atualizada levaram 222 ms. O total do banco voltou ao de antes (10.483) depois da medição e do teste de uso.
+- **Teste de uso**: os cenários 24 a 28 funcionaram. Corrigido: em 1024 px, o motivo do limite empurrava "Nova transação" para fora; agora ocupa duas linhas. Já existiam: em 1024 px, o filtro "Mês" e a coluna de ações ficam cortados. Marcar todas em dois cliques é o FR-023 da 005.
 - **Fora do previsto**: "Voltar" pode fechar o diálogo com o pedido em andamento e a página ainda aberta; se o pedido falhar depois, a lista também recarrega (FR-043), com teste visto falhar antes.
-- **T015 (revisão final)**: aprovada, com 3 achados LOW. Corrigidos: a preparação também é cancelada quando uma navegação começa, e não só quando a página é destruída (teste visto falhar antes), e `paged-list.ts` ganhou o seu spec. Aceito e registrado na spec: a desmarcada pulada por duas mudanças de outra janela na mesma leitura.
+- **Revisão final**: aprovada, com 3 achados LOW. Corrigidos: a preparação também é cancelada quando uma navegação começa, e não só quando a página é destruída (teste visto falhar antes), e `paged-list.ts` ganhou o seu spec. Aceito e registrado na spec: a desmarcada pulada por duas mudanças de outra janela na mesma leitura.
 - **Suíte**: 1.529 testes, lint e build verdes. A suíte junto do lint e com o ambiente no ar teve 9 falhas espalhadas, sem erro de asserção; sozinha, passou inteira.
 
 ## Alteração de 2026-12-25: descrição obrigatória e data como dia
 
-**Specs**: "Alteração de 2026-12-25" de [transações](./spec.md) (FR-045 a FR-047, SC-015 e SC-016), [importação](../006-importacao-de-transacoes/spec.md) (FR-061 a FR-067, SC-013 e SC-014) e [relatórios](../003-relatorios/spec.md) (FR-022, FR-023 e SC-010) · **Contratos consumidos**: transações 5.0.0; importação, lotes e transações do mês 2.0.0, já entregues em `076a42a`. As tarefas das três ficam aqui, porque saem juntas. Feature pequena: ajustes em telas que existem, sem mudar contrato, dados nem segurança. Spec e plan aprovados pelo usuário em 2026-12-25, num portão só.
+**Specs**: "Alteração de 2026-12-25" de [transações](./spec.md) (FR-045 a FR-047, SC-015 e SC-016), [importação](../006-importacao-de-transacoes/spec.md) (FR-061 a FR-067, SC-013 e SC-014) e [relatórios](../003-relatorios/spec.md) (FR-022, FR-023 e SC-010) · **Contratos consumidos**: transações 5.0.0; importação, lotes e transações do mês 2.0.0, já entregues em `076a42a`. As três mudanças ficam neste plano, porque saíram juntas. Feature pequena: ajustes em telas que existem, sem mudar contrato, dados nem segurança. Spec e plan aprovados pelo usuário em 2026-12-25, num portão só.
 
 ### Conferência com as regras
 
@@ -204,27 +169,32 @@ Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-
 - **Banco local do usuário**: ele ainda não tem a migration, e um `docker compose up` nesta branch a aplicaria (T060 do [plan do back](../../../../back/docs/features/002-transacoes/plan.md)). Os testes do front rodam sem banco, e o teste de uso usa containers próprios, com um banco descartável e dados fictícios. O compose da raiz e o do `back/` não sobem.
 - **Layout antigo no teste de uso**: a API não aceita criar um. Ele entra por SQL, só no banco descartável.
 
-### Tarefas
-
-- [X] T016 Teste: a data em `date-utils.spec.ts`, `transactions-table.spec.ts` e `transactions-list.spec.ts`, nos três fusos e nos dois formatos
-- [X] T017 Implementar: `date-utils.ts` e o dia nas duas listas
-- [X] T018 Teste: a descrição obrigatória em `transaction-form.spec.ts`; o checkbox, o chip e o que muda em `transactions-page.spec.ts`
-- [X] T019 Implementar: o formulário, as duas listas e os tipos de `transactions/` e `reports/`
-- [X] T020 Teste: `reading-draft.spec.ts` e `reading-form.spec.ts`
-- [X] T021 Implementar: a validação, a comparação e o campo sem "Nenhuma"
-- [X] T022 Teste: `import-preview.spec.ts` e `preview-rows.spec.ts`
-- [X] T023 Implementar: `import-preview.ts` e os tipos de `transaction-import/`
-- [X] T024 Teste: o layout antigo em `import-page.spec.ts` e `layout-dialog.spec.ts`
-- [X] T025 Implementar: `import-page.ts`
-- [X] T026 Teste: `delete-layout-dialog.spec.ts` e `layouts-page.spec.ts`
-- [X] T027 Implementar: o diálogo e a exclusão de um layout antigo
-- [X] T028 Suíte inteira, lint e build verdes, sem erro de budget
-- [X] T029 Teste de uso com o agente `end-user`, num ambiente descartável, com transações que vieram sem descrição e layouts antigos de 2 e de 3 colunas
-- [X] T030 Atualizar `docs/design.md`, o [contrato da tela](./contracts/transactions-ui.md) (a descrição obrigatória), o `ROADMAP.md` e o `CHANGELOG.md`
-- [X] T031 Revisão final com o agente `reviewer`
-
 ### Resultado
 
-- **Teste de uso (T029)**: os 14 passos deram certo num banco descartável, com transações que a migration preencheu e layouts antigos de 2 e de 3 colunas; a API não respondeu nenhum 500. Uma falha desta entrega: em "Editar layout" de um layout antigo de 3 colunas, "Salvar" parecia não fazer nada, porque o campo com erro estava abaixo da rolagem. Corrigida com teste primeiro: o foco vai ao primeiro campo com erro (`layout-dialog.ts`, `focusFirstError`).
+- **Teste de uso**: os 14 passos deram certo num banco descartável, com transações que a migration preencheu e layouts antigos de 2 e de 3 colunas; a API não respondeu nenhum 500. Uma falha desta entrega: em "Editar layout" de um layout antigo de 3 colunas, "Salvar" parecia não fazer nada, porque o campo com erro estava abaixo da rolagem. Corrigida com teste primeiro: o foco vai ao primeiro campo com erro (`layout-dialog.ts`, `focusFirstError`).
 - **Ficaram de fora**, por já serem assim antes: o que um layout sem conta e sem categoria padrão faz com as da tela (006 FR-030 e FR-036) e detalhes visuais, anotados nas partes 4 e 6 do [ROADMAP.md](../../../../ROADMAP.md).
-- **Revisão final (T031)**: aprovada, com um achado LOW, já corrigido: as decisões antigas de data e de descrição no `research.md` ganharam uma nota, e as dos relatórios também.
+- **Revisão final**: aprovada, com um achado LOW, já corrigido: as decisões antigas de data e de descrição no `research.md` ganharam uma nota, e as dos relatórios também.
+
+## Alteração de 2026-12-27: a spec só com o que vale hoje
+
+Pela regra "A spec diz o que vale hoje" do `AGENTS.md`, antes do R58 do `ROADMAP.md`. Só documentação: nenhum comportamento muda. A [spec](./spec.md) era o texto original com quatro alterações empilhadas; agora é um texto só, por assunto. As seções acima deste plano, o [research](./research.md) e o [contrato da tela](./contracts/transactions-ui.md) citam a spec como ela era na data deles; a última versão com as alterações é a do commit `9f7055b`.
+
+O que ficou manteve o número. O que saiu, e onde está a regra de hoje:
+
+| Saiu | Hoje |
+| --- | --- |
+| FR-023, cenário 17 (exibir e ocultar os filtros) | filtros sempre à vista: FR-035 |
+| FR-027, cenário 19 (menu de ordenação) | FR-035 |
+| FR-033 (paginação) | FR-035; os filtros do endereço: FR-028 |
+| SC-009 | SC-010 |
+| cenário 36 (transação antiga sem descrição) | caso-limite de "Registrar e corrigir" |
+
+Decisões:
+
+- **Os números ficam fixos também nos cenários**, como na [006](../006-importacao-de-transacoes/plan.md).
+- **A conta entra nos requisitos da página**, onde ela já está na tela: coluna, campo, filtro, endereço, "Recarregar", falha ao carregar e "Desfazer". As regras dela continuam na [004](../004-contas/spec.md); aqui, só a citação.
+- **Uma frase vencida saiu**: a de uma recusa da API "sem mensagem". Desde a [feature 007 do back](../../../../back/docs/features/007-validacao-de-entrada/spec.md), toda recusa traz o motivo em português, e a mensagem padrão aparece quando a API não responde.
+- **Como evitar a consulta repetida** (a comparação por conteúdo, no estado da página) era detalhe de implementação no FR-031: está nas Decisões deste plano.
+- **As tarefas entregues (T001 a T031) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T032. As medições já estavam em "Execução" e "Resultado".
+
+Revisão final (`reviewer`, 2026-12-27): aprovada. Conferiu 231 itens das duas specs antigas, com os casos-limite e o "Fora de escopo", e nenhuma regra se perdeu. Os quatro achados, um médio e três baixos, eram citações a tarefas que saíram, a conta em três itens da 002 e as metas de tempo da 005; estão corrigidos.

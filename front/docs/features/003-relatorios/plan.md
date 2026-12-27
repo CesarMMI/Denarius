@@ -49,4 +49,4 @@ Vitest com `HttpTestingController` para service e página, `resourceFromSnapshot
 
 ## Alteração de 2026-12-25
 
-O plano e as tarefas estão no [plan de transações](../002-transacoes/plan.md), "Alteração de 2026-12-25", porque as três features mudam juntas.
+O plano está no [plan de transações](../002-transacoes/plan.md), "Alteração de 2026-12-25", porque as três features mudam juntas.

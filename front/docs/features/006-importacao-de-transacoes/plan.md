@@ -474,7 +474,7 @@ A parte visual do FR-059 (o que rola e o que fica à vista, inclusive numa janel
 
 ## Alteração de 2026-12-25
 
-O plano e as tarefas estão no [plan de transações](../002-transacoes/plan.md), "Alteração de 2026-12-25", porque as três features mudam juntas.
+O plano está no [plan de transações](../002-transacoes/plan.md), "Alteração de 2026-12-25", porque as três features mudam juntas.
 
 ## Alteração de 2026-12-26: conta do layout anterior e linhas que ficam de fora
 

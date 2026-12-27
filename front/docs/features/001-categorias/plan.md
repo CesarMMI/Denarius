@@ -40,7 +40,7 @@ Um `*.spec.ts` ao lado de cada arquivo de código (só `categories.routes.ts`, `
 ## Riscos
 
 - Os dois últimos desvios foram corrigidos em 2026-12-27: [`link-da-quantidade-sem-o-mes`](../../bugs/link-da-quantidade-sem-o-mes.md) (FR-004) e [`dia-no-campo-mes`](../../bugs/dia-no-campo-mes.md) (FR-016, no campo compartilhado).
-- Trabalho futuro, em ciclos próprios (os dois primeiros itens foram entregues na alteração de 2026-11-29, T005 a T009): remover `ColorsService.reload()`, sem uso em produção (`colors.service.ts:15`); mover `Category`, a fixture e a requisição da lista para `shared/` (exceção da F1 acima); uma feature de acessibilidade (pontos da spec). As correções no `shared/month-field` e essa refatoração mexem em peças desta página e precisam rodar os specs de `categories/`.
+- Trabalho futuro, em ciclos próprios (os dois primeiros itens foram entregues na alteração de 2026-11-29): remover `ColorsService.reload()`, sem uso em produção (`colors.service.ts:15`); mover `Category`, a fixture e a requisição da lista para `shared/` (exceção da F1 acima); uma feature de acessibilidade (pontos da spec). As correções no `shared/month-field` e essa refatoração mexem em peças desta página e precisam rodar os specs de `categories/`.
 
 ## Verificação
 
@@ -68,13 +68,6 @@ Entrega o FR-024 e o SC-010 da spec com as peças genéricas da [005](../005-pag
   - no `.scss`, o cartão vira uma coluna em que só as linhas rolam, e o paginador fica fixo.
 - **`categories-table`**: recebe `Resource<PagedList<Category> | undefined>` e mostra os `items`.
 - **`contracts/categories-ui.md`**: a resposta `PagedList<Category>`, o `listAll()`, o paginador e os parâmetros `page` e `pageSize` do endereço.
-
-### Tarefas
-
-- [X] T001 Testes: `categories.service.spec.ts` (`page` e `pageSize` enviados; `listAll` com uma e com várias páginas, em ordem de nome). Implementar: o service.
-- [X] T002 [P] Testes: `categories-table.spec.ts` (linhas a partir de `items`; estados vazio e de erro). Implementar: a tabela.
-- [X] T003 Testes: `categories-page.spec.ts`. Cobrir: primeira página com 10; troca de página e de tamanho com uma consulta e o endereço; `?page=` inicial; filtro, mês e ordenação voltando à página 1, com uma só consulta estando na página 3; recarga e exclusão mantendo a página; ida à última página; paginador oculto quando vazio ou no erro. Implementar: a página. Depende de T001 a T004 da 005.
-- [X] T004 Atualizar `contracts/categories-ui.md`.
 
 ## Alteração de 2026-11-29: peças compartilhadas
 
@@ -115,18 +108,10 @@ Entrega o FR-025 e o SC-011 da spec. Encerra a exceção à F1 de `transactions/
 
 - Um import esquecido quebra a compilação, e não a execução: o build e a suíte acusam.
 
-### Tarefas
-
-- [X] T005 Testes: criar `shared/categories/category-list.service.spec.ts` com os testes de `listAll` e ver a suíte falhar (o service não existe).
-- [X] T006 Implementar: `shared/categories/` (tipo, fixture e `CategoryListService`); tirar `listAll()` e os testes dele do `CategoriesService`; trocar os imports em `categories/` e `transactions/`; apagar `categories/types/category.ts` e `categories/testing/category-fixture.ts`.
-- [X] T007 Remover o `ColorsService.reload()` e o teste dele.
-- [X] T008 Verificação: suíte, lint e build pelo compose; nenhum import de `categories/` fora de `categories/`.
-- [X] T009 Atualizar `contracts/categories-ui.md` e `../002-transacoes/contracts/transactions-ui.md`; `docs/design.md` não muda.
-
 ### Execução
 
 - **TDD**: os specs de `shared/categories/` e `shared/accounts/` foram criados primeiro, e a suíte falhou por compilação (os services não existiam). Os testes de `listAll` saíram dos specs dos services de `categories/` e `accounts/` iguais aos de antes.
-- **T008**: `ng test` passou com 579 testes em 49 arquivos (eram 580; saiu o do `reload()`). `npm run lint` e `npm run build` passaram. O bundle inicial ficou igual ao da `main` (655,18 kB), e os chunks lazy de categorias, contas e transações cresceram cerca de 0,7 kB cada, o custo do módulo compartilhado. Nenhum arquivo de uma feature importa de outra.
+- **Verificação**: `ng test` passou com 579 testes em 49 arquivos (eram 580; saiu o do `reload()`). `npm run lint` e `npm run build` passaram. O bundle inicial ficou igual ao da `main` (655,18 kB), e os chunks lazy de categorias, contas e transações cresceram cerca de 0,7 kB cada, o custo do módulo compartilhado. Nenhum arquivo de uma feature importa de outra.
 
 ## Alteração de 2026-12-18: rolagem infinita, seleção e ordenação por coluna
 
@@ -134,7 +119,7 @@ Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-
 
 ## Alteração de 2026-12-25: excluir com transações
 
-Entrega os FR-027 a FR-034 e os SC-013 a SC-015 da spec, e também o FR-020, o SC-011 e o SC-012 das [contas](../004-contas/spec.md): as duas páginas mudam do mesmo jeito, e as tarefas das duas ficam aqui. Depende do contrato 3.1.0 do back, já na `main` (`91c7ef8`). Feature pequena, com um portão só; mesmo assim passou pelo `reviewer` antes dele, porque a tela passa a apagar dados sem volta. Specs e plano aprovados pelo usuário em 2026-12-25.
+Entrega os FR-027 a FR-034 e os SC-013 a SC-015 da spec, e também o FR-020, o SC-011 e o SC-012 das [contas](../004-contas/spec.md): as duas páginas mudam do mesmo jeito, e as duas mudanças ficam neste plano. Depende do contrato 3.1.0 do back, já na `main` (`91c7ef8`). Feature pequena, com um portão só; mesmo assim passou pelo `reviewer` antes dele, porque a tela passa a apagar dados sem volta. Specs e plano aprovados pelo usuário em 2026-12-25.
 
 ### Conferência com as regras
 
@@ -167,6 +152,7 @@ Entrega os FR-027 a FR-034 e os SC-013 a SC-015 da spec, e também o FR-020, o S
 - **Só uma recarga iniciada depois do clique cancela a preparação.** Nas transações, o botão da exclusão em massa fica desabilitado durante a recarga, e aqui o "Excluir" da linha não. Por isso, quem pede a recarga cancela a preparação antes (a página e o próprio `rowDeletion`), em vez de observar o `reloading()`, como faz a `transactions-page`: senão, o fim de uma recarga em andamento tiraria o spinner sem abrir o diálogo. Uma nova consulta (filtro ou ordenação) cancela pelo `query` da lista.
 - **O botão que confirma é `type="button"`**, e o diálogo não tem envio de formulário: num `<form>`, Enter sobre uma opção confirmaria a exclusão (FR-030).
 - **Só o destino fica por escolher**: com um destino já marcado, um clique distraído moveria tudo para a primeira categoria da lista.
+- **O tempo até o diálogo abrir**, com 20.000 transações e 50 contas e categorias, num banco descartável, foi de até 0,07 s nas categorias e 0,11 s nas contas (medido em 2026-12-25; a meta do SC-015, e do SC-012 das contas, é 1 s).
 
 ### Testes previstos
 
@@ -185,13 +171,25 @@ Entrega os FR-027 a FR-034 e os SC-013 a SC-015 da spec, e também o FR-020, o S
 - **A quantidade pode mudar entre abrir e confirmar**: aceito na spec do back; vale para um usuário só.
 - **Mover para uma categoria não deixa rastro**: depois, nada indica de onde cada transação veio. O diálogo avisa que os gastos por categoria mudam.
 
-### Tarefas
+## Alteração de 2026-12-27: a spec só com o que vale hoje
 
-- [X] T010 [P] Testes: `categories.service.spec.ts` e `accounts.service.spec.ts` (FR-028, FR-034). Implementar: `TransactionsChoice`, `delete(id, choice?)` e `countTransactions(id)`.
-- [X] T011 Testes: `delete-with-transactions-dialog.spec.ts` (FR-029, FR-030; FR-020 das contas). Implementar: o diálogo.
-- [X] T012 Testes: `row-deletion.spec.ts` (FR-027, FR-028, FR-031 a FR-033, SC-013). Implementar: `rowDeletion`.
-- [X] T013 Testes: `categories-table.spec.ts` e `categories-page.spec.ts` (FR-027, FR-028, FR-031). Implementar: a tabela e a página de categorias.
-- [X] T014 Testes: `accounts-table.spec.ts` e `accounts-page.spec.ts` (FR-020 e SC-011 das contas). Implementar: a tabela e a página de contas.
-- [X] T015 Verificação: suíte, lint e build pelo compose, sem aviso de budget; nenhum import entre features; o tempo até o diálogo abrir com 20.000 transações e 50 contas e categorias, num banco descartável (SC-015; SC-012 das contas). Medido em 2026-12-25: até 0,07 s nas categorias e 0,11 s nas contas.
-- [X] T016 Teste de uso com o `end-user`, num banco descartável com dados fictícios: os cenários 11 a 19 e os 15 e 16 das contas.
-- [X] T017 Atualizar `docs/design.md` ("Confirmação"), `contracts/categories-ui.md`, o `ROADMAP.md` (saem o R12, o R13 e a etapa E) e o `CHANGELOG.md`.
+Pela regra "A spec diz o que vale hoje" do `AGENTS.md`, antes do R58 do `ROADMAP.md`. Só documentação: nenhum comportamento muda. A [spec](./spec.md) era o texto original com quatro alterações empilhadas; agora é um texto só, por assunto. As seções acima deste plano, o [research](./research.md) e o [contrato da tela](./contracts/categories-ui.md) citam a spec como ela era na data deles; a última versão com as alterações é a do commit `9f7055b`.
+
+O que ficou manteve o número. O que saiu, e onde está a regra de hoje:
+
+| Saiu | Hoje |
+| --- | --- |
+| FR-015 (exibir e ocultar os filtros) | filtros sempre à vista: FR-026 |
+| FR-019 (menu de ordenação) | FR-026 |
+| FR-024, SC-010 (paginação) | FR-026, SC-012 |
+| FR-025, SC-011 (peças compartilhadas) | entregues em 2026-11-29; valiam só para aquela mudança |
+| SC-003 | SC-013 |
+| cenário 7 (exclusão bloqueada) | cenários 11 e 19 |
+
+Decisões:
+
+- **Os números ficam fixos também nos cenários**, como na [006](../006-importacao-de-transacoes/plan.md).
+- **Duas correções, sem mudar a tela**: o FR-001 diz o lugar de hoje no menu, entre "Importação" e "Contas"; e o SC-006 e o SC-012 lembram dos lotes que uma janela alta pede, como a [005](../005-paginacao/spec.md) já dizia.
+- **As tarefas entregues (T001 a T017) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T018. A única medição que só estava numa tarefa foi para as decisões de 2026-12-25.
+
+Revisão final (`reviewer`, 2026-12-27): aprovada. Conferiu 231 itens das duas specs antigas, com os casos-limite e o "Fora de escopo", e nenhuma regra se perdeu. Os quatro achados, um médio e três baixos, eram citações a tarefas que saíram, a conta em três itens da 002 e as metas de tempo da 005; estão corrigidos.

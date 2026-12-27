@@ -91,7 +91,7 @@ A lista de contas adota o padrão de listas da [005](../005-paginacao/spec.md) (
 
 ## Alteração de 2026-12-25: excluir com transações
 
-A API passou a aceitar a exclusão de uma conta com transações, desde que o pedido diga o que fazer com elas: excluí-las junto ou movê-las para outra conta ([contrato 3.1.0](../../../../back/docs/features/004-contas/contracts/accounts-api.yaml)). A página deixa de bloquear o "Excluir" e pede essa escolha num diálogo, igual ao da página de categorias ([001](../001-categorias/spec.md), alteração de 2026-12-25).
+A API passou a aceitar a exclusão de uma conta com transações, desde que o pedido diga o que fazer com elas: excluí-las junto ou movê-las para outra conta ([contrato 3.1.0](../../../../back/docs/features/004-contas/contracts/accounts-api.yaml)). A página deixa de bloquear o "Excluir" e pede essa escolha num diálogo, igual ao da página de categorias ([001](../001-categorias/spec.md), cenários 11 a 19).
 
 Esta alteração substitui a exclusão bloqueada: o cenário 7, "o bloqueio da exclusão" e a dica do FR-004, o "só pode ser excluída depois de ficar sem transações" dos Casos-limite e o SC-005. Excluir uma conta sem transações continua igual, com "Desfazer" (cenário 6).
 
