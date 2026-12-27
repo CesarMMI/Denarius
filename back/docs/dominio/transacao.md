@@ -12,7 +12,7 @@ Uma movimentação de dinheiro: entrada (valor positivo) ou saída (valor negati
 | `Value` | Obrigatório: um valor em [dinheiro](objetos-de-valor/dinheiro.md). O sinal define o tipo |
 | `CategoryId` | Obrigatório, de uma [categoria](categoria.md) existente |
 | `AccountId` | Obrigatório, de uma [conta](conta.md) existente. Mudá-lo move a transação para a outra conta |
-| `CreatedAt`, `UpdatedAt` | UTC. `CreatedAt` pode ser informado na criação; `UpdatedAt` muda a cada `Update` |
+| `CreatedAt`, `UpdatedAt` | UTC, até o microssegundo. `CreatedAt` pode ser informado na criação; `UpdatedAt` muda a cada `Update` |
 
 ## Regras
 

@@ -12,22 +12,15 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | --- | --- |
 | 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26, com os achados já entregues. Falta a leitura do usuário |
 | 4. Importação | Primeira leitura feita em 2026-12-26, no back e no front, com os achados já entregues. Falta a leitura do usuário |
-| 5. Contrato | Primeira leitura feita em 2026-12-27, com um achado ainda aberto, o R53. Falta a leitura do usuário |
+| 5. Contrato | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
 | 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); dois rótulos cortados: "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas; a rolagem lateral das transações numa janela de 1024 px, com o filtro "Mês" cortado; "Conta" repetido no resumo da Conferência ("Conta Conta corrente") e no título ao excluir ("Excluir a conta Conta corrente?"); um nome de 100 letras sem espaços, que alarga as tabelas e tira as ações da vista; o botão das ações sem volta ("Excluir tudo"), que tem a mesma cor dos outros; o nome só com espaços, que os diálogos de conta, de categoria e de layout enviam à API, com a recusa numa mensagem no rodapé e nada no campo (a descrição da transação já é conferida na tela); os saldos de Contas e a lista de Transações, que não se atualizam sozinhos quando termina uma importação de quem saiu para lá durante o envio (só com "Recarregar"); o "Voltar" do navegador, que pula uma página depois de a pessoa recusar a saída da importação (o `canceledNavigationResolution` do Angular, hoje no padrão, tem a opção `computed`); o círculo do botão "Importar N transações", que durante o envio fica acima do texto e o empurra para baixo; a caixa do cabeçalho da prévia da importação, que marca e desmarca também as linhas que o filtro esconde (006 FR-014); a conta ou a categoria escolhida à mão, que continua ao trocar de layout sem um texto que diga isso; um campo inválido da definição de leitura, que não se vê com a definição fechada (a tela só diz "Corrija a definição de leitura para continuar."); o layout que se perde quando o "Desfazer" da exclusão falha, por exemplo porque a conta padrão dele foi excluída noutra aba; na definição de leitura, a coluna que fica vazia quando outro campo a toma, com "Informe a coluna da descrição." e sem dizer o motivo; "Inverter o sinal dos valores", cujo efeito só se vê na Conferência; os botões "Salvar alterações" e "Descartar alterações", e o aviso de que mudar a definição descarta os ajustes da Conferência, que com a definição aberta ficam abaixo dela, fora da vista numa janela de 768 px de altura (no teste de uso, a marcação de uma linha se perdeu sem a pessoa notar); o texto do arquivo na Leitura, que não mostra quais linhas são ignoradas; a tabela da Conferência, que com uma possível duplicada rola para o lado e quebra a "Situação" em cinco linhas; no gráfico "Despesas acumuladas", os dois meses em tons de laranja quase iguais e a linha arredondada (`tension` de 0,2), que parece descer entre dois dias, embora o valor só suba; um valor muito grande na transação, recusado com "Informe um valor válido" sem dizer o máximo, e o maior aceito, que alarga a tabela e esconde a lixeira; a dica "Excluir" de uma linha, que fica sobre a lixeira da seguinte depois de uma exclusão e engole o primeiro clique; o endereço de Relatórios, que com um mês inválido (`?month=0001-01`) não acompanha a troca de mês; e o `expenses-by-category-chart.spec.ts`, fora do formato do Prettier |
 | 7. Harness | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
 
 As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
 
-## Ordem proposta
-
-| Etapa | Itens | Fluxo |
-| --- | --- | --- |
-| R. Igualar a precisão das datas de registro | R53 | Bug |
-
 ## Itens
 
-**R53. `createdAt` e `updatedAt` com precisão diferente** (proposto, importância baixa)
-Criar ou editar responde com até 7 casas de segundo (`17.4127674`), e a lista, com 6 (`17.412767`), que é o que o banco guarda. Quem compara os dois valores vê uma mudança que não houve. Sugestão: a `Entity` cortar em microssegundos, como o registro em lote já faz.
+Nenhum em aberto. Os próximos vêm da parte 6 da revisão, a partir do R54.
 
 ## Para decidir ao longo da revisão
 

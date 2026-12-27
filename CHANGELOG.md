@@ -51,6 +51,7 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 
 ### Corrigido
 
+- **Datas de registro iguais em toda resposta** (`back`, R53): criar ou editar uma conta, uma categoria, uma transação ou um layout respondia `createdAt` e `updatedAt` com 7 casas de segundo, e a lista, com 6, que é o que o banco guarda. Agora as duas trazem as mesmas 6, e quem as compara não vê mais uma mudança que não houve.
 - **Mês certo nas listas quando a data tem hora e fuso** (`back`, R51) — **Incompatível**: `dateRef=2026-01-31T23:00:00-03:00` filtrava fevereiro, e agora vale o dia como escrito, a mesma regra da data de uma transação. Outras formas, como `01/02/2026`, que era lido como 2 de janeiro, respondem 400. Quem envia só o dia (`2026-01-31`) não precisa mudar nada.
 - **Todo erro inesperado fica no log** (`back`, R48): a API respondia "Ocorreu um erro inesperado." sem registrar a causa, e só parte das falhas do banco deixava rastro, pelo EF Core. Agora tudo o que responde 500 vai para o log com a exceção inteira, e as recusas continuam fora dele. As respostas não mudam.
 - **A conta do layout anterior sai ao trocar de layout** (`front`, R35, `c045b98`): com um layout sem conta padrão, a importação ficava com a conta do layout de que se saiu, e o extrato de um banco podia entrar na conta de outro. Agora ela sai com o layout, e o campo diz por que ficou vazio; uma conta que a pessoa escolheu no lugar da padrão continua. Vale também para a categoria padrão e para "Nova definição".

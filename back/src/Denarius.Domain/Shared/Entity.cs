@@ -10,8 +10,8 @@ public abstract class Entity
     protected Entity(DateTime createdAt)
     {
         Id = Guid.NewGuid();
-        CreatedAt = createdAt;
-        UpdatedAt = createdAt;
+        CreatedAt = ToMicrosecond(createdAt);
+        UpdatedAt = CreatedAt;
     }
 
     /// <summary>For the persistence, which fills in the saved values of an entity without applying its rules again.</summary>
@@ -21,6 +21,9 @@ public abstract class Entity
 
     protected void MarkAsUpdated()
     {
-        UpdatedAt = DateTime.UtcNow;
+        UpdatedAt = ToMicrosecond(DateTime.UtcNow);
     }
+
+    /// <summary>The clock is ten times finer than what is kept of a time. Without the cut, the entity would change when read back.</summary>
+    private static DateTime ToMicrosecond(DateTime time) => time.AddTicks(-(time.Ticks % TimeSpan.TicksPerMicrosecond));
 }

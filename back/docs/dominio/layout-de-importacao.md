@@ -14,7 +14,7 @@ Como ler o extrato que um banco exporta: o formato do arquivo, as opções desse
 | `HasHeader`, `InvertSign` | Se o arquivo tem cabeçalho e se o sinal dos valores é invertido |
 | `Fields` | Os campos (`ImportLayoutField`): posição e destino, ver [Definição de leitura](#definição-de-leitura) |
 | `Separator`, `ColumnCount` | Do texto delimitado (`DelimitedTextImportLayout`) |
-| `CreatedAt`, `UpdatedAt` | UTC. `UpdatedAt` muda a cada `Update` |
+| `CreatedAt`, `UpdatedAt` | UTC, até o microssegundo. `UpdatedAt` muda a cada `Update` |
 
 ## Formatos
 

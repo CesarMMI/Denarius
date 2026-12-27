@@ -9,7 +9,7 @@ Rótulo definido pelo usuário para agrupar transações, com um nome e uma cor.
 | `Id` | `Guid`, gerado na criação |
 | `Name` | Obrigatório: um [nome](objetos-de-valor/nome.md). Não precisa ser único |
 | `Color` | Uma [cor](objetos-de-valor/cor.md) |
-| `CreatedAt`, `UpdatedAt` | UTC. `UpdatedAt` muda a cada `Update` |
+| `CreatedAt`, `UpdatedAt` | UTC, até o microssegundo. `UpdatedAt` muda a cada `Update` |
 
 ## Regras
 
