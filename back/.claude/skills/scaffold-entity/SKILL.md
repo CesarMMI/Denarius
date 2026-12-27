@@ -19,7 +19,7 @@ Domain and Application are grouped by context (`Accounts/`, `Categories/`, ...),
 
 ## Errors
 
-Nothing catches exceptions in a controller: they reach `GlobalExceptionHandler` (registered in `Program.cs`), which maps them in `MapException` (`GlobalExceptionHandler.cs:52-60`) to a `ProblemDetails` whose `detail` is the exception message. The table is in `docs/api.md` ("Erros").
+Nothing catches exceptions in a controller: they reach `GlobalExceptionHandler` (registered by `AddErrorHandling`, which logs only what becomes a 500), which maps them in `MapException` (`GlobalExceptionHandler.cs:52-60`) to a `ProblemDetails` whose `detail` is the exception message. The table is in `docs/api.md` ("Erros").
 
 | Throw | Where | Status |
 |---|---|---|

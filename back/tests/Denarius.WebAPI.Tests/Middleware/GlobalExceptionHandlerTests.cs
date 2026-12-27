@@ -10,26 +10,28 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using AppException = Denarius.Application.Shared.AppException;
 
 namespace Denarius.WebAPI.Tests.Middleware;
 
 public class GlobalExceptionHandlerTests : IAsyncLifetime
 {
+    private readonly CapturingLoggerProvider _logs = new();
     private IHost _host = null!;
     private HttpClient _client = null!;
 
     public async Task InitializeAsync()
     {
         _host = await new HostBuilder()
+            .ConfigureLogging(logging => logging.AddProvider(_logs))
             .ConfigureWebHost(webHost =>
             {
                 webHost.UseTestServer();
                 webHost.ConfigureServices(services =>
                 {
                     services.AddRouting();
-                    services.AddExceptionHandler<GlobalExceptionHandler>();
-                    services.AddProblemDetails();
+                    services.AddErrorHandling();
                 });
                 webHost.Configure(app =>
                 {
@@ -145,6 +147,48 @@ public class GlobalExceptionHandlerTests : IAsyncLifetime
         var problem = JsonSerializer.Deserialize<ProblemDetails>(body)!;
         Assert.Equal("Ocorreu um erro inesperado.", problem.Detail);
         Assert.DoesNotContain("stack trace secret", body);
+    }
+
+    [Theory]
+    [InlineData("/unexpected", "stack trace secret")]
+    [InlineData("/other-bad-request", "Unexpected end of request content.")]
+    public async Task UnexpectedException_IsLoggedOnceWithItsReason(string route, string reason)
+    {
+        await _client.GetAsync(route);
+
+        var entry = Assert.Single(_logs.Entries, e => e.Level >= LogLevel.Warning);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Contains(reason, entry.Text);
+    }
+
+    [Theory]
+    [InlineData("/not-found", "Categoria não encontrada.")]
+    [InlineData("/domain-error", "Nome inválido.")]
+    [InlineData("/application-error", "Falha de aplicação.")]
+    [InlineData("/batch-error", "O lote tem itens inválidos.")]
+    [InlineData("/body-too-large", "Request body too large.")]
+    public async Task RefusedRequest_IsNotLogged(string route, string reason)
+    {
+        await _client.GetAsync(route);
+
+        Assert.NotEmpty(_logs.Entries); // the capture works: the request itself is logged
+        Assert.DoesNotContain(reason, _logs.Text);
+        Assert.DoesNotContain(_logs.Entries, e => e.Level >= LogLevel.Warning);
+    }
+
+    /// <summary>The handler declines to answer a client that does not accept JSON, and the framework answers in its place.</summary>
+    [Theory]
+    [InlineData("/domain-error", HttpStatusCode.BadRequest, 0)]
+    [InlineData("/unexpected", HttpStatusCode.InternalServerError, 1)]
+    public async Task ClientThatDoesNotAcceptJson_FollowsTheSameRule(string route, HttpStatusCode status, int logged)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, route);
+        request.Headers.Accept.ParseAdd("text/html");
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(status, response.StatusCode);
+        Assert.Equal(logged, _logs.Entries.Count(e => e.Level >= LogLevel.Warning));
     }
 
     [Fact]

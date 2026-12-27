@@ -50,8 +50,7 @@ public class AccountsControllerTests
                         delete ?? (_ => throw new InvalidOperationException("Delete not configured for this test."))));
                     services.AddSingleton<IListAccountsUseCase>(new FakeListAccountsUseCase(
                         list ?? (_ => throw new InvalidOperationException("List not configured for this test."))));
-                    services.AddExceptionHandler<GlobalExceptionHandler>();
-                    services.AddProblemDetails();
+                    services.AddErrorHandling();
                     services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(AccountsController).Assembly);
                 });
                 webHost.Configure(app =>
@@ -218,6 +217,19 @@ public class AccountsControllerTests
         var client = host.GetTestClient();
 
         var response = await client.DeleteAsync($"/api/accounts/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    /// <summary>The handler declines to answer this client. MVC answers in its place: without it, the framework turns a 404 into a 500.</summary>
+    [Fact]
+    public async Task Delete_UnknownAccountForAClientThatDoesNotAcceptJson_StillReturns404()
+    {
+        using var host = await CreateHostAsync(delete: _ => throw new NotFoundException("Conta não encontrada."));
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/accounts/{Guid.NewGuid()}");
+        request.Headers.Accept.ParseAdd("text/html");
+
+        var response = await host.GetTestClient().SendAsync(request);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }

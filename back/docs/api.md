@@ -61,6 +61,8 @@ O formato é `ProblemDetails` (`GlobalExceptionHandler`). Um lote com itens inv�
 
 O OpenAPI declara em cada endpoint os status desta tabela que ele pode devolver, menos o 500, que vale para todos. No 400, `errors` só vem quando o motivo é por parâmetro ou por item. Também ficam fora do OpenAPI as respostas que o framework dá antes do endpoint: 415 a um corpo que não é JSON, 405 a um método que a rota não tem e 404 a uma rota que não existe.
 
+Só o que responde 500 vai para o log, com a exceção inteira (`AddErrorHandling`); uma recusa não é registrada. Por isso, a mensagem de uma exceção inesperada não leva o que o consumidor enviou.
+
 ## Regras que cruzam endpoints
 
 - Excluir uma categoria ou uma conta com transações pede uma escolha: `deleteTransactions=true` as exclui junto, e `moveTransactionsTo={id}` as move para outra categoria ou conta. Sem a escolha, a exclusão é recusada (400), porque toda [transação](dominio/transacao.md) pertence a uma conta e a uma categoria existentes.

@@ -72,8 +72,7 @@ public class ReportsControllerTests
                         cumulativeExpenses ?? (_ => throw new InvalidOperationException("Cumulative expenses not configured for this test."))));
                     services.AddSingleton<IListMonthlyTransactionsUseCase>(new FakeListMonthlyTransactionsUseCase(
                         transactions ?? (_ => throw new InvalidOperationException("Transactions not configured for this test."))));
-                    services.AddExceptionHandler<GlobalExceptionHandler>();
-                    services.AddProblemDetails();
+                    services.AddErrorHandling();
                     services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(ReportsController).Assembly);
                 });
                 webHost.Configure(app =>

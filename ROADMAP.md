@@ -12,7 +12,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | --- | --- |
 | 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26, com os achados já entregues. Falta a leitura do usuário |
 | 4. Importação | Primeira leitura feita em 2026-12-26, no back e no front, com os achados já entregues. Falta a leitura do usuário |
-| 5. Contrato | Primeira leitura feita em 2026-12-27, com os achados do R48 ao R53. Falta a leitura do usuário |
+| 5. Contrato | Primeira leitura feita em 2026-12-27, com os achados ainda abertos do R49 ao R53. Falta a leitura do usuário |
 | 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); dois rótulos cortados: "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas; a rolagem lateral das transações numa janela de 1024 px, com o filtro "Mês" cortado; "Conta" repetido no resumo da Conferência ("Conta Conta corrente") e no título ao excluir ("Excluir a conta Conta corrente?"); um nome de 100 letras sem espaços, que alarga as tabelas e tira as ações da vista; o botão das ações sem volta ("Excluir tudo"), que tem a mesma cor dos outros; o nome só com espaços, que os diálogos de conta, de categoria e de layout enviam à API, com a recusa numa mensagem no rodapé e nada no campo (a descrição da transação já é conferida na tela); os saldos de Contas e a lista de Transações, que não se atualizam sozinhos quando termina uma importação de quem saiu para lá durante o envio (só com "Recarregar"); o "Voltar" do navegador, que pula uma página depois de a pessoa recusar a saída da importação (o `canceledNavigationResolution` do Angular, hoje no padrão, tem a opção `computed`); o círculo do botão "Importar N transações", que durante o envio fica acima do texto e o empurra para baixo; a caixa do cabeçalho da prévia da importação, que marca e desmarca também as linhas que o filtro esconde (006 FR-014); a conta ou a categoria escolhida à mão, que continua ao trocar de layout sem um texto que diga isso; um campo inválido da definição de leitura, que não se vê com a definição fechada (a tela só diz "Corrija a definição de leitura para continuar."); o layout que se perde quando o "Desfazer" da exclusão falha, por exemplo porque a conta padrão dele foi excluída noutra aba; na definição de leitura, a coluna que fica vazia quando outro campo a toma, com "Informe a coluna da descrição." e sem dizer o motivo; "Inverter o sinal dos valores", cujo efeito só se vê na Conferência; os botões "Salvar alterações" e "Descartar alterações", e o aviso de que mudar a definição descarta os ajustes da Conferência, que com a definição aberta ficam abaixo dela, fora da vista numa janela de 768 px de altura (no teste de uso, a marcação de uma linha se perdeu sem a pessoa notar); o texto do arquivo na Leitura, que não mostra quais linhas são ignoradas; a tabela da Conferência, que com uma possível duplicada rola para o lado e quebra a "Situação" em cinco linhas; e o `expenses-by-category-chart.spec.ts`, fora do formato do Prettier |
 | 7. Harness | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
 
@@ -22,7 +22,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| O. Registrar o erro inesperado | R48 | Bug |
 | P. Tirar o histórico dos contratos | R49 | Trivial, só documentos; antes das etapas que mudam contrato, para não somar mais versões a eles |
 | Q. Acertar o que a API aceita, recusa e descreve | R50, R51 e R52 | Feature grande, com portão único; parte é incompatível e pede uma exceção à B2 |
 | R. Igualar a precisão das datas de registro | R53 | Bug |
@@ -30,12 +29,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 ## Itens
 
 Os achados da parte 5 vêm de comparar os sete contratos com o OpenAPI gerado e de cerca de 100 pedidos à API, com dados inventados, no `compose.uso.yaml`.
-
-**R48. Erro inesperado sem registro no log** (proposto, importância média)
-Um 500 responde "Ocorreu um erro inesperado." e, se o EF Core não registrou a falha por conta própria, não fica rastro nenhum.
-- De 999 respostas 500 provocadas no teste, o tratamento de erros da API não registrou nenhuma. Em 995 o EF Core registrou a falha do banco; as outras 4, de excluir uma transação que outro pedido acabava de excluir, não deixaram nem uma linha.
-- Causa: desde o .NET 10, o middleware não registra uma exceção que um `IExceptionHandler` tratou, e o `GlobalExceptionHandler` trata todas ([mudança documentada](https://learn.microsoft.com/en-us/dotnet/core/compatibility/aspnet-core/10/exception-handler-diagnostics-suppressed)).
-- Sugestão: o `SuppressDiagnosticsCallback`, em `Program.cs`, que decide por exceção: registrar só o que vira 500. As recusas (400, 404 e 413) continuam fora do log. Conferir que o texto registrado não traz dado financeiro (002 FR-021).
 
 **R49. Contratos e `api.md` só com o que vale hoje** (proposto, importância média)
 A regra "a spec diz o que vale hoje" não chegou aos contratos.

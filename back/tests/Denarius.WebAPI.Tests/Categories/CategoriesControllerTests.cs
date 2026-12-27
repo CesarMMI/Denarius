@@ -51,8 +51,7 @@ public class CategoriesControllerTests
                         delete ?? (_ => throw new InvalidOperationException("Delete not configured for this test."))));
                     services.AddSingleton<IListCategoriesUseCase>(new FakeListCategoriesUseCase(
                         list ?? (_ => throw new InvalidOperationException("List not configured for this test."))));
-                    services.AddExceptionHandler<GlobalExceptionHandler>();
-                    services.AddProblemDetails();
+                    services.AddErrorHandling();
                     services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(CategoriesController).Assembly);
                 });
                 webHost.Configure(app =>

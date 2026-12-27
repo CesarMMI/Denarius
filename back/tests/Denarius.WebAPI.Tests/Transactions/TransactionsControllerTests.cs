@@ -68,8 +68,7 @@ public class TransactionsControllerTests
                         createBatch ?? (_ => throw new InvalidOperationException("CreateBatch not configured for this test."))));
                     services.AddSingleton<IDeleteTransactionBatchUseCase>(new FakeDeleteTransactionBatchUseCase(
                         deleteBatch ?? (_ => throw new InvalidOperationException("DeleteBatch not configured for this test."))));
-                    services.AddExceptionHandler<GlobalExceptionHandler>();
-                    services.AddProblemDetails();
+                    services.AddErrorHandling();
                     services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(TransactionsController).Assembly);
                 });
                 webHost.Configure(app =>
@@ -629,8 +628,7 @@ public class TransactionsControllerTests
                     var unitOfWork = DispatchProxy.Create<IUnitOfWork, Store>();
                     services.AddSingleton(unitOfWork);
                     services.AddSingleton((Store)unitOfWork);
-                    services.AddExceptionHandler<GlobalExceptionHandler>();
-                    services.AddProblemDetails();
+                    services.AddErrorHandling();
                     services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries()).AddApplicationPart(typeof(TransactionsController).Assembly);
                 });
                 webHost.Configure(app =>

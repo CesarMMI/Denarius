@@ -488,7 +488,7 @@ public class ImportsControllerTests
         Assert.DoesNotContain(Marker, body);
         Assert.DoesNotContain(Marker, logs.Text);
         if (expected == HttpStatusCode.BadRequest)
-            Assert.NotEmpty(logs.Entries); // the capture works: the handled exception was logged, and without the content
+            Assert.NotEmpty(logs.Entries); // the capture works: the request itself is logged
     }
 
     [Fact]
@@ -605,36 +605,6 @@ public class ImportsControllerTests
     {
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
             throw new InvalidOperationException("The repository must not be used.");
-    }
-
-    private sealed class CapturingLoggerProvider : ILoggerProvider
-    {
-        private readonly List<string> _entries = [];
-
-        public IReadOnlyList<string> Entries { get { lock (_entries) return _entries.ToList(); } }
-
-        public string Text => string.Join("\n", Entries);
-
-        public ILogger CreateLogger(string categoryName) => new CapturingLogger(this);
-
-        public void Dispose()
-        {
-        }
-
-        private sealed class CapturingLogger(CapturingLoggerProvider provider) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-            public bool IsEnabled(LogLevel logLevel) => true;
-
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            {
-                // The message, the state (its properties are the arguments of the message) and the whole exception.
-                var text = $"{formatter(state, exception)} {state} {exception}";
-                lock (provider._entries)
-                    provider._entries.Add(text);
-            }
-        }
     }
 }
 

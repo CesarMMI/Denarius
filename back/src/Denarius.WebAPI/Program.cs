@@ -16,8 +16,7 @@ builder.Services
     .UseFixedJsonErrors();
 
 builder.Services
-    .AddExceptionHandler<GlobalExceptionHandler>()
-    .AddProblemDetails()
+    .AddErrorHandling()
     .AddOpenApiDocument();
 
 var app = builder.Build();
