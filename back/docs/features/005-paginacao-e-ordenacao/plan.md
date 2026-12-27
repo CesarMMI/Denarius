@@ -85,7 +85,7 @@ O SC-003 (uma lista nova sem mudar esta feature) é verificado na revisão final
 ### Conferência com as regras
 
 - Camadas (B1): muda só o `WebAPI`. O `PageInput`, no `Application`, continua sem saber da consulta HTTP.
-- Compatibilidade da API (B2): **incompatível** para quem lê as chaves `Page` e `PageSize` de `errors`, que passam a `page` e `pageSize`. Vale para as quatro listas que recebem um `PageInput`. Exceção à B2 aprovada pelo usuário em 2026-12-25: sai sem versionar as rotas. O status, o formato do erro e os parâmetros aceitos não mudam.
+- Compatibilidade da API (B2): **incompatível** para quem lê as chaves `Page` e `PageSize` de `errors`, que passam a `page` e `pageSize`. Vale para as quatro listas que recebem um `PageInput`. Exceção à B2 aprovada pelo usuário em 2026-12-25: sai sem versionar as rotas, e o caminho de migração é o consumidor ler as chaves novas. O status, o formato do erro e os parâmetros aceitos não mudam.
 
 ### Mudanças
 

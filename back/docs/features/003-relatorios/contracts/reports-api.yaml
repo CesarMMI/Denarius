@@ -2,22 +2,13 @@ openapi: 3.0.3
 info:
   title: API de relatórios do Denarius
   description: >
-    Contrato dos relatórios financeiros, como implementados por
+    Contrato dos relatórios financeiros, implementados por
     Denarius.WebAPI.Controllers.ReportsController. Somente leitura; cada relatório cobre um mês do
     calendário, escrito YYYY-MM, e o padrão é o mês atual no fuso horário America/Sao_Paulo. Dinheiro
     é decimal e a despesa é sempre um valor positivo; os percentuais estão na escala 0-100,
     arredondados para duas casas decimais. As datas das transações são dias do calendário e nunca são
     deslocadas por fuso horário.
-    A 1.1.0 (2026-10-09, alteração da feature 003) inclui os lançamentos futuros na série acumulada e na projeção do mês
-    atual, com o mesmo formato.
-    A 1.2.0 (2026-11-07, alteração da feature 003) acrescenta color a cada transação do mês. É compatível.
-    A 2.0.0 (2026-12-25, alteração da feature 003) devolve date de cada transação do mês como um dia (AAAA-MM-DD), sem
-    hora nem fuso, e description sempre preenchida. É INCOMPATÍVEL no formato da data. Sai sem versionar a rota, por
-    exceção à B2 aprovada pelo usuário em 2026-12-25; o caminho de migração é o consumidor ler date como um dia. Os
-    outros relatórios não mudam.
-    A 2.1.0 (2026-12-26, back/docs/bugs/relatorio-antes-do-ano-1-responde-500.md) diz que o 400 inclui o relatório que
-    precisa de meses fora do calendário, de 0001-01 a 9999-12, que antes respondia 500. É compatível.
-  version: "2.1.0"
+  version: "2.1.1"
 paths:
   /api/reports/summary:
     get:
@@ -90,7 +81,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ValidationProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
   /api/reports/cumulativeExpenses:
     get:
       summary: Despesa acumulada do mês vs. o mês anterior
@@ -150,7 +141,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/ValidationProblemDetails'
+            $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
     InvalidMonthOrPeriod:
       description: >
         `month` não é um mês YYYY-MM válido, como em InvalidMonth; ou é 0001-01, que não tem mês anterior
@@ -158,7 +149,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/ValidationProblemDetails'
+            $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
   schemas:
     MonthlySummaryOutput:
       type: object
@@ -339,21 +330,3 @@ components:
           format: decimal
           description: O tamanho do valor, sempre positivo.
       required: [id, date, description, categoryName, color, type, amount]
-    ValidationProblemDetails:
-      type: object
-      description: Problema de validação da RFC 7807, como produzido pelo [ApiController] para uma query inválida.
-      properties:
-        status:
-          type: integer
-        title:
-          type: string
-        detail:
-          type: string
-          description: O motivo, quando ele não é de um parâmetro só.
-        errors:
-          type: object
-          description: Os motivos por parâmetro.
-          additionalProperties:
-            type: array
-            items:
-              type: string

@@ -72,7 +72,7 @@ Registrar onde o dinheiro está (conta corrente, carteira, poupança) e saber o 
 - Com mais de um erro no mesmo pedido, a resposta traz um deles, e qual deles não é garantido.
 - Se o consumidor desiste do pedido ou perde a resposta, a exclusão pode ter sido concluída. A lista de contas e a de transações dizem o que aconteceu.
 - A exclusão com sucesso responde como antes, sem corpo. A quantidade de transações que ela afeta já está no total da lista de transações filtrada só pela conta, sem mês (FR-013).
-- **Mudança incompatível aprovada pelo usuário (exceção à B2):** a conta é obrigatória já na criação e na edição de transações. Consumidores atuais que não enviam a conta passam a receber 400 até serem atualizados. A exceção, sem versionamento da API, é registrada no `plan.md`, com o contrato antes e depois em `contracts/`. O caminho de migração é o consumidor passar a enviar a conta; até lá, ele não consegue criar nem editar transações.
+- **Mudança incompatível aprovada pelo usuário (exceção à B2):** a conta é obrigatória já na criação e na edição de transações. Consumidores atuais que não enviam a conta passam a receber 400 até serem atualizados. A exceção, sem versionamento da API, é registrada no `plan.md`. O caminho de migração é o consumidor passar a enviar a conta; até lá, ele não consegue criar nem editar transações.
 
 ## Critérios de sucesso
 

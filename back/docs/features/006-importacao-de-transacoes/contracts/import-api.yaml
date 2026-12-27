@@ -5,23 +5,9 @@ info:
     Contrato dos layouts de importação e da leitura de arquivos (feature back/docs/features/006-importacao-de-transacoes,
     FR-015 a FR-039 e FR-042), implementados por Denarius.WebAPI.Controllers.ImportLayoutsController e ImportsController. Um
     layout diz como um arquivo é lido e em que coluna estão a data, a descrição e o valor. A leitura aplica a parte de
-    leitura de um layout a um arquivo e devolve as linhas interpretadas, sem gravar nada; o registro continua sendo
-    POST /api/transactions/batch. Todas as rotas são novas (aditivas) e não mudam as demais. As mensagens de erro são
-    fixas, em português, e nunca repetem o conteúdo do arquivo.
-    A 2.0.0 (2026-12-25, alteração da feature 006) exige a descrição e trata a data como um dia. É INCOMPATÍVEL: o POST e o
-    PUT de layouts e a leitura de um arquivo recusam uma definição sem campo de descrição (400); uma linha sem descrição
-    vem inválida; e date vem como AAAA-MM-DD. Sai sem versionar as rotas, por exceção à B2 aprovada pelo usuário em
-    2026-12-25. O caminho de migração é o consumidor incluir o campo de descrição em cada definição que enviar e ler date
-    como um dia.
-    A 2.1.0 (2026-12-26, FR-038) acrescenta dois motivos a error, de uma linha com aspas sem par. É compatível: nenhum campo,
-    formato ou status muda.
-    A 2.2.0 (2026-12-26, back/docs/bugs/caractere-nulo-responde-500) recusa com 400 o nome de um layout com o caractere nulo
-    (U+0000), que antes respondia 500. É compatível: nenhum outro pedido muda de resposta.
-    A 2.2.1 (2026-12-26, FR-041) descreve aqui a regra das possíveis duplicadas, antes citada do contrato dos lotes, que a
-    retirou. Nenhuma resposta muda.
-    A 2.2.2 (2026-12-26, FR-042) retira a ressalva de que um layout salvo antes da 2.0.0 podia vir sem o campo de descrição:
-    nenhum está assim. Nenhuma resposta muda.
-  version: "2.2.2"
+    leitura de um layout a um arquivo e devolve as linhas interpretadas, sem gravar nada; o registro é feito em
+    POST /api/transactions/batch. As mensagens de erro são fixas, em português, e nunca repetem o conteúdo do arquivo.
+  version: "2.2.3"
 paths:
   /api/imports/layouts:
     get:
@@ -43,6 +29,10 @@ paths:
                 $ref: '#/components/schemas/ImportLayoutPage'
         '400':
           description: page ou pageSize fora da faixa; validação padrão do MVC.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
     post:
       summary: Criar um layout de importação
       operationId: createImportLayout
@@ -66,16 +56,20 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '404':
           description: Categoria padrão ("Categoria não encontrada.") ou conta padrão ("Conta não encontrada.") inexistente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '413':
           description: >
             Corpo acima de 64 KB (65.536 bytes), com o detail "O corpo da requisição passa do tamanho permitido.".
+          content:
+            application/problem+json:
+              schema:
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
   /api/imports/layouts/{id}:
     parameters:
       - name: id
@@ -94,12 +88,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ImportLayout'
+        '400':
+          description: O id não é um uuid (validação padrão do MVC).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '404':
           description: '"Layout de importação não encontrado."'
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
     put:
       summary: Editar um layout de importação
       operationId: updateImportLayout
@@ -125,7 +125,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '404':
           description: >
             Layout inexistente ("Layout de importação não encontrado."), ou categoria ou conta padrão inexistente,
@@ -133,9 +133,13 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '413':
           description: Como no POST.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
     delete:
       summary: Excluir um layout de importação
       operationId: deleteImportLayout
@@ -143,12 +147,18 @@ paths:
       responses:
         '204':
           description: Layout excluído.
+        '400':
+          description: O id não é um uuid (validação padrão do MVC).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '404':
           description: '"Layout de importação não encontrado."'
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
   /api/imports/preview:
     post:
       summary: Ler um arquivo com a definição de leitura de um layout
@@ -204,13 +214,17 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '413':
           description: >
             Requisição acima de 6 MB (6.291.456 bytes), com o detail "O corpo da requisição passa do tamanho
             permitido.".
+          content:
+            application/problem+json:
+              schema:
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '415':
-          description: Content-Type que não é multipart/form-data.
+          description: Content-Type que não é multipart/form-data. Sem corpo.
 components:
   parameters:
     Page:
@@ -315,7 +329,7 @@ components:
           description: >
             Na entrada, em qualquer ordem. Na saída de um layout (GET, POST e PUT de /api/imports/layouts), em ordem
             crescente de position, e não na ordem em que foram enviados. Exatamente um de data, um de valor e um de
-            descrição (este, desde a 2.0.0).
+            descrição.
           items:
             $ref: '#/components/schemas/ImportLayoutField'
     DelimitedTextOptions:
@@ -422,21 +436,3 @@ components:
           format: uuid
         description:
           type: string
-    ProblemDetails:
-      type: object
-      properties:
-        type:
-          type: string
-        title:
-          type: string
-        status:
-          type: integer
-        detail:
-          type: string
-        errors:
-          type: object
-          description: Só na validação padrão do MVC.
-          additionalProperties:
-            type: array
-            items:
-              type: string

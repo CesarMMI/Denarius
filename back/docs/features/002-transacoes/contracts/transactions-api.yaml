@@ -2,51 +2,11 @@ openapi: 3.0.3
 info:
   title: API de transações do Denarius
   description: >
-    Contrato dos endpoints existentes de gestão de transações, como implementados por
-    Denarius.WebAPI.Controllers.TransactionsController. Documenta o comportamento entregue; não é
-    uma proposta. A 1.1.0 (2026-09-24) adicionou os parâmetros de query opcionais do List (mudança aditiva).
-    A 1.2.0 (2026-10-09) documenta a faixa e a escala do valor na criação e na edição, que antes
-    respondiam 500 ou gravavam um valor diferente do enviado (back/docs/bugs/valor-sem-faixa-e-escala).
-    A 1.3.0 (alteração de 2026-10-11 da feature 002) faz a busca por descrição ignorar também os acentos e fixa a ordem alfabética das
-    descrições e dos nomes de categoria no português do Brasil, igual em qualquer ambiente. Os parâmetros, as
-    respostas e o formato não mudam (mudança compatível: nenhum consumidor precisa mudar).
-    A 2.0.0 (2026-11-10, feature back/docs/features/004-contas) liga cada transação a uma conta. É
-    INCOMPATÍVEL: accountId passa a ser obrigatório no POST e no PUT, e quem não o envia recebe 400. Sai
-    sem versionar a rota, por exceção à B2 aprovada pelo usuário e registrada no plan.md da 004. O caminho
-    de migração é o consumidor passar a enviar accountId.
-    As adições compatíveis são accountId em TransactionOutput e o filtro accountId na listagem.
-    A 3.0.0 (2026-11-16, alteração da feature 002) pagina e ordena a listagem conforme o contrato comum
-    (back/docs/features/005-paginacao-e-ordenacao/contracts/listing.yaml). É INCOMPATÍVEL: o corpo do GET passa de
-    um array de transações a { items, total }, e sem page e pageSize vêm só as 10 primeiras. Sai sem versionar a
-    rota, por exceção à B2 aprovada pelo usuário em 2026-11-13. O caminho de migração é o consumidor ler items e,
-    se precisar da lista completa, percorrer as páginas. As adições são os parâmetros page e pageSize e o id como
-    último desempate da ordem.
-    A 3.1.0 (2026-12-18, alteração da feature 002) permite ordenar a listagem pelo nome da conta (`orderBy=accountName`),
-    com a mesma ordem alfabética e os mesmos desempates da ordenação por nome da categoria. É uma mudança compatível: o valor
-    entra no fim do enum, então os valores que já existiam (inclusive na forma numérica, 0 a 3) mantêm o significado e só o
-    número 4 deixa de responder 400. Ordem padrão, demais parâmetros, formato e erros não mudam.
-    O OpenAPI gerado pela API passa a descrever o orderBy como string, com os nomes deste enum, como este contrato
-    já fazia; a query continua aceitando os nomes e os números.
-    A 3.2.0 (2026-12-19, back/docs/bugs/data-sem-utc-responde-500) aceita no POST e no PUT a data sem fuso
-    (`2026-01-01T00:00:00` ou só `2026-01-01`) e a data com um fuso diferente de `Z` (`-03:00`), que antes respondiam
-    500. Vale o dia e a hora como escritos, e o fuso é ignorado. É uma mudança compatível: só passa a aceitar o que
-    antes falhava, e a data com `Z` continua igual.
-    A 3.3.0 (2026-12-20, alteração da feature 002) acrescenta a exclusão em massa, `POST /api/transactions/batch/delete`.
-    É uma mudança compatível: nenhuma rota, corpo, status ou erro existente muda.
-    A 4.0.0 (2026-12-25, back/docs/bugs/categoria-vazia-responde-404) responde 400, e não mais 404, ao POST e ao PUT com
-    categoryId ausente ou vazio, como já era com accountId. É INCOMPATÍVEL, porque muda o status de um mesmo pedido. Sai sem
-    versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é o consumidor tratar a
-    categoria ausente como 400; o 404 continua para a categoria que não existe.
-    A 5.0.0 (2026-12-25, alteração da feature 002) torna a descrição obrigatória e trata a data como um dia. É INCOMPATÍVEL:
-    o POST e o PUT sem descrição (ausente, nula, vazia ou só com espaços) respondem 400; date vem como AAAA-MM-DD nas
-    respostas, e não mais com hora e `Z`; e o dia 0001-01-01 com hora, antes aceito, conta como data ausente (400). A
-    entrada continua aceitando a data com ou sem hora e fuso, mas só o dia é guardado. Toda transação passa a ter
-    descrição: as que não tinham receberam o nome da categoria delas. Sai sem versionar a rota, por exceção à B2 aprovada
-    pelo usuário em 2026-12-25. O caminho de migração é o consumidor enviar sempre uma descrição e ler date como um dia.
-    A 5.1.0 (2026-12-26, back/docs/bugs/caractere-nulo-responde-500) recusa com 400 o caractere nulo (U+0000) na
-    descrição de uma transação e no texto buscado na listagem, que antes respondia 500. É compatível: nenhum outro pedido
-    muda de resposta.
-  version: "5.1.0"
+    Contrato dos endpoints de gestão de transações, implementados por
+    Denarius.WebAPI.Controllers.TransactionsController. A listagem segue o contrato comum das listas
+    (back/docs/features/005-paginacao-e-ordenacao/contracts/listing.yaml). O registro em lote tem contrato próprio
+    (back/docs/features/006-importacao-de-transacoes/contracts/transaction-batch-api.yaml).
+  version: "5.1.1"
 paths:
   /api/transactions:
     get:
@@ -94,8 +54,7 @@ paths:
             type: string
             format: uuid
           description: >
-            Desde a 2.0.0. Mantém só as transações desta conta. Uma conta inexistente devolve lista
-            vazia, e não erro.
+            Mantém só as transações desta conta. Uma conta inexistente devolve lista vazia, e não erro.
         - name: orderBy
           in: query
           required: false
@@ -133,7 +92,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
     post:
       summary: Criar uma transação
       operationId: createTransaction
@@ -160,13 +119,13 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '404':
           description: A categoria ou a conta referenciada não existe.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
   /api/transactions/{id}:
     put:
       summary: Atualizar uma transação
@@ -191,7 +150,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '404':
           description: >
             Não existe transação com o id informado, ou a categoria ou a conta referenciada não existe.
@@ -199,7 +158,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
     delete:
       summary: Excluir uma transação
       operationId: deleteTransaction
@@ -208,12 +167,18 @@ paths:
       responses:
         '204':
           description: Transação excluída. Nunca é bloqueada por outros dados.
+        '400':
+          description: O id não é um uuid (validação padrão do MVC).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '404':
           description: Não existe transação com o id informado.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
   /api/transactions/batch/delete:
     post:
       summary: Excluir um grupo de transações
@@ -246,13 +211,13 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '413':
           description: Corpo acima de 4 MB, com o detail "O corpo da requisição passa do tamanho permitido."
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
 components:
   parameters:
     TransactionId:
@@ -299,7 +264,7 @@ components:
       default: date
       description: >-
         Value ordena pelo valor com sinal; CategoryName ordena pelo nome atual da categoria; AccountName
-        ordena pelo nome atual da conta (a partir da 3.1.0).
+        ordena pelo nome atual da conta. A posição do valor nesta lista, a partir de 0, também é aceita no lugar do nome.
     TransactionOutput:
       type: object
       properties:
@@ -314,11 +279,11 @@ components:
           format: date-time
         description:
           type: string
-          description: Nunca nula nem vazia (desde a 5.0.0).
+          description: Nunca nula nem vazia.
         date:
           type: string
           format: date
-          description: O dia do calendário, sem hora nem fuso (desde a 5.0.0).
+          description: O dia do calendário, sem hora nem fuso.
         value:
           type: number
           format: decimal
@@ -329,7 +294,7 @@ components:
         accountId:
           type: string
           format: uuid
-          description: Desde a 2.0.0. A conta a que a transação pertence.
+          description: A conta a que a transação pertence.
       required: [id, createdAt, updatedAt, description, date, value, categoryId, accountId]
     CreateTransactionInput:
       type: object
@@ -338,7 +303,7 @@ components:
           type: string
           maxLength: 255
           description: >
-            Obrigatória desde a 5.0.0, sem contar os espaços das pontas, que são removidos. Ausente, nula, vazia ou só
+            Obrigatória, sem contar os espaços das pontas, que são removidos. Ausente, nula, vazia ou só
             com espaços: 400 "A descrição da transação é obrigatória.". Acima de 255 caracteres: 400.
             Com o caractere nulo (U+0000): 400 "A descrição da transação tem um caractere inválido.".
         date:
@@ -347,7 +312,7 @@ components:
           description: >
             O dia do calendário, como escrito. A hora e o fuso, se houver, são aceitos e ignorados
             (`2026-01-01T23:00:00-03:00` é o dia 1º). Aceita também a data sem fuso e só o dia, como nas respostas.
-            Ausente, ou o dia 0001-01-01 com qualquer hora (desde a 5.0.0): 400 "A data da transação é obrigatória.".
+            Ausente, ou o dia 0001-01-01 com qualquer hora: 400 "A data da transação é obrigatória.".
         value:
           type: number
           format: decimal
@@ -361,13 +326,12 @@ components:
           type: string
           format: uuid
           description: >
-            Ausente ou vazio (Guid zero): 400, desde a 4.0.0. Precisa referenciar uma categoria existente; senão, 404.
+            Ausente ou vazio (Guid zero): 400. Precisa referenciar uma categoria existente; senão, 404.
         accountId:
           type: string
           format: uuid
           description: >
-            Obrigatório desde a 2.0.0. Ausente ou vazio (Guid zero): 400. Precisa referenciar uma
-            conta existente; senão, 404.
+            Ausente ou vazio (Guid zero): 400. Precisa referenciar uma conta existente; senão, 404.
       required: [description, date, value, categoryId, accountId]
     UpdateTransactionInput:
       type: object
@@ -376,7 +340,7 @@ components:
           type: string
           maxLength: 255
           description: >
-            Obrigatória desde a 5.0.0, sem contar os espaços das pontas, que são removidos. Ausente, nula, vazia ou só
+            Obrigatória, sem contar os espaços das pontas, que são removidos. Ausente, nula, vazia ou só
             com espaços: 400 "A descrição da transação é obrigatória.". Acima de 255 caracteres: 400.
             Com o caractere nulo (U+0000): 400 "A descrição da transação tem um caractere inválido.".
         date:
@@ -385,7 +349,7 @@ components:
           description: >
             O dia do calendário, como escrito. A hora e o fuso, se houver, são aceitos e ignorados
             (`2026-01-01T23:00:00-03:00` é o dia 1º). Aceita também a data sem fuso e só o dia, como nas respostas.
-            Ausente, ou o dia 0001-01-01 com qualquer hora (desde a 5.0.0): 400 "A data da transação é obrigatória.".
+            Ausente, ou o dia 0001-01-01 com qualquer hora: 400 "A data da transação é obrigatória.".
         value:
           type: number
           format: decimal
@@ -397,21 +361,10 @@ components:
           type: string
           format: uuid
           description: >
-            Ausente ou vazio (Guid zero): 400, desde a 4.0.0. Precisa referenciar uma categoria existente; senão, 404.
+            Ausente ou vazio (Guid zero): 400. Precisa referenciar uma categoria existente; senão, 404.
         accountId:
           type: string
           format: uuid
           description: >
-            Obrigatório desde a 2.0.0. Ausente ou vazio (Guid zero): 400. Precisa referenciar uma
-            conta existente; senão, 404.
+            Ausente ou vazio (Guid zero): 400. Precisa referenciar uma conta existente; senão, 404.
       required: [description, date, value, categoryId, accountId]
-    ProblemDetails:
-      type: object
-      description: Problem details da RFC 7807, como gerados pelo GlobalExceptionHandler.
-      properties:
-        status:
-          type: integer
-        title:
-          type: string
-        detail:
-          type: string

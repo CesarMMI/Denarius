@@ -29,7 +29,8 @@ _Por quê:_ as camadas mantêm a regra de negócio testável isoladamente e a in
 
 - Rotas, DTOs, status codes e o formato de erro (`ProblemDetails`) continuam compatíveis com os consumidores atuais (princípio IV da raiz).
 - Mudança incompatível (endpoint removido ou renomeado, formato alterado, semântica de status code diferente) só sai com versionamento e caminho de migração documentados. Adições compatíveis, como um endpoint novo ou um campo opcional, não pedem nova versão.
-- Todo contrato novo ou alterado é documentado em `docs/features/NNN-nome/contracts/`, e a convenção ou regra que vale para vários endpoints entra em `docs/api.md`.
+- Todo contrato novo ou alterado é documentado em `docs/features/NNN-nome/contracts/`, e a convenção ou regra que vale para vários endpoints entra em `docs/api.md`. Os dois dizem o que vale hoje, sem contar as versões: o `version` do contrato sobe a cada mudança, e a primeira casa, quando ela é incompatível.
+- Uma exceção a esta regra, aprovada pelo usuário, fica no `plan.md` ou no relatório do bug, com a data e o caminho de migração.
 - O back não cita o front nem outro consumidor concreto, nem nos documentos: fala só de "o consumidor". O efeito de uma mudança no front fica na spec e no plan do front.
 
 _Por quê:_ a API é o único ponto de integração com quem a consome; uma quebra não coordenada derruba o consumidor sem aviso.

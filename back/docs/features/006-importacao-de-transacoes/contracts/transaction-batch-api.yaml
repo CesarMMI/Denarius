@@ -6,22 +6,7 @@ info:
     implementado por Denarius.WebAPI.Controllers.TransactionsController. Um lote registra de uma vez até 2.000
     transações, todas ou nenhuma. A rota recebe os itens já estruturados e não recebe arquivos; as possíveis duplicadas
     de um arquivo vêm na leitura dele (import-api.yaml).
-    A 1.1.0 (2026-12-19, back/docs/bugs/data-sem-utc-responde-500) aceita no registro a data sem fuso e a data com um
-    fuso diferente de `Z`, que antes respondiam 500, e faz a verificação comparar o dia como escrito, sem converter o
-    fuso. É uma mudança compatível: a data com `Z` continua igual.
-    A 2.0.0 (2026-12-25, alteração da feature 006) torna a descrição de cada item obrigatória no registro e trata a data
-    como um dia, no registro e na verificação. É INCOMPATÍVEL: um item sem descrição (ausente, nula, vazia ou só com
-    espaços) é inválido, e o dia 0001-01-01 com hora, antes aceito, conta como data ausente. Sai sem versionar as rotas,
-    por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é o consumidor enviar sempre uma descrição.
-    A 2.1.0 (2026-12-26, back/docs/bugs/caractere-nulo-responde-500) recusa com 400 o item com o caractere nulo (U+0000) na
-    descrição, que antes respondia 500. É compatível: nenhum outro lote muda de resposta.
-    A 3.0.0 (2026-12-26, FR-040 e FR-041) retira POST /api/transactions/batch/duplicates, a verificação de um lote, que
-    passa a responder 404, sem corpo. É INCOMPATÍVEL e sai sem versionar a rota, por exceção à B2 aprovada pelo usuário em
-    2026-12-26. O caminho de migração é o consumidor ler o arquivo, uma vez por conta, em POST /api/imports/preview, que
-    aponta as possíveis duplicadas pela mesma regra. Lá, accountId é opcional, e sem ele nada é apontado, sem erro; e cada
-    apontamento vem na linha (line, a do arquivo, a partir de 1), e não pela posição no lote (index, a partir de 0). O
-    registro não muda.
-  version: "3.0.0"
+  version: "3.0.1"
 paths:
   /api/transactions/batch:
     post:
@@ -57,15 +42,23 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/BatchProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '413':
           description: >
             Corpo acima de 4 MB (4.194.304 bytes), com o detail "O corpo da requisição passa do tamanho
             permitido.". Nada é registrado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '500':
           description: >
             Erro inesperado, por exemplo na gravação, com o detail genérico "Ocorreu um erro inesperado.". Nenhuma
             transação do lote fica registrada.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
 components:
   schemas:
     TransactionBatchRequest:
@@ -82,12 +75,13 @@ components:
       type: object
       nullable: true
       description: Os mesmos campos e as mesmas regras do corpo do POST /api/transactions.
+      required: [description, date, value, categoryId, accountId]
       properties:
         description:
           type: string
           maxLength: 255
           description: >
-            Obrigatória desde a 2.0.0, sem contar os espaços das pontas, que são removidos. Ausente, nula, vazia ou só com
+            Obrigatória, sem contar os espaços das pontas, que são removidos. Ausente, nula, vazia ou só com
             espaços: "A descrição da transação é obrigatória.". No máximo 255 caracteres.
             Com o caractere nulo (U+0000): "A descrição da transação tem um caractere inválido.".
         date:
@@ -116,21 +110,3 @@ components:
         created:
           type: integer
           description: A quantidade de transações registradas, igual à de itens do lote.
-    BatchProblemDetails:
-      type: object
-      properties:
-        type:
-          type: string
-        title:
-          type: string
-        status:
-          type: integer
-        detail:
-          type: string
-        errors:
-          type: object
-          description: Por chave (items[i] ou a chave da validação do MVC), as mensagens de erro, em português.
-          additionalProperties:
-            type: array
-            items:
-              type: string

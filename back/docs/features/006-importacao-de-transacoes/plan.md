@@ -429,7 +429,7 @@ O que as seções anteriores dizem da verificação (`CheckBatch`, `batch/duplic
 ### Conferência com as regras
 
 - **Arquitetura** (`back/AGENTS.md`)**:** o que só uma operação usa fica na pasta dela. O pareamento das duplicadas estava na raiz de `Transactions` porque tinha dois usos; com um só, vai para `Imports/Preview`.
-- **B2:** **incompatível**, porque retira um endpoint sem versioná-lo. É a exceção que o usuário aprovou com a spec. O caminho de migração está no FR-041.
+- **B2:** **incompatível**, porque retira um endpoint sem versioná-lo. É a exceção à B2 que o usuário aprovou com a spec, em 2026-12-26. O caminho de migração é o consumidor ler o arquivo em `POST api/imports/preview`, uma vez por conta e enviando a conta; cada possível duplicada vem na linha dela (`line`, a do arquivo, a partir de 1), e não mais pela posição no lote (`index`, a partir de 0). O FR-041 diz o que fica sem verificação.
 - **B3:** sem migration.
 - **I (testes):** a remoção começa por dois testes que falham. Os testes que saem conferem só o endpoint; o que neles é da regra continua coberto (tabela abaixo).
 - **II e III:** um endpoint a menos exposto; nenhuma consulta nova nem mais cara.

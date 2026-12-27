@@ -270,7 +270,7 @@ registrada aqui e em [spec.md](./spec.md) → Premissas.
 
 ### Contrato
 
-- **Decisão**: contrato novo em `contracts/monthly-transactions-api.yaml` (só a operação e o schema alterados); o da 003 não é reescrito (FR-022). Revista em 2026-12-26: os dois arquivos discordavam, e agora há um só, o `reports-api.yaml`, com o histórico das versões no topo.
+- **Decisão**: contrato novo em `contracts/monthly-transactions-api.yaml` (só a operação e o schema alterados); o da 003 não é reescrito (FR-022). Revista em 2026-12-26: os dois arquivos discordavam, e agora há um só, o `reports-api.yaml`, que descreve os relatórios como são hoje.
 - **Alternativa**: editar o da 003: reescreve o contrato de uma feature entregue e perde o histórico.
 
 ### Compatibilidade

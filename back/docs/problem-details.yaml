@@ -1,0 +1,38 @@
+openapi: 3.0.3
+info:
+  title: Erros da API do Denarius
+  description: >
+    O corpo comum das respostas de erro. Não descreve nenhum endpoint: os contratos das features referenciam este schema
+    por $ref relativo. A origem de cada status e os textos estão na seção Erros de back/docs/api.md.
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    ProblemDetails:
+      type: object
+      description: Problem details da RFC 9457.
+      required: [type, title, status, traceId]
+      properties:
+        type:
+          type: string
+          description: O endereço da definição do status.
+        title:
+          type: string
+          description: Um título genérico, em inglês.
+        status:
+          type: integer
+        detail:
+          type: string
+          description: O motivo, em português. Ausente na validação padrão do MVC, que só traz errors.
+        traceId:
+          type: string
+          description: O identificador do pedido na API.
+        errors:
+          type: object
+          description: >
+            Os motivos por chave, quando são de um parâmetro da rota, da consulta ou do formulário (id, page, reading), de
+            um campo do corpo ($.name) ou de um item de um lote (items[0], ids[0]).
+          additionalProperties:
+            type: array
+            items:
+              type: string

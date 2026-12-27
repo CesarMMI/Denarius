@@ -2,26 +2,12 @@ openapi: 3.0.3
 info:
   title: API de contas do Denarius
   description: >
-    Contrato dos endpoints de contas (feature back/docs/features/004-contas), implementados por
-    Denarius.WebAPI.Controllers.AccountsController. Uma conta tem nome e cor; o saldo não é armazenado
-    nem pode ser informado: é sempre a soma dos valores das transações da conta, e uma conta nova tem
-    saldo zero. A ligação das transações às contas está no contrato de transações 2.0.0
-    (back/docs/features/002-transacoes/contracts/transactions-api.yaml).
-    A 2.0.0 (2026-11-16, alteração da feature 004) pagina e ordena a listagem conforme o contrato comum
-    (back/docs/features/005-paginacao-e-ordenacao/contracts/listing.yaml). É INCOMPATÍVEL: o corpo do GET passa de
-    um array de contas a { items, total }, e sem page e pageSize vêm só as 10 primeiras. Sai sem versionar a rota,
-    por exceção à B2 aprovada pelo usuário em 2026-11-13. O caminho de migração é o consumidor ler items e, se
-    precisar da lista completa, percorrer as páginas. As adições são os parâmetros page e pageSize e o id como
-    último desempate da ordem.
-    A 3.0.0 (2026-12-25, alteração da feature 004) tira balance, monthBalance, currentBalance e canDelete das
-    respostas do POST e do PUT, onde vinham sempre zerados e verdadeiro, mesmo com transações. É INCOMPATÍVEL. Sai
-    sem versionar a rota, por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é
-    o consumidor ler esses valores na listagem, que não muda.
-    A 3.1.0 (2026-12-25, alteração da feature 004) acrescenta ao DELETE dois parâmetros opcionais, deleteTransactions e
-    moveTransactionsTo, para excluir uma conta com transações. É compatível: sem eles, nada muda.
-    A 3.2.0 (2026-12-26, back/docs/bugs/caractere-nulo-responde-500) recusa com 400 o caractere nulo (U+0000) no nome
-    de uma conta e no texto buscado na listagem, que antes respondia 500. É compatível: nenhum outro pedido muda de resposta.
-  version: "3.2.0"
+    Contrato dos endpoints de contas, implementados por Denarius.WebAPI.Controllers.AccountsController. Uma conta tem
+    nome e cor; o saldo não é armazenado nem pode ser informado: é sempre a soma dos valores das transações da conta, e
+    uma conta nova tem saldo zero. A ligação das transações às contas está no contrato de transações
+    (back/docs/features/002-transacoes/contracts/transactions-api.yaml). A listagem segue o contrato comum das listas
+    (back/docs/features/005-paginacao-e-ordenacao/contracts/listing.yaml).
+  version: "3.2.1"
 paths:
   /api/accounts:
     get:
@@ -98,7 +84,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
     post:
       summary: Criar uma conta
       operationId: createAccount
@@ -125,7 +111,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
   /api/accounts/{id}:
     put:
       summary: Atualizar o nome e a cor de uma conta
@@ -150,13 +136,13 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '404':
           description: Não existe conta com o id informado.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
     delete:
       summary: Excluir uma conta
       operationId: deleteAccount
@@ -197,13 +183,13 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
         '404':
           description: Não existe conta com o id informado.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '../../../problem-details.yaml#/components/schemas/ProblemDetails'
 components:
   parameters:
     AccountId:
@@ -282,18 +268,10 @@ components:
         name:
           type: string
           maxLength: 100
-          description: Obrigatório; sem espaços nas pontas (são removidos).
+          description: >
+            Obrigatório; sem espaços nas pontas (são removidos). Com o caractere nulo (U+0000): 400 "O nome tem um
+            caractere inválido.".
         color:
           type: string
           description: "#RGB ou #RRGGBB, com ou sem #, em maiúsculas ou minúsculas."
       required: [name, color]
-    ProblemDetails:
-      type: object
-      description: Problem details da RFC 7807, como gerados pelo GlobalExceptionHandler.
-      properties:
-        status:
-          type: integer
-        title:
-          type: string
-        detail:
-          type: string

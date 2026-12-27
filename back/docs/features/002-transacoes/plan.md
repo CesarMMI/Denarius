@@ -51,7 +51,7 @@ Escritos antes do código; os testes antigos de `ListTransactionsUseCaseTests` p
 ### Conferência com as regras
 
 - Camadas (B1): `ITransactionRepository.ListAsync` recebe a `Page` e devolve um `PagedResult<Transaction>`; o caso de uso só repassa a página e converte o resultado; o controller liga o `PageQuery`.
-- Compatibilidade da API (B2): **incompatível**. O corpo do `GET api/transactions` passa de array a `{ items, total }`. Exceção à B2 aprovada pelo usuário em 2026-11-13 e confirmada em 2026-11-16: sai sem versionar a rota. O contrato vai para 3.0.0, e o caminho de migração é o consumidor ler `items`. Os demais parâmetros, os status e o `ProblemDetails` não mudam.
+- Compatibilidade da API (B2): **incompatível**. O corpo do `GET api/transactions` passa de array a `{ items, total }`. Exceção à B2 aprovada pelo usuário em 2026-11-13 e confirmada em 2026-11-16: sai sem versionar a rota. O contrato vai para 3.0.0, e o caminho de migração é o consumidor ler `items` e, se precisar da lista completa, percorrer as páginas. Os demais parâmetros, os status e o `ProblemDetails` não mudam.
 - Migrations (B3): nenhuma.
 - Segurança (II): `page`/`pageSize` validados pelo `PageQuery`; o FR-021 (nada de descrição ou busca em log) continua valendo.
 - Performance (III): SC-011. A contagem roda sobre a mesma consulta da página (inclusive a junção da ordenação por nome da categoria, que não tem meta própria pelo FR-019), e a página usa `LIMIT`/`OFFSET` sobre os índices existentes (`Date`, `CategoryId`, `AccountId`). Medição em T009.
@@ -241,7 +241,7 @@ As tarefas abaixo dependem das peças comuns da 005 (T002, T004, T006 e T009 de 
 ### Conferência com as regras
 
 - Camadas (B1): a regra da descrição fica num value object do `Domain`, a data vira `DateOnly` na entidade, e o corte da hora fica no `Application`, que recebe a entrada. As consultas continuam no `Infrastructure`.
-- Compatibilidade da API (B2): **incompatível**, por exceção aprovada pelo usuário em 2026-12-25: sai sem versionar as rotas. Os contratos trazem a quebra e o caminho de migração, e o `docs/api.md` registra a exceção (T058).
+- Compatibilidade da API (B2): **incompatível**, por exceção aprovada pelo usuário em 2026-12-25: sai sem versionar as rotas. Mudam três coisas: criar, editar ou registrar uma transação sem descrição responde 400; a data vem só com o dia nas respostas (transações, relatório do mês e leitura de um arquivo), e o dia 01/01/0001 com hora passa a contar como data ausente; e um layout de importação e a leitura de um arquivo passam a exigir o campo de descrição, com a linha sem descrição vindo inválida. O caminho de migração é o consumidor enviar sempre uma descrição, incluir o campo de descrição em cada definição de leitura e ler a data como um dia.
 - Migrations (B3): uma, `RequireTransactionDescriptionAndStoreDateAsDay`, com `Up()` e `Down()` em SQL e testados com o banco em UTC e em America/Sao_Paulo. O `Down()` não recupera o que o FR-035 lista: quais descrições foram preenchidas e a hora das datas antigas. Um comentário na migration diz isso e aponta o procedimento manual: restaurar a cópia feita com `pg_dump` antes de aplicar.
 - Segurança (II): nenhuma entrada nova. O SQL da migration é fixo, sem dado externo. A descrição e a data continuam fora dos logs (FR-021).
 - Performance (III): SC-022 e SC-011 da 003 e da 006. Os filtros e as somas continuam no banco, com o índice de `Date`, que a conversão da coluna recria. Medição na T055.
