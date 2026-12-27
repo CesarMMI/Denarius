@@ -44,7 +44,7 @@
 							<mat-label>Layout</mat-label>
 							<mat-select
 								required
-								[ngModel]="layoutChoice()"
+								[ngModel]="layoutInUse.choice()"
 								[disabled]="importing()"
 								(selectionChange)="chooseLayout($event.value)"
 							>
@@ -59,7 +59,7 @@
 							<mat-label>Conta</mat-label>
 							<mat-select
 								required
-								[ngModel]="accountId()"
+								[ngModel]="layoutInUse.accountId()"
 								[disabled]="importing()"
 								(selectionChange)="chooseAccount($event.value)"
 							>
@@ -67,16 +67,18 @@
 									<mat-option [value]="account.id">{{ account.name }}</mat-option>
 								}
 							</mat-select>
-							@if (accountHint()) {
+							@if (layoutInUse.lacksAccount()) {
 								<mat-hint>Este layout não tem conta padrão.</mat-hint>
 							}
-							<mat-error>{{ accountHint() ? 'Este layout não tem conta padrão. ' : '' }}Informe a conta.</mat-error>
+							<mat-error
+								>{{ layoutInUse.lacksAccount() ? 'Este layout não tem conta padrão. ' : '' }}Informe a conta.</mat-error
+							>
 						</mat-form-field>
 						<mat-form-field>
 							<mat-label>Categoria padrão</mat-label>
 							<mat-select
 								required
-								[ngModel]="categoryId()"
+								[ngModel]="layoutInUse.categoryId()"
 								[disabled]="importing()"
 								(selectionChange)="chooseCategory($event.value)"
 							>
@@ -84,11 +86,12 @@
 									<mat-option [value]="category.id">{{ category.name }}</mat-option>
 								}
 							</mat-select>
-							@if (categoryHint()) {
+							@if (layoutInUse.lacksCategory()) {
 								<mat-hint>Este layout não tem categoria padrão.</mat-hint>
 							}
 							<mat-error
-								>{{ categoryHint() ? 'Este layout não tem categoria padrão. ' : '' }}Informe a categoria padrão.</mat-error
+								>{{ layoutInUse.lacksCategory() ? 'Este layout não tem categoria padrão. ' : '' }}Informe a categoria
+								padrão.</mat-error
 							>
 						</mat-form-field>
 					</div>
@@ -106,17 +109,17 @@
 					@if (startLines(); as lines) {
 						<app-file-start [lines]="lines" />
 					}
-					@if (file() && layoutChoice()) {
+					@if (file() && layoutInUse.choice()) {
 						<mat-expansion-panel [expanded]="definitionOpen()" (expandedChange)="definitionOpen.set($event)">
 							<mat-expansion-panel-header>
 								<mat-panel-title>Definição de leitura</mat-panel-title>
 							</mat-expansion-panel-header>
-							<app-reading-form [draft]="draft()" [disabled]="importing()" (draftChange)="changeDraft($event)" />
+							<app-reading-form [draft]="layoutInUse.draft()" [disabled]="importing()" (draftChange)="changeDraft($event)" />
 						</mat-expansion-panel>
 					}
 					<div class="layout-actions">
 						<button matButton="outlined" [disabled]="!canSaveLayout()" (click)="saveAsLayout()">Salvar como layout</button>
-						@if (unsaved()) {
+						@if (layoutInUse.differences().length) {
 							<span class="unsaved">{{ unsavedText() }}</span>
 							<button matButton [disabled]="!canSaveLayout()" (click)="saveChanges()">Salvar alterações</button>
 							<button matButton [disabled]="importing()" (click)="discardChanges()">Descartar alterações</button>

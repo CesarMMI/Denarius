@@ -28,13 +28,7 @@ import { ReadingForm } from '../../components/reading-form/reading-form';
 import { PtBrStepperIntl } from '../../injectables/pt-br-stepper-intl';
 import { fileStart, FileStartLine } from '../../reading/file-start';
 import { toImportRow } from '../../reading/preview-rows';
-import {
-	draftToReading,
-	initialReadingDraft,
-	ReadingDraft,
-	readingToDraft,
-	sameReading,
-} from '../../reading/reading-draft';
+import { draftToReading, ReadingDraft, sameReading } from '../../reading/reading-draft';
 import { ImportLayoutsService } from '../../services/import-layouts.service';
 import { ImportsService } from '../../services/imports.service';
 import { TransactionBatchService } from '../../services/transaction-batch.service';
@@ -43,9 +37,8 @@ import { ImportLayoutInput, ImportReading } from '../../types/import-layout';
 import { ImportPreviewResponse } from '../../types/import-preview-response';
 import { BatchProblemDetails } from '../../types/transaction-batch';
 import { ImportPreview } from './import-preview';
+import { LayoutInUse, NEW_DEFINITION } from './layout-in-use';
 
-/** The value of "Nova definição" in the "Layout" field; the layouts have their ids. */
-const NEW_DEFINITION = 'new';
 /** The API takes a file of up to 5 MB (FR-033). */
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 /** From the last change of the definition until the file is read with it (FR-031). */
@@ -127,53 +120,20 @@ export class ImportPage {
 	protected readonly layouts = rxResource({ stream: () => this.layoutsService.listAll() });
 	protected readonly accountList = computed(() => (this.accounts.hasValue() ? this.accounts.value() : []));
 	protected readonly categoryList = computed(() => (this.categories.hasValue() ? this.categories.value() : []));
-	protected readonly layoutList = computed(() => (this.layouts.hasValue() ? this.layouts.value() : []));
+	protected readonly layoutList = computed(() => (this.layouts.hasValue() ? this.layouts.value() : null));
 
+	/** The layout chosen, with the definition, the account and the category the screen has in its place. */
+	protected readonly layoutInUse = new LayoutInUse({
+		layouts: this.layoutList,
+		accounts: this.accountList,
+		categories: this.categoryList,
+	});
 	protected readonly newDefinition = NEW_DEFINITION;
-	/** `NEW_DEFINITION`, the id of a layout, or `null` while none is chosen; it starts in "Nova definição" without layouts. */
-	protected readonly layoutChoice = linkedSignal<number, string | null>({
-		source: () => (this.layouts.hasValue() ? this.layouts.value().length : -1),
-		computation: (count, previous) => previous?.value ?? (count === 0 ? NEW_DEFINITION : null),
-	});
-	protected readonly selectedLayout = computed(
-		() => this.layoutList().find((layout) => layout.id === this.layoutChoice()) ?? null,
-	);
 	/** A saved layout shows its definition closed; "Nova definição" shows it open (FR-027). */
-	protected readonly definitionOpen = linkedSignal(() => this.layoutChoice() === NEW_DEFINITION);
-
-	protected readonly accountId = signal<string | null>(null);
-	protected readonly categoryId = signal<string | null>(null);
-
-	/** Whether the definition is not saved: "Nova definição", or a layout whose definition was changed (FR-039). */
-	protected readonly definitionUnsaved = computed(() => {
-		if (this.layoutChoice() === NEW_DEFINITION) return true;
-		const layout = this.selectedLayout();
-		return !!layout && !sameReading(this.draft(), readingToDraft(layout.reading));
-	});
-	/** What differs between the screen and the layout chosen, by the values (FR-036, FR-057). */
-	private readonly differences = computed(() => {
-		const layout = this.selectedLayout();
-		const parts: string[] = [];
-		if (!layout) return parts;
-		if (this.definitionUnsaved()) parts.push('definição');
-		if (this.accountId() !== this.known(layout.defaultAccountId, this.accountList())) parts.push('conta');
-		if (this.categoryId() !== this.known(layout.defaultCategoryId, this.categoryList())) parts.push('categoria');
-		return parts;
-	});
-	protected readonly unsaved = computed(() => this.differences().length > 0);
+	protected readonly definitionOpen = linkedSignal(() => this.layoutInUse.choice() === NEW_DEFINITION);
 	protected readonly unsavedText = computed(
-		() => `Alterações não salvas: ${new Intl.ListFormat(this.locale).format(this.differences())}`,
+		() => `Alterações não salvas: ${new Intl.ListFormat(this.locale).format(this.layoutInUse.differences())}`,
 	);
-
-	/** What the layout chosen does not give, so the person knows why the field is empty (FR-030). */
-	protected readonly accountHint = computed(() => {
-		const layout = this.selectedLayout();
-		return !!layout && !this.accountId() && !this.accountList().some(({ id }) => id === layout.defaultAccountId);
-	});
-	protected readonly categoryHint = computed(() => {
-		const layout = this.selectedLayout();
-		return !!layout && !this.categoryId() && !this.categoryList().some(({ id }) => id === layout.defaultCategoryId);
-	});
 
 	protected readonly fileName = signal('');
 	protected readonly fileError = signal('');
@@ -182,10 +142,8 @@ export class ImportPage {
 	/** The first lines of the file, or `null` when they cannot be shown. */
 	protected readonly startLines = signal<FileStartLine[] | null>(null);
 
-	/** The definition as the screen shows it; the API reads with it only after the pause. */
-	protected readonly draft = signal<ReadingDraft>(initialReadingDraft());
 	protected readonly invalidDefinition = computed(
-		() => !!this.file() && !!this.layoutChoice() && draftToReading(this.draft()) === null,
+		() => !!this.file() && !!this.layoutInUse.choice() && !this.layoutInUse.reading(),
 	);
 	/** True from the first change of the definition until the read with it arrives, or until the pause finds nothing to read. */
 	private readonly pending = signal(false);
@@ -245,7 +203,8 @@ export class ImportPage {
 	/** Whether "Leitura" was opened with the file and the layout in use: "Conferência" waits for it (FR-053). */
 	private readonly readingSeen = signal(false);
 	protected readonly fileStepDone = computed(
-		() => !!this.file() && !!this.layoutChoice() && !!this.accountId() && !!this.categoryId(),
+		() =>
+			!!this.file() && !!this.layoutInUse.choice() && !!this.layoutInUse.accountId() && !!this.layoutInUse.categoryId(),
 	);
 	/** The preview is the read of the definition on screen; the read for the account does not undo it (FR-052). */
 	protected readonly readingDone = computed(
@@ -275,7 +234,7 @@ export class ImportPage {
 	protected readonly adjusted = computed(() => !!this.preview()?.adjusted());
 	protected readonly readingStepDone = computed(() => this.readingSeen() && this.readingDone());
 	protected readonly accountName = computed(
-		() => this.accountList().find(({ id }) => id === this.accountId())?.name ?? '',
+		() => this.accountList().find(({ id }) => id === this.layoutInUse.accountId())?.name ?? '',
 	);
 
 	/** True from the confirmation until the API answers: nothing can change meanwhile (FR-019). */
@@ -294,10 +253,10 @@ export class ImportPage {
 		const shown = this.shown();
 		return (
 			!!shown &&
-			!!this.accountId() &&
-			!!this.categoryId() &&
+			!!this.layoutInUse.accountId() &&
+			!!this.layoutInUse.categoryId() &&
 			// Read with the account in use, and no read or failure left to wait for.
-			shown.accountId === this.accountId() &&
+			shown.accountId === this.layoutInUse.accountId() &&
 			!this.busy() &&
 			!this.stale() &&
 			!this.failure() &&
@@ -316,7 +275,7 @@ export class ImportPage {
 	readonly hasPendingImport = computed(() => !!this.file() && !this.imported());
 	/** The actions that save a layout need a file and a valid definition in use (FR-035, FR-036). */
 	protected readonly canSaveLayout = computed(
-		() => !!this.file() && !!this.layoutChoice() && draftToReading(this.draft()) !== null && !this.importing(),
+		() => !!this.file() && !!this.layoutInUse.choice() && !!this.layoutInUse.reading() && !this.importing(),
 	);
 	private choices = 0;
 
@@ -367,14 +326,14 @@ export class ImportPage {
 	/** Asks to confirm, with the account, the totals and what stays out, and only then sends the batch. */
 	protected confirmImport() {
 		const preview = this.preview();
-		const account = this.accountList().find(({ id }) => id === this.accountId());
+		const account = this.accountList().find(({ id }) => id === this.layoutInUse.accountId());
 		if (!preview || !account || !this.canImport()) return;
 		const { income, expense } = this.summary();
 		const money = (value: number) => formatCurrency(value, this.locale, 'R$', 'BRL');
 		const data: ConfirmDialogData = {
 			title: `${this.importLabel()} na conta ${account.name}?`,
 			message: `Entradas: ${money(income)}. Saídas: ${money(expense)}.${this.leftOut(preview.counts().invalid)}`,
-			warning: this.definitionUnsaved() ? 'A definição de leitura não está salva como layout.' : undefined,
+			warning: this.layoutInUse.definitionUnsaved() ? 'A definição de leitura não está salva como layout.' : undefined,
 			confirmLabel: 'Importar',
 		};
 		this.dialog
@@ -459,7 +418,7 @@ export class ImportPage {
 		this.fileError.set('');
 		this.file.set(chosen);
 		this.startLines.set(fileStart(bytes));
-		if (this.layoutChoice()) this.startRead('new');
+		if (this.layoutInUse.choice()) this.startRead('new');
 	}
 
 	private refuseFile(message: string) {
@@ -468,40 +427,20 @@ export class ImportPage {
 		this.fileError.set(message);
 	}
 
-	/** Takes the definition, the account and the category of the layout, or the initial definition, and reads (FR-030). */
+	/** Takes the layout, or the initial definition, and reads with it (FR-030). */
 	protected chooseLayout(choice: string) {
 		this.readingSeen.set(false);
 		this.clearPause();
-		this.dropLayoutDefaults();
-		this.layoutChoice.set(choice);
-		if (choice === NEW_DEFINITION) {
-			this.draft.set(initialReadingDraft());
-		} else {
-			const layout = this.layoutList().find(({ id }) => id === choice);
-			if (!layout) return;
-			this.draft.set(readingToDraft(layout.reading));
-			// A default that is not in the lists counts as empty, and an empty one keeps what was chosen.
-			if (this.accountList().some(({ id }) => id === layout.defaultAccountId)) this.accountId.set(layout.defaultAccountId);
-			if (this.categoryList().some(({ id }) => id === layout.defaultCategoryId))
-				this.categoryId.set(layout.defaultCategoryId);
-		}
+		this.layoutInUse.choose(choice);
 		this.discardRead();
 		if (this.file()) this.startRead('new');
 	}
 
-	/** The defaults of the layout being left go with it, so its account is not taken for the next bank's (FR-069). */
-	private dropLayoutDefaults() {
-		const layout = this.selectedLayout();
-		if (!layout) return;
-		if (this.accountId() === layout.defaultAccountId) this.accountId.set(null);
-		if (this.categoryId() === layout.defaultCategoryId) this.categoryId.set(null);
-	}
-
 	/** The person changed the definition: it is read only after the pause, and an invalid one takes the preview off (FR-031). */
 	protected changeDraft(draft: ReadingDraft) {
-		this.draft.set(draft);
+		this.layoutInUse.draft.set(draft);
 		this.clearPause();
-		if (!this.file() || !this.layoutChoice()) return;
+		if (!this.file() || !this.layoutInUse.choice()) return;
 		if (!draftToReading(draft)) {
 			this.discardRead();
 			return;
@@ -514,7 +453,7 @@ export class ImportPage {
 	private settleDefinition(accountChanged: boolean) {
 		this.clearPause();
 		const shown = this.shown();
-		if (shown && sameReading(shown.draft, this.draft())) {
+		if (shown && sameReading(shown.draft, this.layoutInUse.draft())) {
 			// The read of another definition, still on its way, no longer counts.
 			const inFlight = this.request();
 			if (this.busy() && inFlight && !sameReading(inFlight.draft, shown.draft)) this.dropRead();
@@ -531,7 +470,7 @@ export class ImportPage {
 	}
 
 	protected chooseAccount(accountId: string) {
-		this.accountId.set(accountId);
+		this.layoutInUse.accountId.set(accountId);
 		this.preview()?.setAccount(accountId);
 		// The account enters the read the pause was waiting for, so one read leads both.
 		if (this.timer !== undefined) this.settleDefinition(true);
@@ -539,13 +478,8 @@ export class ImportPage {
 	}
 
 	protected chooseCategory(categoryId: string) {
-		this.categoryId.set(categoryId);
+		this.layoutInUse.categoryId.set(categoryId);
 		this.preview()?.setDefaultCategory(categoryId);
-	}
-
-	/** A default account or category that is not in the lists (deleted since) counts as empty. */
-	private known(id: string | null, list: { id: string }[]) {
-		return id !== null && list.some((item) => item.id === id) ? id : null;
 	}
 
 	protected saveAsLayout() {
@@ -553,19 +487,19 @@ export class ImportPage {
 	}
 
 	protected saveChanges() {
-		const layout = this.selectedLayout();
+		const layout = this.layoutInUse.selected();
 		if (layout) this.openLayoutDialog('save', layout.name, layout.id);
 	}
 
 	/** The dialog gets the account and the category of the screen and the definition in use; saving reads nothing (FR-037). */
 	private openLayoutDialog(mode: 'new' | 'save', name: string, layoutId?: string) {
-		const reading = draftToReading(this.draft());
+		const reading = this.layoutInUse.reading();
 		if (!reading || !this.canSaveLayout()) return;
 		const data: LayoutDialogData = {
 			mode,
 			name,
-			accountId: this.accountId(),
-			categoryId: this.categoryId(),
+			accountId: this.layoutInUse.accountId(),
+			categoryId: this.layoutInUse.categoryId(),
 			reading,
 			accounts: this.accountList(),
 			categories: this.categoryList(),
@@ -584,7 +518,7 @@ export class ImportPage {
 			tap({
 				next: (saved) => {
 					this.snackBar.open(layoutId ? 'Layout salvo.' : 'Layout criado.', undefined, { duration: 3000 });
-					this.layoutChoice.set(layoutId ?? saved.id);
+					this.layoutInUse.choice.set(layoutId ?? saved.id);
 					this.layouts.reload();
 				},
 				error: (error: HttpErrorResponse) =>
@@ -593,25 +527,17 @@ export class ImportPage {
 		);
 	}
 
-	/** Takes the definition, the account and the category back to the layout, and reads again if the definition changed (FR-036). */
+	/** Goes back to the layout, and reads again if the definition changed (FR-036). */
 	protected discardChanges() {
-		const layout = this.selectedLayout();
-		if (!layout || this.importing()) return;
+		if (!this.layoutInUse.selected() || this.importing()) return;
+		const [previousAccountId, previousCategoryId] = [this.layoutInUse.accountId(), this.layoutInUse.categoryId()];
 		this.clearPause();
-		this.draft.set(readingToDraft(layout.reading));
-		const accountId = this.known(layout.defaultAccountId, this.accountList());
-		const categoryId = this.known(layout.defaultCategoryId, this.categoryList());
+		this.layoutInUse.restore();
+		const [accountId, categoryId] = [this.layoutInUse.accountId(), this.layoutInUse.categoryId()];
+		if (accountId !== previousAccountId) this.preview()?.setAccount(accountId);
+		if (categoryId !== previousCategoryId) this.preview()?.setDefaultCategory(categoryId);
 		// An emptied account has no duplicates to check: the import waits for an account, which reads.
-		const accountChanged = accountId !== null && accountId !== this.accountId();
-		if (accountId !== this.accountId()) {
-			this.accountId.set(accountId);
-			this.preview()?.setAccount(accountId);
-		}
-		if (categoryId !== this.categoryId()) {
-			this.categoryId.set(categoryId);
-			this.preview()?.setDefaultCategory(categoryId);
-		}
-		if (this.file()) this.settleDefinition(accountChanged);
+		if (this.file()) this.settleDefinition(accountId !== null && accountId !== previousAccountId);
 		// A field the layout leaves empty is filled in "Arquivo" (FR-054).
 		if (accountId === null || categoryId === null) this.step.set(FILE_STEP);
 	}
@@ -620,7 +546,7 @@ export class ImportPage {
 	private readForAccount() {
 		const inFlight = this.request();
 		if (this.busy() && inFlight) {
-			this.request.set({ ...inFlight, accountId: this.accountId() });
+			this.request.set({ ...inFlight, accountId: this.layoutInUse.accountId() });
 			return;
 		}
 		if ((this.shown()?.preview.validCount() ?? 0) > 0) this.startRead('account');
@@ -634,11 +560,11 @@ export class ImportPage {
 	/** Asks for the read. The read for the account uses the definition of the preview in view, the others the one on screen. */
 	private startRead(kind: ReadKind) {
 		const file = this.file();
-		const draft = kind === 'account' ? this.shown()?.draft : this.draft();
+		const draft = kind === 'account' ? this.shown()?.draft : this.layoutInUse.draft();
 		const reading = draft ? draftToReading(draft) : null;
 		if (!file || !draft || !reading) return;
 		this.failure.set(null);
-		this.request.set({ file, draft, reading, accountId: this.accountId(), kind });
+		this.request.set({ file, draft, reading, accountId: this.layoutInUse.accountId(), kind });
 	}
 
 	/** Takes the preview, the read and the failure off. */
@@ -673,7 +599,7 @@ export class ImportPage {
 		// A new read, or lines that are not the ones in view (the file changed): a new preview, with no adjustments.
 		const preview = new ImportPreview(response.lines.map(toImportRow));
 		preview.accountId.set(request.accountId);
-		preview.defaultCategoryId.set(this.categoryId());
+		preview.defaultCategoryId.set(this.layoutInUse.categoryId());
 		this.show({ preview, draft: request.draft, accountId: request.accountId });
 		preview.filter.set(this.keptFilter);
 	}
