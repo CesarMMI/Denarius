@@ -6,7 +6,7 @@ info:
     Denarius.WebAPI.Controllers.TransactionsController. A listagem segue o contrato comum das listas
     (back/docs/features/005-paginacao-e-ordenacao/contracts/listing.yaml). O registro em lote tem contrato próprio
     (back/docs/features/006-importacao-de-transacoes/contracts/transaction-batch-api.yaml).
-  version: "5.1.1"
+  version: "6.0.0"
 paths:
   /api/transactions:
     get:
@@ -31,10 +31,11 @@ paths:
           required: false
           schema:
             type: string
-            format: date-time
+            format: date
           description: >
-            Qualquer data dentro do mês do calendário cujas transações devem ser mantidas: do primeiro
-            ao último dia do mês.
+            Um dia do mês do calendário cujas transações devem ser mantidas: do primeiro ao último dia do
+            mês. AAAA-MM-DD, sozinho ou com hora e fuso, que são ignorados (`2026-01-31T23:00:00-03:00` é
+            janeiro). Outra forma é recusada (400).
         - name: type
           in: query
           required: false
@@ -85,10 +86,9 @@ paths:
                           $ref: '#/components/schemas/TransactionOutput'
         '400':
           description: >
-            Valor desconhecido de type ou orderBy (inclusive um número fora do enum), um categoryId ou
-            accountId malformado, ou page e pageSize fora da faixa (problema de validação do model binding
-            produzido pelo [ApiController]). Ou description com o caractere nulo: "O texto da busca tem um caractere
-            inválido.".
+            Valor desconhecido de type ou orderBy (inclusive um número fora do enum), dateRef, categoryId ou
+            accountId malformado, ou page e pageSize fora da faixa, com o motivo também em errors, na chave do
+            parâmetro. Ou description com o caractere nulo: "O texto da busca tem um caractere inválido.".
           content:
             application/problem+json:
               schema:
@@ -115,7 +115,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/TransactionOutput'
         '400':
-          description: Data, valor ou descrição inválidos, ou categoryId ou accountId ausente ou vazio.
+          description: >
+            Data, valor ou descrição inválidos, ou categoryId ou accountId ausente ou vazio, com o motivo em detail; ou
+            corpo que não pode ser lido.
           content:
             application/problem+json:
               schema:
@@ -146,7 +148,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/TransactionOutput'
         '400':
-          description: Data, valor ou descrição inválidos, ou categoryId ou accountId ausente ou vazio.
+          description: >
+            Data, valor ou descrição inválidos, ou categoryId ou accountId ausente ou vazio, com o motivo em detail; ou
+            corpo que não pode ser lido.
           content:
             application/problem+json:
               schema:
@@ -168,7 +172,7 @@ paths:
         '204':
           description: Transação excluída. Nunca é bloqueada por outros dados.
         '400':
-          description: O id não é um uuid (validação padrão do MVC).
+          description: O id não é um uuid.
           content:
             application/problem+json:
               schema:
@@ -207,7 +211,8 @@ paths:
             campo errors, cujas chaves são as posições (ids[i], a partir de 0) de todos os elementos inválidos:
             "O identificador é obrigatório." (nulo, em branco ou só zeros) e "O identificador é inválido." (fora do
             formato com hífens, como 3fa85f64-5717-4562-b3fc-2c963f66afa6, sem espaços nas pontas; maiúsculas e minúsculas
-            são aceitas). Corpo ausente ou null, elemento que não é texto nem nulo, ou JSON malformado: validação padrão do MVC.
+            são aceitas). Ou o corpo não pode ser lido: ausente, null ou JSON malformado, ou com um elemento que não é texto
+            nem nulo, apontado na mesma chave (ids[i]).
           content:
             application/problem+json:
               schema:

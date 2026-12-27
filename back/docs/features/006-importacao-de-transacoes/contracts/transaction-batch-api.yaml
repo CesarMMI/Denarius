@@ -6,7 +6,7 @@ info:
     implementado por Denarius.WebAPI.Controllers.TransactionsController. Um lote registra de uma vez até 2.000
     transações, todas ou nenhuma. A rota recebe os itens já estruturados e não recebe arquivos; as possíveis duplicadas
     de um arquivo vêm na leitura dele (import-api.yaml).
-  version: "3.0.1"
+  version: "4.0.0"
 paths:
   /api/transactions/batch:
     post:
@@ -37,8 +37,9 @@ paths:
             quando algum item é inválido: cada item inválido aparece sob a chave items[i] (posição a partir de 0),
             com os motivos encontrados: a primeira regra da transação que ele viola e, se for o caso, "Categoria não
             encontrada." e "Conta não encontrada." (400, e não 404, porque o erro é de um item do lote). Item nulo:
-            "O item do lote é obrigatório.". Corpo malformado ou campo de tipo errado: validação padrão do MVC, com as
-            chaves dela (por exemplo, $.items[2].value). Nenhuma resposta de erro repete os dados dos itens.
+            "O item do lote é obrigatório.". Ou o corpo não pode ser lido, malformado ou com um campo de tipo errado: o
+            motivo também vem em errors, na chave do campo (por exemplo, items[2].value). Nenhuma resposta de erro repete
+            os dados dos itens.
           content:
             application/problem+json:
               schema:

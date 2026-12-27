@@ -11,10 +11,9 @@ info:
       diferenciar maiúsculas; depois a letra sem acento antes da acentuada; por fim a minúscula antes da maiúscula);
     - filtros, ordenação, contagem e paginação acontecem no banco.
     Parâmetros inválidos (page ou pageSize fora da faixa ou não inteiros, orderBy não oferecido pela lista,
-    inclusive um número fora do enum, asc que não seja booleano) respondem 400 com ProblemDetails, pela validação
-    do model binding do [ApiController]. Em errors, a chave é o nome do parâmetro como está aqui: page, pageSize,
-    orderBy ou asc. Na consulta, os nomes são aceitos sem diferenciar maiúsculas.
-  version: "2.0.1"
+    inclusive um número fora do enum, asc que não seja booleano) respondem 400 com ProblemDetails, com o motivo em
+    detail e em errors, na chave com o nome do parâmetro como está aqui: page, pageSize, orderBy ou asc. Na consulta, os nomes são aceitos sem diferenciar maiúsculas.
+  version: "3.0.0"
 paths: {}
 components:
   parameters:

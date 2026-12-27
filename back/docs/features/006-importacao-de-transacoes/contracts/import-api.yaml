@@ -7,7 +7,7 @@ info:
     layout diz como um arquivo é lido e em que coluna estão a data, a descrição e o valor. A leitura aplica a parte de
     leitura de um layout a um arquivo e devolve as linhas interpretadas, sem gravar nada; o registro é feito em
     POST /api/transactions/batch. As mensagens de erro são fixas, em português, e nunca repetem o conteúdo do arquivo.
-  version: "2.2.3"
+  version: "3.0.0"
 paths:
   /api/imports/layouts:
     get:
@@ -28,7 +28,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ImportLayoutPage'
         '400':
-          description: page ou pageSize fora da faixa; validação padrão do MVC.
+          description: page ou pageSize fora da faixa.
           content:
             application/problem+json:
               schema:
@@ -51,8 +51,10 @@ paths:
                 $ref: '#/components/schemas/ImportLayout'
         '400':
           description: >
-            Layout inválido, com o detail da primeira regra violada (ver ImportLayoutRequest e ImportReading). Corpo
-            malformado, campo de tipo errado ou valor fora de um enum: validação padrão do MVC. Nada é salvo.
+            Layout inválido, com o detail da primeira regra violada (ver ImportLayoutRequest e ImportReading). Ou corpo que
+            não pode ser lido: malformado, campo de tipo errado, valor fora de um enum ou campo obrigatório de
+            ImportReading ausente, com o motivo também em errors, na chave do campo (reading.fields[0].position) ou, se
+            falta um campo, na do objeto em que ele falta (reading, reading.fields[0]). Nada é salvo.
           content:
             application/problem+json:
               schema:
@@ -89,7 +91,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ImportLayout'
         '400':
-          description: O id não é um uuid (validação padrão do MVC).
+          description: O id não é um uuid.
           content:
             application/problem+json:
               schema:
@@ -105,7 +107,7 @@ paths:
       operationId: updateImportLayout
       description: >
         Substitui todos os dados do layout, inclusive a lista de campos. O formato (reading.format) não muda. Hoje
-        só existe delimitedText, e outro valor é recusado pela validação padrão do MVC; quando houver outros
+        só existe delimitedText, e outro valor é recusado como um campo inválido; quando houver outros
         formatos, uma edição com outro formato será recusada com "O formato de um layout não pode ser alterado.".
       requestBody:
         required: true
@@ -148,7 +150,7 @@ paths:
         '204':
           description: Layout excluído.
         '400':
-          description: O id não é um uuid (validação padrão do MVC).
+          description: O id não é um uuid.
           content:
             application/problem+json:
               schema:
@@ -206,8 +208,8 @@ paths:
         '400':
           description: >
             Nada é devolvido nem gravado. Definição inválida: o detail da primeira regra violada, como no POST
-            /api/imports/layouts. reading ausente ou com JSON malformado, ou accountId que não é um uuid: validação
-            padrão do MVC. Corpo multipart malformado ou campo acima do limite do formulário (reading acima de 64
+            /api/imports/layouts. reading ausente ou que não pode ser lido, ou accountId que não é um uuid, com o motivo
+            também em errors, como no POST /api/imports/layouts. Corpo multipart malformado ou campo acima do limite do formulário (reading acima de 64
             KB): "O formulário enviado é inválido.". Arquivo: "Envie o arquivo.", "Envie um só arquivo.", "O arquivo passa de 5 MB.",
             "O arquivo não é um texto legível (linha N).", "O arquivo tem aspas sem fechamento na linha N.",
             "O arquivo não tem transações." ou "O arquivo tem mais de 2.000 transações.".
@@ -252,7 +254,7 @@ components:
           description: >
             Obrigatório, sem espaços nas pontas, de 1 a 100 caracteres depois de tirá-los; não precisa ser único.
             Mensagens: "O nome não pode ser vazio.", "O nome não pode ter mais que 100 caracteres." e, com o caractere nulo
-            (U+0000), "O nome tem um caractere inválido.".
+            (U+0000), "O nome tem um caractere inválido.". Ausente ou nulo é como vazio.
         defaultCategoryId:
           type: string
           format: uuid
@@ -269,7 +271,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/ImportLayoutRequest'
         - type: object
-          required: [id, createdAt, updatedAt]
+          required: [id, createdAt, updatedAt, defaultCategoryId, defaultAccountId]
           properties:
             id:
               type: string
@@ -293,7 +295,8 @@ components:
     ImportReading:
       type: object
       description: >
-        A parte de leitura de um layout, a mesma no cadastro e na leitura de um arquivo. As opções próprias do formato
+        A parte de leitura de um layout, a mesma no cadastro e na leitura de um arquivo. No cadastro, ausente ou nula:
+        "A definição da leitura é obrigatória.". As opções próprias do formato
         ficam na propriedade com o nome dele (hoje só delimitedText), obrigatória para o formato escolhido. Mensagens:
         "As opções do texto delimitado são obrigatórias.", "As linhas a ignorar devem ser de 0 a 100.",
         "O campo do layout é obrigatório.", "A posição de um campo deve ser de 1 a 100.", "Dois campos não podem ter
@@ -301,7 +304,7 @@ components:
         de valor.", "O layout deve ter exatamente um campo de descrição.", "O campo de data precisa do formato da
         data.", "O campo de valor precisa do formato do valor.", "Só o campo de data tem formato da data." e
         "Só o campo de valor tem formato do valor.".
-      required: [format, skippedLines, hasHeader, invertSign, fields]
+      required: [format, delimitedText, skippedLines, hasHeader, invertSign, fields]
       properties:
         format:
           type: string

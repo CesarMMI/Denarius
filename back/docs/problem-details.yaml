@@ -4,34 +4,36 @@ info:
   description: >
     O corpo comum das respostas de erro. Não descreve nenhum endpoint: os contratos das features referenciam este schema
     por $ref relativo. A origem de cada status e os textos estão na seção Erros de back/docs/api.md.
-  version: "1.0.0"
+  version: "2.0.0"
 paths: {}
 components:
   schemas:
     ProblemDetails:
       type: object
       description: Problem details da RFC 9457.
-      required: [type, title, status, traceId]
+      required: [type, title, status, detail, traceId]
       properties:
         type:
           type: string
           description: O endereço da definição do status.
         title:
           type: string
-          description: Um título genérico, em inglês.
+          description: Um título genérico, em inglês, o mesmo em toda resposta do mesmo status.
         status:
           type: integer
         detail:
           type: string
-          description: O motivo, em português. Ausente na validação padrão do MVC, que só traz errors.
+          description: >
+            O motivo, em português. Com mais de um, todos, separados por espaço. Num lote com itens inválidos, diz só isso.
         traceId:
           type: string
           description: O identificador do pedido na API.
         errors:
           type: object
           description: >
-            Os motivos por chave, quando são de um parâmetro da rota, da consulta ou do formulário (id, page, reading), de
-            um campo do corpo ($.name) ou de um item de um lote (items[0], ids[0]).
+            Os motivos por chave, quando são de um parâmetro da rota, da consulta ou do formulário (id, page, accountId), de
+            um campo do corpo que não pôde ser lido (name, items[1].value, reading.fields[0].position) ou de um item de um
+            lote (items[0], ids[0]). Ausente nos outros casos, como uma regra de negócio recusada fora de um lote.
           additionalProperties:
             type: array
             items:

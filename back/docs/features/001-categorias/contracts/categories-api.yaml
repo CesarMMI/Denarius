@@ -4,7 +4,7 @@ info:
   description: >
     Contrato dos endpoints de gestão de categorias, implementados por Denarius.WebAPI.Controllers.CategoriesController.
     A listagem segue o contrato comum das listas (back/docs/features/005-paginacao-e-ordenacao/contracts/listing.yaml).
-  version: "3.2.1"
+  version: "4.0.0"
 paths:
   /api/categories:
     get:
@@ -36,8 +36,10 @@ paths:
           required: false
           schema:
             type: string
-            format: date-time
-          description: Qualquer data dentro do mês do calendário ao qual transactionCount/balance devem se restringir.
+            format: date
+          description: >
+            Um dia do mês do calendário ao qual transactionCount/balance devem se restringir: AAAA-MM-DD, sozinho ou com
+            hora e fuso, que são ignorados (`2026-01-31T23:00:00-03:00` é janeiro). Outra forma é recusada (400).
         - name: orderBy
           in: query
           required: false
@@ -68,7 +70,7 @@ paths:
         '400':
           description: >
             Valor desconhecido de orderBy (inclusive um número fora do enum), dateRef ou withTransaction malformados, ou
-            page e pageSize fora da faixa (validação do model binding produzida pelo [ApiController]). Ou name com o
+            page e pageSize fora da faixa, com o motivo também em errors, na chave do parâmetro. Ou name com o
             caractere nulo: "O texto da busca tem um caractere inválido.".
           content:
             application/problem+json:
@@ -96,7 +98,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CategoryOutput'
         '400':
-          description: Nome ou cor inválidos.
+          description: Nome ou cor ausentes ou inválidos, com o motivo em detail; ou corpo que não pode ser lido.
           content:
             application/problem+json:
               schema:
@@ -121,7 +123,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CategoryOutput'
         '400':
-          description: Nome ou cor inválidos.
+          description: Nome ou cor ausentes ou inválidos, com o motivo em detail; ou corpo que não pode ser lido.
           content:
             application/problem+json:
               schema:

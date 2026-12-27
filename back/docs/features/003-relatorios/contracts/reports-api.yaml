@@ -8,7 +8,7 @@ info:
     é decimal e a despesa é sempre um valor positivo; os percentuais estão na escala 0-100,
     arredondados para duas casas decimais. As datas das transações são dias do calendário e nunca são
     deslocadas por fuso horário.
-  version: "2.1.1"
+  version: "3.0.0"
 paths:
   /api/reports/summary:
     get:
@@ -75,9 +75,8 @@ paths:
                   $ref: '#/components/schemas/IncomeVsExpenseOutput'
         '400':
           description: >
-            `month` não é um mês YYYY-MM válido, ou `months` não é um número entre 1 e 24 (problema
-            de validação do model binding produzido pelo [ApiController]); ou a série começaria antes de
-            0001-01, com o motivo em `detail`, sem `errors`.
+            `month` não é um mês YYYY-MM válido, ou `months` não é um número entre 1 e 24, com o motivo também em
+            `errors`, na chave do parâmetro; ou a série começaria antes de 0001-01, sem `errors`.
           content:
             application/problem+json:
               schema:
@@ -136,8 +135,7 @@ components:
   responses:
     InvalidMonth:
       description: >
-        `month` não é um mês YYYY-MM válido (problema de validação do model binding produzido pelo
-        [ApiController]; o caso de uso não é chamado).
+        `month` não é um mês YYYY-MM válido, com o motivo também em `errors`, na chave `month`.
       content:
         application/problem+json:
           schema:
@@ -145,7 +143,7 @@ components:
     InvalidMonthOrPeriod:
       description: >
         `month` não é um mês YYYY-MM válido, como em InvalidMonth; ou é 0001-01, que não tem mês anterior
-        para comparar, com o motivo em `detail`, sem `errors`.
+        para comparar, sem `errors`.
       content:
         application/problem+json:
           schema:
