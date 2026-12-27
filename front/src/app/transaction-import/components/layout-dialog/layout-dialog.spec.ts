@@ -8,7 +8,7 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { of, Subject } from 'rxjs';
 import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { buildCategory } from '../../../shared/categories/category-fixture';
-import { buildImportReading, buildReadingWithoutDescription } from '../../testing/import-fixtures';
+import { buildImportReading } from '../../testing/import-fixtures';
 import { ImportLayoutInput } from '../../types/import-layout';
 import { LayoutDialog, LayoutDialogData } from './layout-dialog';
 
@@ -305,24 +305,10 @@ describe('LayoutDialog', () => {
 		});
 	});
 
-	it('should only save a layout without the column of the description once it is chosen (scenario 37)', async () => {
-		await render({ mode: 'edit', name: 'Extrato antigo', reading: buildReadingWithoutDescription() });
-		const description = () => field('Coluna da descrição');
-		expect(await (await select('Coluna da descrição')).getValueText()).toBe('');
-		expect(await (await description()).getTextErrors()).toEqual(['Informe a coluna da descrição.']);
-
-		await save();
-		expect(saveRequest).not.toHaveBeenCalled();
-		expect(close).not.toHaveBeenCalled();
-
-		await pick('Coluna da descrição', '2');
-		await save();
-		expect(saveRequest).toHaveBeenCalledWith(expect.objectContaining({ name: 'Extrato antigo', reading: READING }));
-	});
-
 	describe('the focus when "Salvar" is refused, as the field may be out of sight', () => {
-		it('should go to the column of the description of a layout without it (scenario 37)', async () => {
-			await render({ mode: 'edit', name: 'Extrato antigo', reading: buildReadingWithoutDescription() });
+		it('should go to the column of the description, emptied by another field (FR-042)', async () => {
+			await render({ mode: 'edit', name: 'Nubank', reading: READING });
+			await pick('Coluna do valor', '2');
 
 			await save();
 
@@ -330,12 +316,13 @@ describe('LayoutDialog', () => {
 		});
 
 		it('should go to the first of the fields with an error', async () => {
-			await render({ mode: 'edit', name: '', reading: buildReadingWithoutDescription() });
+			await render({ mode: 'edit', name: '', reading: READING });
+			await pick('Coluna do valor', '2');
 
 			await save();
 			expect(document.activeElement).toBe(await focusable('Nome'));
 
-			await typeName('Extrato antigo');
+			await typeName('Nubank');
 			await save();
 			expect(document.activeElement).toBe(await focusable('Coluna da descrição'));
 		});

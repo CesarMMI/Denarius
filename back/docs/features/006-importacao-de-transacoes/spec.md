@@ -28,7 +28,7 @@ Cada banco exporta o extrato num formato próprio. Para não descrever o arquivo
 ### Layouts de importação
 
 12. **Dado** uma categoria C e uma conta A, **quando** o consumidor cria um layout com o nome "Extrato TXT", o formato texto delimitado, o separador `;`, 3 colunas, nenhuma linha ignorada, sem cabeçalho, sem inverter o sinal, os campos 1 → data (dia, mês, ano), 2 → descrição e 3 → valor (vírgula decimal), a categoria padrão C e a conta padrão A, **então** o layout é salvo, e consultá-lo ou listá-lo devolve exatamente esses dados.
-13. **Dado** um layout sem campo de data, de descrição ou de valor, com dois campos para o mesmo destino ou na mesma posição, com o formato da data num campo que não é de data (ou um campo de data sem ele), com o separador `"`, com o número de colunas menor que a maior posição dos campos ou com o nome em branco ou de 101 caracteres, **quando** o consumidor tenta salvá-lo, **então** ele é recusado com o motivo (400) e nada é salvo. Com uma categoria ou conta padrão inexistente, a resposta é 404.
+13. **Dado** um layout sem campo de data, de descrição ou de valor, com dois campos para o mesmo destino ou na mesma posição, com o formato da data num campo que não é de data (ou um campo de data sem ele), com o separador `"`, com o número de colunas menor que a maior posição dos campos ou com o nome em branco ou de 101 caracteres, **quando** o consumidor tenta criá-lo, ou deixar assim um layout salvo, **então** a solicitação é recusada com o motivo (400), e nada é salvo nem mudado. Com uma categoria ou conta padrão inexistente, a resposta é 404.
 14. **Dado** o layout do cenário 12, **quando** o consumidor o edita trocando o nome, o separador e os campos, **então** os dados novos substituem os antigos. Uma edição com outro formato é recusada (400). Excluí-lo não afeta nenhuma transação. Consultar, editar ou excluir um layout inexistente responde 404. Com os layouts "Cartão", "árvore" e "Banco", a listagem os devolve na ordem "árvore", "Banco", "Cartão", paginada como as demais listas.
 15. **Dado** o layout do cenário 12, **quando** a categoria C, sem transações, é excluída, **então** o layout continua existindo, sem categoria padrão. O mesmo vale para a conta A.
 
@@ -46,10 +46,10 @@ Exemplo dos cenários 16 a 22: o arquivo `extrato.txt`, em Windows-1252, separad
 23. **Definição inválida**: **dado** uma definição que quebra alguma regra de leitura do layout (formato, separador, linhas ignoradas ou campos, como no cenário 13), **quando** um arquivo é lido com ela, **então** ela é recusada (400), e o arquivo não é lido.
 24. **Linha sem descrição**: **dado** um arquivo em que a linha 2 é `05/11/2026;;-42,90` e a 3 é `05/11/2026;   ;-10,00`, **quando** ele é lido, **então** as duas vêm inválidas, com o motivo da regra da descrição da transação. Num layout em que a descrição é a última coluna, uma linha sem essa coluna é "Linha incompleta.".
 
-### Layouts salvos sem campo de descrição (2026-12-25)
+### Layouts salvos sem campo de descrição (retirado em 2026-12-26)
 
-25. **Dado** um layout salvo sem campo de descrição antes da alteração de 2026-12-25, **quando** o consumidor lista ou consulta os layouts, **então** ele vem como foi salvo, sem o campo de descrição, e os demais layouts vêm normalmente.
-26. **Dado** o layout do cenário 25, **quando** o consumidor o edita ou lê um arquivo com a definição dele sem acrescentar o campo de descrição, **então** a solicitação é recusada (400) com o motivo. Com o campo acrescentado, ela é aceita. Excluí-lo continua possível.
+25. Retirado em 2026-12-26 (FR-042). Dizia que um layout salvo sem campo de descrição era listado e consultado como foi salvo.
+26. Retirado em 2026-12-26 (FR-042). Dizia que esse layout era recusado na edição e na leitura até ganhar o campo; a recusa vale para qualquer definição sem ele e está nos cenários 13 e 23.
 
 ### Descrição e data nos lotes (2026-12-25)
 
@@ -130,7 +130,7 @@ Exemplo dos cenários 16 a 22: o arquivo `extrato.txt`, em Windows-1252, separad
 
 ### Alteração de 2026-12-25
 
-- **FR-035**: Um layout salvo sem campo de descrição antes desta alteração DEVE ser mantido e continuar sendo listado, consultado e excluído, com os dados como foram salvos. O FR-020 só vale para ele quando é editado ou quando a definição dele é usada para ler um arquivo. O contrato DEVE dizer que o campo de descrição é obrigatório na entrada e que, na saída, um layout antigo pode não o ter.
+- **FR-035**: Retirado em 2026-12-26 (FR-042). Dizia como um layout salvo sem campo de descrição era mantido.
 - **FR-036**: A data DEVE ser só o dia do calendário: nas linhas de um arquivo lido, DEVE ser devolvida sem hora nem fuso (`AAAA-MM-DD`); no registro de um lote, o sistema DEVE continuar aceitando todas as formas que aceitava, com ou sem hora e fuso, e considerar só o dia como escrito, com a mesma exceção do dia 01/01/0001 com hora, que passa a contar como data ausente.
 - **FR-037**: A descrição obrigatória, no lote, nos layouts e nas linhas lidas, o formato da data nas linhas lidas e a recusa do dia 01/01/0001 com hora nos lotes (FR-036) são mudanças incompatíveis e saem sem versionar as rotas, por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de migração é o consumidor enviar sempre uma descrição em cada item, incluir o campo de descrição em cada layout e ler a data como um dia (`AAAA-MM-DD`). As demais partes dessas rotas NÃO DEVEM mudar. Os contratos são republicados em `contracts/` (importação 2.0.0 e lote 2.0.0).
 
@@ -143,6 +143,10 @@ Exemplo dos cenários 16 a 22: o arquivo `extrato.txt`, em Windows-1252, separad
 
 - **FR-040**: A verificação de um lote (`POST api/transactions/batch/duplicates`) DEVE ser retirada, porque a leitura de um arquivo já aponta as possíveis duplicadas (FR-032). A regra que as define não muda (FR-009 a FR-011).
 - **FR-041**: Retirar a rota é incompatível e sai sem versioná-la, por exceção à B2 aprovada pelo usuário em 2026-12-26. O caminho de migração é o consumidor ler o arquivo, uma vez por conta e enviando a conta: sem ela, a leitura responde com sucesso e sem nenhuma duplicada, e a verificação recusava o item sem conta. O arquivo vai inteiro, e não só a conta, a data e o valor, com a proteção do FR-034. Ficam sem verificação prévia os itens que não vêm de um arquivo que a leitura aceita, os que o consumidor muda depois de ler e as linhas que ela não compara (FR-032); o registro continua não recusando duplicadas (FR-008). As demais rotas NÃO DEVEM mudar. O contrato dos lotes é republicado (3.0.0), e o da importação passa a descrever a regra por extenso, sem mudar nenhuma resposta (2.2.1).
+
+### Alteração de 2026-12-26: layouts sem campo de descrição
+
+- **FR-042**: O tratamento próprio dos layouts salvos sem campo de descrição (FR-035) DEVE ser retirado: nenhum layout gravado está assim (conferido em 2026-12-25), e desde então a API não salva um sem o campo. O FR-020 é garantido ao salvar um layout e ao ler um arquivo; a saída não o confere de novo, e o que a API devolve de um layout gravado sem o campo por outro meio deixa de ser definido. É uma alteração compatível: nenhuma resposta muda. O contrato é republicado sem a ressalva da saída (importação 2.2.2).
 
 ## Regras de negócio e erros
 
@@ -163,19 +167,20 @@ Exemplo dos cenários 16 a 22: o arquivo `extrato.txt`, em Windows-1252, separad
 - **SC-006**: Depois de qualquer leitura, aceita ou recusada, não há nenhuma transação nova, nenhum arquivo gravado em disco e nenhum dado do arquivo nos logs.
 - **SC-007**: No PostgreSQL do ambiente local de desenvolvimento, com 100.000 transações registradas, um arquivo de 2.000 linhas é lido com uma conta em até 500 ms (mediana de 20 requisições, depois de 5 de aquecimento).
 - **SC-008**: No mesmo ambiente, os piores arquivos aceitos de 5 MB (uma só linha, uma linha com milhões de colunas e milhões de linhas em branco) são lidos ou recusados em até 2 s cada, e a memória alocada pela leitura não passa de 10 vezes o tamanho do arquivo.
-- **SC-009**: Com layouts antigos sem campo de descrição entre os salvos, 100% das listagens e das consultas respondem com sucesso e com todos os layouts, como estavam antes da alteração de 2026-12-25.
+- **SC-009**: Retirado em 2026-12-26 (FR-042).
 - **SC-010**: 100% das linhas lidas como válidas podem ser registradas num lote com a data, a descrição e o valor devolvidos, sem recusa por esses campos.
 - **SC-011**: As metas de tempo do SC-004, do SC-007 e do SC-008 continuam valendo depois da alteração de 2026-12-25.
 
 - **SC-012**: Em 100% dos arquivos de teste com aspas sem par, salvo os casos que estão em "Fora de escopo", com os demais campos entre aspas ou não, nenhuma linha válida vem com a data ou o valor de outra linha ou de outra coluna, e toda linha do arquivo em que começa uma transação e que não vem na resposta está entre N e M no motivo de uma inválida.
 - **SC-013**: Em 100% dos arquivos de teste com os campos bem formados do cenário 32, a resposta é igual à de antes da alteração de 2026-12-26. As metas do SC-007 e do SC-008 continuam valendo.
 - **SC-014**: Para as mesmas requisições, todas as rotas, menos a retirada e o documento OpenAPI, que deixa de descrevê-la, dão a mesma resposta antes e depois da retirada da verificação de um lote, inclusive as possíveis duplicadas da leitura de um arquivo.
+- **SC-015**: Para as mesmas requisições, todas as rotas dão a mesma resposta antes e depois da alteração do FR-042, e o documento OpenAPI gerado é o mesmo.
 
 ## Fora de escopo
 
 - Na retirada da verificação de um lote (2026-12-26): outra forma de verificar itens que não vêm de um arquivo, ou que mudaram depois da leitura; ler um arquivo com transações de várias contas numa só solicitação; e avisar de possíveis duplicadas no próprio registro do lote.
 - Na alteração de 2026-12-26: recuperar uma a uma as transações juntadas; devolver N e M fora do texto do motivo; uma opção do layout para arquivos sem aspas; e reconhecer duas aspas soltas que deixam um sinal só, uma no começo de uma coluna e outra no fim de uma seguinte, porque o resultado é igual a um campo bem formado. Na mesma linha (`"BAR A;TV 50"`), ela pode vir válida com o valor de outra coluna; entre a última coluna de uma linha e a primeira da seguinte, a segunda pode sumir sem aviso. É o que já acontece hoje.
-- Na alteração de 2026-12-25: preencher sozinho o campo de descrição dos layouts antigos, ou a descrição de uma linha que não a tem. Por isso, um arquivo sem nenhuma coluna que sirva de descrição (só data e valor) deixa de poder ser lido.
+- Na alteração de 2026-12-25: preencher sozinho a descrição de uma linha que não a tem. Por isso, um arquivo sem nenhuma coluna que sirva de descrição (só data e valor) deixa de poder ser lido.
 - Outros formatos além do texto delimitado (planilhas, OFX, texto de largura fixa) e outras codificações (UTF-16).
 - Sugerir um layout ou descobrir o separador, o cabeçalho ou as colunas pelo conteúdo do arquivo: o layout é definido pelo consumidor.
 - Registrar as transações a partir do arquivo numa só solicitação: a leitura só devolve as linhas, e o registro continua sendo o lote.

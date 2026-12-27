@@ -1,8 +1,7 @@
-import { buildImportReading, buildReadingWithoutDescription } from '../testing/import-fixtures';
+import { buildImportReading } from '../testing/import-fixtures';
 import { ImportReading } from '../types/import-layout';
 import {
 	draftToReading,
-	hasDescription,
 	initialReadingDraft,
 	ReadingDraft,
 	readingToDraft,
@@ -257,10 +256,6 @@ describe('reading-draft', () => {
 			expect(draftOfReading).toMatchObject({ separator: 'other', otherSeparator: ':' });
 		});
 
-		it('should leave the column of the description empty for a reading without that field (FR-062)', () => {
-			expect(readingToDraft(buildReadingWithoutDescription())).toEqual(draft({ descriptionColumn: null }));
-		});
-
 		it('should take the null formats of the API on the other fields as no format', () => {
 			const reading = buildImportReading({
 				fields: [
@@ -310,13 +305,6 @@ describe('reading-draft', () => {
 		});
 	});
 
-	describe('hasDescription', () => {
-		it('should tell the reading of a layout saved before the description was required', () => {
-			expect(hasDescription(buildImportReading())).toBe(true);
-			expect(hasDescription(buildReadingWithoutDescription())).toBe(false);
-		});
-	});
-
 	describe('sameReading', () => {
 		it('should be true for equal drafts', () => {
 			expect(sameReading(draft(), draft())).toBe(true);
@@ -357,22 +345,24 @@ describe('reading-draft', () => {
 			expect(sameReading(draft({ dateColumn: null }), draft())).toBe(false);
 		});
 
-		describe('between two drafts without the column of the description (FR-062)', () => {
-			const old = draft({ descriptionColumn: null });
+		describe('between two drafts with a field empty (FR-036)', () => {
+			const empty = draft({ descriptionColumn: null });
 
 			it('should be true for the same values', () => {
-				expect(sameReading(old, { ...old })).toBe(true);
+				expect(sameReading(empty, { ...empty })).toBe(true);
 			});
 
 			it('should be false once another field changes, and true when it is changed back', () => {
-				const changed = { ...old, invertSign: true };
-				expect(sameReading(old, changed)).toBe(false);
-				expect(sameReading(old, { ...changed, invertSign: false })).toBe(true);
+				const changed = { ...empty, invertSign: true };
+				expect(sameReading(empty, changed)).toBe(false);
+				expect(sameReading(empty, { ...changed, invertSign: false })).toBe(true);
 			});
 
 			it('should take "Outro" with the character of an option as that option', () => {
-				expect(sameReading({ ...old, separator: 'other', otherSeparator: ';' }, old)).toBe(true);
-				expect(sameReading({ ...old, separator: 'comma', otherSeparator: 'x' }, { ...old, separator: 'comma' })).toBe(true);
+				expect(sameReading({ ...empty, separator: 'other', otherSeparator: ';' }, empty)).toBe(true);
+				expect(sameReading({ ...empty, separator: 'comma', otherSeparator: 'x' }, { ...empty, separator: 'comma' })).toBe(
+					true,
+				);
 			});
 		});
 

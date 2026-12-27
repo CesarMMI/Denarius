@@ -128,11 +128,6 @@ export function draftToReading(draft: ReadingDraft): ImportReading | null {
 	};
 }
 
-/** Whether a column has the description; the layouts saved before it was required have none. */
-export function hasDescription(reading: ImportReading): boolean {
-	return reading.fields.some((field) => field.destination === 'description');
-}
-
 export function readingToDraft(reading: ImportReading): ReadingDraft {
 	const { separator, columnCount } = reading.delimitedText;
 	const option = (Object.keys(SEPARATORS) as (keyof typeof SEPARATORS)[]).find((key) => SEPARATORS[key] === separator);
@@ -156,10 +151,7 @@ export function readingToDraft(reading: ImportReading): ReadingDraft {
 	};
 }
 
-/**
- * Whether two drafts define the same reading, by their values, even while a field is empty or wrong: a layout without
- * the column of the description is the same as itself.
- */
+/** Whether two drafts define the same reading, by their values, even while a field is empty or wrong (FR-036). */
 export function sameReading(a: ReadingDraft, b: ReadingDraft): boolean {
 	const [valuesA, valuesB] = [comparable(a), comparable(b)];
 	return (Object.keys(valuesA) as (keyof typeof valuesA)[]).every((key) => valuesA[key] === valuesB[key]);

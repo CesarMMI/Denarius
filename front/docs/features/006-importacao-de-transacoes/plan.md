@@ -538,3 +538,62 @@ O plano e as tarefas estão no [plan de transações](../002-transacoes/plan.md)
 - **Teste de uso** (`end-user`, 2026-12-26, banco descartável, já removido): os sete passos funcionaram, da troca de layouts à importação de 4 transações, com 2 linhas inválidas de fora. O esticado do campo saiu dali. Foram para o `ROADMAP.md`, parte 6: a caixa do cabeçalho, que age também nas linhas que o filtro esconde, e a conta escolhida à mão, que continua sem um texto que diga isso. O resto já estava anotado ou é o que a spec decidiu.
 - **Suíte**: 77 arquivos e 1.699 testes, lint limpo, Prettier limpo nos arquivos alterados, build sem aviso de budget (inicial 663,93 kB).
 - **Revisão final** (`reviewer`, 2026-12-26): aprovada, com três achados LOW nos documentos, já corrigidos: a conta que fica depois de salvar o layout com "Nenhuma" (em "Riscos"), a ordem das frases do cenário 18 e o alcance do Prettier nesta seção.
+
+## Alteração de 2026-12-26: layouts sem a coluna da descrição
+
+**Spec**: [spec.md](./spec.md), cenários 36 a 38, FR-062 a FR-064 e SC-014 (retirados), FR-036, FR-037, FR-042 e SC-006, editados no lugar. Item R33 do `ROADMAP.md`. O back retira o mesmo apoio antes ([plan](../../../../back/docs/features/006-importacao-de-transacoes/plan.md), "layouts sem campo de descrição"). Spec e plan aprovados pelo usuário em 2026-12-26.
+
+O que o plan da [002](../002-transacoes/plan.md) diz dos layouts antigos é o histórico e deixa de valer.
+
+### Conferência com as regras
+
+- Organização (F1): sai uma pasta de componente. Nenhuma peça nova.
+- Contrato (IV e F2): nada muda no que o front envia ou lê. O contrato da importação 2.2.2 passa a prometer a coluna em todo layout devolvido.
+- TDD (I): é uma retirada, e nenhum comportamento novo pede um teste que falhe. Os testes que saem conferem só os requisitos retirados (tabela abaixo).
+- Segurança (II) e performance (III): nada muda.
+
+### Mudanças
+
+- **`components/delete-layout-dialog/`**: sai inteiro.
+- **`pages/layouts-page/layouts-page.ts`**: `delete` volta a ser um caminho só, com "Desfazer"; o arquivo fica igual ao de antes de `2c62aa2`.
+- **`pages/import-page/import-page.ts`**: `chooseLayout` não abre mais a definição, e `discardChanges` não tem mais o caminho da definição que volta inválida.
+- **`reading/reading-draft.ts`** e **`testing/import-fixtures.ts`**: saem `hasDescription` e `buildReadingWithoutDescription`, que ficam sem uso.
+- Os comentários que citam o apoio (`import-page.ts:141` e `:599`, `reading-draft.ts:160`) passam a dizer só o que fica.
+- **`docs/design.md`**, "Confirmação": o exemplo do item que não pode ser recriado passa a ser uma conta com transações.
+
+### Decisões
+
+- **O `sameReading` continua comparando definições com um campo vazio.** Ele entrou com o apoio que sai, mas segue o FR-036, que compara pelos valores também com a definição inválida. Só mudam o comentário e o nome dos testes. Voltar à versão anterior quebraria um teste que não é destes layouts ("should be true after undoing a change by hand").
+- **O foco no primeiro campo com erro, em "Editar layout", fica** e passa ao FR-042: ele serve a qualquer campo inválido. Os dois testes passam a esvaziar a coluna da descrição pela tela, com a coluna dela dada ao valor, e a citar o FR-042 no nome.
+- **O `readingToDraft` continua aceitando uma leitura sem um dos campos:** é o que o tipo da API permite (`fields` é uma lista), e tirar isso não economiza código.
+
+### Testes previstos
+
+Saem 30 casos, entram 2 e ficam 1.671. Os 2 novos passam também no código de hoje: conferem com um layout completo o que só os testes que saem conferiam (achado do `scenario-finder`). São "Descartar alterações" durante a pausa ou uma leitura, que não lê e cancela a que está em andamento (FR-036), e a definição que continua aberta depois de "Salvar alterações" (FR-037). Numa cópia sem o apoio, os arquivos que ficam passam:
+
+| Arquivo | O que sai | O que continua coberto |
+| --- | --- | --- |
+| `delete-layout-dialog.spec.ts` | 11, o arquivo inteiro | |
+| `layouts-page.spec.ts` | 5, a exclusão com confirmação | excluir na hora, "Desfazer", a recusa e o segundo clique, para qualquer layout |
+| `import-page.spec.ts` | 11, "a layout without the column of the description" | a definição inválida, o que difere, descartar com a definição inválida, salvar as alterações e o aviso da confirmação, com um layout completo |
+| `layout-dialog.spec.ts` | 1; dois mudam só o começo | não salvar com a definição inválida e salvar depois de corrigi-la |
+| `reading-draft.spec.ts` | 2 | a coluna obrigatória (FR-061) e as 3 a 100 colunas (FR-067) |
+
+### Riscos
+
+- **Um layout sem a coluna, gravado por fora da API:** visto na cópia, ele abre com a definição fechada, "Corrija a definição de leitura para continuar." e "Avançar" desabilitado, e pode ser completado. Dois casos ficam sem tratamento: "Desfazer" depois de excluí-lo mostra a recusa da API, e "Descartar alterações" depois de completá-lo deixa na tela a prévia que já tinha sido lida.
+
+### Tarefas
+
+- [X] T083 Teste: `import-page.spec.ts`, os 2 casos novos, passando antes da retirada
+- [X] T084 Retirar o diálogo, os caminhos próprios nas duas páginas, o `hasDescription`, a fixture e os comentários, com os testes da tabela
+- [X] T085 Suíte, lint e build verdes, sem erro de budget
+- [X] T086 Atualizar `docs/design.md`, "Confirmação" (obrigatória), tirar o R33 do `ROADMAP.md`, anotar na parte 6 o erro que não se vê com a definição fechada e o layout que se perde quando "Desfazer" falha, e registrar a retirada no `CHANGELOG.md`
+- [X] T087 Teste de uso com o `end-user`, num banco descartável (escolher, editar, excluir e desfazer um layout), e revisão final com o `reviewer`
+
+### Execução
+
+- **Os 2 casos novos** passavam antes da retirada e falham numa cópia em que quebrei os dois comportamentos: não cancelar a leitura em andamento e fechar a definição ao salvar.
+- **Suíte**: 76 arquivos e 1.671 testes, lint limpo, Prettier limpo nos arquivos da importação, build sem aviso de budget (inicial 663,93 kB).
+- **Teste de uso** (`end-user`, 2026-12-26, banco descartável, já removido): trocar de layout, descartar (depois da leitura e na hora), salvar as alterações, importar 4 transações, editar, excluir e desfazer funcionaram. Nada do que ele estranhou vem desta mudança. Quatro pontos novos foram para o `ROADMAP.md`, parte 6; o resto já estava anotado ou é o que a spec decidiu: criar um layout só na importação ("Fora de escopo"), nomes repetidos (casos-limite) e descartar que volta ao Arquivo (FR-054).
+- **Revisão final** (`reviewer`, 2026-12-26, dos dois projetos): aprovada, sem achado no front.

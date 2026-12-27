@@ -477,3 +477,48 @@ O que os `CheckTransactionBatchUseCaseTests` cobrem e onde fica:
 - [X] T045 Retirar o endpoint, o caso de uso e os testes dele; mover o pareamento para `Imports/Preview`; ajustar os comentários que citam a verificação (`TransactionBatch.cs:3` e `TransactionDuplicateMatcher.cs:8`)
 - [X] T046 Suíte completa e build; comparar a API de antes e de depois num banco descartável, com os arquivos da revisão de 2026-12-26 e as demais rotas (SC-014), e o OpenAPI com os dois contratos. Resultado: 1.816 testes (saíram 28 casos do `CheckBatch` e 6 da rota no WebAPI, e entraram 2); 343 pedidos às demais rotas, os arquivos da revisão e 6 leituras com possíveis duplicadas respondem o mesmo; do OpenAPI só saem a rota e os quatro schemas dela
 - [X] T047 Atualizar `docs/api.md`, as skills `scaffold-entity` (cita `CheckTransactionBatchUseCase.cs:13`) e `add-use-case` (cita `TransactionBatchDuplicateOutput`), o `ROADMAP.md` e o `CHANGELOG.md` (obrigatória)
+
+## Alteração de 2026-12-26: layouts sem campo de descrição
+
+**Spec** (aprovada pelo usuário em 2026-12-26, como este plano): cenários 13, 25 e 26 (os dois últimos, retirados), FR-020, FR-035, FR-042, SC-009 e SC-015 · **Contrato**: [import-api.yaml](./contracts/import-api.yaml) (2.2.2, só o texto) · **Roadmap**: R33
+
+O que as seções anteriores dizem do layout salvo sem campo de descrição é o histórico e deixa de valer.
+
+### Conferência com as regras
+
+- **B2:** **compatível**. Nenhum código muda, e nenhuma resposta. O contrato só deixa de avisar que o campo de descrição pode faltar na saída, o que não acontece com nenhum layout gravado.
+- **B3:** sem migration. Uma que apagasse ou completasse layouts sem o campo não teria nada a fazer.
+- **I (testes):** saem os seis testes de `LayoutWithoutDescriptionTests`, porque o requisito deles saiu. O que neles vale para qualquer layout continua coberto (tabela abaixo).
+- **II e III:** nada muda.
+
+### Decisões
+
+- **A saída de um layout continua sem passar pelas regras da leitura** (`ImportReadingMapper.cs:30`). Conferi-las em cada consulta custaria trabalho sem proteger nada, e um registro ruim derrubaria a lista inteira. É a mesma escolha das outras entidades (`ImportLayoutRepositoryTests.GetByIdAsync_RowThatBreaksARuleOfTheEntity_ReturnsItAsSaved`).
+- **Sem uma restrição no banco que exija o campo:** o `Domain` já impede salvar um layout sem ele, e o banco não garante as outras regras da definição.
+
+### Testes previstos
+
+Nenhum teste novo, porque nenhum comportamento muda. O que os testes que saem cobrem e onde fica:
+
+| Assunto | Depois |
+| --- | --- |
+| Listar, consultar e excluir um layout | `ImportLayoutRepositoryTests`, `ListImportLayoutsUseCaseTests`, `GetImportLayoutUseCaseTests` e `DeleteImportLayoutUseCaseTests` |
+| Recusar a edição e a leitura sem o campo | `DelimitedTextReadingTests.Constructor_NoDescriptionField_ThrowsDomainException`; no `WebAPI`, `ImportLayoutsControllerTests.Update_WithoutDescriptionField_Returns400WithTheDetail` e `ImportsControllerTests.Preview_DefinitionWithoutDescriptionField_Returns400WithTheDetail` |
+| Uma edição recusada não muda o layout | `UpdateImportLayoutUseCaseTests.Execute_WithoutTheOptionsOfTheFormat_ThrowsDomainExceptionAndLeavesTheLayoutAsItWas` |
+| Uma edição aceita troca os campos | `ImportLayoutRepositoryTests.SaveChanges_ChangingTheNameTheSeparatorAndTheFields_ReplacesTheOldOnes` |
+
+### Riscos
+
+- **Um layout gravado sem o campo por fora da API** (um script no banco, ou uma versão anterior a `076a42a` rodando sobre ele): a API ainda o devolve como está, mas o contrato não avisa mais. A cópia de segurança do banco local, de 2026-12-25, também não tem nenhum assim.
+
+### Tarefas
+
+- [X] T048 Retirar `LayoutWithoutDescriptionTests.cs`
+- [X] T049 Suíte completa e build; comparar o OpenAPI gerado antes e depois (SC-015)
+- [X] T050 Atualizar `docs/api.md` (a convenção da importação e o caminho de migração da exceção de 2026-12-25), `docs/dominio/layout-de-importacao.md` ("Definição de leitura" e "Origem", que cita o FR-035) e o `CHANGELOG.md` (obrigatória)
+
+### Execução
+
+- **SC-015:** o OpenAPI não foi gerado duas vezes, porque nenhum arquivo de `src/` mudou (`git diff main -- back/src` vazio): a API é a mesma.
+- **Suíte:** 1.810 testes (eram 1.816), build sem avisos.
+- **Revisão final** (`reviewer`, 2026-12-26): aprovada, com um achado LOW, o registro acima.

@@ -18,17 +18,6 @@ export function buildImportReading(overrides: Partial<ImportReading> = {}): Impo
 	};
 }
 
-/** The reading of a layout saved before the description was required: no column has it. */
-export function buildReadingWithoutDescription(overrides: Partial<ImportReading> = {}): ImportReading {
-	return buildImportReading({
-		fields: [
-			{ position: 1, destination: 'date', dateFormat: 'dayMonthYear' },
-			{ position: 3, destination: 'value', valueFormat: 'commaDecimal' },
-		],
-		...overrides,
-	});
-}
-
 export function buildImportLayout(overrides: Partial<ImportLayout> = {}): ImportLayout {
 	return {
 		id: 'nubank',

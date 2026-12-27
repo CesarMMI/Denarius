@@ -3,23 +3,25 @@ info:
   title: API de importação do Denarius
   description: >
     Contrato dos layouts de importação e da leitura de arquivos (feature back/docs/features/006-importacao-de-transacoes,
-    FR-015 a FR-039), implementados por Denarius.WebAPI.Controllers.ImportLayoutsController e ImportsController. Um
+    FR-015 a FR-039 e FR-042), implementados por Denarius.WebAPI.Controllers.ImportLayoutsController e ImportsController. Um
     layout diz como um arquivo é lido e em que coluna estão a data, a descrição e o valor. A leitura aplica a parte de
     leitura de um layout a um arquivo e devolve as linhas interpretadas, sem gravar nada; o registro continua sendo
     POST /api/transactions/batch. Todas as rotas são novas (aditivas) e não mudam as demais. As mensagens de erro são
     fixas, em português, e nunca repetem o conteúdo do arquivo.
     A 2.0.0 (2026-12-25, alteração da feature 006) exige a descrição e trata a data como um dia. É INCOMPATÍVEL: o POST e o
     PUT de layouts e a leitura de um arquivo recusam uma definição sem campo de descrição (400); uma linha sem descrição
-    vem inválida; e date vem como AAAA-MM-DD. Um layout salvo antes sem esse campo continua sendo listado, consultado e
-    excluído, como foi salvo. Sai sem versionar as rotas, por exceção à B2 aprovada pelo usuário em 2026-12-25. O caminho de
-    migração é o consumidor incluir o campo de descrição em cada definição que enviar e ler date como um dia.
+    vem inválida; e date vem como AAAA-MM-DD. Sai sem versionar as rotas, por exceção à B2 aprovada pelo usuário em
+    2026-12-25. O caminho de migração é o consumidor incluir o campo de descrição em cada definição que enviar e ler date
+    como um dia.
     A 2.1.0 (2026-12-26, FR-038) acrescenta dois motivos a error, de uma linha com aspas sem par. É compatível: nenhum campo,
     formato ou status muda.
     A 2.2.0 (2026-12-26, back/docs/bugs/caractere-nulo-responde-500) recusa com 400 o nome de um layout com o caractere nulo
     (U+0000), que antes respondia 500. É compatível: nenhum outro pedido muda de resposta.
     A 2.2.1 (2026-12-26, FR-041) descreve aqui a regra das possíveis duplicadas, antes citada do contrato dos lotes, que a
     retirou. Nenhuma resposta muda.
-  version: "2.2.1"
+    A 2.2.2 (2026-12-26, FR-042) retira a ressalva de que um layout salvo antes da 2.0.0 podia vir sem o campo de descrição:
+    nenhum está assim. Nenhuma resposta muda.
+  version: "2.2.2"
 paths:
   /api/imports/layouts:
     get:
@@ -312,8 +314,8 @@ components:
           type: array
           description: >
             Na entrada, em qualquer ordem. Na saída de um layout (GET, POST e PUT de /api/imports/layouts), em ordem
-            crescente de position, e não na ordem em que foram enviados. Na entrada, exatamente um de data, um de valor e um
-            de descrição (este, desde a 2.0.0). Na saída, um layout salvo antes da 2.0.0 pode não ter o de descrição.
+            crescente de position, e não na ordem em que foram enviados. Exatamente um de data, um de valor e um de
+            descrição (este, desde a 2.0.0).
           items:
             $ref: '#/components/schemas/ImportLayoutField'
     DelimitedTextOptions:
