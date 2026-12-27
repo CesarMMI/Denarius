@@ -279,7 +279,9 @@ export class ImportPage {
 	);
 
 	/** True from the confirmation until the API answers: nothing can change meanwhile (FR-019). */
-	protected readonly importing = signal(false);
+	readonly importing = signal(false);
+	/** How the sending of the batch ended: `true` when it was registered. */
+	readonly importEnded = new Subject<boolean>();
 	/** Set once the API registered the batch, so leaving the page no longer asks to discard it (FR-023). */
 	protected readonly imported = signal(false);
 
@@ -307,6 +309,7 @@ export class ImportPage {
 	private readonly dialog = inject(MatDialog);
 	private readonly snackBar = inject(MatSnackBar);
 	private readonly router = inject(Router);
+	private readonly destroyRef = inject(DestroyRef);
 	private readonly announcer = inject(LiveAnnouncer);
 	private readonly locale = inject(LOCALE_ID);
 	/** Whether a file is chosen and no import is registered: leaving then asks to discard it (FR-023, FR-044). */
@@ -335,7 +338,7 @@ export class ImportPage {
 			else if (status === 'done') this.announcer.announce('Verificação concluída.');
 			else if (status === 'failed') this.announcer.announce('Não foi possível verificar as duplicadas.');
 		});
-		inject(DestroyRef).onDestroy(() => this.clearPause());
+		this.destroyRef.onDestroy(() => this.clearPause());
 	}
 
 	protected openStep(step: number) {
@@ -386,12 +389,22 @@ export class ImportPage {
 						duration: 3000,
 					},
 				);
+				this.importEnded.next(true);
+				// Who left, or is leaving, already chose where to go (FR-068).
+				if (this.destroyRef.destroyed || this.router.currentNavigation()) return;
 				this.router.navigate(['/transactions'], { queryParams: { accountId } });
 			},
 			error: (error: HttpErrorResponse) => {
 				this.importing.set(false);
+				this.importEnded.next(false);
+				const failed = 'Não foi possível importar as transações.';
+				if (this.destroyRef.destroyed) {
+					// The reason of the API is about rows that are no longer on screen (FR-068).
+					this.snackBar.open(failed, 'Fechar', { duration: 5000 });
+					return;
+				}
 				const body = error.error as BatchProblemDetails | null;
-				this.snackBar.open(body?.detail ?? 'Não foi possível importar as transações.', 'Fechar', { duration: 5000 });
+				this.snackBar.open(body?.detail ?? failed, 'Fechar', { duration: 5000 });
 				if (error.status === 400 && Object.keys(body?.errors ?? {}).some((key) => key.startsWith('items['))) {
 					preview.applyBatchErrors(body?.errors);
 				} else {

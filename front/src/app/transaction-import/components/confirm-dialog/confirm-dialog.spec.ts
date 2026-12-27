@@ -66,6 +66,16 @@ describe('ConfirmDialog', () => {
 		expect(document.querySelector('mat-dialog-content')?.textContent?.trim()).toBe('Um texto.');
 	});
 
+	it('should name the action that gives up as asked', async () => {
+		await open({ title: 'Sair da importação?', cancelLabel: 'Ficar', confirmLabel: 'Sair' });
+		const closed = dialogRef.afterClosed().toPromise();
+
+		expect(button('Cancelar')).toBeUndefined();
+		button('Ficar').click();
+
+		expect(await closed).toBe(false);
+	});
+
 	it('should close with true when confirmed', async () => {
 		await open({ title: 'Descartar a importação?', confirmLabel: 'Descartar' });
 		const closed = dialogRef.afterClosed().toPromise();

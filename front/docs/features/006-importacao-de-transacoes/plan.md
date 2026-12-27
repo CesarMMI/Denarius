@@ -64,7 +64,7 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, com fixtures de CSV em 
 - **Heurística do saldo e da sugestão de colunas**: podem errar num arquivo real. A linha de saldo pode ser marcada, e as colunas e o cabeçalho podem ser trocados.
 - **Datas mm/dd/aaaa** são lidas como dd/mm/aaaa sem aviso (fora de escopo, aceito na spec).
 - **SC-001** depende da máquina; a medição (T029) usa o Chrome do painel de navegador no ambiente de desenvolvimento.
-- **Sair durante a importação** confirma como a saída comum; a requisição segue, e o resultado só aparece na lista de transações.
+- **Sair durante a importação** não cancela a requisição, e a página diz isso ao perguntar (FR-068; corrigido em [sair-durante-a-importacao](../../bugs/sair-durante-a-importacao.md)).
 
 ## Tarefas
 

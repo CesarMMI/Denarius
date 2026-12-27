@@ -6,7 +6,7 @@ import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@a
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter, Router } from '@angular/router';
+import { Navigation, provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { provideLocale } from '../../../core/providers/locale.providers';
 import { buildAccount } from '../../../shared/accounts/account-fixture';
@@ -3187,6 +3187,74 @@ describe('ImportPage', () => {
 
 			expect(fixture.componentInstance.hasPendingImport()).toBe(false);
 			expect(unload()).toBe(false);
+		});
+
+		describe('while the batch is being sent (FR-068)', () => {
+			async function send() {
+				await readWithNubank();
+				button('Importar 2 transações')!.click();
+				return httpTesting.expectOne('transactions/batch');
+			}
+
+			it('should tell how the sending ended: registered', async () => {
+				const ended = vi.fn();
+				const request = await send();
+				fixture.componentInstance.importEnded.subscribe(ended);
+				expect(fixture.componentInstance.importing()).toBe(true);
+
+				request.flush({ created: 2 });
+
+				expect(ended).toHaveBeenCalledExactlyOnceWith(true);
+			});
+
+			it('should tell how the sending ended: refused', async () => {
+				const ended = vi.fn();
+				const request = await send();
+				fixture.componentInstance.importEnded.subscribe(ended);
+
+				request.flush(
+					{ detail: 'Inválido.', errors: { 'items[0]': ['Categoria inexistente'] } },
+					{ status: 400, statusText: 'Bad Request' },
+				);
+
+				expect(ended).toHaveBeenCalledExactlyOnceWith(false);
+				expect(fixture.componentInstance.importing()).toBe(false);
+			});
+
+			it('should only say it is registered, without changing the page, to who already left', async () => {
+				const request = await send();
+				fixture.destroy();
+
+				request.flush({ created: 2 });
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('2 transações importadas.', undefined, { duration: 3000 });
+				expect(navigate).not.toHaveBeenCalled();
+			});
+
+			it('should not take to the transactions who is leaving for another page', async () => {
+				const request = await send();
+				vi.spyOn(TestBed.inject(Router), 'currentNavigation').mockReturnValue({} as Navigation);
+
+				request.flush({ created: 2 });
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('2 transações importadas.', undefined, { duration: 3000 });
+				expect(navigate).not.toHaveBeenCalled();
+			});
+
+			it.each([
+				['refuses', { detail: 'O lote tem itens inválidos.', errors: { 'items[0]': ['Inválido'] } }, 400],
+				['fails', { detail: 'Muito grande.' }, 413],
+			])('should only say it failed, with no read, to who already left when the API %s', async (_, body, status) => {
+				const request = await send();
+				fixture.destroy();
+
+				request.flush(body, { status, statusText: 'Error' });
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Não foi possível importar as transações.', 'Fechar', {
+					duration: 5000,
+				});
+				expectNoRead();
+			});
 		});
 
 		it('should have no "Cancelar": only "Layouts" in the header, with or without a preview', async () => {

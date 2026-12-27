@@ -11,9 +11,9 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | Parte | O que ver |
 | --- | --- |
 | 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26, com os achados já entregues. Falta a leitura do usuário |
-| 4. Importação | Primeira leitura feita em 2026-12-26, no back e no front, com os itens R33 a R39. Falta a leitura do usuário |
+| 4. Importação | Primeira leitura feita em 2026-12-26, no back e no front, com os itens R33 e R35 a R39. Falta a leitura do usuário |
 | 5. Contrato | `api.md`, erros e DTOs, inclusive `createdAt` e `updatedAt`, que na resposta da criação têm até 7 casas de segundo e na lista, 6; a chave `input` nos erros de um corpo inválido e os textos em inglês dos erros da consulta; o OpenAPI, que mostra como opcionais campos que os lotes exigem, e o contrato dos layouts, que não diz o 400 de um id malformado; e o 500 de quem registra, troca ou exclui uma transação, ou salva um layout, no instante em que a conta ou a categoria dela é excluída (nada é gravado, e repetir o pedido dá a resposta certa) |
-| 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); dois rótulos cortados: "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas; a rolagem lateral das transações numa janela de 1024 px; "Conta" repetido no resumo da Conferência ("Conta Conta corrente") e no título ao excluir ("Excluir a conta Conta corrente?"); um nome de 100 letras sem espaços, que alarga as tabelas e tira as ações da vista; o botão das ações sem volta ("Excluir tudo"), que tem a mesma cor dos outros; e o nome só com espaços, que os diálogos de conta, de categoria e de layout enviam à API, com a recusa numa mensagem no rodapé e nada no campo (a descrição da transação já é conferida na tela) |
+| 6. Front | Serviços, estado e regras; inclusive os tipos `Account` e `Category` do `post` e do `put`, que declaram saldos, contagem e `canDelete`, e a resposta não os traz mais; a paleta de cores, que pode virar uma constante no código, sem pedido e sem falha (muda a 001 FR-009 e a SC-009); dois rótulos cortados: "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas; a rolagem lateral das transações numa janela de 1024 px, com o filtro "Mês" cortado; "Conta" repetido no resumo da Conferência ("Conta Conta corrente") e no título ao excluir ("Excluir a conta Conta corrente?"); um nome de 100 letras sem espaços, que alarga as tabelas e tira as ações da vista; o botão das ações sem volta ("Excluir tudo"), que tem a mesma cor dos outros; o nome só com espaços, que os diálogos de conta, de categoria e de layout enviam à API, com a recusa numa mensagem no rodapé e nada no campo (a descrição da transação já é conferida na tela); os saldos de Contas e a lista de Transações, que não se atualizam sozinhos quando termina uma importação de quem saiu para lá durante o envio (só com "Recarregar"); o "Voltar" do navegador, que pula uma página depois de a pessoa recusar a saída da importação (o `canceledNavigationResolution` do Angular, hoje no padrão, tem a opção `computed`); e o círculo do botão "Importar N transações", que durante o envio fica acima do texto e o empurra para baixo |
 | 7. Harness | `AGENTS.md`, skills, agentes e templates (R14) |
 
 As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
@@ -22,7 +22,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| G. Importação: corrigir a saída durante o envio | R34 | Bug no front |
 | H. Importação: conta, categoria e linhas de fora | R35 e R37 | Feature pequena no front |
 | I. Importação: tirar o que não tem uso e dividir a página | R33, R39 e R36, nesta ordem | R33: back e front, uma spec em cada. R36 e R39: refatoração, sem mudar a tela |
 | J. Spec da importação no front | R38 | Trivial, depois da regra do R14 |
@@ -37,11 +36,6 @@ Os layouts salvos no banco local já têm o campo (conferido em 2026-12-25), ent
 - **Front:** o `DeleteLayoutDialog` inteiro, o `hasDescription` e o caminho dele em `layouts-page.ts:97` e `:115`, a definição que abre sozinha (`import-page.ts`, em `chooseLayout` e em `discardChanges`) e cerca de 480 linhas de testes (006 FR-062 a FR-064 e SC-014).
 - **Back:** nenhum código, só o FR-035 e o SC-009 da spec, a ressalva do contrato e os testes de `LayoutWithoutDescriptionTests`.
 - **O que muda se aparecer um layout assim:** ele ainda abre, com a coluna vazia e o erro no campo. Só o "Desfazer" da exclusão falharia, com a mensagem da API.
-
-**R34. Sair durante o envio registra a importação, mesmo escolhendo "Descartar"** (proposto; média)
-Com o envio em andamento, sair da página pergunta "Descartar a importação?". Quem escolhe "Descartar" sai, mas as transações são registradas, e, quando a API responde, a pessoa é levada da página em que está para Transações. Reproduzido em 2026-12-26, com o banco pausado durante o envio. O plan (006, "Riscos") já aceitava que o pedido seguisse, mas não a pergunta errada nem a troca de página (`leave-import.guard.ts` e `import-page.ts`, em `send`).
-- Sugestão: durante o envio, a pergunta passa a ser outra, "A importação está em andamento. Sair não a cancela.", com "Ficar" e "Sair". Depois de sair, o resultado aparece só na mensagem do rodapé, sem trocar de página.
-- Cancelar o pedido não resolve: ele pode já ter sido registrado, e a tela não teria como saber.
 
 **R35. A conta e a categoria do layout anterior ficam ao trocar de layout** (proposto; média)
 Um layout sem conta padrão mantém a conta que está na tela (006 FR-030), mesmo que ela tenha vindo do layout anterior, e não da pessoa. No teste, trocar de "Extrato Nubank" para "Extrato Itaú", que tinha perdido a conta padrão porque ela foi excluída, deixou o extrato do Itaú pronto para importar na conta Nubank. As pistas são o nome da conta na Conferência e na confirmação, e "Alterações não salvas: conta", embora a pessoa não tenha mudado nada. "Descartar alterações" esvazia a conta e volta ao Arquivo.

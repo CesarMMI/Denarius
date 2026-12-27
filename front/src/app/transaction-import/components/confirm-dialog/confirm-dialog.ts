@@ -8,6 +8,8 @@ export interface ConfirmDialogData {
 	message?: string;
 	/** Optional notice under the message (FR-039). */
 	warning?: string;
+	/** The label of the action that gives up: "Cancelar" when none is given. */
+	cancelLabel?: string;
 	/** The label of the action that confirms. */
 	confirmLabel: string;
 }
