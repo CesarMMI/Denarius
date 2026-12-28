@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Category } from '../../../shared/categories/category';
 import { ListPaginator } from '../../../shared/paging/list-paginator/list-paginator';
 import { PageRequest } from '../../../shared/paging/paged-list';
@@ -31,9 +32,13 @@ const PAGE_SIZE = 50;
 		MatFormFieldModule,
 		MatSelectModule,
 		MatTableModule,
+		MatTooltipModule,
 	],
 })
 export class ImportPreviewTable {
+	/** Why the select-all box is disabled (FR-014). */
+	protected readonly noRowToSelect = 'Nenhuma linha válida sem aviso neste filtro.';
+
 	/** The rows the filter keeps, in the file order. */
 	readonly entries = input.required<PreviewEntry[]>();
 	/** The quantities of the filter options; they cover every row. */

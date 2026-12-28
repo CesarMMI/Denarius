@@ -213,11 +213,46 @@ describe('ImportPreview', () => {
 
 		it('should report checked, unchecked and in between', () => {
 			const preview = mixedPreview();
-			expect(preview.toggleAll()).toEqual({ checked: true, indeterminate: false });
+			expect(preview.toggleAll()).toEqual({ checked: true, indeterminate: false, disabled: false });
 			preview.setSelected(0, false);
-			expect(preview.toggleAll()).toEqual({ checked: false, indeterminate: true });
+			expect(preview.toggleAll()).toEqual({ checked: false, indeterminate: true, disabled: false });
 			preview.setSelected(3, false);
-			expect(preview.toggleAll()).toEqual({ checked: false, indeterminate: false });
+			expect(preview.toggleAll()).toEqual({ checked: false, indeterminate: false, disabled: false });
+		});
+	});
+
+	describe('select all, with a filter (FR-014)', () => {
+		it('should change only the rows the filter shows', () => {
+			const preview = mixedPreview();
+			preview.setSelected(0, false);
+			preview.filter.set('selected');
+			expect(preview.toggleAll()).toEqual({ checked: true, indeterminate: false, disabled: false });
+
+			preview.setAllEligible(false);
+
+			expect(selectedIndexes(preview)).toEqual([]);
+			expect(preview.toggleAll()).toEqual({ checked: false, indeterminate: false, disabled: true });
+		});
+
+		it('should leave marked a row with a warning that the person marked', () => {
+			const preview = mixedPreview();
+			preview.setSelected(1, true);
+			preview.filter.set('selected');
+			preview.setAllEligible(false);
+			expect(selectedIndexes(preview)).toEqual([1]);
+			expect(preview.toggleAll().disabled).toBe(true);
+		});
+
+		it.each(['warning', 'invalid'] as const)('should have nothing to change in "%s"', (filter) => {
+			const preview = mixedPreview();
+			preview.filter.set(filter);
+			expect(preview.toggleAll()).toEqual({ checked: false, indeterminate: false, disabled: true });
+
+			preview.setAllEligible(true);
+			preview.setAllEligible(false);
+
+			expect(selectedIndexes(preview)).toEqual([0, 3]);
+			expect(preview.adjusted()).toBe(false);
 		});
 	});
 

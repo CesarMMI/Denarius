@@ -13,7 +13,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26, com os achados já entregues. Falta a leitura do usuário |
 | 4. Importação | Primeira leitura feita em 2026-12-26, no back e no front, com os achados já entregues. Falta a leitura do usuário |
 | 5. Contrato | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
-| 6. Front | Primeira leitura feita em 2026-12-27, com os achados abaixo (R59 a R67). Falta a leitura do usuário |
+| 6. Front | Primeira leitura feita em 2026-12-27, com os achados abaixo (R60 a R68). Falta a leitura do usuário |
 | 7. Harness | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
 
 As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
@@ -22,18 +22,13 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| U. Não mudar marcações sem a pessoa ver | R59 | Feature pequena |
 | V. Um só formulário e uma só gravação | R64, R67 e R66; depois o R60, que assim se corrige uma vez só | Refatoração; o R66 muda uma linha da spec e o R60 é bug |
-| W. Pontas soltas | R61, R62 e R63 | Feature pequena |
+| W. Pontas soltas | R61, R62, R63 e R68 | Feature pequena |
 | X. Dividir a página de transações | R65 | Refatoração; pode esperar o novo visual |
 
 ## Itens
 
 Os achados da parte 6 vêm da leitura do front fora da importação e do uso das telas com 300 transações inventadas, no `compose.uso.yaml`. O que é só aparência está em "Para o novo visual".
-
-**R59. Conferência da importação: marcações que mudam sem a pessoa ver** (proposto, importância média)
-- Mudar a definição descarta os ajustes da Conferência, e o aviso fica fora da vista com a definição aberta. No teste de uso do R36, a marcação de uma linha se perdeu sem a pessoa notar.
-- A caixa do cabeçalho da prévia marca e desmarca também as linhas que o filtro esconde. É o que a 006 FR-014 pede; mudar é decisão.
 
 **R60. Nome só com espaços** (proposto, importância baixa)
 Os diálogos de conta, de categoria e de layout o enviam à API, e a recusa aparece no rodapé, sem nada no campo. A descrição da transação já é conferida na tela.
@@ -65,14 +60,17 @@ São 11 cores fixas. O pedido pode falhar, e aí o diálogo fica sem elas. Uma c
 - `DateUtils.toApiDate` e `toDateKey` são a mesma função.
 - `expenses-by-category-chart.spec.ts` está fora do formato do Prettier.
 
+**R68. O foco do teclado se perde quando a linha sai do filtro** (proposto, importância baixa)
+Na Conferência da importação, com "Selecionadas", desmarcar uma linha a tira da tabela com o foco nela, e quem usa só o teclado volta ao começo da página. Sugestão: levar o foco à linha seguinte.
+
 ## Para o novo visual
 
 Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria refazer: conferir cada um no desenho novo.
 
 - **Rótulos cortados:** "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas.
-- **Larguras:** a rolagem lateral das transações numa janela de 1024 px, com o filtro "Mês" cortado; um nome de 100 letras sem espaços e o maior valor aceito, que alargam as tabelas e escondem as ações; a tabela da Conferência, que com uma possível duplicada rola para o lado e quebra a "Situação" em cinco linhas.
+- **Larguras:** a rolagem lateral das transações numa janela de 1024 px, com o filtro "Mês" cortado; um nome de 100 letras sem espaços e o maior valor aceito, que alargam as tabelas e escondem as ações; a tabela da Conferência, que com uma possível duplicada rola para o lado e quebra a "Situação" em cinco linhas, e as colunas dela, que mudam de largura a cada filtro.
 - **Textos:** "Conta" repetido no resumo da Conferência e no título ao excluir ("Excluir a conta Conta corrente?"); o valor grande demais, recusado sem dizer o máximo; nada diz que a conta ou a categoria escolhida à mão continua ao trocar de layout.
-- **Botões:** o "Excluir tudo", com a mesma cor dos outros; o círculo do "Importar N transações", que empurra o texto; a dica "Excluir" de uma linha, que fica sobre a lixeira da seguinte e engole o primeiro clique.
+- **Botões:** o "Excluir tudo", com a mesma cor dos outros; o círculo do "Importar N transações", que empurra o texto; a dica "Excluir" de uma linha, que fica sobre a lixeira da seguinte e engole o primeiro clique; a da caixa desabilitada da Conferência, que cobre a primeira linha.
 - **Definição de leitura:** o campo inválido que não se vê com ela fechada; a coluna que fica vazia quando outro campo a toma, sem dizer o motivo; "Salvar alterações" e "Descartar alterações", fora da vista numa janela de 768 px de altura; "Inverter o sinal dos valores", cujo efeito só se vê na Conferência; o texto do arquivo, que não mostra quais linhas são ignoradas.
 - **Gráfico "Despesas acumuladas":** os dois meses em laranjas quase iguais, e a linha arredondada (`tension` de 0,2), que parece descer.
 - **Campo "Mês":** clicar no ano, no alto do calendário, mostra os dias, e não os anos, que só vêm num segundo clique.

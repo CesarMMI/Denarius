@@ -63,64 +63,13 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, com fixtures de CSV em 
 
 - **Heurística do saldo e da sugestão de colunas**: podem errar num arquivo real. A linha de saldo pode ser marcada, e as colunas e o cabeçalho podem ser trocados.
 - **Datas mm/dd/aaaa** são lidas como dd/mm/aaaa sem aviso (fora de escopo, aceito na spec).
-- **SC-001** depende da máquina; a medição (T029) usa o Chrome do painel de navegador no ambiente de desenvolvimento.
+- **SC-001** depende da máquina; a medição usa o Chrome do painel de navegador no ambiente de desenvolvimento.
 - **Sair durante a importação** não cancela a requisição, e a página diz isso ao perguntar (FR-068; corrigido em [sair-durante-a-importacao](../../bugs/sair-durante-a-importacao.md)).
-
-## Tarefas
-
-Cada lote termina com a suíte e o lint verdes (`docker compose run --rm --no-deps web npx ng test --watch=false` e `npm run lint`, de dentro de `front/`).
-
-### Lote 1: leitura do arquivo (`parsing/`)
-
-- [X] T001 Criar `types/import.ts` (só os tipos) e as fixtures de `testing/csv-fixtures.ts`
-- [X] T002 [P] Teste: `decode-file.spec.ts`
-- [X] T003 Implementar: `decode-file.ts`
-- [X] T004 [P] Teste: `csv.spec.ts`
-- [X] T005 Implementar: `csv.ts`
-- [X] T006 [P] Teste: `fields.spec.ts`
-- [X] T007 Implementar: `fields.ts`
-- [X] T008 Teste: `import-file.spec.ts`
-- [X] T009 Implementar: `import-file.ts`
-
-### Lote 2: API e estado da prévia
-
-- [X] T010 [P] Teste: `transaction-batch.service.spec.ts`
-- [X] T011 Implementar: `types/transaction-batch.ts` e `services/transaction-batch.service.ts`
-- [X] T012 [P] Teste: `import-preview.spec.ts`
-- [X] T013 Implementar: `pages/import-page/import-preview.ts`
-
-### Lote 3: componentes
-
-- [X] T014 [P] Teste: `import-mapping.spec.ts`
-- [X] T015 Implementar: `components/import-mapping`
-- [X] T016 [P] Teste: `import-preview-table.spec.ts`
-- [X] T017 Implementar: `components/import-preview-table`
-- [X] T018 [P] Teste: `confirm-dialog.spec.ts`
-- [X] T019 Implementar: `components/confirm-dialog`
-
-### Lote 4: página, rota e entrada
-
-Nesta ordem:
-
-- [X] T020 Teste: `import-page.spec.ts`, parte do arquivo, das contas e categorias e da verificação (FR-002, FR-006, FR-015 a FR-017, SC-002)
-- [X] T021 Implementar: `pages/import-page` até a verificação
-- [X] T022 Teste: `import-page.spec.ts`, parte da importação (FR-018 a FR-022, FR-024, FR-025, SC-003)
-- [X] T023 Implementar: a importação na página
-- [X] T024 Teste: `leave-import.guard.spec.ts`, o `beforeunload` em `import-page.spec.ts` e "Transações" marcado em `sidenav.spec.ts` (FR-023)
-- [X] T025 Implementar: `leave-import.guard.ts`, o `beforeunload`, `transaction-import.routes.ts` e a rota em `app.routes.ts`
-- [X] T026 Teste: "Importar" em `transactions-page.spec.ts` (FR-001)
-- [X] T027 Implementar: o botão "Importar" em `transactions-page.html`
-- [X] T028 Suíte, lint e build verdes, sem erro de budget
-
-### Depois dos lotes (agente principal)
-
-- [X] T029 Medir o SC-001 no painel de navegador, com um CSV gerado de 2.000 linhas, e registrar aqui
-- [X] T030 Atualizar `docs/design.md` com o diálogo de confirmação e o aviso ao sair (obrigatória)
 
 ## Execução
 
 - **Lotes**: um `implementer` por lote. Os lotes 3 e 4 voltaram aos mesmos implementadores depois do teste de uso, com três defeitos: a tabela recriava as linhas visíveis a cada marcação (faltava `trackBy`); faltava o "N de M linhas selecionadas" (FR-014); e as quantidades não estavam em pt-BR ("2000").
-- **T029 (SC-001)**: no painel de navegador (Chromium), com o `ng serve` de desenvolvimento e um CSV de 2.000 linhas injetado no campo de arquivo:
+- **Medição do SC-001**: no painel de navegador (Chromium), com o `ng serve` de desenvolvimento e um CSV de 2.000 linhas injetado no campo de arquivo:
   - a prévia aparece em 101 a 321 ms;
   - marcar uma linha levava de 89 a 211 ms e, com o `trackBy`, leva de 5 a 48 ms (10 medições).
 - **Teste de uso**: o `end-user` usou um extrato em Windows-1252, com linhas antes do cabeçalho, linhas de saldo, uma duplicada, linhas inválidas e aspas. Ele importou 8 transações numa conta própria, e o saldo dela bateu com as linhas importadas. O seletor de arquivos do sistema não aparece para ele: o arquivo foi carregado na página pelo agente principal.
@@ -151,7 +100,7 @@ Entrega a alteração de mesmo nome da spec (cenários 14 a 23, FR-026 a FR-046,
 - **Tipos** (`types/`):
   - `import-layout.ts`: `ImportReading`, `DelimitedTextOptions`, `ImportLayoutField`, `DateFormat`, `ValueFormat` (`commaDecimal` e `dotDecimal`), `ImportLayoutInput` e `ImportLayout`, espelhando o OpenAPI;
   - `import-preview-response.ts`: `ImportPreviewResponse`, `ImportPreviewLine` e `ImportPreviewDuplicate`. O nome evita a confusão com o `types/preview.ts` de hoje (`PreviewEntry`, `PreviewCounts`, `ToggleAllState`), que fica como está;
-  - `import.ts`: o `ImportRow` ganha, até a T052, só um campo opcional, a descrição da possível duplicada, e o `raw` fica vazio nas linhas da API. Na T052 sai o que era da leitura local (`CsvRecord`, `ImportFile`, `ImportReadResult`, `ImportMapping`, o `ValueFormat` antigo e o `raw`). O `RowFilter` fica. Até lá, o `ValueFormat` novo de `import-layout.ts` e o antigo convivem em módulos diferentes, e nenhum arquivo importa os dois.
+  - `import.ts`: o `ImportRow` ganha, até a remoção da leitura local, só um campo opcional, a descrição da possível duplicada, e o `raw` fica vazio nas linhas da API. Na remoção sai o que era da leitura local (`CsvRecord`, `ImportFile`, `ImportReadResult`, `ImportMapping`, o `ValueFormat` antigo e o `raw`). O `RowFilter` fica. Até lá, o `ValueFormat` novo de `import-layout.ts` e o antigo convivem em módulos diferentes, e nenhum arquivo importa os dois.
 - **Leitura** (`reading/`, funções puras):
   - `reading-draft.ts`: o rascunho da definição como a tela o mostra (`ReadingDraft`: opção do separador e o "Outro", linhas a ignorar, cabeçalho, número de colunas, coluna e formato da data e do valor, coluna da descrição, inverter o sinal); os valores iniciais do cenário 14; a validação com as mensagens do FR-028; rascunho → `ImportReading` (sempre com `format: 'delimitedText'` e o objeto `delimitedText`, e com os campos por posição crescente, como a API os devolve) e `ImportReading` → rascunho; a igualdade pelos valores (FR-036); e a troca de papel de uma coluna (FR-028).
   - `decode-file.ts`: vem de `parsing/`, com o teste. Passa a tratar como a API o 0x1A único no fim (ignorado) e o BOM com UTF-8 inválido (ilegível).
@@ -191,7 +140,7 @@ Entrega a alteração de mesmo nome da spec (cenários 14 a 23, FR-026 a FR-046,
 - **A linha inválida usa um `matRowDef` com `when`**, com uma célula do motivo de três colunas. É o recurso do `MatTable` para uma linha com outras colunas, sem mexer nas válidas.
 - **Um padrão de layout que não está nas listas carregadas conta como vazio** (FR-030 e casos-limite): a página não escolhe uma conta ou categoria que não pode mostrar.
 - **O teste de uso e o SC-005 precisam da API**: a medição usa uma conta com 10.000 transações, registradas pelo `POST api/transactions/batch` (5 lotes de 2.000) no banco local de desenvolvimento.
-- **Testes que saem**: os de `csv.spec.ts`, `fields.spec.ts`, `import-file.spec.ts`, `import-mapping.spec.ts` e do `checkDuplicates` saem com o comportamento que a spec tirou do front (a leitura local, a escolha de cabeçalho e de colunas e a verificação separada). Os testes de `import-preview.spec.ts`, `import-preview-table.spec.ts` e `import-page.spec.ts` sobre o que continua valendo (FR-011, FR-014, FR-017 a FR-024) são reescritos com as linhas da API e a leitura no lugar da verificação, sem perder nenhuma asserção. O que esses testes cobriam e passou à API (a descrição limpa, a linha de saldo, a ordem dos motivos, as datas, os valores, as aspas e a codificação) continua coberto pelos testes da leitura no back, e o front só exibe o resultado. A T052 registra em "Execução" uma tabela "teste removido → comportamento → onde continua coberto (front ou back)". A revisão final compara os `it(...)` de `import-preview.spec.ts`, `import-preview-table.spec.ts`, `import-page.spec.ts` e `leave-import.guard.spec.ts` antes (`e0e7b55`) e depois.
+- **Testes que saem**: os de `csv.spec.ts`, `fields.spec.ts`, `import-file.spec.ts`, `import-mapping.spec.ts` e do `checkDuplicates` saem com o comportamento que a spec tirou do front (a leitura local, a escolha de cabeçalho e de colunas e a verificação separada). Os testes de `import-preview.spec.ts`, `import-preview-table.spec.ts` e `import-page.spec.ts` sobre o que continua valendo (FR-011, FR-014, FR-017 a FR-024) são reescritos com as linhas da API e a leitura no lugar da verificação, sem perder nenhuma asserção. O que esses testes cobriam e passou à API (a descrição limpa, a linha de saldo, a ordem dos motivos, as datas, os valores, as aspas e a codificação) continua coberto pelos testes da leitura no back, e o front só exibe o resultado. A "Execução" traz uma tabela "teste removido → comportamento → onde continua coberto (front ou back)". A revisão final compara os `it(...)` de `import-preview.spec.ts`, `import-preview-table.spec.ts`, `import-page.spec.ts` e `leave-import.guard.spec.ts` antes (`e0e7b55`) e depois.
 
 ### Testes previstos
 
@@ -214,64 +163,10 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, com os construtores de 
 ### Riscos
 
 - **A página de importação fica grande**: muitos estados (leitura pendente, alterações, falhas por gatilho). Os testes da página usam relógio falso para a pausa e contam as requisições.
-- **Testes removidos**: saem cerca de 900 linhas de testes da leitura local. A tabela da T052 e a comparação dos `it(...)` na revisão final conferem que nenhum teste de comportamento que continua saiu.
+- **Testes removidos**: saem cerca de 900 linhas de testes da leitura local. A tabela de testes removidos, em "Execução", e a comparação dos `it(...)` na revisão final conferem que nenhum teste de comportamento que continua saiu.
 - **Reenvio do arquivo a cada troca de conta**: até 5 MB por troca; um extrato real tem perto de 100 KB.
 - **Decodificação do início diferente da API** num arquivo raro: o início pode aparecer com os acentos trocados ou não aparecer, e a prévia continua certa, porque vem da API.
 - **Arquivo mudado no disco depois de escolhido**: a leitura seguinte falha ou vem diferente; a página mostra a falha, e escolher o arquivo de novo resolve.
-
-### Tarefas
-
-Cada lote termina com a suíte e o lint verdes (`docker compose run --rm --no-deps web npx ng test --watch=false` e `docker compose run --rm --no-deps web npm run lint`, de dentro de `front/`). Os lotes continuam a numeração da entrega anterior. Até a T051, o código antigo continua no lugar, e a página de hoje segue funcionando; ele sai na T052, quando nada mais o usa.
-
-#### Lote 5: tipos, serviços e leitura (`reading/`)
-
-- [X] T031 Criar os tipos de `types/import-layout.ts` e `types/import-preview-response.ts` e os construtores de `testing/import-fixtures.ts`
-- [X] T032 [P] Teste: `imports.service.spec.ts` e `import-layouts.service.spec.ts` (FR-026, FR-031, FR-035, FR-036, FR-042, FR-043)
-- [X] T033 Implementar: `services/imports.service.ts` e `services/import-layouts.service.ts`
-- [X] T034 [P] Teste: `reading/reading-draft.spec.ts` (FR-027, FR-028, FR-036, SC-009)
-- [X] T035 Implementar: `reading/reading-draft.ts`
-- [X] T036 [P] Teste: `reading/decode-file.spec.ts` (o de hoje, movido, com os casos novos) e `reading/file-start.spec.ts` (FR-029, SC-007)
-- [X] T037 Implementar: mover `decode-file.ts` para `reading/` e criar `reading/file-start.ts`; o `parsing/import-file.ts` passa a importar o `decode-file` de `reading/`
-
-#### Lote 6: estado da prévia
-
-- [X] T038 Teste: `reading/preview-rows.spec.ts` e, em `import-preview.spec.ts`, a criação pelas linhas da API e o `applyAccountRead` (FR-017, FR-032, FR-034), mantendo os testes de hoje
-- [X] T039 Implementar: `reading/preview-rows.ts`, o campo opcional do `ImportRow`, a possível duplicada desmarcada na criação e o `applyAccountRead`, mantendo, até a T052, o que a página de hoje usa
-
-#### Lote 7: componentes
-
-- [X] T040 [P] Teste: `reading-form.spec.ts` (FR-027, FR-028)
-- [X] T041 Implementar: `components/reading-form`
-- [X] T042 [P] Teste: `file-start.spec.ts` do componente (FR-029, FR-045)
-- [X] T043 Implementar: `components/file-start`
-- [X] T044 [P] Teste: `layout-dialog.spec.ts` (FR-035 a FR-038, FR-042)
-- [X] T045 Implementar: `components/layout-dialog`
-- [X] T046 [P] Teste: `layouts-table.spec.ts` (FR-041)
-- [X] T047 Implementar: `components/layouts-table`
-- [X] T048 [P] Teste: a linha inválida em `import-preview-table.spec.ts` e o aviso em `confirm-dialog.spec.ts` (FR-034, FR-039)
-- [X] T049 Implementar: a linha inválida da `import-preview-table` e o aviso do `confirm-dialog`
-
-#### Lote 8: página de importação sobre a leitura
-
-- [X] T050 Teste: `import-page.spec.ts`, as listas e o campo "Layout" (FR-026), o arquivo, os 5 MB e o início (FR-029, FR-033), a escolha do layout com os padrões e as dicas (FR-030), a leitura com os gatilhos, a pausa, a definição igual e a inválida e as travas (FR-031), a conta, as falhas por gatilho e "Nenhuma linha válida para importar." (FR-032 a FR-034), e a importação sobre a leitura (FR-018 a FR-022, SC-006). O relatório lista os testes de hoje que foram reescritos e os que saíram, com o motivo
-- [X] T051 Implementar: a página com o `reading-form`, o `file-start` e o `imports.service`, até a importação
-- [X] T052 Remover o que nada mais usa: `parsing/` (`csv`, `fields`, `import-file`), `components/import-mapping`, o `checkDuplicates` e os tipos dele, o `raw` e os tipos antigos de `types/import.ts`, o `applyDuplicates` e o `checkItems` do `ImportPreview` e o que sobrar de `testing/csv-fixtures.ts`, com os testes deles; registrar em "Execução" a tabela "teste removido → comportamento → onde continua coberto (front ou back)"
-
-#### Lote 9: o layout na importação
-
-- [X] T053 Teste: `import-page.spec.ts`, "Alterações não salvas", "Salvar como layout", "Salvar alterações" e "Descartar alterações" (FR-035 a FR-037, SC-009), o aviso na confirmação (FR-039), as travas da importação, os anúncios e a privacidade (FR-044 a FR-046, SC-008), e `leave-import.guard.spec.ts` (FR-044)
-- [X] T054 Implementar: o layout na página, com o `layout-dialog`, e o guard
-
-#### Lote 10: página de layouts e rota
-
-- [X] T055 Teste: `layouts-page.spec.ts` (FR-041 a FR-043), a rota `layouts` em `transaction-import.routes.spec.ts`, "Transações" marcado em `sidenav.spec.ts` e "Layouts" no cabeçalho em `import-page.spec.ts` (FR-040)
-- [X] T056 Implementar: `pages/layouts-page`, a rota `layouts` e o botão "Layouts"
-- [X] T057 Suíte, lint e build verdes, sem erro de budget
-
-#### Depois dos lotes (agente principal)
-
-- [X] T058 Medir o SC-005 no painel de navegador, com um arquivo de 2.000 linhas e uma conta com 10.000 transações, e registrar aqui
-- [X] T059 Atualizar `docs/design.md` com a configuração salva editada na tela e o início do arquivo (obrigatória)
 
 ### Execução
 
@@ -292,7 +187,7 @@ Cada lote termina com a suíte e o lint verdes (`docker compose run --rm --no-de
   - lote 9: uma falha da lista de layouts consultada depois de salvar mostra o erro geral das listas, com "Tentar de novo", mantendo o arquivo e a definição;
   - lote 9: "Salvar como layout" aparece sempre e fica desabilitado sem arquivo, sem layout ou "Nova definição" ou com a definição inválida; depois de salvar, a definição fecha, como ao escolher um layout salvo (FR-027);
   - lote 10: o "Desfazer" da exclusão de um layout atende uma vez só (`take(1)` na ação do snackbar), o que basta para o FR-043 sem estado a mais; o link "Layouts" não fica desabilitado durante a importação (o FR-044 trava o layout, a definição e salvar, não a navegação), e sair por ele com um arquivo escolhido passa pelo `leaveImportGuard`.
-- **T052, testes removidos** (os testes do back estão em `back/tests/`: `Denarius.Infrastructure.Tests/Imports/DelimitedTextReaderTests.cs`, `Denarius.Domain.Tests/Imports/ImportLineReaderTests.cs` e `Denarius.Application.Tests/UseCases/Imports/Preview/PreviewImportUseCaseTests.cs`):
+- **Testes removidos** (os testes do back estão em `back/tests/`: `Denarius.Infrastructure.Tests/Imports/DelimitedTextReaderTests.cs`, `Denarius.Domain.Tests/Imports/ImportLineReaderTests.cs` e `Denarius.Application.Tests/UseCases/Imports/Preview/PreviewImportUseCaseTests.cs`):
 
 | Teste removido | Comportamento | Onde continua coberto |
 | --- | --- | --- |
@@ -305,21 +200,21 @@ Cada lote termina com a suíte e o lint verdes (`docker compose run --rm --no-de
 | `import-file.spec.ts`, recusas em ordem e limites | 5 MB, ilegível, aspas, sem transações, 2.000 linhas, linhas ignoradas | back, `PreviewImportUseCaseTests` (`Execute_FileOver5MB_RefusesItReadingOnlyOneByteMoreAndNeverCallsTheReader`, `Execute_NoRecords_RefusesTheFile`, `Execute_2000DataLines_Accepts`, `Execute_2001DataLines_RefusesTheFileWithoutReadingTheRest`) e `DelimitedTextReaderTests` (`Read_ControlCharacter_IsNotLegibleWithTheLineOfTheFirstOne`, `Read_SkippedLines_AreDiscardedAsTextAndStillCounted`); front, os 5 MB em `import-page.spec.ts` |
 | `import-file.spec.ts`, codificação | acentos em UTF-8, com BOM e em Windows-1252 | back, `DelimitedTextReaderTests` (`Read_Utf8WithoutBom_DecodesAccents`, `Read_Utf8WithBom_DropsTheBom`, `Read_Windows1252_DecodesAccents`); front, `reading/decode-file.spec.ts` e `reading/file-start.spec.ts` (SC-007) |
 | `import-file.spec.ts`, `buildRows`, linhas de saldo e linhas inválidas | linhas lidas, saldo, ordem dos motivos, colunas a mais | back, `ImportLineReaderTests` (`Read_ValidRecord_ReturnsLine`, `Read_BalanceDescription_WarnsAndStaysValid`, `Read_ErrorOrder_IncompleteThenExtraThenDateThenValue`, `Read_ExtraFilledColumn_IsExtraColumns`) e `PreviewImportUseCaseTests` (`Execute_ValidAndInvalidLines_ReturnsThemInTheFileOrderWithTheirNumbers`, `Execute_TwoEqualLinesAndOneRegistered_PointsOutOnlyTheFirst`); front, a exibição em `import-preview-table.spec.ts` e `import-page.spec.ts`. O texto lido de uma linha inválida não é mais exibido (FR-034) |
-| `import-file.spec.ts`, 2.000 linhas em pouco tempo | desempenho da leitura local (SC-001) | SC-005 (T058) |
+| `import-file.spec.ts`, 2.000 linhas em pouco tempo | desempenho da leitura local (SC-001) | SC-005 |
 | `import-mapping.spec.ts` | escolha do cabeçalho, das colunas e do formato | front, `components/reading-form/reading-form.spec.ts` |
 | `transaction-batch.service.spec.ts`, `checkDuplicates`; `import-preview.spec.ts`, `checkItems` | o pedido de `batch/duplicates` | o front não o faz mais; a conta na leitura está em `services/imports.service.spec.ts`; back, `PreviewImportUseCaseTests.Execute_WithAnAccount_PointsOutTheRegisteredTransactionOfTheValidLines` |
 | `import-preview.spec.ts`, `applyDuplicates` | FR-017 por posição | front, `import-preview.spec.ts`, `describe('read with the account')`, pelo número da linha; o índice fora virou "should match nothing and say so when the lines are not the same" |
 | `import-page.spec.ts`, "should not check before an account is chosen" e os pedidos de `batch/duplicates` | verificação separada | front, `import-page.spec.ts`, a leitura pela conta ("only keep the account, with no read" e os testes da conta) |
 | `import-page.spec.ts`, cabeçalho, colunas e formato pelo `import-mapping` | releitura ao mudar o mapeamento | front, `import-page.spec.ts`, `describe('changing the definition')` |
 
-- **T058 (SC-005)**: no painel de navegador (Chromium), com o ambiente completo no ar, uma conta com 10.000 transações (5 lotes de 2.000 pelo `POST api/transactions/batch`), um layout com ela como conta padrão e um arquivo de 2.000 linhas (86 KB, 200 delas coincidindo com transações registradas), injetado no campo de arquivo depois de escolher o layout:
+- **Medição do SC-005**: no painel de navegador (Chromium), com o ambiente completo no ar, uma conta com 10.000 transações (5 lotes de 2.000 pelo `POST api/transactions/batch`), um layout com ela como conta padrão e um arquivo de 2.000 linhas (86 KB, 200 delas coincidindo com transações registradas), injetado no campo de arquivo depois de escolher o layout:
   - a leitura na API, sozinha, leva de 23 a 45 ms (160 ms na primeira);
   - a prévia aparece em 110 a 286 ms (10 medições) com o `ng serve` de desenvolvimento e em 85 a 178 ms com o build de produção;
   - marcar uma linha leva de 4 a 13 ms, e trocar a categoria dela, de 10 a 14 ms (10 medições cada, desenvolvimento);
-  - trocar o filtro entre conjuntos de linhas diferentes ("Todas" e "Com aviso") leva de 64 a 142 ms com o `ng serve` de desenvolvimento (mediana 71 ms, 4 de 30 acima de 100 ms) e de 51 a 73 ms com o build de produção (30 medições); entre "Todas" e "Selecionadas", de 27 a 81 ms. A medição da entrega anterior (T029) não mediu o filtro.
+  - trocar o filtro entre conjuntos de linhas diferentes ("Todas" e "Com aviso") leva de 64 a 142 ms com o `ng serve` de desenvolvimento (mediana 71 ms, 4 de 30 acima de 100 ms) e de 51 a 73 ms com o build de produção (30 medições); entre "Todas" e "Selecionadas", de 27 a 81 ms. A medição da entrega anterior não mediu o filtro.
   - Em 2026-12-13, o usuário aceitou o SC-005 pelo build de produção, em que todas as medições ficam dentro da meta. O filtro acima de 100 ms só no `ng serve` de desenvolvimento não pede otimização neste ciclo.
 - **Teste de uso**: o `end-user` usou um extrato em Windows-1252, sem cabeçalho, com linhas de saldo, uma linha incompleta e aspas, com duas contas e uma categoria próprias; o arquivo foi carregado na página pelo agente principal. Ele definiu a leitura com "Nova definição", salvou o layout, trocou a conta (as possíveis duplicadas da outra conta apareceram e saíram), alterou e descartou a definição, importou 10 transações, editou, excluiu e restaurou o layout e, com o extrato do mês seguinte, importou só as 2 linhas novas em 4 ações (SC-008), com as já importadas desmarcadas como possíveis duplicadas. O agente principal conferiu a recusa acima de 5 MB sem leitura na API. Um defeito voltou ao lote 7: os campos empilhados do `layout-dialog` e do `reading-form` não tinham espaço entre as linhas, e o erro de um campo cobria o rótulo do seguinte (testes "should space the stacked fields so an error does not cover the next label" e "should space the rows of fields so an error does not cover the next label"). As demais observações seguem a spec: a leitura nova descarta os ajustes (FR-031), a regra do FR-017 remarca a linha que a pessoa tinha desmarcado depois de a conta trocar e voltar, os nomes repetidos são permitidos, a exclusão não pede confirmação (FR-043), a coluna escolhida para outro papel sai dele (FR-028), "Salvar como layout" fica desabilitado sem arquivo (FR-035) e a definição fecha depois de salvar (interpretação do lote 9). Os cenários 15 (cabeçalho e linhas a ignorar), 18 (dica do padrão vazio) e a recusa da API do cenário 22 ficaram só nos testes da página.
-- **Revisão final**: o `reviewer` aprovou, sem achados CRITICAL ou HIGH, depois de comparar os `it(...)` de `import-preview.spec.ts`, `import-preview-table.spec.ts`, `import-page.spec.ts` e `leave-import.guard.spec.ts` com os de `e0e7b55` e de conferir por amostragem os testes do back da tabela da T052. Ficaram dois LOW: o `@for (preview of [current]; track preview)` (`pages/import-page/import-page.html:136`) recria a tabela a cada prévia nova, como pretendido (de volta à primeira página), e o Angular avisa NG0956 no console de desenvolvimento; e o último anúncio da importação ("Importando as transações…") continua na região do `LiveAnnouncer` depois de sair da página, como na entrega anterior. Suíte final: 67 arquivos e 1119 testes, lint limpo e build sem erro nem aviso de budget.
+- **Revisão final**: o `reviewer` aprovou, sem achados CRITICAL ou HIGH, depois de comparar os `it(...)` de `import-preview.spec.ts`, `import-preview-table.spec.ts`, `import-page.spec.ts` e `leave-import.guard.spec.ts` com os de `e0e7b55` e de conferir por amostragem os testes do back da tabela de testes removidos. Ficaram dois LOW: o `@for (preview of [current]; track preview)` (`pages/import-page/import-page.html:136`) recria a tabela a cada prévia nova, como pretendido (de volta à primeira página), e o Angular avisa NG0956 no console de desenvolvimento; e o último anúncio da importação ("Importando as transações…") continua na região do `LiveAnnouncer` depois de sair da página, como na entrega anterior. Suíte final: 67 arquivos e 1119 testes, lint limpo e build sem erro nem aviso de budget.
 
 ## Alteração de 2026-12-14: Importação no menu lateral
 
@@ -358,15 +253,6 @@ Cada lote termina com a suíte e o lint verdes (`docker compose run --rm --no-de
 | `transaction-import.routes.spec.ts` | `/import` carregada sob demanda (FR-048); com as rotas do app, `/transactions/import` abre `/import`, e `/transactions/import/layouts?page=2&pageSize=25` abre `/import/layouts?page=2&pageSize=25`, sem o endereço antigo no histórico (FR-049) |
 | `transactions-page.spec.ts`, `import-page.spec.ts`, `layouts-page.spec.ts`, `layouts-table.spec.ts` | os links com os endereços novos (FR-048) |
 | `import-page.spec.ts` | o cabeçalho só com "Layouts" e, com a prévia, "Importar N transações" (FR-050) |
-
-### Tarefas
-
-- [X] T060 Teste: `sidenav.spec.ts` (FR-047, SC-010) e `transaction-import.routes.spec.ts` (FR-048, FR-049)
-- [X] T061 Implementar: o item do menu em `sidenav.ts` e as rotas em `app.routes.ts`
-- [X] T062 Teste: os links novos em `transactions-page.spec.ts`, `import-page.spec.ts`, `layouts-page.spec.ts` e `layouts-table.spec.ts` (FR-048) e o cabeçalho sem "Cancelar" em `import-page.spec.ts` (FR-050)
-- [X] T063 Implementar: os `routerLink` dos quatro templates e a saída do "Cancelar"
-- [X] T064 Suíte, lint e build verdes, sem erro de budget
-- [X] T065 Atualizar `docs/design.md`, "Layout": o item "Importação" (`upload_file`) no menu e a marcação por seção (o item fica marcado também nas subpáginas, como os layouts) (obrigatória)
 
 ### Execução
 
@@ -439,35 +325,22 @@ Cada lote termina com a suíte e o lint verdes (`docker compose run --rm --no-de
 | `import-page.spec.ts`, `describe('steps')` | os três passos na ordem, o primeiro aberto e o conteúdo de cada um (FR-051); cada campo que falta, por "Avançar" e pelo alto (FR-052); "Avançar" da Leitura durante a pausa, a leitura, a definição inválida, a recusa e a falha, e com nenhuma linha válida (FR-052); a Conferência fechada pelo alto até a Leitura ser aberta, de novo depois de escolher um arquivo ou um layout, e não depois de salvar (FR-053); ida e volta sem requisição e sem perder ajustes, filtro e página (FR-054, SC-012); o descarte que volta ao Arquivo e o mesmo passo depois do erro das listas (FR-054 e casos-limite) |
 | `import-page.spec.ts` | os textos do estado da leitura, com singular, plural e milhar (FR-055); as travas dos passos durante a importação (FR-056); o que difere do layout (FR-057); o aviso dos ajustes (FR-058); o foco, o `inert` e os anúncios (FR-060); "extrato.txt · Conta Nubank" (FR-051); as seis ações (SC-011) |
 
-A parte visual do FR-059 (o que rola e o que fica à vista, inclusive numa janela baixa) não tem como ser conferida no jsdom: fica para o painel de navegador (T075) e o teste de uso.
+A parte visual do FR-059 (o que rola e o que fica à vista, inclusive numa janela baixa) não tem como ser conferida no jsdom: fica para o painel de navegador e o teste de uso.
 
 ### Riscos
 
 - **Estilos sobre classes internas do Material**: uma versão nova pode renomeá-las, e a página voltaria a rolar inteira, sem perder função. O comentário em `material.scss` diz o que depende delas.
 - **`ngModel` grava o valor no campo de forma assíncrona**: testes que leem o campo logo depois da escolha podem precisar esperar o `whenStable()`. Nenhuma asserção muda por isso.
 
-### Tarefas
-
-- [X] T066 [P] Teste: os ajustes em `import-preview.spec.ts` (FR-058), o contêiner das linhas em `import-preview-table.spec.ts` (FR-059) e `pt-br-stepper-intl.spec.ts` (FR-060)
-- [X] T067 Implementar: `import-preview.ts`, `import-preview-table` e `injectables/pt-br-stepper-intl.ts`
-- [X] T068 Teste: `import-page.spec.ts`, os passos: conteúdo, conclusão, campos que faltam, navegação e ida e volta (FR-051 a FR-054, SC-012), e os testes que mudam de expectativa
-- [X] T069 Implementar: o stepper na página, os campos com `mat-error` e o `completed` de cada passo
-- [X] T070 Teste: `import-page.spec.ts`, o estado da leitura e os anúncios (FR-055, FR-060), as travas da importação (FR-056), o que difere do layout (FR-057), o aviso dos ajustes (FR-058) e as seis ações (SC-011)
-- [X] T071 Implementar: o estado da leitura, os anúncios, o texto do que difere, o aviso e as travas
-- [X] T072 Implementar: os estilos em `material.scss` e `import-page.scss` (FR-059)
-- [X] T073 Suíte, lint e build verdes, sem erro de budget
-- [X] T074 Atualizar `docs/design.md` com o passo a passo e a configuração salva editada na tela (obrigatória)
-- [X] T075 Conferir no painel de navegador o FR-059, nos temas claro e escuro e numa janela baixa, e o foco e o teclado do FR-060
-
 ### Execução
 
 - **Conferência marcada como concluída** (fora do previsto): por padrão, o `MatStep` dá por concluído um passo que já foi aberto, e a Conferência continuava com o lápis depois de outro arquivo a bloquear. O `completed` dela passou a exigir os dois passos anteriores concluídos ("should show \"Conferência\" as unavailable again when another file asks to go through \"Leitura\"").
-- **Testes que passaram já na T069**: as travas durante a importação e os textos em português vêm da configuração do stepper. Cada um foi visto falhando com a peça correspondente removida (`[editable]` e `[disabled]` do "Voltar"; o `provider` do `PtBrStepperIntl`).
+- **Testes que já passavam antes da peça deles**: as travas durante a importação e os textos em português vêm da configuração do stepper. Cada um foi visto falhando com a peça correspondente removida (`[editable]` e `[disabled]` do "Voltar"; o `provider` do `PtBrStepperIntl`).
 - **`ngModel` assíncrono**: quatro testes que leem o campo logo depois de a página mudar o valor ganharam uma espera (`fieldsWritten`), sem mudar asserção.
 - **SC-005**, no painel de navegador, com o `ng serve` de desenvolvimento, 2.000 linhas e o layout cuja conta tem 10.000 transações: a leitura termina em 116 a 314 ms (6 medições), e marcar uma linha leva de 13 a 34 ms. Trocar de passo não fez nenhuma requisição (SC-012) e levou 31 e 57 ms até o quadro seguinte.
 - **Suíte com o ambiente no ar**: "should keep the filter and go back to the first page when the file is read again" passou dos 5 s uma vez, com o `ng serve` rodando junto. Ele leva cerca de 3,5 s com ou sem esta mudança (medido nas duas versões), e a suíte passou inteira duas vezes com o `web` parado.
 - **`material.scss`**: o Prettier também acertou o recuo de duas linhas que já estavam fora do padrão.
-- **T075**, no painel de navegador: temas claro e escuro em 1440×900, e 1366×768 e 1280×560 no escuro (nesta última a página toda rola, com cinco linhas inteiras no bloco da tabela). Só com o teclado, do layout à Conferência e de volta ao Arquivo, o foco foi sempre ao nome do passo aberto.
+- **O que rola e o que fica à vista (FR-059)**, no painel de navegador: temas claro e escuro em 1440×900, e 1366×768 e 1280×560 no escuro (nesta última a página toda rola, com cinco linhas inteiras no bloco da tabela). Só com o teclado, do layout à Conferência e de volta ao Arquivo, o foco foi sempre ao nome do passo aberto.
 - **Teste de uso** (`end-user`, 2026-12-15): os cenários de uso funcionaram, com uma importação de 5 transações na conta de teste. Nenhum bug. "Avançar" bloqueado sem motivo ao mudar a definição é a pausa de 500 ms, em que o FR-055 mantém o texto anterior; depois dela, a tela mostra o estado novo. O resto são impressões sobre o que a spec decidiu (a rolagem só do conteúdo, o aviso que não cita a conta porque trocá-la mantém os ajustes) ou sobre o padrão do Material (o lápis do passo concluído, o fundo do nome do passo em foco).
 - **Revisão final** (`reviewer`, 2026-12-15): aprovada, com duas observações LOW e sem ação agora. As regras de `material.scss` valem para qualquer stepper horizontal futuro, e os selects com `[ngModel]` só de ida mostrariam um valor errado se a página um dia recusasse uma escolha.
 - **Suíte final**: 68 arquivos e 1182 testes, lint limpo e build sem erro nem aviso de budget (bundle inicial de 662,83 kB; a página de importação, sob demanda, 93,86 kB).
@@ -521,16 +394,6 @@ O plano está no [plan de transações](../002-transacoes/plan.md), "Alteração
 - **Uma conta escolhida à mão continua na próxima troca**: escolhida para o "Itaú", sem padrão, ela fica ao trocar para outro layout sem padrão. É a regra pedida; "Alterações não salvas: conta" e o nome da conta, na Conferência e na confirmação, são as pistas. O mesmo vale para a conta que veio do layout quando a pessoa o salva com outra conta padrão ou com "Nenhuma": a partir daí, ela difere do layout (FR-069).
 - **Trocar de layout logo depois de salvar um**, antes de a lista chegar de novo: a comparação ainda não conhece o que foi salvo, e a conta pode ficar. São milissegundos numa API local; guardar o layout salvo à parte não compensa.
 
-### Tarefas
-
-- [X] T076 Teste: `import-page.spec.ts`, a troca de layout (FR-030, FR-069, SC-015), com os testes que mudam de expectativa
-- [X] T077 Implementar: a conta e a categoria que saem com o layout, em `chooseLayout`, e a dica no erro dos dois campos
-- [X] T078 Teste: `import-page.spec.ts`, as linhas inválidas na confirmação (FR-070)
-- [X] T079 Implementar: a frase em `confirmImport`
-- [X] T080 Suíte, lint e build verdes, sem erro de budget
-- [X] T081 Atualizar `docs/design.md`, "Configuração salva editada na tela" e "Confirmação" (obrigatória), e tirar o R35 e o R37 do `ROADMAP.md`, com a entrada no `CHANGELOG.md`
-- [X] T082 Teste de uso com o `end-user`, num banco descartável, e revisão final com o `reviewer`
-
 ### Execução
 
 - **Red**: 12 casos novos ou alterados falhavam antes. O teste do "Leitura" pedida de novo (três casos) não mudou de expectativa: a conta e a categoria passaram a ser escolhidas à mão antes da troca, e por isso ficam.
@@ -582,14 +445,6 @@ Saem 30 casos, entram 2 e ficam 1.671. Os 2 novos passam também no código de h
 ### Riscos
 
 - **Um layout sem a coluna, gravado por fora da API:** visto na cópia, ele abre com a definição fechada, "Corrija a definição de leitura para continuar." e "Avançar" desabilitado, e pode ser completado. Dois casos ficam sem tratamento: "Desfazer" depois de excluí-lo mostra a recusa da API, e "Descartar alterações" depois de completá-lo deixa na tela a prévia que já tinha sido lida.
-
-### Tarefas
-
-- [X] T083 Teste: `import-page.spec.ts`, os 2 casos novos, passando antes da retirada
-- [X] T084 Retirar o diálogo, os caminhos próprios nas duas páginas, o `hasDescription`, a fixture e os comentários, com os testes da tabela
-- [X] T085 Suíte, lint e build verdes, sem erro de budget
-- [X] T086 Atualizar `docs/design.md`, "Confirmação" (obrigatória), tirar o R33 do `ROADMAP.md`, anotar na parte 6 o erro que não se vê com a definição fechada e o layout que se perde quando "Desfazer" falha, e registrar a retirada no `CHANGELOG.md`
-- [X] T087 Teste de uso com o `end-user`, num banco descartável (escolher, editar, excluir e desfazer um layout), e revisão final com o `reviewer`
 
 ### Execução
 
@@ -654,3 +509,81 @@ Execução:
 - **Comparação item a item**, por um script, entre a versão antiga e a nova: 85 requisitos e critérios (ficaram 62) e 39 cenários (ficaram 26). Todo número citado na spec e no código da importação existe na spec.
 - **Suíte**: 78 arquivos e 1.725 testes, os mesmos de antes; lint e Prettier limpos, build sem aviso de budget.
 - **Revisão final** (`reviewer`, 2026-12-27): aprovada. Conferiu 172 itens da versão antiga, com os casos-limite e o "Fora de escopo", e nenhum ficou sem destino. O único achado, baixo, era uma frase do FR-032 que estreitava o sentido, já corrigida.
+
+## Alteração de 2026-12-27: marcações que mudam sem a pessoa ver
+
+Item R59 do `ROADMAP.md`, aprovado pelo usuário em 2026-12-27: cenários 33, 40 e 41, FR-014, FR-024, FR-032, FR-058 a FR-060, FR-071, SC-016 e SC-017. Dois casos em que marcações da Conferência mudavam fora da vista:
+
+- **O descarte dos ajustes.** O aviso era o último texto do conteúdo que rola, abaixo da definição aberta, e depois da leitura nova nada dizia que os ajustes tinham saído. No teste de uso de 2026-12-26, a marcação de uma linha se perdeu assim.
+- **A caixa do cabeçalho com um filtro.** Ela agia em todas as linhas válidas sem aviso. Em "Com aviso" e em "Inválidas", que não mostram nenhuma delas, um clique mudava só o que não estava à vista.
+
+**As tarefas entregues (T001 a T087) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T088. Os resultados e as medições já estavam em "Execução".
+
+### Conferência com as regras
+
+- Organização (F1): só arquivos de `transaction-import/`, sem peça nova.
+- Contrato (F2 e IV) e banco (F3): nenhuma mudança; nenhuma requisição a mais.
+- Material (F4): `disabledInteractive` do `MatCheckbox` e `MatTooltip`, já usados no app.
+- Performance (III): a caixa passa a percorrer as linhas do filtro, que são no máximo as mesmas de hoje (SC-005).
+
+### Mudanças
+
+- **`pages/import-page/import-preview.ts`**: as linhas da caixa saem de `filteredEntries()`, num `computed` só, usado pelo estado (`toggleAll`, que ganha `disabled`) e pela ação (`setAllEligible`). Sem nenhuma linha, a ação não faz nada e não conta como ajuste.
+- **`components/import-preview-table/`**: a caixa desabilitada com `disabledInteractive`, a dica e o nome novo do FR-014; o cabeçalho das colunas fixo, com a cor do card (FR-059).
+- **`pages/import-page/import-read.ts`**: `show()`, por onde toda prévia entra e sai, guarda se a que sai tinha ajustes; `adjustmentsDropped` é verdadeiro até haver um ajuste na prévia de agora.
+- **`pages/import-page/import-page.*`**: o aviso sai do conteúdo que rola e fica entre ele e as ações, no Arquivo e na Leitura; a Conferência mostra a mensagem do descarte na linha das ações, com o botão "Importar" sem encolher. O anúncio do descarte entra no do estado da leitura (`readAnnouncement`), e o da verificação das duplicadas passa a vir antes dele.
+
+### Decisões
+
+- **Avisar, e não guardar os ajustes das linhas iguais:** mudar o sinal, uma coluna ou um formato altera quase todas as linhas, e a pessoa teria de descobrir quais ajustes ficaram. Guardar só uma parte também exigiria uma regra para reconhecer a mesma linha entre duas leituras.
+- **A caixa continua sem marcar linhas com aviso:** marcá-las de uma vez em "Com aviso" registraria todas as possíveis duplicadas com um clique (FR-017). Por isso ela fica desabilitada ali, com o motivo na dica.
+- **Desabilitada, e não escondida:** a coluna continua no lugar, e o foco do teclado não se perde quando a última linha sai do filtro "Selecionadas".
+- **A mensagem fica até o próximo ajuste, sem botão de fechar:** ajustar de novo é o que ela pede, e quem não precisa pode importar com ela na tela.
+- **A mensagem mora no `ImportRead`:** só ele sabe quando uma prévia sai e se ela volta a valer (FR-036). Na página, cada caminho (arquivo, layout, definição, falha) precisaria lembrar de avisar.
+- **Na Conferência, junto das ações, e não acima da prévia:** a mensagem sai no primeiro ajuste, e acima da tabela ela faria as linhas subirem entre um clique e o seguinte (achado do `scenario-finder`). A linha das ações existe sempre.
+- **Um anúncio só para a leitura e o descarte:** no `LiveAnnouncer`, um anúncio cala o anterior. O descarte é ouvido de novo ao trocar de passo, como o estado da leitura (FR-060), porque a mensagem está em todos.
+- **A verificação das duplicadas fica de fora (FR-017):** ela muda só as linhas apontadas, e cada uma mostra o motivo.
+- **Descartado, perguntar antes de descartar:** a definição é lida meio segundo depois de cada mudança, e a pergunta apareceria no meio da edição.
+
+### Testes previstos
+
+Provados numa cópia do front: dos 19 casos novos, 15 falham no código de hoje, e os outros 4 protegem o que já funciona. A suíte completa da cópia passa, com 1.813 testes.
+
+| Arquivo | Cobre |
+| --- | --- |
+| `import-preview.spec.ts` | a caixa muda só as linhas do filtro, deixa as que têm aviso e não tem o que mudar em "Com aviso" e "Inválidas", sem contar como ajuste (FR-014, SC-017) |
+| `import-preview-table.spec.ts` | a caixa desabilitada, com a dica e o foco, sem mudar nada no clique (FR-014) |
+| `import-read.spec.ts` | o descarte por definição, definição inválida, arquivo ou layout, falha e arquivo mudado; a mensagem que continua nas leituras seguintes e sai com um ajuste; e nada quando a prévia volta a valer, quando só a conta muda ou sem ajustes (FR-071, SC-016) |
+| `import-page.spec.ts` | a mensagem nos três passos, na linha das ações da Conferência, e os anúncios (FR-024, FR-058, FR-071) |
+
+Dois testes de hoje mudam de expectativa: "should name the box", pelo nome novo, e "should report checked, unchecked and in between", que passa a conferir também o `disabled`.
+
+O que fica à vista (FR-059) e as linhas que não mudam de lugar (FR-071) não têm como ser conferidos no jsdom. No navegador, com a cópia, em 1366×768 e 1024×560, o aviso ficou à vista com a definição aberta, e a tabela rolada até o fim não se moveu quando a mensagem saiu.
+
+### Riscos
+
+- **Ajustes perdidos num valor de passagem:** escrever "12" no número de colunas passa pelo "1", que é inválido, e a prévia sai na hora (FR-031). Já era assim, e agora a mensagem diz. Esperar a pausa também para a definição inválida seria outra mudança.
+- **"Verificação concluída." não é ouvido quando essa leitura acha o arquivo mudado:** o descarte o cala (FR-024). É raro, e a mensagem do descarte é a que importa ali.
+- **O foco do teclado se perde quando a linha em que ele está sai do filtro** ("Selecionadas", ao desmarcá-la). Já era assim e vale para as linhas, não para a caixa; é o R68 do `ROADMAP.md`.
+
+### Tarefas
+
+- [X] T088 Teste: `import-preview.spec.ts` e `import-preview-table.spec.ts`, a caixa do cabeçalho com um filtro (FR-014, SC-017)
+- [X] T089 Implementar: as linhas da caixa em `import-preview.ts`, o `disabled` do `ToggleAllState` e a caixa na `import-preview-table`
+- [X] T090 Teste: `import-read.spec.ts` e `import-page.spec.ts`, o descarte dos ajustes (FR-024, FR-058, FR-071, SC-016)
+- [X] T091 Implementar: `adjustmentsDropped` em `import-read.ts`, e o aviso, a mensagem e os anúncios na página
+- [X] T092 Suíte, lint e build verdes, sem erro de budget
+- [X] T093 Teste de uso com o `end-user`, com o `compose.uso.yaml`: os cenários 33, 40 e 41
+- [X] T094 Atualizar `docs/design.md` com o aviso junto das ações do passo e a caixa desabilitada (obrigatória); tirar o R59 do `ROADMAP.md`, com a entrada no `CHANGELOG.md`, e anotar nele o foco que se perde
+- [X] T095 Revisão final com o `reviewer`
+
+### Execução
+
+- **Red**: 16 testes falharam antes da correção, 15 dos 19 novos e "should name the box"; o do cabeçalho fixo, que veio depois, também.
+- **Teste de uso** (`end-user`, 2026-12-27, banco em memória, já removido): os oito passos funcionaram, até importar 57 transações. As linhas não mudaram de lugar quando a mensagem saiu. Dois pontos dele foram corrigidos aqui:
+  - **o cabeçalho das colunas saía da vista ao rolar**, com a caixa que esta mudança altera. Era a única tabela longa sem ele fixo, contra o FR-059 e o `design.md`, desde a primeira entrega (teste "should keep the headers, with the select-all box, in view while the rows scroll (FR-059)");
+  - **a mensagem do descarte tinha a mesma cara do aviso** que ela substitui, e era fácil não notar. Agora tem a cor do texto e um peso maior.
+- **O que ele estranhou e a spec decide**: a caixa vazia e desabilitada em "Selecionadas" com só uma linha com aviso marcada, e a mesma caixa cheia em "Todas" com 57 de 61 (FR-014); as linhas com aviso, que a confirmação não cita (FR-070); trocar de layout com alterações não salvas ("Fora de escopo").
+- **Conferido no navegador**, depois das correções: 1366×768 no escuro e 1024×560 no claro.
+- **Revisão final** (`reviewer`, 2026-12-27): aprovada, com dois achados médios e cinco baixos. Corrigidos depois, sem uma nova rodada: o motivo da caixa desabilitada, que só aparecia com o mouse; o teste de que o aviso fica fora do que rola; o do arquivo recusado com ajustes feitos; e a frase do FR-071 sobre a leitura que falha. Os outros dois estão em "Decisões" e "Riscos".
+- **Suíte**: 80 arquivos e 1.817 testes, lint e Prettier limpos, build sem aviso de budget (inicial 663,93 kB).

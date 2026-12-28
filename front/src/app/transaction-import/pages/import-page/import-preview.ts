@@ -100,12 +100,17 @@ export class ImportPreview {
 	/** How many rows are valid: with none, there is nothing to import, and no read with the account. */
 	readonly validCount = computed(() => this.rows.filter(isValid).length);
 
-	/** The state of the select-all box: it covers only the valid rows without a warning. */
+	/** The rows of the select-all box: the ones the filter shows that are valid and have no warning (FR-014). */
+	private readonly eligible = computed(() =>
+		this.filteredEntries().filter((entry) => isValid(entry.row) && entry.warnings.length === 0),
+	);
+
+	/** The state of the select-all box; with no row to cover, it is disabled. */
 	readonly toggleAll = computed(() => {
-		const eligible = this.entries().filter((entry) => isValid(entry.row) && entry.warnings.length === 0);
+		const eligible = this.eligible();
 		const selected = eligible.filter((entry) => entry.selected).length;
 		const checked = eligible.length > 0 && selected === eligible.length;
-		return { checked, indeterminate: selected > 0 && !checked };
+		return { checked, indeterminate: selected > 0 && !checked, disabled: eligible.length === 0 };
 	});
 
 	setSelected(index: number, checked: boolean) {
@@ -114,14 +119,11 @@ export class ImportPreview {
 		this.selected.update((selected) => selected.map((value, i) => (i === index ? checked : value)));
 	}
 
-	/** Selects or unselects the valid rows without a warning; the others keep their state. */
+	/** Selects or unselects the rows of the select-all box; the others keep their state. */
 	setAllEligible(checked: boolean) {
+		const eligible = new Set(this.eligible().map((entry) => entry.index));
+		if (!eligible.size) return;
 		this.touched.set(true);
-		const eligible = new Set(
-			this.entries()
-				.filter((entry) => isValid(entry.row) && entry.warnings.length === 0)
-				.map((entry) => entry.index),
-		);
 		this.selected.update((selected) => selected.map((value, index) => (eligible.has(index) ? checked : value)));
 	}
 

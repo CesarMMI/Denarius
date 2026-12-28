@@ -95,10 +95,10 @@
 							>
 						</mat-form-field>
 					</div>
-					@if (adjusted()) {
-						<p class="notice-text">Mudar o arquivo, o layout ou a definição descarta os ajustes da Conferência.</p>
-					}
 				</div>
+				@if (adjustmentsNotice(); as notice) {
+					<p class="notice-text adjustments" [class.dropped]="read.adjustmentsDropped()">{{ notice }}</p>
+				}
 				<div class="step-actions">
 					<button matButton="filled" matStepperNext class="forward">Avançar</button>
 				</div>
@@ -125,10 +125,10 @@
 							<button matButton [disabled]="importing()" (click)="discardChanges()">Descartar alterações</button>
 						}
 					</div>
-					@if (adjusted()) {
-						<p class="notice-text">Mudar o arquivo, o layout ou a definição descarta os ajustes da Conferência.</p>
-					}
 				</div>
+				@if (adjustmentsNotice(); as notice) {
+					<p class="notice-text adjustments" [class.dropped]="read.adjustmentsDropped()">{{ notice }}</p>
+				}
 				<div class="step-actions">
 					<button matButton matStepperPrevious [disabled]="importing()">Voltar</button>
 					<div class="reading-state">
@@ -187,6 +187,10 @@
 				</div>
 				<div class="step-actions">
 					<button matButton matStepperPrevious [disabled]="importing()">Voltar</button>
+					<!-- In the line of the actions, so the rows do not move under the pointer when it goes. -->
+					@if (read.adjustmentsDropped()) {
+						<p class="dropped">{{ adjustmentsDropped }}</p>
+					}
 					@if (read.preview()) {
 						<button matButton="filled" class="forward" [disabled]="!canImport()" (click)="confirmImport()">
 							@if (importing()) {

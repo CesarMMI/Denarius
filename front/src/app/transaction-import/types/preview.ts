@@ -24,4 +24,6 @@ export interface PreviewCounts {
 export interface ToggleAllState {
 	checked: boolean;
 	indeterminate: boolean;
+	/** The filter shows no row the box could change. */
+	disabled: boolean;
 }

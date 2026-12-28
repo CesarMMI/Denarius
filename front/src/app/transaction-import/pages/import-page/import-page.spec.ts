@@ -3104,6 +3104,18 @@ describe('ImportPage', () => {
 			expect(stepsWithWarning()).toEqual(['Arquivo', 'Leitura']);
 		});
 
+		it('should keep the warning out of the content that scrolls, so it is always in view (FR-058)', async () => {
+			await readWithNubank();
+			checkbox(2).click();
+			fixture.detectChanges();
+
+			for (const name of ['Arquivo', 'Leitura']) {
+				const notice = stepContent(name).querySelector('.adjustments')!;
+				expect(notice.textContent).toBe(WARNING);
+				expect(notice.closest('.step-content')).toBeNull();
+			}
+		});
+
 		it('should keep the warning when only the account changes, and drop it with the read that drops them', async () => {
 			await readWithNubank();
 			checkbox(2).click();
@@ -3116,6 +3128,82 @@ describe('ImportPage', () => {
 			flushLines(expectRead());
 			await fixture.whenStable();
 			expect(stepsWithWarning()).toEqual([]);
+		});
+	});
+
+	describe('the adjustments that were dropped (FR-071)', () => {
+		const DROPPED = 'O arquivo, o layout ou a definição mudou, e os ajustes da Conferência foram descartados.';
+
+		function stepsWithNotice() {
+			return ['Arquivo', 'Leitura', 'Conferência'].filter((name) => stepContent(name).textContent?.includes(DROPPED));
+		}
+
+		it('should say it in the three steps once a read drops them, until there is another adjustment', async () => {
+			await readWithNubank();
+			checkbox(2).click();
+			choose('Layout', 'Itaú');
+			flushLines(expectRead());
+			await fixture.whenStable();
+			expect(stepsWithNotice()).toEqual(['Arquivo', 'Leitura', 'Conferência']);
+
+			checkbox(2).click();
+			fixture.detectChanges();
+			expect(stepsWithNotice()).toEqual([]);
+		});
+
+		it('should say it next to the refusal of a large file, and with the next file too', async () => {
+			await readWithNubank();
+			checkbox(2).click();
+			const big = fileOf(STATEMENT, 'enorme.txt');
+			Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 });
+			Object.defineProperty(fileInput(), 'files', { configurable: true, value: [big] });
+			fileInput().dispatchEvent(new Event('change'));
+			await fixture.whenStable();
+			expect(stepContent('Arquivo').textContent).toContain('O arquivo passa de 5 MB.');
+			expect(stepsWithNotice()).toEqual(['Arquivo', 'Leitura', 'Conferência']);
+
+			await chooseFile();
+			flushLines(expectRead());
+			await fixture.whenStable();
+			expect(stepsWithNotice()).toEqual(['Arquivo', 'Leitura', 'Conferência']);
+		});
+
+		it('should announce it with the state of the read, and alone in another step (FR-024)', async () => {
+			await readWithNubank();
+			checkbox(2).click();
+			await chooseFile();
+			flushLines(expectRead());
+			await fixture.whenStable();
+			expect(announcer.announce.mock.calls.at(-1)).toEqual([DROPPED]);
+
+			advance();
+			expect(announcer.announce.mock.calls.at(-1)).toEqual([`3 linhas lidas. ${DROPPED}`]);
+		});
+
+		it('should announce it after the check of the account, when that read drops them', async () => {
+			await readWithNubank();
+			checkbox(2).click();
+			choose('Conta', 'Poupança');
+			expectRead().flush({ lines: [buildImportPreviewLine({ line: 9, description: 'OUTRA' })] });
+			await fixture.whenStable();
+			expect(announcer.announce.mock.calls.at(-1)).toEqual([DROPPED]);
+		});
+
+		it('should show it in the line of the actions of "Conferência", so the rows do not move (FR-071)', async () => {
+			await readWithNubank();
+			checkbox(2).click();
+			choose('Layout', 'Itaú');
+			flushLines(expectRead());
+			await fixture.whenStable();
+			expect(stepContent('Conferência').querySelector('.step-actions')?.textContent).toContain(DROPPED);
+		});
+
+		it('should say nothing when there was no adjustment to drop', async () => {
+			await readWithNubank();
+			choose('Layout', 'Itaú');
+			flushLines(expectRead());
+			await fixture.whenStable();
+			expect(stepsWithNotice()).toEqual([]);
 		});
 	});
 

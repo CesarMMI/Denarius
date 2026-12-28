@@ -57,6 +57,7 @@ app-import-preview-table {
 	padding-top: 1rem;
 
 	.forward {
+		flex: none;
 		margin-left: auto;
 	}
 }
@@ -112,8 +113,19 @@ p {
 	gap: 1rem;
 }
 
+.adjustments {
+	flex: none;
+	padding-top: 1rem;
+}
+
 .context,
 .unsaved,
 .notice-text {
 	color: var(--mat-sys-on-surface-variant);
+}
+
+// Stronger than the warning it takes the place of, so the change is noticed.
+.dropped {
+	color: var(--mat-sys-on-surface);
+	font: var(--mat-sys-title-small);
 }

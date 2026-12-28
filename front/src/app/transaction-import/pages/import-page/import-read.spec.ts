@@ -379,6 +379,88 @@ describe('ImportRead', () => {
 		});
 	});
 
+	describe('adjustments that were dropped (FR-071)', () => {
+		function withAdjustment(...lines: ImportPreviewLine[]) {
+			const context = withPreview(...lines);
+			context.read.preview()!.setSelected(0, false);
+			expect(context.read.adjustmentsDropped()).toBe(false);
+			return context;
+		}
+
+		it('should say so once a read with another definition brings a new preview, and not before', () => {
+			const { read, change, answer } = withAdjustment();
+			change({ invertSign: true });
+			vi.advanceTimersByTime(500);
+			expect(read.adjustmentsDropped()).toBe(false);
+
+			answer(PADARIA, PIX);
+			expect(read.adjustmentsDropped()).toBe(true);
+		});
+
+		it('should keep saying so through the next reads, until the person adjusts a row again', () => {
+			const { read, change, answer } = withAdjustment();
+			change({ invertSign: true });
+			vi.advanceTimersByTime(500);
+			answer(PADARIA, PIX);
+			change({ invertSign: false });
+			vi.advanceTimersByTime(500);
+			answer(PADARIA, PIX);
+			expect(read.adjustmentsDropped()).toBe(true);
+
+			read.preview()!.setSelected(0, false);
+			expect(read.adjustmentsDropped()).toBe(false);
+		});
+
+		it.each<[string, (context: ReturnType<typeof withPreview>) => void]>([
+			['an invalid definition takes the preview off', ({ change }) => change({ valueColumn: null })],
+			['a file or a layout is chosen', ({ read }) => read.discard()],
+			[
+				'the read fails',
+				({ read, change }) => {
+					change({ invertSign: true });
+					vi.advanceTimersByTime(500);
+					read.fail(read.request()!);
+				},
+			],
+			[
+				'the file changed and the read for the account brings other lines',
+				({ chooseAccount, answer }) => {
+					chooseAccount('poupanca');
+					answer(PIX);
+				},
+			],
+		])('should say so when %s', (_, drop) => {
+			const context = withAdjustment();
+			drop(context);
+			expect(context.read.adjustmentsDropped()).toBe(true);
+		});
+
+		it('should say nothing when the definition goes back to the one of the preview, which keeps them', () => {
+			const { read, change } = withAdjustment();
+			change({ invertSign: true });
+			vi.advanceTimersByTime(500);
+			change({ invertSign: false });
+			vi.advanceTimersByTime(500);
+			expect(read.adjustmentsDropped()).toBe(false);
+			expect(read.preview()!.adjusted()).toBe(true);
+		});
+
+		it('should say nothing when only the account changes', () => {
+			const { read, chooseAccount, answer } = withAdjustment();
+			chooseAccount('poupanca');
+			answer(PADARIA, PIX, INVALID);
+			expect(read.adjustmentsDropped()).toBe(false);
+		});
+
+		it('should say nothing when there was no adjustment to drop', () => {
+			const { read, change, answer } = withPreview();
+			change({ invertSign: true });
+			vi.advanceTimersByTime(500);
+			answer(PADARIA, PIX);
+			expect(read.adjustmentsDropped()).toBe(false);
+		});
+	});
+
 	describe('going back to the layout (FR-036)', () => {
 		it('should read nothing, and end the pause, when the preview is of that definition', () => {
 			const { read, change, draft } = withPreview();

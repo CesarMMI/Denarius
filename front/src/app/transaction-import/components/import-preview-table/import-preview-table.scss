@@ -10,8 +10,10 @@ mat-button-toggle-group {
 	margin-bottom: 1rem;
 }
 
-// Only the rows scroll, with room for five of them in a low window.
+// Only the rows scroll, with room for five of them in a low window. The sticky header takes the card's color so the
+// rows don't show through it.
 .rows {
+	--mat-table-background-color: var(--mat-sys-surface-container-low);
 	flex: 1;
 	min-height: 21rem;
 	overflow: auto;

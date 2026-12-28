@@ -62,11 +62,15 @@ export class ImportRead {
 	/** The preview on screen: the last read that brought one, with the definition and the account it was read with. */
 	private readonly shown = signal<ShownPreview | null>(null);
 	private keptFilter: RowFilter = 'all';
+	/** Whether a preview with adjustments already gave way to another. */
+	private readonly lost = signal(false);
 	/** True from the first change of the definition until the read with it is asked for, or the pause finds nothing to read. */
 	private readonly pending = signal(false);
 	private timer: ReturnType<typeof setTimeout> | undefined;
 
 	readonly preview = computed(() => this.shown()?.preview ?? null);
+	/** The adjustments were dropped, and the person made none since (FR-071). */
+	readonly adjustmentsDropped = computed(() => this.lost() && !this.preview()?.adjusted());
 
 	private readonly busy = computed(() => {
 		const request = this.asked();
@@ -232,10 +236,11 @@ export class ImportRead {
 		if ((this.shown()?.preview.validCount() ?? 0) > 0) this.start('account');
 	}
 
-	/** Changes the preview on screen, remembering its filter: a new preview keeps it (FR-031). */
+	/** Changes the preview on screen, remembering its filter, which a new preview keeps, and whether it had adjustments. */
 	private show(next: ShownPreview | null) {
 		const current = this.shown();
 		if (current) this.keptFilter = current.preview.filter();
+		if (current?.preview.adjusted()) this.lost.set(true);
 		this.shown.set(next);
 	}
 

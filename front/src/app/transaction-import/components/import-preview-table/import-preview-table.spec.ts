@@ -7,6 +7,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/testing';
 import { MatPaginatorHarness } from '@angular/material/paginator/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
+import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideLocale } from '../../../core/providers/locale.providers';
 import { buildCategory } from '../../../shared/categories/category-fixture';
 import { ImportRow, RowFilter } from '../../types/import';
@@ -81,7 +82,7 @@ function countsOf(entries: PreviewEntry[]): PreviewCounts {
 class Host {
 	readonly entries = signal<PreviewEntry[]>([]);
 	readonly counts = signal<PreviewCounts>({ all: 0, selected: 0, warning: 0, invalid: 0 });
-	readonly toggleAll = signal<ToggleAllState>({ checked: false, indeterminate: false });
+	readonly toggleAll = signal<ToggleAllState>({ checked: false, indeterminate: false, disabled: false });
 	readonly categories = [
 		buildCategory({ id: MERCADO_ID, name: 'Mercado' }),
 		buildCategory({ id: SALARIO_ID, name: 'Salário' }),
@@ -142,6 +143,11 @@ describe('ImportPreviewTable', () => {
 		it('should show the headers of the columns', () => {
 			const headers = Array.from(element.querySelectorAll('th')).map((th) => th.textContent?.trim());
 			expect(headers).toEqual(['', 'Linha', 'Data', 'Descrição', 'Valor', 'Categoria', 'Situação']);
+		});
+
+		it('should keep the headers, with the select-all box, in view while the rows scroll (FR-059)', () => {
+			const headers = Array.from(element.querySelectorAll('th'));
+			expect(headers.every((th) => th.classList.contains('mat-mdc-table-sticky'))).toBe(true);
 		});
 
 		it('should show the file line, the date as dd/mm/aaaa, the description and the value', () => {
@@ -214,22 +220,52 @@ describe('ImportPreviewTable', () => {
 		beforeEach(() => render([entry(0)]));
 
 		it('should show the state of the box', async () => {
-			host.toggleAll.set({ checked: true, indeterminate: false });
+			host.toggleAll.set({ checked: true, indeterminate: false, disabled: false });
 			await fixture.whenStable();
 			expect(masterCheckbox().checked).toBe(true);
 
-			host.toggleAll.set({ checked: false, indeterminate: true });
+			host.toggleAll.set({ checked: false, indeterminate: true, disabled: false });
 			await fixture.whenStable();
 			expect(masterCheckbox().getAttribute('aria-checked')).toBe('mixed');
 		});
 
 		it('should name the box', () => {
-			expect(masterCheckbox().getAttribute('aria-label')).toBe('Marcar todas as linhas válidas sem aviso');
+			expect(masterCheckbox().getAttribute('aria-label')).toBe('Marcar todas as linhas válidas sem aviso deste filtro');
+		});
+
+		it('should be disabled, with the reason and still able to take the focus, when there is no row for it (FR-014)', async () => {
+			host.toggleAll.set({ checked: false, indeterminate: false, disabled: true });
+			await fixture.whenStable();
+
+			expect(masterCheckbox().getAttribute('aria-disabled')).toBe('true');
+			expect(masterCheckbox().disabled).toBe(false);
+			const tooltip = await loader.getHarness(MatTooltipHarness.with({ selector: 'th mat-checkbox' }));
+			await tooltip.show();
+			expect(await tooltip.getTooltipText()).toBe('Nenhuma linha válida sem aviso neste filtro.');
+
+			masterCheckbox().click();
+			expect(host.selectAllChanges).toEqual([]);
+			expect(rowCheckbox(4).disabled).toBe(false);
+		});
+
+		it('should give the reason to the keyboard and to screen readers too, and only while it is disabled', async () => {
+			expect(masterCheckbox().getAttribute('aria-describedby')).toBeFalsy();
+
+			host.toggleAll.set({ checked: false, indeterminate: false, disabled: true });
+			await fixture.whenStable();
+			const reason = element.querySelector(`#${masterCheckbox().getAttribute('aria-describedby')}`);
+			expect(reason?.textContent).toBe('Nenhuma linha válida sem aviso neste filtro.');
+
+			const tooltip = await loader.getHarness(MatTooltipHarness.with({ selector: 'th mat-checkbox' }));
+			masterCheckbox().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+			expect(await tooltip.isOpen()).toBe(true);
+			masterCheckbox().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+			expect(await tooltip.isOpen()).toBe(false);
 		});
 
 		it('should ask to select all when it is clear, and to clear when it is checked', async () => {
 			masterCheckbox().click();
-			host.toggleAll.set({ checked: true, indeterminate: false });
+			host.toggleAll.set({ checked: true, indeterminate: false, disabled: false });
 			await fixture.whenStable();
 			masterCheckbox().click();
 

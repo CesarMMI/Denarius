@@ -156,12 +156,23 @@ export class ImportPage {
 		if (invalid === 0) return { text: `${lines}.` };
 		return { text: `${lines}, ${invalid === 1 ? '1 inválida' : `${this.quantity(invalid)} inválidas`}.` };
 	});
-	/** What screen readers hear about the read: its state, only while "Leitura" is open (FR-060). */
-	private readonly readAnnouncement = computed(() =>
-		this.step() === READING_STEP ? (this.readState()?.text ?? null) : null,
-	);
-	/** The person marked rows or gave them categories, which a new read drops out of sight (FR-058). */
-	protected readonly adjusted = computed(() => !!this.read.preview()?.adjusted());
+	protected readonly adjustmentsDropped =
+		'O arquivo, o layout ou a definição mudou, e os ajustes da Conferência foram descartados.';
+	/**
+	 * What screen readers hear about the read: its state, only while "Leitura" is open (FR-060), and in any step the
+	 * adjustments it dropped (FR-024). They go together because an announcement silences the one before it.
+	 */
+	private readonly readAnnouncement = computed(() => {
+		const state = this.step() === READING_STEP ? this.readState() : null;
+		const dropped = this.read.adjustmentsDropped() && !state?.busy;
+		return [state?.text, dropped ? this.adjustmentsDropped : null].filter(Boolean).join(' ');
+	});
+	/** What "Arquivo" and "Leitura" say of the adjustments of "Conferência": a new read drops them, or already did (FR-058). */
+	protected readonly adjustmentsNotice = computed(() => {
+		if (this.read.adjustmentsDropped()) return this.adjustmentsDropped;
+		if (!this.read.preview()?.adjusted()) return '';
+		return 'Mudar o arquivo, o layout ou a definição descarta os ajustes da Conferência.';
+	});
 	protected readonly readingStepDone = computed(() => this.readingSeen() && this.read.done());
 	protected readonly accountName = computed(
 		() => this.accountList().find(({ id }) => id === this.layoutInUse.accountId())?.name ?? '',
@@ -204,16 +215,17 @@ export class ImportPage {
 	private choices = 0;
 
 	constructor() {
-		effect(() => {
-			const text = this.readAnnouncement();
-			if (text) this.announcer.announce(text);
-		});
-		// The progress of the check is a message for screen readers too (FR-024).
+		// The progress of the check is a message for screen readers too (FR-024). It comes first: when the read for the
+		// account also drops the adjustments, the last announcement is the one heard.
 		effect(() => {
 			const status = this.read.checkStatus();
 			if (status === 'checking') this.announcer.announce('Verificando possíveis duplicadas…');
 			else if (status === 'done') this.announcer.announce('Verificação concluída.');
 			else if (status === 'failed') this.announcer.announce('Não foi possível verificar as duplicadas.');
+		});
+		effect(() => {
+			const text = this.readAnnouncement();
+			if (text) this.announcer.announce(text);
 		});
 		this.destroyRef.onDestroy(() => this.read.stop());
 	}

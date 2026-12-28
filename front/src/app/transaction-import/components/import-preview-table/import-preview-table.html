@@ -10,15 +10,25 @@
 	{{ counts().all === 1 ? 'linha selecionada' : 'linhas selecionadas' }}
 </p>
 
+@if (toggleAll().disabled) {
+	<!-- The tooltip describes the host of the checkbox, and not the input that takes the focus. -->
+	<span id="select-all-reason" class="cdk-visually-hidden">{{ noRowToSelect }}</span>
+}
 <div class="rows">
 	<table mat-table [dataSource]="visible()" [trackBy]="trackEntry">
 		<ng-container matColumnDef="select">
 			<th mat-header-cell *matHeaderCellDef>
 				<mat-checkbox
-					aria-label="Marcar todas as linhas válidas sem aviso"
+					aria-label="Marcar todas as linhas válidas sem aviso deste filtro"
 					[checked]="toggleAll().checked"
 					[indeterminate]="toggleAll().indeterminate"
-					[disabled]="selectionLocked() || disabled()"
+					[disabled]="selectionLocked() || disabled() || toggleAll().disabled"
+					[disabledInteractive]="toggleAll().disabled"
+					[aria-describedby]="toggleAll().disabled ? 'select-all-reason' : ''"
+					#reason="matTooltip"
+					[matTooltip]="toggleAll().disabled ? noRowToSelect : ''"
+					(focusin)="reason.show()"
+					(focusout)="reason.hide()"
 					(change)="selectAll.emit($event.checked)"
 				/>
 			</th>
@@ -92,7 +102,7 @@
 			</td>
 		</ng-container>
 
-		<tr mat-header-row *matHeaderRowDef="columns"></tr>
+		<tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
 		<tr mat-row *matRowDef="let row; columns: invalidColumns; when: isInvalid"></tr>
 		<tr mat-row *matRowDef="let row; columns: columns"></tr>
 		<tr class="mat-mdc-row" *matNoDataRow>
