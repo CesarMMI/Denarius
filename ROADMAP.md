@@ -13,7 +13,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26, com os achados já entregues. Falta a leitura do usuário |
 | 4. Importação | Primeira leitura feita em 2026-12-26, no back e no front, com os achados já entregues. Falta a leitura do usuário |
 | 5. Contrato | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
-| 6. Front | Primeira leitura feita em 2026-12-27, com os achados abaixo (R60 a R68). Falta a leitura do usuário |
+| 6. Front | Primeira leitura feita em 2026-12-27, com os achados abaixo (R60 a R69). Falta a leitura do usuário |
 | 7. Harness | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
 
 As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
@@ -22,8 +22,8 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| V. A paleta e o nome vazio | R66; depois o R60, que se corrige uma vez só para conta e categoria | O R66 muda dois itens da spec; o R60 é bug |
-| W. Pontas soltas | R61, R62, R63 e R68 | Feature pequena |
+| V. O nome vazio | R60 | Feature pequena: a spec de categorias aceita hoje esse envio |
+| W. Pontas soltas | R61, R62, R63, R68 e R69 | Feature pequena |
 | X. Dividir a página de transações | R65 | Refatoração; pode esperar o novo visual |
 
 ## Itens
@@ -31,7 +31,7 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 Os achados da parte 6 vêm da leitura do front fora da importação e do uso das telas com 300 transações inventadas, no `compose.uso.yaml`. O que é só aparência está em "Para o novo visual".
 
 **R60. Nome só com espaços** (proposto, importância baixa)
-Os diálogos de conta, de categoria e de layout o enviam à API, e a recusa aparece no rodapé, sem nada no campo. A descrição da transação já é conferida na tela.
+Os diálogos de conta, de categoria e de layout o enviam à API, e a recusa aparece no rodapé, sem nada no campo. A descrição da transação já é conferida na tela. Conferir junto: num item novo, clicar numa cor antes de digitar o nome deixou o campo com a borda vermelha e sem a mensagem, no teste de uso do R66.
 
 **R61. "Desfazer" que não devolve tudo** (proposto, importância baixa)
 - Se a restauração falha, o item se perde: a mensagem de erro não oferece tentar de novo. Vale para as quatro listas.
@@ -47,11 +47,12 @@ O `canceledNavigationResolution` do Angular está no padrão; a opção `compute
 **R65. A exclusão das selecionadas dentro da página de transações** (proposto, importância baixa)
 A `transactions-page.ts` tem 371 linhas, e cerca de um terço é a exclusão das selecionadas, que sairia para uma classe própria, como no R36. Se o novo visual vier logo, fazer junto com ele.
 
-**R66. A paleta de cores é um arquivo buscado por HTTP** (proposto, importância baixa)
-São 11 cores fixas. O pedido pode falhar, e aí o diálogo fica sem elas. Uma constante no código tira o pedido, a falha e o service; muda a 001 FR-009 e a SC-009.
-
 **R68. O foco do teclado se perde quando a linha sai do filtro** (proposto, importância baixa)
 Na Conferência da importação, com "Selecionadas", desmarcar uma linha a tira da tabela com o foco nela, e quem usa só o teclado volta ao começo da página. Sugestão: levar o foco à linha seguinte.
+
+**R69. Dois detalhes dos diálogos de criar e editar** (proposto, importância baixa)
+- Os campos de conta, categoria e transação continuam editáveis enquanto "Salvar" espera a resposta, e o que se digita nesse intervalo se perde. O diálogo de layout já os desabilita.
+- Escolher na "Cor personalizada" o código exato de uma cor da paleta não a marca, porque o navegador o devolve em minúsculas. Depois de salvar e reabrir, ela aparece marcada.
 
 ## Para o novo visual
 
@@ -64,6 +65,8 @@ Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria ref
 - **Definição de leitura:** o campo inválido que não se vê com ela fechada; a coluna que fica vazia quando outro campo a toma, sem dizer o motivo; "Salvar alterações" e "Descartar alterações", fora da vista numa janela de 768 px de altura; "Inverter o sinal dos valores", cujo efeito só se vê na Conferência; o texto do arquivo, que não mostra quais linhas são ignoradas.
 - **Gráfico "Despesas acumuladas":** os dois meses em laranjas quase iguais, e a linha arredondada (`tension` de 0,2), que parece descer.
 - **Campo "Mês":** clicar no ano, no alto do calendário, mostra os dias, e não os anos, que só vêm num segundo clique.
+- **"Cor personalizada", nos diálogos de conta e de categoria:** o quadrado copia a cor marcada e parece uma bolinha repetida; sem texto à vista, só a dica diz o que ele é; e, com uma cor fora da paleta, nada mostra que é ele o escolhido.
+- **"Informe um nome":** fica quase encostado na primeira fileira de cores.
 - **"Nova transação":** abre sempre em "Saída", mesmo com o filtro "Entradas" em uso.
 - **Fontes:** o texto e os ícones vêm do Google Fonts, no `index.html`. Sem internet, os ícones viram palavras.
 

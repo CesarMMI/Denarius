@@ -4,7 +4,7 @@
 
 ## Conferência com as regras
 
-- **Organização (F1)**: há uma feature nova, `src/app/accounts/`, com `pages/`, `components/`, `services/`, `types/` e `testing/` e a rota lazy. Também muda `src/app/transactions/`. O `ColorsService` sai de `categories/services/` e vai para `shared/colors/`, porque passa a servir a categorias e a contas, como pede a F1.
+- **Organização (F1)**: há uma feature nova, `src/app/accounts/`, com `pages/`, `components/`, `services/`, `types/` e `testing/` e a rota lazy. Também muda `src/app/transactions/`. O diálogo de nome e cor, com a paleta, serve a categorias e a contas e fica em `shared/`, como pede a F1.
   **Exceção aprovada pelo usuário (2026-11-11)**: `transactions/` vai importar `AccountsService`, `Account` e `buildAccount` (só nos testes) de `accounts/`. É a mesma exceção que o usuário aprovou em 2026-10-05 para `categories/` ([002 plan](../002-transacoes/plan.md)), e ela vale até a refatoração que levar essas peças para `shared/`. Encerrada em 2026-11-29 (alteração abaixo).
 - **Contrato (F2 e IV)**: o front consome `accounts-api.yaml` 1.0.0 (listar, criar, editar, excluir) e `transactions-api.yaml` 2.0.0 (`accountId` obrigatório no `POST` e no `PUT`, no `TransactionOutput` e no filtro da listagem). Nenhuma mudança no back. Os tipos `Account`, `AccountInput` e `AccountFilters` espelham os schemas, e `Transaction` ganha `accountId`.
 - **Rotas (F2)**: entra a rota nova `/accounts` e o parâmetro novo `accountId` em `/transactions`. Nenhum caminho foi renomeado.
@@ -22,10 +22,9 @@
   - `pages/accounts-page`, com filtros, ordenação, mês, `deleting`, `restoring`, "Desfazer" e snackbars;
   - `components/accounts-filters`: nome, transações e sinal do saldo;
   - `components/accounts-table`: chip, os três saldos e o link do movimento com `accountId` e `month`;
-  - `components/account-form`: nome, contador e paleta;
   - `testing/account-fixture.ts` e `accounts.routes.ts`.
 - **App**: `app.routes.ts` ganha `accounts`, e `app.ts` ganha o item "Contas" (`account_balance_wallet`) depois de "Categorias".
-- **`shared/colors/colors.service.ts`**: o `ColorsService` mudado de lugar, com o teste junto. `category-form.ts` passa a importá-lo de lá.
+- **`shared/name-color-form/`**: o diálogo de criar e editar, com nome, contador e paleta, o mesmo das categorias (R64 e R66).
 - **`transactions/`**:
   - `Transaction` ganha `accountId`, e `TransactionFilters` ganha `accountId`;
   - o service envia `accountId`;
@@ -38,7 +37,7 @@
 
 ## Decisões
 
-- **Formulário próprio para a conta**, e não um formulário genérico em `shared/`: os dois diálogos só se parecem no visual, e um componente parametrizado por textos seria uma abstração com dois usos e regras que podem divergir (princípio V). O que é de fato comum, a paleta, vai para `shared/`.
+- **Um só formulário para conta e categoria**, o `shared/name-color-form`, desde 2026-12-27 (R64). A primeira decisão era um formulário próprio, porque as regras dos dois podiam divergir. Não divergiram: seis semanas depois, os dois eram iguais, fora os nomes, e a correção do diálogo (`d863a4f`) tinha sido feita duas vezes.
 - **Mês da página de contas**: o filtro guarda sempre o primeiro dia de um mês, começando no atual, e o `MonthField` é usado sem `clearable`. O front sempre envia `dateRef`. Assim a tela e a API usam o mesmo mês, mesmo que o relógio do usuário e o fuso de São Paulo discordem perto da virada.
 - **Link do movimento**: `month` no formato `YYYY-MM` (`DateUtils`), que é o formato que a página de transações já lê.
 - **Conta inicial da transação nova**: a página passa ao formulário o `accountId` do filtro em uso. O formulário usa essa conta se ela estiver na lista e, senão, a primeira conta (que já vem em ordem de nome da API).
@@ -59,7 +58,7 @@ Cada arquivo novo ou alterado tem o seu `*.spec.ts`.
   - textos como texto.
 - **`accounts-table.spec.ts`**: colunas, negativo em vermelho, link com `accountId` e `month` (FR-007) e "Excluir" desabilitado com a dica.
 - **`accounts-filters.spec.ts`**: os três filtros e os "Limpar …" (FR-005, FR-015).
-- **`account-form.spec.ts`**: nome obrigatório, contador "N/100", paleta e cor inicial, e a ausência de campo de saldo.
+- **`shared/name-color-form/name-color-form.spec.ts`**: nome obrigatório, contador "N/100", paleta e cor inicial, e a ausência de campo de saldo.
 - **`app.spec.ts`** e **`app.routes.spec.ts`**: o item "Contas" e a rota lazy (FR-001).
 - **Transações**:
   - `transactions.service.spec.ts`: `accountId` na listagem;
@@ -67,7 +66,6 @@ Cada arquivo novo ou alterado tem o seu `*.spec.ts`.
   - `transaction-form.spec.ts`: campo obrigatório, conta inicial pelo filtro e pela primeira, edição e envio de `accountId` (FR-010);
   - `transactions-filters.spec.ts`: "Conta" e "Limpar conta" (FR-012);
   - `transactions-page.spec.ts`: `?accountId=`, botão desabilitado até a carga, falha das contas, sem contas com "Ver contas" (FR-011), "Desfazer" com a conta (FR-013), contas buscadas uma vez (FR-014) e erro quando as contas falham.
-- **`colors.service.spec.ts`**: vai junto para `shared/colors/`, sem mudança.
 
 ## Riscos
 

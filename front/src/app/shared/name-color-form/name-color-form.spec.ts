@@ -1,5 +1,3 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of, Subject } from 'rxjs';
@@ -7,7 +5,19 @@ import { buildAccount } from '../accounts/account-fixture';
 import { buildCategory } from '../categories/category-fixture';
 import { NameColor, NameColorForm } from './name-color-form';
 
-const PALETTE = ['#F4511E', '#8E24AA', '#1E88E5'];
+const PALETTE = [
+	'#F4511E',
+	'#F6BF26',
+	'#43A047',
+	'#8E24AA',
+	'#1E88E5',
+	'#D81B60',
+	'#00897B',
+	'#FB8C00',
+	'#C0CA33',
+	'#78909C',
+	'#E53935',
+];
 
 describe.each([
 	{
@@ -37,24 +47,22 @@ describe.each([
 	let saveRequest: ReturnType<typeof vi.fn>;
 	let dialogRef: { close: typeof close; disableClose: boolean };
 
-	async function render(edited: NameColor | undefined, palette: string[] | 'error' = PALETTE) {
+	function open(edited?: NameColor) {
 		close = vi.fn();
 		saveRequest = vi.fn(() => of({}));
 		dialogRef = { close, disableClose: false };
 		TestBed.configureTestingModule({
 			providers: [
-				provideHttpClient(),
-				provideHttpClientTesting(),
 				{ provide: MatDialogRef, useValue: dialogRef },
 				{ provide: MAT_DIALOG_DATA, useValue: { noun, item: edited, save: saveRequest } },
 			],
 		});
 		fixture = TestBed.createComponent(NameColorForm);
 		element = fixture.nativeElement;
-		TestBed.tick();
-		const req = TestBed.inject(HttpTestingController).expectOne('data/default-colors.json');
-		if (palette === 'error') req.flush('', { status: 404, statusText: 'Not Found' });
-		else req.flush(palette);
+	}
+
+	async function render(edited?: NameColor) {
+		open(edited);
 		await fixture.whenStable();
 	}
 
@@ -92,7 +100,7 @@ describe.each([
 	}
 
 	describe('creating', () => {
-		beforeEach(() => render(undefined));
+		beforeEach(() => render());
 
 		it('should show one swatch per color of the palette and start with the first one', () => {
 			expect(element.querySelector('[mat-dialog-title]')?.textContent?.trim()).toBe(newTitle);
@@ -157,13 +165,12 @@ describe.each([
 		});
 	});
 
-	it('should still offer a custom color when the palette fails to load', async () => {
-		await render(undefined, 'error');
-		await typeName(typed);
+	it('should have the palette as soon as it opens, with nothing to wait for', () => {
+		open();
+		fixture.detectChanges();
 
-		expect(swatches()).toEqual([]);
-		await save();
-		expect(close).toHaveBeenCalledWith({ name: typed, color: '#000000' });
+		expect(swatches()).toHaveLength(PALETTE.length);
+		expect(pressed()).toEqual([PALETTE[0]]);
 	});
 
 	describe('editing', () => {
@@ -197,7 +204,7 @@ describe.each([
 		let response: Subject<unknown>;
 
 		beforeEach(async () => {
-			await render(undefined);
+			await render();
 			response = new Subject();
 			saveRequest.mockReturnValue(response);
 			await typeName(typed);

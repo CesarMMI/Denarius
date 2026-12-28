@@ -15,7 +15,7 @@ Every spec sits next to its file and has a model in the codebase — find the cl
 |---|---|---|
 | Pure function / static class | plain `describe`, `it.each` for tables of cases | `shared/date/utils/date-utils.spec.ts` |
 | Service with `HttpClient` | `HttpTestingController`, `verify()` after each | `categories/services/categories.service.spec.ts` |
-| Service with a resource (`rxResource`, `httpResource`) | `TestBed.tick()` then `expectOne`, settle with `ApplicationRef.whenStable()` | `shared/colors/colors.service.spec.ts` |
+| Function that works on a resource (`httpResource`) | the resource made in `TestBed.runInInjectionContext`; before each `expectOne`, a task (`setTimeout`) and a `TestBed.tick()` | `shared/reload-when-idle/reload-when-idle.spec.ts` |
 | Table of a list page | the page's list as plain signals (`items`, `total`, `firstLoading`, `error`) and a `listSelection` made in `TestBed.runInInjectionContext`, no HTTP; another feature's list as `resourceFromSnapshots(signal(...))` | `categories/components/categories-table/categories-table.spec.ts`, `transactions/components/transactions-table/transactions-table.spec.ts` |
 | Infinite list, selection | a `Host` whose `fetch` returns `Subject`s the test answers; `listSelection` in `TestBed.runInInjectionContext` | `shared/paging/infinite-list.spec.ts`, `shared/paging/list-selection.spec.ts` |
 | Component with `model`/inputs, directive | a `Host` component binding it | `shared/paging/list-more`, `shared/date/components/month-field`, `shared/mat-chip-color` specs |
@@ -51,7 +51,6 @@ In a model, the setup and the helpers come before its first test. The page specs
 - **Color of a chip, tooltip of a button**: read them from the directive, with `injector.get(MatChipColor).color()` and `injector.get(MatTooltip).message` (`accounts-table.spec.ts`). A button with `disabledInteractive` says it is disabled in `aria-disabled`.
 - **A Material child** that would open an overlay: spy on its instance, as `month-field.spec.ts` does with the `MatDatepicker`.
 - **Numbers in the labels, in the locale of the app**: reset the `TestBed` and provide `provideLocale()` (the end of `list-selection.spec.ts`).
-- **A form that loads something itself**, like the color palette: it needs the HTTP testing providers, and a `TestBed.tick()` and an answer after it is created (`name-color-form.spec.ts`).
 - **"Cancelar"** closes the dialog with an empty string, not with `undefined`: assert that the result is falsy.
 
 ## Pitfalls

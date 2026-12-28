@@ -21,5 +21,6 @@ Os documentos anteriores a 2026-10-04 citam os princípios da constituição 1.0
 - **Relatórios de bug anteriores a 2026-11-09:** são pastas `<slug>/` com `assessment.md`, `fix.md` e `test.md`.
 - **`recipes.md` da skill `write-front-tests`:** removido em 2026-12-27 (R47). O que só ele dizia está na própria skill.
 - **`account-form` e `category-form`:** juntados em 2026-12-27 (R64) no `shared/name-color-form`. O salvar, o restaurar e o mostrar erro das páginas foram para o `shared/row-saving`.
+- **`ColorsService` (`shared/colors`) e `public/data/default-colors.json`:** removidos em 2026-12-27 (R66). A paleta é uma constante do `shared/name-color-form`.
 - **`DateUtils.toDateKey`:** hoje `DateUtils.toApiDate` (R67).
 - **Números nos relatórios de bug:** os das features já são os de hoje (001 categorias, 002 transações, 003 relatórios), e as citações de linha em `spec.md` foram remapeadas uma vez, ou removidas quando a seção deixou de existir; podem não bater com a spec de hoje.

@@ -10,7 +10,7 @@
 		</mat-form-field>
 
 		<div class="colors" role="group" aria-label="Cor">
-			@for (color of colors(); track color) {
+			@for (color of colors; track color) {
 				<button
 					type="button"
 					[style.background]="color"

@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -7,7 +7,21 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Observable } from 'rxjs';
-import { ColorsService } from '../colors/colors.service';
+
+/** The colors the dialog offers; a new item starts with the first one. */
+const DEFAULT_COLORS = [
+	'#F4511E',
+	'#F6BF26',
+	'#43A047',
+	'#8E24AA',
+	'#1E88E5',
+	'#D81B60',
+	'#00897B',
+	'#FB8C00',
+	'#C0CA33',
+	'#78909C',
+	'#E53935',
+];
 
 /** What a person gives to an account or to a category. */
 export interface NameColor {
@@ -47,27 +61,18 @@ export class NameColorForm {
 	private readonly item = this.data.item;
 	protected readonly title = `${this.item ? 'Editar' : 'Nova'} ${this.data.noun}`;
 	private readonly dialogRef = inject<MatDialogRef<NameColorForm, NameColor>>(MatDialogRef);
-	private readonly colorsService = inject(ColorsService);
 
 	protected readonly nameMaxLength = 100;
 
 	/** True from "Salvar" until the API answers: the dialog can't be saved again, cancelled or closed meanwhile. */
 	protected readonly saving = signal(false);
 
-	protected readonly colors = this.colorsService.colors;
+	protected readonly colors = DEFAULT_COLORS;
 
 	protected readonly form = new FormGroup({
 		name: new FormControl(this.item?.name ?? '', { nonNullable: true, validators: [Validators.required] }),
-		color: new FormControl(this.item?.color ?? '#000000', { nonNullable: true }),
+		color: new FormControl(this.item?.color ?? DEFAULT_COLORS[0], { nonNullable: true }),
 	});
-
-	constructor() {
-		// A new one starts with the first color of the palette.
-		effect(() => {
-			const [first] = this.colors();
-			if (first && !this.item) this.form.controls.color.setValue(first);
-		});
-	}
 
 	protected submit() {
 		if (this.form.invalid || this.saving()) return;

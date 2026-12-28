@@ -54,7 +54,7 @@ Os cenários, os requisitos e os critérios têm número fixo: os que faltam dei
 **Criar e editar**
 
 - O "Nome" para em 100 caracteres, contando espaços ("100/100"). Um nome só com espaços passa pelo diálogo, e a API o recusa; a página mostra a mensagem dela. A API remove os espaços das pontas, e a lista mostra o nome como ela o salvou.
-- A paleta padrão (11 cores, a primeira é a inicial: #F4511E, #F6BF26, #43A047, #8E24AA, #1E88E5, #D81B60, #00897B, #FB8C00, #C0CA33, #78909C, #E53935) vem com a aplicação, é buscada na primeira abertura do diálogo e reaproveitada. Se não carregar, a falha é silenciosa: só a "Cor personalizada" fica disponível, e a categoria nova começa em preto. Se a paleta chegar depois de o usuário escolher uma "Cor personalizada" numa categoria nova, a escolha volta para a primeira cor da paleta.
+- A paleta padrão (11 cores, a primeira é a inicial: #F4511E, #F6BF26, #43A047, #8E24AA, #1E88E5, #D81B60, #00897B, #FB8C00, #C0CA33, #78909C, #E53935) vem com a aplicação e já está no diálogo quando ele abre: não há o que carregar nem o que falhar.
 - Uma categoria com cor fora da paleta abre na edição sem cor da paleta marcada, com a cor dela na "Cor personalizada".
 
 **Excluir**
@@ -94,7 +94,7 @@ Os cenários, os requisitos e os critérios têm número fixo: os que faltam dei
 
 - **FR-007**: O cabeçalho DEVE oferecer "Nova categoria", que abre o diálogo "Nova categoria", e cada linha DEVE oferecer "Editar", que abre o diálogo "Editar categoria" com o nome e a cor da categoria.
 - **FR-008**: O diálogo DEVE ter o campo "Nome", obrigatório e limitado a 100 caracteres, com um contador "N/100"; salvar com o nome vazio DEVE mostrar "Informe um nome", manter o diálogo aberto e não enviar nada.
-- **FR-009**: O diálogo DEVE oferecer as cores da paleta padrão, com a escolhida marcada, e uma "Cor personalizada" livre; uma categoria nova DEVE começar com a primeira cor da paleta, ou com preto se a paleta não carregar, e a "Cor personalizada" DEVE continuar disponível sem a paleta.
+- **FR-009**: O diálogo DEVE oferecer as cores da paleta padrão, com a escolhida marcada, e uma "Cor personalizada" livre. A paleta DEVE estar completa desde a abertura do diálogo, e uma categoria nova DEVE começar com a primeira cor dela. A cor escolhida só DEVE mudar por ação do usuário.
 - **FR-010**: "Salvar" DEVE enviar o nome e a cor à API, criando ou atualizando a categoria, e o diálogo DEVE continuar aberto até a resposta. Durante a espera, "Salvar" DEVE mostrar um spinner, e nem um segundo "Salvar", nem "Cancelar", nem Esc, nem um clique fora DEVEM ter efeito; assim, nenhuma resposta chega com o diálogo já fechado. Quando a API aceita, o diálogo fecha; na recusa, DEVE continuar aberto com o que foi digitado e mostrar a mensagem de erro (FR-014). "Cancelar", ou fechar o diálogo sem um "Salvar" em andamento, NÃO DEVE enviar nada. A mesma regra vale para as transações e as contas.
 - **FR-011**: Depois de uma criação ou edição aceita, a página DEVE mostrar "Categoria criada." ou "Categoria salva." por 3 segundos e recarregar a lista.
 - **FR-014**: Quando a API recusar ou falhar ao criar, editar, excluir ou desfazer, a página DEVE mostrar por 5 segundos, com a ação "Fechar", a mensagem de erro da API ou, sem ela, "Não foi possível salvar a categoria." (criar, editar e desfazer) ou "Não foi possível excluir a categoria." (excluir), sem recarregar a lista. A exclusão tem duas exceções: a categoria que já não existe (FR-032) e a que tem transações sem a lista saber (FR-033).
@@ -123,9 +123,9 @@ Página `/categories`, com identidade visual em [`docs/design.md`](../../design.
 - **SC-004**: Uma exclusão na hora feita por engano pode ser desfeita com uma ação, em até 5 segundos, enquanto a mensagem dela está à vista, e a categoria volta com o mesmo nome e a mesma cor.
 - **SC-005**: 100% dos nomes de categoria, em qualquer cor, inclusive preto e branco, têm contraste de pelo menos 7:1 entre o texto e o fundo, nos temas claro e escuro.
 - **SC-006**: Cada mudança de filtro ou de ordenação gera uma única nova consulta da lista, mais as dos lotes que uma janela alta pede para se preencher (SC-006 da [005](../005-paginacao/spec.md)); digitar na busca por nome gera no máximo uma consulta por pausa de 300 ms na digitação; e escolher de novo o mesmo mês, ou terminar a digitação com o texto já aplicado, não gera nenhuma.
-- **SC-007**: 100% das falhas ao carregar a lista, salvar, excluir ou desfazer terminam numa mensagem ao usuário; nenhuma passa em silêncio (a falha da paleta, silenciosa por decisão do usuário, fica de fora).
+- **SC-007**: 100% das falhas ao carregar a lista, salvar, excluir ou desfazer terminam numa mensagem ao usuário; nenhuma passa em silêncio.
 - **SC-008**: O usuário chega às transações de qualquer categoria da lista com um clique.
-- **SC-009**: A página de categorias só é baixada quando o usuário a abre, e a paleta de cores, só quando ele abre o diálogo pela primeira vez.
+- **SC-009**: A página de categorias só é baixada quando o usuário a abre, e abrir o diálogo de criar ou de editar não faz nenhuma requisição. A regra do diálogo vale também para o das contas.
 - **SC-012**: Abrir a página traz da API no máximo 50 categorias, qualquer que seja a quantidade, mais os lotes que uma janela alta pede para se preencher.
 - **SC-013**: 100% das exclusões de uma categoria com transações passam pelo diálogo e por uma confirmação, e nenhuma transação é excluída ou movida sem a escolha do usuário.
 - **SC-014**: Mover as transações e excluir a categoria leva quatro ações a partir da lista: "Excluir", abrir o campo, escolher o destino e "Mover e excluir".

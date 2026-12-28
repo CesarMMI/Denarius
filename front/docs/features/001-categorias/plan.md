@@ -6,36 +6,36 @@ Plano retroativo: documenta a arquitetura já entregue em `front/src/app/categor
 
 ## Conferência com as regras
 
-- Organização (F1): `categories/` com `pages/`, `components/`, `services/`, `types/` e `testing/`; URLs só nos services; a página guarda o estado e orquestra diálogo e mensagens; tabela, filtros e formulário não fazem HTTP. **Exceção aprovada pelo usuário**: o `CategoryForm` injeta o `ColorsService`, cujo `rxResource` (`providedIn: 'root'`, com um `HttpClient` sem interceptors) busca a paleta estática `public/data/default-colors.json` na primeira abertura do diálogo (`category-form.ts`, `colors.service.ts`); a paleta não é a API, e o service faz o papel de cache (SC-009); a alternativa, a página buscar a paleta e passá-la ao diálogo, a carregaria antes da hora. Também vale a exceção de `transactions/` (importa `categories.service.ts`, `types/category.ts` e `testing/category-fixture.ts`), registrada no [plan da 003](../002-transacoes/plan.md), até um ciclo de refatoração mover isso para `shared/`.
+- Organização (F1): `categories/` com `pages/`, `components/`, `services/`, `types/` e `testing/`; URLs só nos services; a página guarda o estado e orquestra diálogo e mensagens; tabela, filtros e formulário não fazem HTTP. As duas exceções aprovadas pelo usuário acabaram: a de `transactions/`, que importava de `categories/`, em 2026-11-29, e a do formulário com o `ColorsService`, em 2026-12-27 (as seções dessas datas).
 - Contrato (F2 e IV): só os endpoints de categorias de `back/docs/api.md` e do contrato; `types/category.ts` espelha `CategoryOutput` (oito campos) e `CategoryInput`. O contrato ainda documenta `dateRef` como `format: date-time`, e o front envia só `YYYY-MM-DD` (`categories.service.ts`); a API aceita a data sem hora, então não há efeito no front.
 - Rotas (F2): `/categories`, pública e não renomeada; o link da quantidade usa `/transactions?categoryId=<id>`, que a 003 recebe.
 - Banco (F3): nenhuma migration.
 - Material (F4): componentes e tokens do Material em toda a página. Código próprio mínimo: a paleta de botões com `input type="color"` (o Material não tem seletor de cor) e a diretiva `shared/mat-chip-color` (contraste de 7:1, SC-005). Só desktop (diálogo de 400 px).
 - Segurança (II): nomes e mensagens da API só por interpolação e `MatSnackBar`, sem `innerHTML` nem `bypassSecurityTrust*`; a validação do diálogo é só de experiência, e a API valida de novo; nenhum `console.*`, e todo `subscribe` trata o erro (o `httpResource` guarda o erro no estado, então o `HttpErrorResponse`, com o `?name=` buscado na URL, não chega ao `ErrorHandler` global); o `environment.ts` de produção usa HTTPS.
-- Performance (III): rota lazy (`app.routes.ts`, `categories.routes.ts`); filtros, ordenação e agregação na API; debounce de 300 ms em "Nome"; `shallowEqual` nos signals `filters` e `sort` e `reloadWhenIdle` evitam consulta repetida (FR-023, SC-006); signals `deleting` e `restoring` evitam o clique repetido (FR-012, FR-013); paleta buscada uma vez (SC-009). Budgets do `angular.json` respeitados no último build medido (chunk lazy `categories-page` com cerca de 15 kB; bundle inicial com 633 kB, abaixo do aviso de 700 kB).
+- Performance (III): rota lazy (`app.routes.ts`, `categories.routes.ts`); filtros, ordenação e agregação na API; debounce de 300 ms em "Nome"; `shallowEqual` nos signals `filters` e `sort` e `reloadWhenIdle` evitam consulta repetida (FR-023, SC-006); signals `deleting` e `restoring` evitam o clique repetido (FR-012, FR-013); nenhuma requisição ao abrir o diálogo (SC-009). Budgets do `angular.json` respeitados: bundle inicial com 663,93 kB em 2026-12-27, abaixo do aviso de 700 kB.
 - Dependência nova: nenhuma.
 
 ## Mudanças
 
-- **Telas e componentes** (`src/app/categories/`): `pages/categories-page` (estado: signals de filtros, visibilidade e ordenação, `httpResource` da lista, diálogo e mensagens), `components/categories-filters` (Signal Forms, debounce de 300 ms), `categories-table` (rótulo, link da quantidade, saldo, Editar/Excluir, estados) e `category-form` (Reactive Forms, diálogo). Reaproveita de `shared/`: `page-header`, `sort-menu`, `month-field`, `mat-chip-color`, `date-utils`, `datepicker-intl` (calendário em português), `shallow-equal` e `reload-when-idle`.
-- **Serviços e tipos**: `categories.service.ts` (lista com os parâmetros, criar, atualizar, excluir), `colors.service.ts` (paleta), `types/category.ts`, `types/category-filters.ts` (só do front) e `testing/category-fixture.ts`.
+- **Telas e componentes** (`src/app/categories/`): `pages/categories-page` (estado: signals de filtros, visibilidade e ordenação, `httpResource` da lista, diálogo e mensagens), `components/categories-filters` (Signal Forms, debounce de 300 ms) e `categories-table` (rótulo, link da quantidade, saldo, Editar/Excluir, estados). Reaproveita de `shared/`: `name-color-form` (o diálogo de criar e editar, em Reactive Forms, com a paleta), `page-header`, `sort-menu`, `month-field`, `mat-chip-color`, `date-utils`, `datepicker-intl` (calendário em português), `shallow-equal` e `reload-when-idle`.
+- **Serviços e tipos**: `categories.service.ts` (lista com os parâmetros, criar, atualizar, excluir), `types/category.ts`, `types/category-filters.ts` (só do front) e `testing/category-fixture.ts`.
 - **`docs/design.md`**: nada muda; o rótulo segue o padrão de chip já documentado.
 
 ## Decisões
 
-Detalhes e alternativas em [`research.md`](./research.md). Em resumo: filtros, ordenação, quantidade e saldo calculados pela API (princípio III); estado da lista num `httpResource` da página, com a comparação por conteúdo nos filtros e na ordenação; a paleta é um JSON estático, e não um endpoint novo; a exclusão é imediata, com "Desfazer" que recria a categoria (a API não restaura), em vez de confirmação.
+Detalhes e alternativas em [`research.md`](./research.md). Em resumo: filtros, ordenação, quantidade e saldo calculados pela API (princípio III); estado da lista num `httpResource` da página, com a comparação por conteúdo nos filtros e na ordenação; a paleta vem com a aplicação, e não de um endpoint novo (desde 2026-12-27, no código, e não num arquivo); a exclusão é imediata, com "Desfazer" que recria a categoria (a API não restaura), em vez de confirmação.
 
 ## Testes previstos
 
 Um `*.spec.ts` ao lado de cada arquivo de código (só `categories.routes.ts`, `types/` e `testing/` ficam sem, por não terem lógica). Os testes de caracterização desta feature cobrem comportamento já aceito e passam desde a primeira execução; cada um foi visto falhar uma vez, quebrando de propósito o comportamento coberto.
 
-- `category-form.spec.ts`: `maxlength="100"` e contador "0/100", "N/100", "100/100" (FR-008); cor fora da paleta sem cor marcada e na "Cor personalizada" (Casos-limite); grupo "Cor" com `role="group"` e "Cor personalizada" (FR-020).
+- `shared/name-color-form/name-color-form.spec.ts`: `maxlength="100"` e contador "0/100", "N/100", "100/100" (FR-008); cor fora da paleta sem cor marcada e na "Cor personalizada" (Casos-limite); grupo "Cor" com `role="group"` e "Cor personalizada" (FR-020).
 - `categories-page.spec.ts`: exclusão sem corpo de erro (rede) mostra "Não foi possível excluir a categoria." com "Fechar" e sem recarregar (FR-014); "Desfazer" recusado, com `detail` da API e com erro de rede (FR-013, FR-014); ocultar filtros não refaz a consulta nem os limpa (FR-015); recarga mantém as linhas, sem indicador (FR-006); título e dicas do cabeçalho (FR-001, FR-020). Os dados de teste usam respostas reais da API: nome só com espaços recusado com `400` e o `detail` do domínio, e a recusa de excluir com a mensagem do `DeleteCategoryUseCase`.
 - `categories-table.spec.ts`: `<b>teste</b>` literal no rótulo (FR-021); dica de "Editar" (FR-020). O texto do `MatSnackBar` é exibido como texto pelo próprio Material, sem teste próprio.
 - `shared/sort-menu/sort-menu.spec.ts`: a dica do botão é o `label()` "Ordenar: …" (FR-019, FR-020).
 - `app.spec.ts`: em `/categories`, o item "Categorias" tem `aria-current="page"` (FR-001).
 - Regressão dos desvios corrigidos: [`consulta-repetida-sem-mudanca`](../../bugs/consulta-repetida-sem-mudanca/) (FR-023), [`calendarios-em-ingles`](../../bugs/calendarios-em-ingles/) (FR-020) e [`clique-repetido-em-excluir`](../../bugs/clique-repetido-em-excluir/) (FR-012, FR-013).
-- Sem teste, por decisão: "Limpar mês" no painel (coberto em `month-field.spec.ts`) e a "Cor personalizada" sobrescrita por uma paleta atrasada.
+- Sem teste, por decisão: "Limpar mês" no painel (coberto em `month-field.spec.ts`).
 
 ## Riscos
 
@@ -193,3 +193,54 @@ Decisões:
 - **As tarefas entregues (T001 a T017) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T018. A única medição que só estava numa tarefa foi para as decisões de 2026-12-25.
 
 Revisão final (`reviewer`, 2026-12-27): aprovada. Conferiu 231 itens das duas specs antigas, com os casos-limite e o "Fora de escopo", e nenhuma regra se perdeu. Os quatro achados, um médio e três baixos, eram citações a tarefas que saíram, a conta em três itens da 002 e as metas de tempo da 005; estão corrigidos.
+
+## Alteração de 2026-12-27: a paleta no código
+
+Entrega o R66 do `ROADMAP.md`: mudam o FR-009, o SC-007, o SC-009 e um caso-limite da [spec](./spec.md). Vale também para as contas, que herdam o diálogo ([004](../004-contas/spec.md), FR-004). Feature pequena, só no front. Spec e plano aprovados pelo usuário em 2026-12-27.
+
+**Por quê**: são 11 cores fixas, buscadas por HTTP na primeira abertura do diálogo. O pedido pode falhar em silêncio, e já falhou por quase um mês sem ninguém notar ([`paleta-de-cores-nao-aparece`](../../bugs/paleta-de-cores-nao-aparece.md)): as categorias e as contas novas começavam em preto. E, se demora, troca a cor que a pessoa já escolheu.
+
+### Conferência com as regras
+
+- Organização (F1): acaba a exceção aprovada em 2026-10-05 (D4 do [research](./research.md)); o formulário não provoca mais HTTP.
+- Contrato, rotas e banco (F2, F3): nada muda. Material (F4): nenhum componente novo. Segurança (II): nada muda. Dependência nova: nenhuma.
+- Performance (III): um pedido a menos. O bundle inicial fica igual (663,93 kB, medido numa cópia).
+
+### Mudanças
+
+- **`shared/name-color-form/name-color-form.ts`**: a constante `DEFAULT_COLORS`, com as 11 cores na ordem da spec, no lugar do `ColorsService`. Uma categoria ou conta nova já começa com a primeira, e sai o `effect` que a trocava depois.
+- **Saem** `shared/colors/colors.service.ts`, com o teste dele, e `public/data/default-colors.json`.
+- **Documentos**: `docs/design.md` (onde está a paleta), `docs/historico.md` (o `ColorsService`) e a skill `write-front-tests` (sai a dica do formulário que carrega algo, e o modelo de teste de um service com resource passa a ser outro).
+
+### Decisões
+
+- **A constante fica no arquivo do formulário**, o único que a usa. Uma pasta `shared/colors/` para um valor só não se paga (princípio V).
+- **Mudar uma cor pede um build novo.** Antes, bastava trocar o JSON publicado. A paleta não mudou desde que foi criada, e mudá-la já pedia mexer no repositório.
+- **Duas falhas do mesmo diálogo ficam de fora**, porque já existiam e não vêm da paleta: escolher na "Cor personalizada" o código exato de uma cor da paleta não a marca até reabrir, e o que se digita enquanto "Salvar" espera se perde. O `scenario-finder` as apontou, e as duas estão no `ROADMAP.md` (R69).
+- **Isto supera** a decisão "Paleta padrão: arquivo estático, buscada uma vez" e a D4 do research, que ficam lá como eram.
+
+### Testes previstos
+
+- `name-color-form.spec.ts`, para conta e para categoria: a paleta completa, com a primeira cor marcada, logo na abertura, sem esperar nada (FR-009 e SC-009). Os outros testes ficam com as mesmas verificações e passam a conferir as 11 cores da spec, escritas no teste, em vez de 3 inventadas.
+- **Testes que saem**, porque o que verificam deixa de existir:
+  - os quatro do `colors.service.spec.ts`: o endereço do arquivo, a espera, a chegada e a falha;
+  - `should still offer a custom color when the palette fails to load`, do `name-color-form.spec.ts`. A "Cor personalizada" continua coberta por `should save a custom color`.
+
+**Prova numa cópia do front**: 8 dos 15 testes do formulário falham no código de hoje (sem o arquivo respondido), e todos passam com a solução. A suíte completa passa com 1.822 testes (eram 1.826), e o lint, o build e o Prettier, sem aviso.
+
+**Teste de uso** (2026-12-27, no banco em memória): nos dois diálogos, as 11 cores já estão na abertura, com a primeira marcada, e nenhuma requisição é feita (SC-009, medido no navegador). O `end-user` criou e editou contas e categorias com cor da paleta, fora dela e personalizada, e a cor escolhida foi sempre a salva. As observações dele são de aparência, já existiam e estão no `ROADMAP.md`.
+
+**Revisão final** (`reviewer`, 2026-12-27): aprovada, com três achados baixos, nomes e uma medição antigos neste plano, no da 004 e no contrato da tela, já corrigidos.
+
+### Riscos
+
+- **Uma cor errada na constante** mudaria a paleta sem ninguém notar. O teste traz as 11 cores da spec escritas à parte, e não importa a constante.
+- **Uma aba aberta antes da atualização** ainda pede o arquivo que saiu, e o diálogo abre só com a "Cor personalizada" até recarregar a página. Aceito: ainda não há versão publicada, só o ambiente de desenvolvimento.
+
+### Tarefas
+
+- [X] T018 Testes do `name-color-form.spec.ts`, vistos falhar, e depois o código: a constante, a saída do `ColorsService` e do JSON.
+- [X] T019 Suíte completa, lint e build.
+- [X] T020 Teste de uso no `compose.uso.yaml`: criar e editar conta e categoria, com cor da paleta e personalizada, e nenhuma requisição ao abrir o diálogo (SC-009).
+- [X] T021 Documentos: `docs/design.md`, `docs/historico.md`, a skill `write-front-tests`, `ROADMAP.md` e `CHANGELOG.md`.
+- [X] T022 Revisão final do `reviewer`.
