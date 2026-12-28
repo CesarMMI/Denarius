@@ -190,7 +190,7 @@ Decisões:
 
 - **Os números ficam fixos também nos cenários**, como na [006](../006-importacao-de-transacoes/plan.md).
 - **Duas correções, sem mudar a tela**: o FR-001 diz o lugar de hoje no menu, entre "Importação" e "Contas"; e o SC-006 e o SC-012 lembram dos lotes que uma janela alta pede, como a [005](../005-paginacao/spec.md) já dizia.
-- **As tarefas entregues (T001 a T022) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T023. A única medição que só estava numa tarefa foi para as decisões de 2026-12-25.
+- **As tarefas entregues (T001 a T028) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T034. A única medição que só estava numa tarefa foi para as decisões de 2026-12-25.
 
 Revisão final (`reviewer`, 2026-12-27): aprovada. Conferiu 231 itens das duas specs antigas, com os casos-limite e o "Fora de escopo", e nenhuma regra se perdeu. Os quatro achados, um médio e três baixos, eram citações a tarefas que saíram, a conta em três itens da 002 e as metas de tempo da 005; estão corrigidos.
 
@@ -262,7 +262,7 @@ Entrega o R60 e o R69 do `ROADMAP.md`: mudam o FR-008, o FR-009, o FR-010, os ce
 - **O foco volta para onde estava.** O navegador tira o foco de um campo desabilitado. Sem isto, quem salva com Enter perderia, numa recusa, o lugar que hoje mantém. Só volta se a pessoa não o levou a outro controle.
 - **"Salvar" segura o foco na espera.** Com tudo desabilitado, dois Tab chegavam ao menu da página de trás (medido no navegador), onde um Enter agiria. Pelo código, o diálogo de layout é assim hoje. Com o `disabledInteractive`, Tab para em "Salvar", e Enter nele não envia de novo.
 - **Uma função, e não uma classe base**, como a `rowSaving` das páginas: cada diálogo continua um componente comum.
-- **Os diálogos de excluir ficam como estão**: têm escolhas em vez de formulário e já desabilitam tudo na espera. O de excluir com transações também deixa o Tab chegar à página de trás (medido): vai para o `ROADMAP.md` na entrega.
+- **Os diálogos de excluir ficaram de fora** desta mudança; a seguinte cuida deles.
 - **O nome vai à API como foi digitado**, com os espaços das pontas, que ela remove. Já era assim.
 - **A borda vermelha sem mensagem do R60 não se confirmou.** Clicar numa cor, com ou sem passar pelo nome, e sair dele com Tab mostram "Informe um nome". O FR-008 agora diz quando a mensagem aparece.
 - **O aviso da recusa não é cortado pela volta do foco**: o `MatSnackBar` o anuncia 150 ms depois, em `polite` (lido no código do Material, sem teste com um leitor de tela).
@@ -292,11 +292,56 @@ Três testes de hoje mudam a forma de uma verificação, com a mesma regra: "sho
 - **Um diálogo novo que não use o `dialogSaving`** volta a ter os mesmos problemas. A skill `scaffold-feature` passa a citá-lo.
 - **Limites aceitos**, todos raros: uma cor escolhida na espera, numa janela da "Cor personalizada" que continue aberta, muda a cor à vista, e não a enviada; e um nome feito só de caracteres invisíveis incomuns, como o espaço de largura zero, passa no campo, como passa na API.
 
+## Alteração de 2026-12-28: o foco nos diálogos de excluir
+
+Entrega o R70 do `ROADMAP.md`: mudam o cenário 17 e o FR-030 da [spec](./spec.md), que valem também para as contas ([004](../004-contas/spec.md), FR-020), e o cenário 30 e o FR-041 da [002](../002-transacoes/spec.md). As tarefas ficam só aqui. Feature pequena, só no front, sem mudar a API. Spec e plano aprovados pelo usuário em 2026-12-28.
+
+**Por quê**: ao confirmar uma exclusão, o diálogo desabilita tudo até a resposta. O navegador tira o foco do botão desabilitado, o segundo Tab chega ao menu da página de trás, onde um Enter agiria, e numa falha o foco não volta. Medido no navegador nos dois diálogos.
+
+### Conferência com as regras
+
+- Organização (F1), contrato e rotas (F2), banco (F3): nada muda. Material (F4): uma opção do próprio botão. Segurança (II) e dependências: nada muda. Performance (III): nenhum pedido a mais; o bundle inicial fica igual (663,93 kB, medido numa cópia).
+
+### Mudança
+
+`delete-with-transactions-dialog.html` e `delete-selected-dialog.html`: o botão que confirma usa o `disabledInteractive`, como o "Salvar" dos diálogos de criar e editar. Ele continua desabilitado para quem vê e para os leitores de tela, mas não perde o foco. O `docs/design.md` diz a regra para todo diálogo que grava.
+
+### Decisões
+
+- **Sem a `dialogSaving`.** Ela devolve o foco porque "Salvar" pode partir de um campo, com Enter. Aqui só o botão confirma, então basta ele não perder o foco: um atributo em cada diálogo. Usá-la pediria adaptá-la a um diálogo sem formulário e a outro que a própria página fecha.
+- **O R68 não entra**, embora viesse junto: medido, o problema não é o que o roadmap dizia ([plan da 006](../006-importacao-de-transacoes/plan.md), "Riscos" das marcações que mudam sem a pessoa ver).
+- **O segundo clique continua sem efeito.** Com o `disabledInteractive`, o clique chega ao código, que já o recusa enquanto espera; antes, o navegador nem o entregava. Os testes que clicam de novo na espera passam a cobrir essa guarda.
+
+### Testes previstos
+
+| Arquivo | Cobre |
+| --- | --- |
+| `delete-with-transactions-dialog.spec.ts` | na espera e depois da falha, o foco fica no botão que confirma (FR-030) |
+| `delete-selected-dialog.spec.ts` | o mesmo com "Excluir" (002, FR-041) |
+
+Três testes de hoje mudam a forma de uma verificação, com a mesma regra: "should stay open, … until the API answers", nos dois diálogos, e "should stay open after a failure, ready to ask for the same again" passam a ler o `aria-disabled` do botão que confirma no lugar do `disabled`.
+
+**Prova numa cópia do front**: 4 testes falham no código de hoje, os 2 novos e os 2 da espera. Com a solução, a suíte completa passa com 1.846 testes (eram 1.844), e o lint, o build e o Prettier, sem aviso. No navegador, com a API pausada, Tab, Shift+Tab, Enter e Esc não tiraram o foco do botão nem enviaram de novo; com ela derrubada, a mensagem apareceu, e o foco continuou nele. Conferido em "Excluir 1 transação?" e em "Excluir a conta Carteira?". No primeiro, um clique em "Cancelar" ou fora, na espera, deixou o foco no diálogo, e o Tab seguinte o levou a "Excluir".
+
+**Execução**: os 4 testes previstos falharam antes do código. Suíte com 1.846 testes, lint, build (inicial 663,93 kB) e Prettier limpos.
+
+**Teste de uso** (2026-12-28, no banco em memória): o `end-user` excluiu uma conta só com o teclado, uma categoria com clique duplo e três transações com Enter duas vezes, sem nada em duplicidade, e viu o diálogo fechar quando o destino já não existia. A espera e a falha foram conferidas à parte, com a API pausada e derrubada, em "Mover e excluir": o foco ficou no botão, e um novo Enter, com a API de volta, excluiu. As observações de aparência foram para o `ROADMAP.md`.
+
+**Revisão final**: aprovada, com três achados baixos. Os dois testes novos passaram a cobrir também a falha, e a numeração das tarefas foi corrigida. O cenário 17 fica como está: descreve o caminho sem cliques na espera.
+
+### Riscos
+
+- **O jsdom não tira o foco de um botão desabilitado.** O teste tira o foco e o põe de volta, o que só funciona num botão que o aceita; o comportamento real foi conferido no navegador.
+- **Limites aceitos**, apontados pelo `scenario-finder`:
+  - depois da falha, clicar em "Fechar" na mensagem de erro leva o foco para fora do diálogo, e o Tab seguinte chega ao menu (medido). A mensagem fica fora do diálogo, então pelo código vale também para "Salvar", e a correção seria outra. Vai para o `ROADMAP.md` na entrega;
+  - com a API fora do ar, cada Enter depois de uma falha confirma de novo, também com a tecla segurada. É seguro: a exclusão é a mesma, e a API responde se já não há o que excluir;
+  - os leitores de tela ouvem só que o botão ficou indisponível, como em "Salvar", sem um anúncio do andamento;
+  - num navegador que não dá foco ao botão clicado, como o Safari, não há foco para manter.
+
 ### Tarefas
 
-- [X] T023 Testes, vistos falhar, e depois o código: `dialog-saving.ts`.
-- [X] T024 Testes, vistos falhar, e depois o código: `name-color-form`, `transaction-form` e `layout-dialog`.
-- [X] T025 Suíte completa, lint e build.
-- [X] T026 Teste de uso no `compose.uso.yaml`: os cenários 3, 5 e 20, com o Tab na espera, em conta, categoria, transação e layout.
-- [X] T027 Documentos: `docs/design.md`, a skill `scaffold-feature`, `ROADMAP.md` e `CHANGELOG.md`.
-- [X] T028 Revisão final do `reviewer`.
+- [X] T029 Testes, vistos falhar, e depois o código: os dois diálogos de excluir.
+- [X] T030 Suíte completa, lint e build.
+- [X] T031 Teste de uso no `compose.uso.yaml`: excluir com transações, em conta e em categoria, e excluir as selecionadas, com a espera e a falha.
+- [X] T032 Documentos: `docs/design.md`, a skill `scaffold-feature`, `ROADMAP.md` e `CHANGELOG.md`.
+- [X] T033 Revisão final do `reviewer`.

@@ -298,7 +298,7 @@ describe('DeleteWithTransactionsDialog', () => {
 			await click(confirmButton());
 
 			expect(confirmButton().querySelector('mat-progress-spinner')).not.toBeNull();
-			expect(confirmButton().disabled).toBe(true);
+			expect(confirmButton().getAttribute('aria-disabled')).toBe('true');
 			expect(button('Cancelar')!.disabled).toBe(true);
 			expect(options().every(({ input }) => input.disabled)).toBe(true);
 			expect(select()!.getAttribute('aria-disabled')).toBe('true');
@@ -314,6 +314,20 @@ describe('DeleteWithTransactionsDialog', () => {
 			response.complete();
 			await settle();
 			expect(closed).toHaveBeenCalledExactlyOnceWith(true);
+		});
+
+		it('should keep the focus on the confirmation, also after a failure, for Tab not to reach the page behind', async () => {
+			const response = new Subject<unknown>();
+			await render({ destinations: [], delete: () => response });
+			await click(confirmButton());
+
+			confirmButton().blur();
+			confirmButton().focus();
+			expect(document.activeElement).toBe(confirmButton());
+
+			response.error(new Error('failed'));
+			await settle();
+			expect(document.activeElement).toBe(confirmButton());
 		});
 
 		it('should stay open after a failure, with the choice, ready to try again (scenario 17)', async () => {

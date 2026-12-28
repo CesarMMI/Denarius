@@ -90,6 +90,8 @@ A field with a fixed set of values (a type, a status) gets its pt-BR labels in a
 | has nothing that depends on it | `delete` of `layouts-page.ts`: at once, with **Desfazer**, which creates the item again (the API has no undelete) |
 | is one of many selected | `delete-selected-button` and `delete-selected-dialog` of `transactions/`, only if the API deletes in batch. There is no undo, so it asks first |
 
+In a dialog, the button that confirms takes `disabledInteractive` with its `[disabled]`, as "Salvar" does, and the handler ignores a click while it waits.
+
 In the first two, the ids in `deleting` guard a second click and disable the actions of the row until it leaves the list.
 
 ## Testing

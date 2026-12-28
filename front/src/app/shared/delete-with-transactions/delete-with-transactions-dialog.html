@@ -39,7 +39,8 @@
 <mat-dialog-actions align="end">
 	<button matButton mat-dialog-close cdkFocusInitial [disabled]="deleting()">Cancelar</button>
 	<!-- There is no <form> on purpose: in one, Enter on an option would confirm the deletion. -->
-	<button matButton="filled" type="button" [disabled]="deleting()" (click)="confirm()">
+	<!-- disabledInteractive keeps the focus in the dialog, where nothing else takes it while deleting. -->
+	<button matButton="filled" type="button" [disabled]="deleting()" disabledInteractive (click)="confirm()">
 		@if (deleting()) {
 			<mat-progress-spinner mode="indeterminate" diameter="18" />
 		}

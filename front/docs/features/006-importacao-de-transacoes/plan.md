@@ -564,7 +564,7 @@ O que fica à vista (FR-059) e as linhas que não mudam de lugar (FR-071) não t
 
 - **Ajustes perdidos num valor de passagem:** escrever "12" no número de colunas passa pelo "1", que é inválido, e a prévia sai na hora (FR-031). Já era assim, e agora a mensagem diz. Esperar a pausa também para a definição inválida seria outra mudança.
 - **"Verificação concluída." não é ouvido quando essa leitura acha o arquivo mudado:** o descarte o cala (FR-024). É raro, e a mensagem do descarte é a que importa ali.
-- **O foco do teclado se perde quando a linha em que ele está sai do filtro** ("Selecionadas", ao desmarcá-la). Já era assim e vale para as linhas, não para a caixa; é o R68 do `ROADMAP.md`.
+- **O foco do teclado se perde quando a linha em que ele está sai do filtro** ("Selecionadas", ao desmarcá-la). Já era assim e vale para as linhas, não para a caixa. Fica como está (R68, medido em 2026-12-28 no navegador do app): o Tab seguinte vai à próxima linha ou, na última, ao que vem depois da tabela, e não ao começo da página. Pôr o foco na linha seguinte faria um segundo Espaço desmarcá-la sem querer.
 
 ### Execução
 

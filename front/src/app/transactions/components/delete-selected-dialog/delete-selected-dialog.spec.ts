@@ -129,7 +129,7 @@ describe('DeleteSelectedDialog', () => {
 
 		const confirm = () => dialog()!.querySelector<HTMLButtonElement>('mat-dialog-actions button:last-child')!;
 		expect(confirm().querySelector('mat-progress-spinner')).not.toBeNull();
-		expect(confirm().disabled).toBe(true);
+		expect(confirm().getAttribute('aria-disabled')).toBe('true');
 		expect(button('Cancelar').disabled).toBe(true);
 
 		confirm().click();
@@ -148,6 +148,21 @@ describe('DeleteSelectedDialog', () => {
 		expect(closed).toHaveBeenCalledExactlyOnceWith(true);
 	});
 
+	it('should keep the focus on "Excluir" while waiting and after a failure, for Tab not to reach the page behind', async () => {
+		const response = new Subject<unknown>();
+		await render({ delete: () => response });
+		const confirm = button('Excluir');
+		await click('Excluir');
+
+		confirm.blur();
+		confirm.focus();
+		expect(document.activeElement).toBe(confirm);
+
+		response.error(new Error('refused'));
+		await settle();
+		expect(document.activeElement).toBe(confirm);
+	});
+
 	it('should stay open after a failure, ready to ask for the same again', async () => {
 		let response = new Subject<unknown>();
 		await render({ delete: () => (response = new Subject<unknown>()) });
@@ -157,7 +172,7 @@ describe('DeleteSelectedDialog', () => {
 		await settle();
 
 		expect(closed).not.toHaveBeenCalled();
-		expect(button('Excluir').disabled).toBe(false);
+		expect(button('Excluir').getAttribute('aria-disabled')).toBeNull();
 		expect(button('Cancelar').disabled).toBe(false);
 		expect(dialog()!.querySelector('mat-progress-spinner')).toBeNull();
 

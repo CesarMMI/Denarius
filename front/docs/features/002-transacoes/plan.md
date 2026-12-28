@@ -259,3 +259,7 @@ R58 do `ROADMAP.md` · **Spec**: cenários 38 a 42, FR-048 a FR-052, SC-017 e SC
 ## Alteração de 2026-12-27: os campos desabilitados na espera
 
 Mudam o cenário 11 e o FR-016 da [spec](./spec.md): enquanto "Salvar" espera, os campos ficam desabilitados, e numa recusa o foco volta para onde estava. O motivo, as decisões e as tarefas estão no [plan da 001](../001-categorias/plan.md) ("o nome vazio e a espera nos diálogos"), porque a mudança é a mesma em todos os diálogos de criar e editar.
+
+## Alteração de 2026-12-28: o foco no diálogo de excluir as selecionadas
+
+Mudam o cenário 30 e o FR-041 da [spec](./spec.md): enquanto a exclusão espera, o foco do teclado fica em "Excluir", e continua nele depois de uma falha. O motivo, as decisões e as tarefas estão no [plan da 001](../001-categorias/plan.md) ("o foco nos diálogos de excluir").
