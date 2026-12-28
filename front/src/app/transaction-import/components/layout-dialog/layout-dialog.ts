@@ -1,7 +1,7 @@
 import { afterNextRender, Component, ElementRef, inject, Injector, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { Observable } from 'rxjs';
 import { Account } from '../../../shared/accounts/account';
 import { Category } from '../../../shared/categories/category';
+import { dialogSaving } from '../../../shared/dialog-saving/dialog-saving';
 import { draftToReading, readingToDraft } from '../../reading/reading-draft';
 import { ImportLayoutInput, ImportReading } from '../../types/import-layout';
 import { ReadingForm } from '../reading-form/reading-form';
@@ -58,7 +59,6 @@ const TITLES: Record<LayoutDialogMode, string> = {
 })
 export class LayoutDialog {
 	protected readonly data = inject<LayoutDialogData>(MAT_DIALOG_DATA);
-	private readonly dialogRef = inject<MatDialogRef<LayoutDialog, ImportLayoutInput>>(MatDialogRef);
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly injector = inject(Injector);
 
@@ -66,17 +66,21 @@ export class LayoutDialog {
 	protected readonly nameMaxLength = 100;
 	protected readonly none = NONE;
 
-	/** True from "Salvar" until the API answers: the dialog can't be saved again, cancelled or closed meanwhile. */
-	protected readonly saving = signal(false);
-
 	/** The definition being edited; only the "edit" mode shows it. */
 	protected readonly draft = signal(readingToDraft(this.data.reading));
 
 	protected readonly form = new FormGroup({
-		name: new FormControl(this.data.name, { nonNullable: true, validators: [Validators.required] }),
+		name: new FormControl(this.data.name, {
+			nonNullable: true,
+			// `required` takes spaces for a name; the API doesn't.
+			validators: [Validators.required, Validators.pattern(/\S/)],
+		}),
 		accountId: new FormControl(this.known(this.data.accountId, this.data.accounts), { nonNullable: true }),
 		categoryId: new FormControl(this.known(this.data.categoryId, this.data.categories), { nonNullable: true }),
 	});
+
+	private readonly dialogSaving = dialogSaving<ImportLayoutInput>(this.form);
+	protected readonly saving = this.dialogSaving.saving;
 
 	/** A default that is not in the list (deleted since) starts as "Nenhuma". */
 	private known(id: string | null, list: { id: string }[]) {
@@ -95,18 +99,7 @@ export class LayoutDialog {
 			defaultCategoryId: categoryId === NONE ? null : categoryId,
 			reading,
 		};
-		this.saving.set(true);
-		this.dialogRef.disableClose = true;
-		this.form.disable({ emitEvent: false });
-		// The page shows the outcome; a refusal leaves the dialog open with what was typed.
-		this.data.save(input).subscribe({
-			next: () => this.dialogRef.close(input),
-			error: () => {
-				this.saving.set(false);
-				this.dialogRef.disableClose = false;
-				this.form.enable({ emitEvent: false });
-			},
-		});
+		this.dialogSaving.save(this.data.save(input), input);
 	}
 
 	/** The field may be below the fold of the dialog, where a refused "Salvar" would seem to do nothing. */

@@ -144,6 +144,14 @@ describe('LayoutDialog', () => {
 			expect(element.querySelector('mat-error')?.textContent).toBe('Informe um nome');
 		});
 
+		it('should not save a name of spaces only', async () => {
+			await (await nameInput()).setValue('   ');
+			await save();
+
+			expect(saveRequest).not.toHaveBeenCalled();
+			expect(element.querySelector('mat-error')?.textContent).toBe('Informe um nome');
+		});
+
 		it('should offer "Cancelar", which closes with nothing', () => {
 			expect(actionButton('Cancelar').hasAttribute('mat-dialog-close')).toBe(true);
 			expect(actionButton('Salvar').getAttribute('type')).toBe('submit');
@@ -367,7 +375,7 @@ describe('LayoutDialog', () => {
 		});
 
 		it('should block "Salvar", "Cancelar", Esc and a click outside, with a spinner on "Salvar"', () => {
-			expect(actionButton('Salvar').disabled).toBe(true);
+			expect(actionButton('Salvar').getAttribute('aria-disabled')).toBe('true');
 			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).not.toBeNull();
 			expect(actionButton('Cancelar').disabled).toBe(true);
 			expect(dialogRef.disableClose).toBe(true);
@@ -391,7 +399,7 @@ describe('LayoutDialog', () => {
 
 			expect(close).not.toHaveBeenCalled();
 			expect(await (await nameInput()).getValue()).toBe('Nubank');
-			expect(actionButton('Salvar').disabled).toBe(false);
+			expect(actionButton('Salvar').getAttribute('aria-disabled')).toBeNull();
 			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).toBeNull();
 			expect(actionButton('Cancelar').disabled).toBe(false);
 			expect(dialogRef.disableClose).toBe(false);
@@ -402,6 +410,28 @@ describe('LayoutDialog', () => {
 
 			expect(saveRequest).toHaveBeenCalledTimes(2);
 			expect(close).toHaveBeenCalledOnce();
+		});
+
+		it('should give the focus back to a field of the definition when the API refuses', async () => {
+			response.error(new Error('refused'));
+			await fixture.whenStable();
+			const control = (await (await field('Linhas a ignorar')).getControl(MatInputHarness))!;
+			const skippedLines = TestbedHarnessEnvironment.getNativeElement(await control.host()) as HTMLInputElement;
+			response = new Subject();
+			saveRequest.mockReturnValue(response);
+			skippedLines.focus();
+			await save();
+			expect(skippedLines.disabled).toBe(true);
+			// The browser takes the focus of what is disabled; jsdom doesn't.
+			const other = document.createElement('button');
+			document.body.append(other);
+			other.focus();
+			other.remove();
+
+			response.error(new Error('refused'));
+			await fixture.whenStable();
+
+			expect(document.activeElement).toBe(skippedLines);
 		});
 	});
 });

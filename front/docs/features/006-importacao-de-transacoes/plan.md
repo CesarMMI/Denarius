@@ -517,7 +517,7 @@ Item R59 do `ROADMAP.md`, aprovado pelo usuário em 2026-12-27: cenários 33, 40
 - **O descarte dos ajustes.** O aviso era o último texto do conteúdo que rola, abaixo da definição aberta, e depois da leitura nova nada dizia que os ajustes tinham saído. No teste de uso de 2026-12-26, a marcação de uma linha se perdeu assim.
 - **A caixa do cabeçalho com um filtro.** Ela agia em todas as linhas válidas sem aviso. Em "Com aviso" e em "Inválidas", que não mostram nenhuma delas, um clique mudava só o que não estava à vista.
 
-**As tarefas entregues (T001 a T087) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T088. Os resultados e as medições já estavam em "Execução".
+**As tarefas entregues (T001 a T095) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T096. Os resultados e as medições já estavam em "Execução".
 
 ### Conferência com as regras
 
@@ -566,17 +566,6 @@ O que fica à vista (FR-059) e as linhas que não mudam de lugar (FR-071) não t
 - **"Verificação concluída." não é ouvido quando essa leitura acha o arquivo mudado:** o descarte o cala (FR-024). É raro, e a mensagem do descarte é a que importa ali.
 - **O foco do teclado se perde quando a linha em que ele está sai do filtro** ("Selecionadas", ao desmarcá-la). Já era assim e vale para as linhas, não para a caixa; é o R68 do `ROADMAP.md`.
 
-### Tarefas
-
-- [X] T088 Teste: `import-preview.spec.ts` e `import-preview-table.spec.ts`, a caixa do cabeçalho com um filtro (FR-014, SC-017)
-- [X] T089 Implementar: as linhas da caixa em `import-preview.ts`, o `disabled` do `ToggleAllState` e a caixa na `import-preview-table`
-- [X] T090 Teste: `import-read.spec.ts` e `import-page.spec.ts`, o descarte dos ajustes (FR-024, FR-058, FR-071, SC-016)
-- [X] T091 Implementar: `adjustmentsDropped` em `import-read.ts`, e o aviso, a mensagem e os anúncios na página
-- [X] T092 Suíte, lint e build verdes, sem erro de budget
-- [X] T093 Teste de uso com o `end-user`, com o `compose.uso.yaml`: os cenários 33, 40 e 41
-- [X] T094 Atualizar `docs/design.md` com o aviso junto das ações do passo e a caixa desabilitada (obrigatória); tirar o R59 do `ROADMAP.md`, com a entrada no `CHANGELOG.md`, e anotar nele o foco que se perde
-- [X] T095 Revisão final com o `reviewer`
-
 ### Execução
 
 - **Red**: 16 testes falharam antes da correção, 15 dos 19 novos e "should name the box"; o do cabeçalho fixo, que veio depois, também.
@@ -587,3 +576,7 @@ O que fica à vista (FR-059) e as linhas que não mudam de lugar (FR-071) não t
 - **Conferido no navegador**, depois das correções: 1366×768 no escuro e 1024×560 no claro.
 - **Revisão final** (`reviewer`, 2026-12-27): aprovada, com dois achados médios e cinco baixos. Corrigidos depois, sem uma nova rodada: o motivo da caixa desabilitada, que só aparecia com o mouse; o teste de que o aviso fica fora do que rola; o do arquivo recusado com ajustes feitos; e a frase do FR-071 sobre a leitura que falha. Os outros dois estão em "Decisões" e "Riscos".
 - **Suíte**: 80 arquivos e 1.817 testes, lint e Prettier limpos, build sem aviso de budget (inicial 663,93 kB).
+
+## Alteração de 2026-12-27: o nome vazio e o foco nos diálogos de layout
+
+Mudam o FR-038 e o FR-042 da [spec](./spec.md): um nome só com espaços é recusado no próprio campo; na espera, Tab não chega à página de trás; e numa recusa ou falha o foco volta para onde estava. O motivo, as decisões e as tarefas estão no [plan da 001](../001-categorias/plan.md) ("o nome vazio e a espera nos diálogos"), porque a mudança é a mesma em todos os diálogos de criar e editar.

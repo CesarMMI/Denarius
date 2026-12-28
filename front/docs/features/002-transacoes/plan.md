@@ -195,7 +195,7 @@ Decisões:
 - **A conta entra nos requisitos da página**, onde ela já está na tela: coluna, campo, filtro, endereço, "Recarregar", falha ao carregar e "Desfazer". As regras dela continuam na [004](../004-contas/spec.md); aqui, só a citação.
 - **Uma frase vencida saiu**: a de uma recusa da API "sem mensagem". Desde a [feature 007 do back](../../../../back/docs/features/007-validacao-de-entrada/spec.md), toda recusa traz o motivo em português, e a mensagem padrão aparece quando a API não responde.
 - **Como evitar a consulta repetida** (a comparação por conteúdo, no estado da página) era detalhe de implementação no FR-031: está nas Decisões deste plano.
-- **As tarefas entregues (T001 a T031) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T032. As medições já estavam em "Execução" e "Resultado".
+- **As tarefas entregues (T001 a T039) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T040. As medições já estavam em "Execução" e "Resultado".
 
 Revisão final (`reviewer`, 2026-12-27): aprovada. Conferiu 231 itens das duas specs antigas, com os casos-limite e o "Fora de escopo", e nenhuma regra se perdeu. Os quatro achados, um médio e três baixos, eram citações a tarefas que saíram, a conta em três itens da 002 e as metas de tempo da 005; estão corrigidos.
 
@@ -256,13 +256,6 @@ R58 do `ROADMAP.md` · **Spec**: cenários 38 a 42, FR-048 a FR-052, SC-017 e SC
 - **Uma página nova que não ouve o aviso** fica como as de hoje, sem erro nenhum. A skill `scaffold-feature` passa a citá-lo.
 - **A importação é rápida demais para sair no meio.** No teste de uso, a API é pausada (`docker compose -f compose.uso.yaml pause api`) entre o envio e a troca de tela.
 
-### Tarefas
+## Alteração de 2026-12-27: os campos desabilitados na espera
 
-- [X] T032 Testes e depois código: `late-changes.ts` e o `reload()` da `infiniteList`.
-- [X] T033 Testes e depois código: `row-deletion.ts`.
-- [X] T034 Testes e depois código: as quatro páginas que ouvem o aviso, com a mensagem do FR-052.
-- [X] T035 Testes e depois código: `import-page.ts`.
-- [X] T036 Suíte completa, lint e build.
-- [X] T037 Teste de uso no `compose.uso.yaml`: cenários 38 a 42.
-- [X] T038 Documentos: `docs/design.md`, a skill `scaffold-feature`, `ROADMAP.md` e `CHANGELOG.md`.
-- [X] T039 Revisão final do `reviewer`.
+Mudam o cenário 11 e o FR-016 da [spec](./spec.md): enquanto "Salvar" espera, os campos ficam desabilitados, e numa recusa o foco volta para onde estava. O motivo, as decisões e as tarefas estão no [plan da 001](../001-categorias/plan.md) ("o nome vazio e a espera nos diálogos"), porque a mudança é a mesma em todos os diálogos de criar e editar.

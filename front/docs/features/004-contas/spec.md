@@ -12,7 +12,7 @@ Hoje a API exige `accountId` no `POST` e no `PUT` de transações, e o front nã
 1. **Abrir**: ao escolher "Contas" no menu, a página abre em `/accounts`, com o item marcado e o mês atual no campo "Mês". Cada linha mostra o nome num rótulo na cor da conta, o "Saldo atual", o "Saldo no fim do mês" e o "Movimento do mês", em BRL. Os valores negativos aparecem em vermelho, e a lista vem em ordem de nome A–Z.
 2. **Mês**: escolher outro mês recarrega a lista com o saldo no fim daquele mês e o movimento dele. O "Saldo atual" não muda, porque é sempre o de hoje. Num mês passado, o saldo no fim do mês é o saldo com que a conta fechou. No mês atual, ele inclui as transações futuras do mês.
 3. **Estados da lista**: enquanto carrega sem linhas, aparece um indicador. Sem contas, "Nenhuma conta encontrada.". Com falha, "Não foi possível carregar as contas.", e "Recarregar" busca a lista de novo.
-4. **Criar e editar**: "Nova conta" abre o diálogo com "Nome" vazio, o contador "0/100" e a primeira cor da paleta. "Salvar" mostra "Conta criada." e atualiza a lista, e a conta nova aparece com os saldos zerados. "Editar" abre "Editar conta" com o nome e a cor, e "Salvar" mostra "Conta salva.". Não há campo de saldo. Sem nome, o diálogo continua aberto e mostra "Informe um nome".
+4. **Criar e editar**: "Nova conta" abre o diálogo com "Nome" vazio, o contador "0/100" e a primeira cor da paleta. "Salvar" mostra "Conta criada." e atualiza a lista, e a conta nova aparece com os saldos zerados. "Editar" abre "Editar conta" com o nome e a cor, e "Salvar" mostra "Conta salva.". Não há campo de saldo. Sem nome, ou com um nome só de espaços, o diálogo continua aberto e mostra "Informe um nome".
 5. **Recusa ao salvar**: a página mostra a mensagem da API, ou "Não foi possível salvar a conta.", com "Fechar".
 6. **Excluir**: "Excluir" numa conta sem transações a exclui na hora, sem confirmação, e mostra "Conta excluída." por 5 s com "Desfazer". "Desfazer" cria de novo a conta com o mesmo nome e a mesma cor e mostra "Conta restaurada.".
 7. **Exclusão bloqueada**: numa conta com transações, de qualquer mês, "Excluir" fica desabilitado, com a dica "Não é possível excluir uma conta com transações, mesmo que em outros meses.". Se a API recusar mesmo assim, porque a lista estava desatualizada, a página mostra a mensagem dela, ou "Não foi possível excluir a conta.".
@@ -27,7 +27,7 @@ Hoje a API exige `accountId` no `POST` e no `PUT` de transações, e o front nã
 14. **Desfazer**: restaurar uma transação excluída a recria na mesma conta.
 
 **Casos-limite**
-- O nome da conta segue as regras do nome da categoria: até 100 caracteres, espaços das pontas removidos pela API, e nome só com espaços recusado pela API. A cor também segue as da categoria. Nomes e mensagens da API aparecem como texto, nunca como marcação.
+- O nome da conta segue as regras do nome da categoria: até 100 caracteres, espaços das pontas removidos pela API, e nome só com espaços recusado no próprio campo. A cor também segue as da categoria. Nomes e mensagens da API aparecem como texto, nunca como marcação.
 - Uma transação cuja conta não está entre as carregadas, por ter sido criada em outra janela, aparece sem rótulo na coluna "Conta" até "Recarregar", como a categoria hoje.
 - Um `accountId` malformado no endereço mostra "Não foi possível carregar as transações.". Um id bem formado de uma conta que não existe traz a lista vazia.
 - Duas contas podem ter o mesmo nome e a mesma cor. Nesse caso, elas só se distinguem pelos saldos.

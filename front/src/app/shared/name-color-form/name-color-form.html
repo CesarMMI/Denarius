@@ -15,10 +15,11 @@
 					type="button"
 					[style.background]="color"
 					[attr.aria-label]="color"
-					[attr.aria-pressed]="form.controls.color.value === color"
+					[attr.aria-pressed]="isPicked(color)"
+					[disabled]="saving()"
 					(click)="form.controls.color.setValue(color)"
 				>
-					@if (form.controls.color.value === color) {
+					@if (isPicked(color)) {
 						<mat-icon>check</mat-icon>
 					}
 				</button>
@@ -30,7 +31,8 @@
 
 <mat-dialog-actions>
 	<button matButton mat-dialog-close [disabled]="saving()">Cancelar</button>
-	<button matButton="filled" type="submit" form="name-color-form" [disabled]="saving()">
+	<!-- disabledInteractive keeps the focus in the dialog, where nothing else takes it while saving. -->
+	<button matButton="filled" type="submit" form="name-color-form" [disabled]="saving()" disabledInteractive>
 		@if (saving()) {
 			<mat-progress-spinner mode="indeterminate" diameter="18" />
 		}

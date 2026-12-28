@@ -509,10 +509,21 @@ describe('TransactionForm', () => {
 		});
 
 		it('should block "Salvar", "Cancelar", Esc and a click outside, with a spinner on "Salvar"', () => {
-			expect(actionButton('Salvar').disabled).toBe(true);
+			expect(actionButton('Salvar').getAttribute('aria-disabled')).toBe('true');
 			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).not.toBeNull();
 			expect(actionButton('Cancelar').disabled).toBe(true);
 			expect(dialogRef.disableClose).toBe(true);
+		});
+
+		it('should lock every field while waiting', () => {
+			expect(input('value').disabled).toBe(true);
+			expect(input('date').disabled).toBe(true);
+			expect(input('description').disabled).toBe(true);
+			expect(element.querySelector<HTMLButtonElement>('mat-datepicker-toggle button')!.disabled).toBe(true);
+			const selects = Array.from(element.querySelectorAll('mat-select'));
+			expect(selects.map((select) => select.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+			const types = Array.from(element.querySelectorAll<HTMLButtonElement>('mat-button-toggle button'));
+			expect(types.map((type) => type.disabled)).toEqual([true, true]);
 		});
 
 		it('should not save again while waiting', async () => {
@@ -527,10 +538,11 @@ describe('TransactionForm', () => {
 
 			expect(close).not.toHaveBeenCalled();
 			expect(input('value').value).toBe('12,50');
-			expect(actionButton('Salvar').disabled).toBe(false);
+			expect(actionButton('Salvar').getAttribute('aria-disabled')).toBeNull();
 			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).toBeNull();
 			expect(actionButton('Cancelar').disabled).toBe(false);
 			expect(dialogRef.disableClose).toBe(false);
+			expect(input('value').disabled).toBe(false);
 
 			saveRequest.mockReturnValue(of({}));
 			await save();

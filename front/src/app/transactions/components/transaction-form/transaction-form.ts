@@ -1,9 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerIntl, MatDatepickerModule } from '@angular/material/datepicker';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -13,6 +13,7 @@ import { Account } from '../../../shared/accounts/account';
 import { Category } from '../../../shared/categories/category';
 import { PtBrDatepickerIntl } from '../../../shared/date/injectables/pt-br-datepicker-intl';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
+import { dialogSaving } from '../../../shared/dialog-saving/dialog-saving';
 import { Transaction, TransactionInput } from '../../types/transaction';
 
 export interface TransactionFormData {
@@ -45,12 +46,8 @@ export interface TransactionFormData {
 })
 export class TransactionForm {
 	protected readonly data = inject<TransactionFormData>(MAT_DIALOG_DATA);
-	private readonly dialogRef = inject<MatDialogRef<TransactionForm, TransactionInput>>(MatDialogRef);
 
 	protected readonly descriptionMaxLength = 255;
-
-	/** True from "Salvar" until the API answers: the dialog can't be saved again, cancelled or closed meanwhile. */
-	protected readonly saving = signal(false);
 
 	private readonly transaction = this.data.transaction;
 	protected readonly form = new FormGroup({
@@ -80,6 +77,9 @@ export class TransactionForm {
 		}),
 	});
 
+	private readonly dialogSaving = dialogSaving<TransactionInput>(this.form);
+	protected readonly saving = this.dialogSaving.saving;
+
 	/** The account of the filter, if it is among the accounts, or else the first one. */
 	private initialAccountId() {
 		const { accounts, accountId } = this.data;
@@ -97,15 +97,6 @@ export class TransactionForm {
 			value: type === 'out' ? -amount : amount,
 			date: DateUtils.toApiDate(date),
 		};
-		this.saving.set(true);
-		this.dialogRef.disableClose = true;
-		// The page shows the outcome; a refusal leaves the dialog open with what was typed.
-		this.data.save(input).subscribe({
-			next: () => this.dialogRef.close(input),
-			error: () => {
-				this.saving.set(false);
-				this.dialogRef.disableClose = false;
-			},
-		});
+		this.dialogSaving.save(this.data.save(input), input);
 	}
 }

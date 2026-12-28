@@ -136,11 +136,31 @@ describe.each([
 			expect(element.querySelectorAll('input')).toHaveLength(2);
 		});
 
+		it('should ask for the name only after the person leaves the field', async () => {
+			expect(element.querySelector('mat-error')).toBeNull();
+
+			nameInput().dispatchEvent(new Event('blur'));
+			await fixture.whenStable();
+
+			expect(element.querySelector('mat-error')?.textContent).toContain('Informe um nome');
+		});
+
 		it('should not save without a name', async () => {
 			await save();
 
 			expect(close).not.toHaveBeenCalled();
 			expect(element.querySelector('mat-error')?.textContent).toBe('Informe um nome');
+		});
+
+		it.each(['   ', '\u00a0'])('should not save a name of spaces only: "%s"', async (name) => {
+			await typeName(name);
+			await save();
+
+			expect(saveRequest).not.toHaveBeenCalled();
+			expect(element.querySelector('mat-error')?.textContent).toBe('Informe um nome');
+
+			await typeName(typed);
+			expect(element.querySelector('mat-error')).toBeNull();
 		});
 
 		it('should save the name with the picked swatch', async () => {
@@ -162,6 +182,14 @@ describe.each([
 
 			await save();
 			expect(close).toHaveBeenCalledWith({ name: typed, color: '#123456' });
+		});
+
+		it('should press the swatch of a custom color that is in the palette', async () => {
+			colorInput().value = PALETTE[3].toLowerCase();
+			colorInput().dispatchEvent(new Event('input'));
+			await fixture.whenStable();
+
+			expect(pressed()).toEqual([PALETTE[3]]);
 		});
 	});
 
@@ -227,10 +255,18 @@ describe.each([
 		});
 
 		it('should block "Salvar", "Cancelar", Esc and a click outside, with a spinner on "Salvar"', () => {
-			expect(actionButton('Salvar').disabled).toBe(true);
+			expect(actionButton('Salvar').getAttribute('aria-disabled')).toBe('true');
 			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).not.toBeNull();
 			expect(actionButton('Cancelar').disabled).toBe(true);
 			expect(dialogRef.disableClose).toBe(true);
+		});
+
+		it('should lock the name and the colors while waiting', () => {
+			expect(nameInput().disabled).toBe(true);
+			expect(colorInput().disabled).toBe(true);
+			expect(swatches().every((swatch) => swatch.disabled)).toBe(true);
+			expect(pressed()).toEqual([PALETTE[0]]);
+			expect(counter()).toBe(typedCounter);
 		});
 
 		it('should not save again while waiting', async () => {
@@ -245,10 +281,12 @@ describe.each([
 
 			expect(close).not.toHaveBeenCalled();
 			expect(nameInput().value).toBe(typed);
-			expect(actionButton('Salvar').disabled).toBe(false);
+			expect(actionButton('Salvar').getAttribute('aria-disabled')).toBeNull();
 			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).toBeNull();
 			expect(actionButton('Cancelar').disabled).toBe(false);
 			expect(dialogRef.disableClose).toBe(false);
+			expect(nameInput().disabled).toBe(false);
+			expect(swatches().some((swatch) => swatch.disabled)).toBe(false);
 
 			saveRequest.mockReturnValue(of({}));
 			await save();

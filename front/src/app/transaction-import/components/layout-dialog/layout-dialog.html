@@ -39,7 +39,8 @@
 
 <mat-dialog-actions>
 	<button matButton mat-dialog-close [disabled]="saving()">Cancelar</button>
-	<button matButton="filled" type="submit" form="layout-form" [disabled]="saving()">
+	<!-- disabledInteractive keeps the focus in the dialog, where nothing else takes it while saving. -->
+	<button matButton="filled" type="submit" form="layout-form" [disabled]="saving()" disabledInteractive>
 		@if (saving()) {
 			<mat-progress-spinner mode="indeterminate" diameter="18" />
 		}

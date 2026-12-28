@@ -1,12 +1,13 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Observable } from 'rxjs';
+import { dialogSaving } from '../dialog-saving/dialog-saving';
 
 /** The colors the dialog offers; a new item starts with the first one. */
 const DEFAULT_COLORS = [
@@ -60,32 +61,31 @@ export class NameColorForm {
 	private readonly data = inject<NameColorFormData>(MAT_DIALOG_DATA);
 	private readonly item = this.data.item;
 	protected readonly title = `${this.item ? 'Editar' : 'Nova'} ${this.data.noun}`;
-	private readonly dialogRef = inject<MatDialogRef<NameColorForm, NameColor>>(MatDialogRef);
 
 	protected readonly nameMaxLength = 100;
-
-	/** True from "Salvar" until the API answers: the dialog can't be saved again, cancelled or closed meanwhile. */
-	protected readonly saving = signal(false);
 
 	protected readonly colors = DEFAULT_COLORS;
 
 	protected readonly form = new FormGroup({
-		name: new FormControl(this.item?.name ?? '', { nonNullable: true, validators: [Validators.required] }),
+		name: new FormControl(this.item?.name ?? '', {
+			nonNullable: true,
+			// `required` takes spaces for a name; the API doesn't.
+			validators: [Validators.required, Validators.pattern(/\S/)],
+		}),
 		color: new FormControl(this.item?.color ?? DEFAULT_COLORS[0], { nonNullable: true }),
 	});
+
+	private readonly dialogSaving = dialogSaving<NameColor>(this.form);
+	protected readonly saving = this.dialogSaving.saving;
+
+	/** The custom color picker gives the code in lower case. */
+	protected isPicked(color: string) {
+		return this.form.controls.color.value.toUpperCase() === color;
+	}
 
 	protected submit() {
 		if (this.form.invalid || this.saving()) return;
 		const input = this.form.getRawValue();
-		this.saving.set(true);
-		this.dialogRef.disableClose = true;
-		// The page shows the outcome; a refusal leaves the dialog open with what was typed.
-		this.data.save(input).subscribe({
-			next: () => this.dialogRef.close(input),
-			error: () => {
-				this.saving.set(false);
-				this.dialogRef.disableClose = false;
-			},
-		});
+		this.dialogSaving.save(this.data.save(input), input);
 	}
 }

@@ -17,6 +17,11 @@ form {
 		border: none;
 		border-radius: 50%;
 		cursor: pointer;
+
+		&:disabled {
+			cursor: default;
+			opacity: 0.38;
+		}
 	}
 
 	button {

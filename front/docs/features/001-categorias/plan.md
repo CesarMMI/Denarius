@@ -190,7 +190,7 @@ Decisões:
 
 - **Os números ficam fixos também nos cenários**, como na [006](../006-importacao-de-transacoes/plan.md).
 - **Duas correções, sem mudar a tela**: o FR-001 diz o lugar de hoje no menu, entre "Importação" e "Contas"; e o SC-006 e o SC-012 lembram dos lotes que uma janela alta pede, como a [005](../005-paginacao/spec.md) já dizia.
-- **As tarefas entregues (T001 a T017) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T018. A única medição que só estava numa tarefa foi para as decisões de 2026-12-25.
+- **As tarefas entregues (T001 a T022) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T023. A única medição que só estava numa tarefa foi para as decisões de 2026-12-25.
 
 Revisão final (`reviewer`, 2026-12-27): aprovada. Conferiu 231 itens das duas specs antigas, com os casos-limite e o "Fora de escopo", e nenhuma regra se perdeu. Os quatro achados, um médio e três baixos, eram citações a tarefas que saíram, a conta em três itens da 002 e as metas de tempo da 005; estão corrigidos.
 
@@ -216,7 +216,7 @@ Entrega o R66 do `ROADMAP.md`: mudam o FR-009, o SC-007, o SC-009 e um caso-limi
 
 - **A constante fica no arquivo do formulário**, o único que a usa. Uma pasta `shared/colors/` para um valor só não se paga (princípio V).
 - **Mudar uma cor pede um build novo.** Antes, bastava trocar o JSON publicado. A paleta não mudou desde que foi criada, e mudá-la já pedia mexer no repositório.
-- **Duas falhas do mesmo diálogo ficam de fora**, porque já existiam e não vêm da paleta: escolher na "Cor personalizada" o código exato de uma cor da paleta não a marca até reabrir, e o que se digita enquanto "Salvar" espera se perde. O `scenario-finder` as apontou, e as duas estão no `ROADMAP.md` (R69).
+- **Duas falhas do mesmo diálogo ficam de fora**, porque já existiam e não vêm da paleta: escolher na "Cor personalizada" o código exato de uma cor da paleta não a marca até reabrir, e o que se digita enquanto "Salvar" espera se perde. O `scenario-finder` as apontou, e as duas saíram na alteração seguinte (R69).
 - **Isto supera** a decisão "Paleta padrão: arquivo estático, buscada uma vez" e a D4 do research, que ficam lá como eram.
 
 ### Testes previstos
@@ -237,10 +237,66 @@ Entrega o R66 do `ROADMAP.md`: mudam o FR-009, o SC-007, o SC-009 e um caso-limi
 - **Uma cor errada na constante** mudaria a paleta sem ninguém notar. O teste traz as 11 cores da spec escritas à parte, e não importa a constante.
 - **Uma aba aberta antes da atualização** ainda pede o arquivo que saiu, e o diálogo abre só com a "Cor personalizada" até recarregar a página. Aceito: ainda não há versão publicada, só o ambiente de desenvolvimento.
 
+## Alteração de 2026-12-27: o nome vazio e a espera nos diálogos
+
+Entrega o R60 e o R69 do `ROADMAP.md`: mudam o FR-008, o FR-009, o FR-010, os cenários 3 e 5 e os casos-limite do "Nome" e do "Salvar" na [spec](./spec.md), com o cenário 20 novo. O FR-030 deixa de citar o FR-010 e diz a mesma regra por extenso. A mesma mudança vale para os outros diálogos de criar e editar: conta ([004](../004-contas/spec.md)), transação ([002](../002-transacoes/spec.md), cenário 11 e FR-016) e layout ([006](../006-importacao-de-transacoes/spec.md), FR-038 e FR-042). As tarefas ficam só aqui. Feature pequena, só no front, sem mudar a API. Spec e plano aprovados pelo usuário em 2026-12-27.
+
+**Por quê**: um nome só com espaços ia à API, e a recusa aparecia no rodapé, longe do campo. O que se digitava enquanto "Salvar" esperava se perdia sem aviso, porque o diálogo fecha com o que foi enviado. E uma cor da paleta escolhida pela "Cor personalizada" não aparecia marcada, porque o navegador devolve o código em minúsculas.
+
+### Conferência com as regras
+
+- Organização (F1): a espera dos três diálogos vai para `shared/`, porque três features a usam. Contrato, rotas e banco (F2, F3): nada muda. Material (F4): nenhum componente novo.
+- Segurança (II): a validação do front é só para quem usa; a API continua a recusar o nome vazio. Dependência nova: nenhuma.
+- Performance (III): um pedido a menos num nome só com espaços. O bundle inicial fica igual (663,93 kB, medido numa cópia).
+
+### Mudanças
+
+- **`shared/dialog-saving/dialog-saving.ts`** (novo): `dialogSaving(form)` devolve o `saving` e o `save(pedido, resultado)`. Ele desabilita o formulário, impede o diálogo de fechar, fecha-o quando a API aceita e, na recusa, desfaz tudo e devolve o foco.
+- **`name-color-form`, `transaction-form` e `layout-dialog`** usam o `dialogSaving`, no lugar das três cópias desse código. A de layout já desabilitava os campos. "Salvar" passa a usar o `disabledInteractive` do Material, como os botões das tabelas: desabilitado, mas ao alcance do teclado.
+- **`name-color-form`**: o nome exige algo além de espaços, como a descrição da transação já faz; as cores da paleta também ficam desabilitadas na espera; e a comparação com a paleta ignora maiúsculas. **`layout-dialog`**: a mesma regra do nome.
+- **Documentos**: `docs/design.md` (diálogos) e a skill `scaffold-feature`.
+
+### Decisões
+
+- **Desabilitar os campos, e não guardar o que se digita.** Aceitar mudanças na espera pediria um segundo "Salvar" ou um aviso de que algo ficou de fora. O diálogo de layout já desabilita.
+- **O foco volta para onde estava.** O navegador tira o foco de um campo desabilitado. Sem isto, quem salva com Enter perderia, numa recusa, o lugar que hoje mantém. Só volta se a pessoa não o levou a outro controle.
+- **"Salvar" segura o foco na espera.** Com tudo desabilitado, dois Tab chegavam ao menu da página de trás (medido no navegador), onde um Enter agiria. Pelo código, o diálogo de layout é assim hoje. Com o `disabledInteractive`, Tab para em "Salvar", e Enter nele não envia de novo.
+- **Uma função, e não uma classe base**, como a `rowSaving` das páginas: cada diálogo continua um componente comum.
+- **Os diálogos de excluir ficam como estão**: têm escolhas em vez de formulário e já desabilitam tudo na espera. O de excluir com transações também deixa o Tab chegar à página de trás (medido): vai para o `ROADMAP.md` na entrega.
+- **O nome vai à API como foi digitado**, com os espaços das pontas, que ela remove. Já era assim.
+- **A borda vermelha sem mensagem do R60 não se confirmou.** Clicar numa cor, com ou sem passar pelo nome, e sair dele com Tab mostram "Informe um nome". O FR-008 agora diz quando a mensagem aparece.
+- **O aviso da recusa não é cortado pela volta do foco**: o `MatSnackBar` o anuncia 150 ms depois, em `polite` (lido no código do Material, sem teste com um leitor de tela).
+
+### Testes previstos
+
+| Arquivo | Cobre |
+| --- | --- |
+| `dialog-saving.spec.ts` (novo) | a espera, o aceite e a recusa; o foco que volta ao campo ou a "Salvar", e que fica onde a pessoa o levou; e a recusa que chega depois de o navegador fechar o diálogo |
+| `name-color-form.spec.ts` | o nome só com espaços, também os não separáveis (FR-008); a cor da paleta em minúsculas (FR-009); os campos e as cores desabilitados na espera e habilitados na recusa (FR-010) |
+| `transaction-form.spec.ts` | todos os campos desabilitados na espera e habilitados na recusa (002, FR-016) |
+| `layout-dialog.spec.ts` | o nome só com espaços, nos três modos (006, FR-038) |
+
+Três testes de hoje mudam a forma de uma verificação, com a mesma regra: "should block "Salvar", "Cancelar", Esc and a click outside…", nos três diálogos, passa a ler o `aria-disabled` de "Salvar" no lugar do `disabled`. O "should stay open with what was typed…" faz o mesmo depois da recusa.
+
+**Prova numa cópia do front**: dos 19 testes novos, 7 são da função nova, e os outros 12 falham no código de hoje. Com a solução, a suíte completa passa com 1.841 testes (eram 1.822), e o lint, o build e o Prettier, sem aviso. No navegador, com a API pausada e depois derrubada, digitar, Esc, Tab e Enter não tiveram efeito na espera, e o foco voltou ao nome depois da falha. Numa transação com a categoria excluída, voltou à descrição, com "Categoria não encontrada.".
+
+**Execução**: 21 testes falharam antes do código, 12 dos novos dos diálogos, 5 da função nova e os 4 que passaram a ler o `aria-disabled`. Suíte com 1.841 testes, lint, build (inicial 663,93 kB) e Prettier limpos.
+
+**Teste de uso** (2026-12-27, no banco em memória): o `end-user` fez os sete passos nos quatro diálogos, com uma recusa real ("Categoria não encontrada."), e continuou a digitar no mesmo campo sem clicar de novo. Enter três vezes e duplo clique em "Salvar" não duplicaram nada. A espera do layout foi conferida à parte, com a API pausada: tudo desabilitado, e o Tab parado em "Salvar". Ele estranhou "Informe um nome" ao clicar numa cor antes do nome, que o FR-008 decide, e o foco que não vai ao "Nome" depois do clique em "Salvar", que está fora de escopo. As observações de aparência foram para o `ROADMAP.md`.
+
+**Revisão final**: aprovada, com dois achados baixos, os dois de comportamento certo sem teste, corrigidos sem uma nova rodada: o erro do nome só depois de sair do campo (`name-color-form.spec.ts`) e a volta do foco a um campo da definição (`layout-dialog.spec.ts`). Com eles, a suíte tem 1.844 testes.
+
+### Riscos
+
+- **O jsdom não tira o foco de um campo desabilitado.** O teste imita isso, e o comportamento real foi conferido no navegador.
+- **Um diálogo novo que não use o `dialogSaving`** volta a ter os mesmos problemas. A skill `scaffold-feature` passa a citá-lo.
+- **Limites aceitos**, todos raros: uma cor escolhida na espera, numa janela da "Cor personalizada" que continue aberta, muda a cor à vista, e não a enviada; e um nome feito só de caracteres invisíveis incomuns, como o espaço de largura zero, passa no campo, como passa na API.
+
 ### Tarefas
 
-- [X] T018 Testes do `name-color-form.spec.ts`, vistos falhar, e depois o código: a constante, a saída do `ColorsService` e do JSON.
-- [X] T019 Suíte completa, lint e build.
-- [X] T020 Teste de uso no `compose.uso.yaml`: criar e editar conta e categoria, com cor da paleta e personalizada, e nenhuma requisição ao abrir o diálogo (SC-009).
-- [X] T021 Documentos: `docs/design.md`, `docs/historico.md`, a skill `write-front-tests`, `ROADMAP.md` e `CHANGELOG.md`.
-- [X] T022 Revisão final do `reviewer`.
+- [X] T023 Testes, vistos falhar, e depois o código: `dialog-saving.ts`.
+- [X] T024 Testes, vistos falhar, e depois o código: `name-color-form`, `transaction-form` e `layout-dialog`.
+- [X] T025 Suíte completa, lint e build.
+- [X] T026 Teste de uso no `compose.uso.yaml`: os cenários 3, 5 e 20, com o Tab na espera, em conta, categoria, transação e layout.
+- [X] T027 Documentos: `docs/design.md`, a skill `scaffold-feature`, `ROADMAP.md` e `CHANGELOG.md`.
+- [X] T028 Revisão final do `reviewer`.
