@@ -9,7 +9,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { finalize, Observable, take, tap } from 'rxjs';
+import { take } from 'rxjs';
 import { AccountListService } from '../../../shared/accounts/account-list.service';
 import { CategoryListService } from '../../../shared/categories/category-list.service';
 import { PageHeader } from '../../../shared/page-header/page-header';
@@ -17,6 +17,7 @@ import { ListPaginator } from '../../../shared/paging/list-paginator/list-pagina
 import { PagedList } from '../../../shared/paging/paged-list';
 import { urlPaging } from '../../../shared/paging/url-paging';
 import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
+import { rowSaving } from '../../../shared/row-saving/row-saving';
 import { LayoutDialog, LayoutDialogData } from '../../components/layout-dialog/layout-dialog';
 import { LayoutsTable } from '../../components/layouts-table/layouts-table';
 import { ImportLayoutsService } from '../../services/import-layouts.service';
@@ -59,8 +60,7 @@ export class LayoutsPage {
 
 	/** The ids of the layouts being deleted, from the click until they leave the list or the API refuses. */
 	protected readonly deleting = signal<ReadonlySet<string>>(new Set());
-	/** How many undone deletions are being restored; they may overlap. */
-	protected readonly restoring = signal(0);
+	protected readonly saving = rowSaving({ reload: this.reloadLayouts, failed: 'Não foi possível salvar o layout.' });
 
 	constructor() {
 		this.paging.watch(this.layouts);
@@ -83,8 +83,7 @@ export class LayoutsPage {
 			reading: layout.reading,
 			accounts: this.accounts.value(),
 			categories: this.categories.value(),
-			save: (input) =>
-				this.save(this.layoutsService.update(layout.id, input), 'Layout salvo.', 'Não foi possível salvar o layout.'),
+			save: (input) => this.saving.save(this.layoutsService.update(layout.id, input), 'Layout salvo.'),
 		};
 		this.dialog.open(LayoutDialog, { data });
 	}
@@ -102,40 +101,18 @@ export class LayoutsPage {
 					.open('Layout excluído.', 'Desfazer', { duration: 5000 })
 					.onAction()
 					.pipe(take(1))
-					.subscribe(() => this.restore(this.layoutsService.create({ name, defaultAccountId, defaultCategoryId, reading })));
+					.subscribe(() =>
+						this.saving.restore(
+							this.layoutsService.create({ name, defaultAccountId, defaultCategoryId, reading }),
+							'Layout restaurado.',
+							'Não foi possível restaurar o layout.',
+						),
+					);
 			},
 			error: (error: HttpErrorResponse) => {
 				this.deleting.update((ids) => new Set([...ids].filter((other) => other !== id)));
-				this.showError(error, 'Não foi possível excluir o layout.');
+				this.saving.showError(error, 'Não foi possível excluir o layout.');
 			},
 		});
-	}
-
-	private restore(request: Observable<unknown>) {
-		this.restoring.update((count) => count + 1);
-		this.save(
-			request.pipe(finalize(() => this.restoring.update((count) => count - 1))),
-			'Layout restaurado.',
-			'Não foi possível restaurar o layout.',
-		)
-			// save() already showed the error.
-			.subscribe({ error: () => undefined });
-	}
-
-	/** The request, showing the outcome: on success the message and a reload, on refusal the error. */
-	private save(request: Observable<unknown>, message: string, fallback: string) {
-		return request.pipe(
-			tap({
-				next: () => {
-					this.snackBar.open(message, undefined, { duration: 3000 });
-					this.reloadLayouts();
-				},
-				error: (error: HttpErrorResponse) => this.showError(error, fallback),
-			}),
-		);
-	}
-
-	private showError(error: HttpErrorResponse, fallback: string) {
-		this.snackBar.open(error.error?.detail ?? fallback, 'Fechar', { duration: 5000 });
 	}
 }

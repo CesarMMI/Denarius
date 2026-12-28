@@ -11,6 +11,7 @@ description: Use when adding a new feature/screen to the Denarius Angular front 
 
 Read before starting (in `src/app/`):
 - `categories/` whole, and `shared/categories/` (the type, its fixture and the full list that other features use)
+- `shared/name-color-form/` (the dialog of accounts and categories) and `shared/row-saving/` (how every page creates, edits and restores)
 - `shared/paging/` (`infinite-list`, `list-selection`, `list-more`, `list-counter`), and `front/docs/design.md`, which says how lists, dialogs, messages and confirmations look and behave
 - `transactions/`, when the feature shows data of another one (lookups by id, selects fed by another list)
 
@@ -47,7 +48,7 @@ src/app/{plural}/
 ├── pages/{plural}-page/                     class {Plural}Page        app-{plural}-page
 ├── components/{plural}-filters/             class {Plural}Filters     app-{plural}-filters
 ├── components/{plural}-table/               class {Plural}Table       app-{plural}-table
-└── components/{singular}-form/              class {Entity}Form        app-{singular}-form
+└── components/{singular}-form/              class {Entity}Form        app-{singular}-form (not for just a name and a color: see "Form")
 ```
 
 - Every file with behavior has its `.spec.ts` beside it. Classes have no `Component` suffix; use `templateUrl`/`styleUrl`, not inline.
@@ -63,7 +64,7 @@ src/app/{plural}/
 - `infiniteList` already loads the batches, starts over on a new query and reloads what was loaded without moving the scroll. Don't keep list state by hand or subscribe to `list()`.
 - A response may arrive after its page was left ("Desfazer" lives in the snackbar). The `reload()` of `infiniteList` then asks for nothing and tells the open page through `LateChanges`, so don't guard it with `destroyRef.destroyed`. A page that shows balances, counts or transactions calls `reloadOnLateChange` in its constructor with what "Recarregar" does; an `rxResource` goes through `reloadWhenIdle`, because a read under way may bring the data of before the change. A change that reloads no list, like the import, calls `notify()` itself, and only when its page was already left (`destroyRef.destroyed`).
 - `mat-paginator` (`list-paginator`, `url-paging`) is only for the import layouts and the import preview. A new list has no paginator, no sort menu and no show/hide button for the filters.
-- Errors show the `detail` of the API, already in pt-BR; the message written in the page is only the fallback.
+- Creating, editing and restoring go through `rowSaving` (`shared/row-saving/`), which shows the outcome and reloads. Errors show the `detail` of the API, already in pt-BR; the message written in the page is only the fallback.
 - The list of another feature (as transactions needs categories and accounts) is an `rxResource` over its shared full-list service: it loads on open and on "Recarregar", not with every batch. **`value()` throws while a resource is in error**, so guard it with `hasValue()` everywhere, and give the filters and the form a `computed` plain array.
 
 **Filters.** Signal Forms over the `model`. Text waits for a pause (`debounce`), because every change reloads the list. Copy `accounts-filters`, with a single `clear(event, filter)`; `categories-filters` still has one method per filter. The `stopPropagation` in it keeps a select from opening. `app-month-field` takes `clearable`, unless the data always refers to a month, as the balances do.
@@ -75,7 +76,7 @@ src/app/{plural}/
 - Money has the global class `.negative` below zero; there is no `.positive`. An entity with a color is a chip (`appMatChipColor`); other values are plain text.
 - **A calendar day** (the `date` of a transaction) is shown as `x.date.slice(0, 10) | date: 'shortDate'`: the pipe reads the bare day as local, so it is right in any time zone, while `'UTC'` shows the day before east of Greenwich. Forms convert it with `DateUtils.fromApiDate` and `toApiDate`.
 
-**Form.** Dialogs use **Reactive Forms**, not Signal Forms: keep it like the existing ones. The dialog saves through the `save` of its data and closes only once it succeeds; meanwhile it can't be saved again or closed, and a refusal leaves it open with what was typed. `Validators.required` accepts spaces, which the API refuses: a required text also needs `Validators.pattern(/\S/)`. Money is typed as text, for the decimal comma: copy `transaction-form.ts`.
+**Form.** An item with only a name and a color uses `NameColorForm`: add its noun to `NameColorFormData`. The title is in the feminine ("Nova"), so a masculine noun needs a change there first. For any other item, copy `transaction-form`. Dialogs use **Reactive Forms**, not Signal Forms: keep it like the existing ones. The dialog saves through the `save` of its data and closes only once it succeeds; meanwhile it can't be saved again or closed, and a refusal leaves it open with what was typed. `Validators.required` accepts spaces, which the API refuses: a required text also needs `Validators.pattern(/\S/)`. Money is typed as text, for the decimal comma: copy `transaction-form.ts`.
 
 A field with a fixed set of values (a type, a status) gets its pt-BR labels in a `Record` next to its type, used by the table, the filters and the form.
 
@@ -86,7 +87,7 @@ A field with a fixed set of values (a type, a status) gets its pt-BR labels in a
 | The row… | Copy |
 |---|---|
 | has transactions of its own, as an account or a category does | `rowDeletion` (`shared/delete-with-transactions/`): at once when the API says `canDelete`, or through a dialog that asks what to do with the transactions. Its texts are about transactions and in the feminine ("excluída"): for another dependent or gender, propose first |
-| has nothing that depends on it | `delete` and `restore` of `layouts-page.ts`: at once, with **Desfazer**, which creates the item again (the API has no undelete) |
+| has nothing that depends on it | `delete` of `layouts-page.ts`: at once, with **Desfazer**, which creates the item again (the API has no undelete) |
 | is one of many selected | `delete-selected-button` and `delete-selected-dialog` of `transactions/`, only if the API deletes in batch. There is no undo, so it asks first |
 
 In the first two, the ids in `deleting` guard a second click and disable the actions of the row until it leaves the list.

@@ -3,8 +3,9 @@
  * or without a time after it, so a day is the same in any time zone.
  */
 export abstract class DateUtils {
+	/** The `YYYY-MM-DD` of a local date. */
 	static toApiDate(date: Date): string {
-		return DateUtils.toDateKey(date);
+		return `${date.getFullYear()}-${DateUtils.pad(date.getMonth() + 1)}-${DateUtils.pad(date.getDate())}`;
 	}
 
 	static fromApiDate(value: string): Date {
@@ -12,14 +13,9 @@ export abstract class DateUtils {
 		return new Date(year, month - 1, day);
 	}
 
-	/** The `YYYY-MM-DD` key of a local date. */
-	static toDateKey(date: Date): string {
-		return `${date.getFullYear()}-${DateUtils.pad(date.getMonth() + 1)}-${DateUtils.pad(date.getDate())}`;
-	}
-
 	/** The `YYYY-MM` key of a local date's month. */
 	static toMonthKey(date: Date): string {
-		return DateUtils.toDateKey(date).slice(0, 7);
+		return DateUtils.toApiDate(date).slice(0, 7);
 	}
 
 	/** The first day of a `YYYY-MM` month as a local date; null for anything else. */

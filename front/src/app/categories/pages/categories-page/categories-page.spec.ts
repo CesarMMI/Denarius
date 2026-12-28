@@ -17,9 +17,9 @@ import {
 	DeleteWithTransactionsDialogData,
 } from '../../../shared/delete-with-transactions/delete-with-transactions-dialog';
 import { LateChanges } from '../../../shared/late-changes/late-changes';
+import { NameColorForm } from '../../../shared/name-color-form/name-color-form';
 import { FakeIntersectionObserver } from '../../../shared/paging/testing/fake-intersection-observer';
 import { CategoriesFilters } from '../../components/categories-filters/categories-filters';
-import { CategoryForm } from '../../components/category-form/category-form';
 import { buildCategory } from '../../../shared/categories/category-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { Category } from '../../../shared/categories/category';
@@ -431,8 +431,8 @@ describe('CategoriesPage', () => {
 			dialogReturns({ name: 'Pets', color: '#123456' });
 			button('Nova categoria').click();
 
-			expect(dialog.open).toHaveBeenCalledWith(CategoryForm, {
-				data: { category: undefined, save: expect.any(Function) },
+			expect(dialog.open).toHaveBeenCalledWith(NameColorForm, {
+				data: { noun: 'categoria', item: undefined, save: expect.any(Function) },
 			});
 			const req = httpTesting.expectOne(baseUrl);
 			expect(req.request.method).toBe('POST');
@@ -451,7 +451,9 @@ describe('CategoriesPage', () => {
 			dialogReturns({ name: 'Feira', color: mercado.color });
 			rowButton(0, 'Editar').click();
 
-			expect(dialog.open).toHaveBeenCalledWith(CategoryForm, { data: { category: mercado, save: expect.any(Function) } });
+			expect(dialog.open).toHaveBeenCalledWith(NameColorForm, {
+				data: { noun: 'categoria', item: mercado, save: expect.any(Function) },
+			});
 			const req = httpTesting.expectOne(`${baseUrl}/${mercado.id}`);
 			expect(req.request.method).toBe('PUT');
 			expect(req.request.body).toEqual({ name: 'Feira', color: mercado.color });

@@ -10,7 +10,7 @@
 
 <mat-card class="table">
 	<div class="rows">
-		@if (restoring()) {
+		@if (saving.restoring()) {
 			<mat-progress-bar mode="indeterminate" aria-label="Restaurando o layout" />
 		}
 		<app-layouts-table

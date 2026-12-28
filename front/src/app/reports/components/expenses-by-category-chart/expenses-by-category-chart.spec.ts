@@ -32,10 +32,7 @@ describe('ExpensesByCategoryChart', () => {
 
 	beforeEach(async () => {
 		TestBed.configureTestingModule({
-			providers: [
-				provideLocale(),
-				{ provide: ChartThemeService, useValue: { colors: signal(colors) } },
-			],
+			providers: [provideLocale(), { provide: ChartThemeService, useValue: { colors: signal(colors) } }],
 		});
 		TestBed.overrideComponent(ExpensesByCategoryChart, {
 			remove: { imports: [BaseChartDirective] },

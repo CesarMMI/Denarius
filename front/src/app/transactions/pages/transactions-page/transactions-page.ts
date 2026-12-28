@@ -22,7 +22,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, NavigationStart, Router, RouterLink } from '@angular/router';
-import { filter, finalize, Observable, Subscription, tap } from 'rxjs';
+import { filter, Subscription, tap } from 'rxjs';
 import { AccountListService } from '../../../shared/accounts/account-list.service';
 import { CategoryListService } from '../../../shared/categories/category-list.service';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
@@ -33,6 +33,7 @@ import { ListCounter } from '../../../shared/paging/list-counter/list-counter';
 import { ListMore } from '../../../shared/paging/list-more/list-more';
 import { listSelection } from '../../../shared/paging/list-selection';
 import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
+import { rowSaving } from '../../../shared/row-saving/row-saving';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
 import { DeleteSelectedButton } from '../../components/delete-selected-button/delete-selected-button';
 import {
@@ -117,8 +118,10 @@ export class TransactionsPage {
 
 	/** The ids of the transactions being deleted, from the click until they leave the list or the API refuses. */
 	protected readonly deleting = signal<ReadonlySet<string>>(new Set());
-	/** How many undone deletions are being restored; they may overlap. */
-	protected readonly restoring = signal(0);
+	protected readonly saving = rowSaving({
+		reload: () => this.transactions.reload(),
+		failed: 'Não foi possível salvar a transação.',
+	});
 	/** Every category, through every page: they name and color the rows, and feed the filters and the form. */
 	protected readonly categories = rxResource({ stream: () => this.categoryListService.listAll() });
 	protected readonly categoryList = computed(() => (this.categories.hasValue() ? this.categories.value() : []));
@@ -207,8 +210,10 @@ export class TransactionsPage {
 			accountId: this.filters().accountId ?? '',
 			save: (input) =>
 				transaction
-					? this.save(this.transactionsService.update(transaction.id, input), 'Transação salva', input)
-					: this.save(this.transactionsService.create(input), 'Transação criada', input),
+					? this.saving.save(this.transactionsService.update(transaction.id, input), () =>
+							this.savedMessage('Transação salva', input),
+						)
+					: this.saving.save(this.transactionsService.create(input), () => this.savedMessage('Transação criada', input)),
 		};
 		this.dialog.open(TransactionForm, { data });
 	}
@@ -229,12 +234,15 @@ export class TransactionsPage {
 					.onAction()
 					.subscribe(() => {
 						this.cancelPreparation();
-						this.restore(this.transactionsService.create({ description, categoryId, accountId, value, date }));
+						this.saving.restore(
+							this.transactionsService.create({ description, categoryId, accountId, value, date }),
+							'Transação restaurada.',
+						);
 					});
 			},
 			error: (error: HttpErrorResponse) => {
 				this.deleting.update((ids) => new Set([...ids].filter((other) => other !== id)));
-				this.showError(error, 'Não foi possível excluir a transação.');
+				this.saving.showError(error, 'Não foi possível excluir a transação.');
 			},
 		});
 	}
@@ -334,7 +342,7 @@ export class TransactionsPage {
 					this.selection.clear();
 					this.transactions.reload();
 				},
-				error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível excluir as transações.'),
+				error: (error: HttpErrorResponse) => this.saving.showError(error, 'Não foi possível excluir as transações.'),
 			}),
 		);
 	}
@@ -349,36 +357,11 @@ export class TransactionsPage {
 		this.reloadButton().nativeElement.focus();
 	}
 
-	private restore(request: Observable<unknown>) {
-		this.restoring.update((count) => count + 1);
-		this.save(request.pipe(finalize(() => this.restoring.update((count) => count - 1))), 'Transação restaurada')
-			// save() already showed the error.
-			.subscribe({ error: () => undefined });
-	}
-
-	/**
-	 * The request, showing the outcome: on success what was done and a reload, on refusal the error. With `saved`, the
-	 * message also says when the filters in use leave it out of the list.
-	 */
-	private save(request: Observable<unknown>, done: string, saved?: TransactionInput) {
-		return request.pipe(
-			tap({
-				next: () => {
-					if (saved && !this.destroyRef.destroyed && !meetsFilters(saved, this.filters())) {
-						const message = `${done}, mas ela não aparece com os filtros em uso.`;
-						this.snackBar.open(message, undefined, { duration: 5000 });
-					} else {
-						this.snackBar.open(`${done}.`, undefined, { duration: 3000 });
-					}
-					this.transactions.reload();
-				},
-				error: (error: HttpErrorResponse) => this.showError(error, 'Não foi possível salvar a transação.'),
-			}),
-		);
-	}
-
-	private showError(error: HttpErrorResponse, fallback: string) {
-		this.showMessage(error.error?.detail ?? fallback);
+	/** What was done to `saved`, which also says when the filters in use leave it out of the list. */
+	private savedMessage(done: string, saved: TransactionInput) {
+		return !this.destroyRef.destroyed && !meetsFilters(saved, this.filters())
+			? { text: `${done}, mas ela não aparece com os filtros em uso.`, duration: 5000 }
+			: { text: `${done}.`, duration: 3000 };
 	}
 
 	/** A message that something could not be done, to be closed or to go away. */

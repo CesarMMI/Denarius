@@ -22,7 +22,7 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| V. Um só formulário e uma só gravação | R64, R67 e R66; depois o R60, que assim se corrige uma vez só | Refatoração; o R66 muda uma linha da spec e o R60 é bug |
+| V. A paleta e o nome vazio | R66; depois o R60, que se corrige uma vez só para conta e categoria | O R66 muda dois itens da spec; o R60 é bug |
 | W. Pontas soltas | R61, R62, R63 e R68 | Feature pequena |
 | X. Dividir a página de transações | R65 | Refatoração; pode esperar o novo visual |
 
@@ -44,21 +44,11 @@ Os diálogos de conta, de categoria e de layout o enviam à API, e a recusa apar
 **R63. "Voltar" pula uma página depois de recusar a saída da importação** (proposto, importância baixa)
 O `canceledNavigationResolution` do Angular está no padrão; a opção `computed` corrige. Conferir as outras saídas de página antes.
 
-**R64. Código igual em contas e categorias** (proposto, importância baixa)
-- `account-form` e `category-form` são o mesmo código: trocados os nomes, não há nenhuma linha diferente no `.ts`, no `.html` nem no `.scss`. Os testes deles somam 459 linhas.
-- O salvar, o restaurar e o mostrar erro se repetem em quatro páginas: contas, categorias, transações e layouts.
-- Sugestão: um formulário de nome e cor em `shared/` e uma função comum para a gravação, ao lado do `rowDeletion`. Antes do novo visual, para ele redesenhar um diálogo, e não dois.
-
 **R65. A exclusão das selecionadas dentro da página de transações** (proposto, importância baixa)
-A `transactions-page.ts` tem 362 linhas, e cerca de um terço é a exclusão das selecionadas, que sairia para uma classe própria, como no R36. Se o novo visual vier logo, fazer junto com ele.
+A `transactions-page.ts` tem 371 linhas, e cerca de um terço é a exclusão das selecionadas, que sairia para uma classe própria, como no R36. Se o novo visual vier logo, fazer junto com ele.
 
 **R66. A paleta de cores é um arquivo buscado por HTTP** (proposto, importância baixa)
 São 11 cores fixas. O pedido pode falhar, e aí o diálogo fica sem elas. Uma constante no código tira o pedido, a falha e o service; muda a 001 FR-009 e a SC-009.
-
-**R67. Tipos e sobras** (proposto, importância baixa)
-- Criar e editar conta e categoria declaram uma resposta com saldos, contagem e `canDelete`, que a API não manda (F2). Ninguém lê esses campos.
-- `DateUtils.toApiDate` e `toDateKey` são a mesma função.
-- `expenses-by-category-chart.spec.ts` está fora do formato do Prettier.
 
 **R68. O foco do teclado se perde quando a linha sai do filtro** (proposto, importância baixa)
 Na Conferência da importação, com "Selecionadas", desmarcar uma linha a tira da tabela com o foco nela, e quem usa só o teclado volta ao começo da página. Sugestão: levar o foco à linha seguinte.

@@ -53,7 +53,7 @@ export class TransactionsService {
 		if (filters.type) params = params.set('type', filters.type);
 		if (filters.categoryId) params = params.set('categoryId', filters.categoryId);
 		if (filters.accountId) params = params.set('accountId', filters.accountId);
-		if (filters.month) params = params.set('dateRef', DateUtils.toDateKey(filters.month));
+		if (filters.month) params = params.set('dateRef', DateUtils.toApiDate(filters.month));
 		return params;
 	}
 }

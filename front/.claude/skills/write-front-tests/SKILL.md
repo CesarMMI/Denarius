@@ -51,7 +51,7 @@ In a model, the setup and the helpers come before its first test. The page specs
 - **Color of a chip, tooltip of a button**: read them from the directive, with `injector.get(MatChipColor).color()` and `injector.get(MatTooltip).message` (`accounts-table.spec.ts`). A button with `disabledInteractive` says it is disabled in `aria-disabled`.
 - **A Material child** that would open an overlay: spy on its instance, as `month-field.spec.ts` does with the `MatDatepicker`.
 - **Numbers in the labels, in the locale of the app**: reset the `TestBed` and provide `provideLocale()` (the end of `list-selection.spec.ts`).
-- **A form that loads something itself**, like the color palette: it needs the HTTP testing providers, and a `TestBed.tick()` and an answer after it is created (`category-form.spec.ts`).
+- **A form that loads something itself**, like the color palette: it needs the HTTP testing providers, and a `TestBed.tick()` and an answer after it is created (`name-color-form.spec.ts`).
 - **"Cancelar"** closes the dialog with an empty string, not with `undefined`: assert that the result is falsy.
 
 ## Pitfalls

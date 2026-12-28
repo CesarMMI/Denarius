@@ -1,7 +1,7 @@
-<h2 mat-dialog-title>{{ category ? 'Editar categoria' : 'Nova categoria' }}</h2>
+<h2 mat-dialog-title>{{ title }}</h2>
 
 <mat-dialog-content>
-	<form id="category-form" [formGroup]="form" (ngSubmit)="submit()">
+	<form id="name-color-form" [formGroup]="form" (ngSubmit)="submit()">
 		<mat-form-field>
 			<mat-label>Nome</mat-label>
 			<input matInput formControlName="name" [maxlength]="nameMaxLength" />
@@ -30,7 +30,7 @@
 
 <mat-dialog-actions>
 	<button matButton mat-dialog-close [disabled]="saving()">Cancelar</button>
-	<button matButton="filled" type="submit" form="category-form" [disabled]="saving()">
+	<button matButton="filled" type="submit" form="name-color-form" [disabled]="saving()">
 		@if (saving()) {
 			<mat-progress-spinner mode="indeterminate" diameter="18" />
 		}

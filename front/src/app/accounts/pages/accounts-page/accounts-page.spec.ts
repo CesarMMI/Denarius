@@ -19,9 +19,9 @@ import {
 	DeleteWithTransactionsDialogData,
 } from '../../../shared/delete-with-transactions/delete-with-transactions-dialog';
 import { LateChanges } from '../../../shared/late-changes/late-changes';
+import { NameColorForm } from '../../../shared/name-color-form/name-color-form';
 import { FakeIntersectionObserver } from '../../../shared/paging/testing/fake-intersection-observer';
 import { AccountsFilters } from '../../components/accounts-filters/accounts-filters';
-import { AccountForm } from '../../components/account-form/account-form';
 import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { Account } from '../../../shared/accounts/account';
@@ -32,7 +32,7 @@ registerLocaleData(localePt);
 
 describe('AccountsPage', () => {
 	const baseUrl = 'accounts';
-	const currentMonth = DateUtils.toDateKey(DateUtils.currentMonth());
+	const currentMonth = DateUtils.toApiDate(DateUtils.currentMonth());
 	const corrente = buildAccount({ id: 'corrente', name: 'Conta corrente', balance: -50, canDelete: false });
 	const carteira = buildAccount({ id: 'carteira', name: 'Carteira', color: '#F6BF26' });
 	const poupanca = buildAccount({ id: 'poupanca', name: 'Poupança', balance: 8600 });
@@ -378,8 +378,8 @@ describe('AccountsPage', () => {
 			dialogReturns({ name: 'Pets', color: '#123456' });
 			button('Nova conta').click();
 
-			expect(dialog.open).toHaveBeenCalledWith(AccountForm, {
-				data: { account: undefined, save: expect.any(Function) },
+			expect(dialog.open).toHaveBeenCalledWith(NameColorForm, {
+				data: { noun: 'conta', item: undefined, save: expect.any(Function) },
 			});
 			const req = httpTesting.expectOne(baseUrl);
 			expect(req.request.method).toBe('POST');
@@ -398,7 +398,9 @@ describe('AccountsPage', () => {
 			dialogReturns({ name: 'Feira', color: corrente.color });
 			rowButton(0, 'Editar').click();
 
-			expect(dialog.open).toHaveBeenCalledWith(AccountForm, { data: { account: corrente, save: expect.any(Function) } });
+			expect(dialog.open).toHaveBeenCalledWith(NameColorForm, {
+				data: { noun: 'conta', item: corrente, save: expect.any(Function) },
+			});
 			const req = httpTesting.expectOne(`${baseUrl}/${corrente.id}`);
 			expect(req.request.method).toBe('PUT');
 			expect(req.request.body).toEqual({ name: 'Feira', color: corrente.color });

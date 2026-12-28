@@ -5,7 +5,7 @@ import { DateUtils } from '../../shared/date/utils/date-utils';
 import { map, Observable } from 'rxjs';
 import { TransactionsChoice } from '../../shared/delete-with-transactions/transactions-choice';
 import { PagedList, PageRequest } from '../../shared/paging/paged-list';
-import { Category, CategoryInput } from '../../shared/categories/category';
+import { Category, CategoryInput, SavedCategory } from '../../shared/categories/category';
 import { CategoryFilters } from '../types/category-filters';
 
 @Injectable({
@@ -19,18 +19,18 @@ export class CategoriesService {
 		let params = new HttpParams();
 		if (filters.name) params = params.set('name', filters.name);
 		if (typeof filters.withTransaction === 'boolean') params = params.set('withTransaction', filters.withTransaction);
-		if (filters.month) params = params.set('dateRef', DateUtils.toDateKey(filters.month));
+		if (filters.month) params = params.set('dateRef', DateUtils.toApiDate(filters.month));
 		if (sort?.direction) params = params.set('orderBy', sort.active).set('asc', sort.direction === 'asc');
 		if (page) params = params.set('page', page.page).set('pageSize', page.pageSize);
 		return this.httpClient.get<PagedList<Category>>('categories', { params });
 	}
 
 	create(category: CategoryInput) {
-		return this.httpClient.post<Category>('categories', category);
+		return this.httpClient.post<SavedCategory>('categories', category);
 	}
 
 	update(id: string, category: CategoryInput) {
-		return this.httpClient.put<Category>(`categories/${id}`, category);
+		return this.httpClient.put<SavedCategory>(`categories/${id}`, category);
 	}
 
 	/** The API refuses to delete a category with transactions without the `choice` of what to do with them. */

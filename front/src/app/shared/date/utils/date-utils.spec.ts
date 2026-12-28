@@ -31,8 +31,8 @@ describe('DateUtils', () => {
 		});
 	});
 
-	it('toDateKey should zero-pad month and day', () => {
-		expect(DateUtils.toDateKey(new Date(2026, 0, 3))).toBe('2026-01-03');
+	it('toApiDate should zero-pad month and day', () => {
+		expect(DateUtils.toApiDate(new Date(2026, 0, 3))).toBe('2026-01-03');
 	});
 
 	it('toMonthKey should keep the year and the zero-padded month', () => {

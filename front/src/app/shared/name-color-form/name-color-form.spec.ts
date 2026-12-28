@@ -3,20 +3,41 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of, Subject } from 'rxjs';
-import { buildCategory } from '../../../shared/categories/category-fixture';
-import { Category } from '../../../shared/categories/category';
-import { CategoryForm } from './category-form';
+import { buildAccount } from '../accounts/account-fixture';
+import { buildCategory } from '../categories/category-fixture';
+import { NameColor, NameColorForm } from './name-color-form';
 
 const PALETTE = ['#F4511E', '#8E24AA', '#1E88E5'];
 
-describe('CategoryForm', () => {
-	let fixture: ComponentFixture<CategoryForm>;
+describe.each([
+	{
+		noun: 'conta',
+		newTitle: 'Nova conta',
+		editTitle: 'Editar conta',
+		typed: 'Carteira',
+		typedCounter: '8/100',
+		item: buildAccount({ id: 'acc-1', name: 'Poupança', color: '#8E24AA' }),
+		renamed: 'Poupança da casa',
+		customItem: buildAccount({ id: 'acc-2', name: 'Investimentos', color: '#123456' }),
+	},
+	{
+		noun: 'categoria',
+		newTitle: 'Nova categoria',
+		editTitle: 'Editar categoria',
+		typed: 'Mercado',
+		typedCounter: '7/100',
+		item: buildCategory({ id: 'cat-1', name: 'Lazer', color: '#8E24AA' }),
+		renamed: 'Lazer e cultura',
+		customItem: buildCategory({ id: 'cat-2', name: 'Pets', color: '#123456' }),
+	},
+])('NameColorForm of a $noun', ({ noun, newTitle, editTitle, typed, typedCounter, item, renamed, customItem }) => {
+	let fixture: ComponentFixture<NameColorForm>;
 	let element: HTMLElement;
 	let close: ReturnType<typeof vi.fn>;
 	let saveRequest: ReturnType<typeof vi.fn>;
 	let dialogRef: { close: typeof close; disableClose: boolean };
 
-	async function render(category: Category | undefined, palette: string[] | 'error' = PALETTE) {
+	async function render(edited: NameColor | undefined, palette: string[] | 'error' = PALETTE) {
 		close = vi.fn();
 		saveRequest = vi.fn(() => of({}));
 		dialogRef = { close, disableClose: false };
@@ -25,10 +46,10 @@ describe('CategoryForm', () => {
 				provideHttpClient(),
 				provideHttpClientTesting(),
 				{ provide: MatDialogRef, useValue: dialogRef },
-				{ provide: MAT_DIALOG_DATA, useValue: { category, save: saveRequest } },
+				{ provide: MAT_DIALOG_DATA, useValue: { noun, item: edited, save: saveRequest } },
 			],
 		});
-		fixture = TestBed.createComponent(CategoryForm);
+		fixture = TestBed.createComponent(NameColorForm);
 		element = fixture.nativeElement;
 		TestBed.tick();
 		const req = TestBed.inject(HttpTestingController).expectOne('data/default-colors.json');
@@ -74,7 +95,7 @@ describe('CategoryForm', () => {
 		beforeEach(() => render(undefined));
 
 		it('should show one swatch per color of the palette and start with the first one', () => {
-			expect(element.querySelector('[mat-dialog-title]')?.textContent?.trim()).toBe('Nova categoria');
+			expect(element.querySelector('[mat-dialog-title]')?.textContent?.trim()).toBe(newTitle);
 			expect(swatches().map((s) => s.getAttribute('aria-label'))).toEqual(PALETTE);
 			expect(pressed()).toEqual([PALETTE[0]]);
 			expect(colorInput().value).toBe(PALETTE[0].toLowerCase());
@@ -84,8 +105,8 @@ describe('CategoryForm', () => {
 			expect(nameInput().getAttribute('maxlength')).toBe('100');
 			expect(counter()).toBe('0/100');
 
-			await typeName('Mercado');
-			expect(counter()).toBe('7/100');
+			await typeName(typed);
+			expect(counter()).toBe(typedCounter);
 
 			await typeName('a'.repeat(100));
 			expect(counter()).toBe('100/100');
@@ -100,6 +121,13 @@ describe('CategoryForm', () => {
 			expect(colorInput().getAttribute('aria-label')).toBe('Cor personalizada');
 		});
 
+		it('should have only the name and the color, and no balance', () => {
+			expect(Array.from(element.querySelectorAll('mat-label')).map((label) => label.textContent?.trim())).toEqual([
+				'Nome',
+			]);
+			expect(element.querySelectorAll('input')).toHaveLength(2);
+		});
+
 		it('should not save without a name', async () => {
 			await save();
 
@@ -108,57 +136,55 @@ describe('CategoryForm', () => {
 		});
 
 		it('should save the name with the picked swatch', async () => {
-			await typeName('Mercado');
+			await typeName(typed);
 			swatches()[2].click();
 			await fixture.whenStable();
 			expect(pressed()).toEqual([PALETTE[2]]);
 
 			await save();
-			expect(close).toHaveBeenCalledWith({ name: 'Mercado', color: PALETTE[2] });
+			expect(close).toHaveBeenCalledWith({ name: typed, color: PALETTE[2] });
 		});
 
 		it('should save a custom color', async () => {
-			await typeName('Mercado');
+			await typeName(typed);
 			colorInput().value = '#123456';
 			colorInput().dispatchEvent(new Event('input'));
 			await fixture.whenStable();
 			expect(pressed()).toEqual([]);
 
 			await save();
-			expect(close).toHaveBeenCalledWith({ name: 'Mercado', color: '#123456' });
+			expect(close).toHaveBeenCalledWith({ name: typed, color: '#123456' });
 		});
 	});
 
 	it('should still offer a custom color when the palette fails to load', async () => {
 		await render(undefined, 'error');
-		await typeName('Mercado');
+		await typeName(typed);
 
 		expect(swatches()).toEqual([]);
 		await save();
-		expect(close).toHaveBeenCalledWith({ name: 'Mercado', color: '#000000' });
+		expect(close).toHaveBeenCalledWith({ name: typed, color: '#000000' });
 	});
 
 	describe('editing', () => {
-		const category = buildCategory({ id: 'cat-1', name: 'Lazer', color: '#8E24AA' });
-
-		beforeEach(() => render(category));
+		beforeEach(() => render(item));
 
 		it('should prefill the name and the color', () => {
-			expect(element.querySelector('[mat-dialog-title]')?.textContent?.trim()).toBe('Editar categoria');
-			expect(nameInput().value).toBe('Lazer');
+			expect(element.querySelector('[mat-dialog-title]')?.textContent?.trim()).toBe(editTitle);
+			expect(nameInput().value).toBe(item.name);
 			expect(pressed()).toEqual(['#8E24AA']);
 		});
 
 		it('should save the changes', async () => {
-			await typeName('Lazer e cultura');
+			await typeName(renamed);
 			await save();
 
-			expect(close).toHaveBeenCalledWith({ name: 'Lazer e cultura', color: '#8E24AA' });
+			expect(close).toHaveBeenCalledWith({ name: renamed, color: '#8E24AA' });
 		});
 	});
 
-	describe('editing a category with a color outside the palette', () => {
-		beforeEach(() => render(buildCategory({ id: 'cat-2', name: 'Pets', color: '#123456' })));
+	describe('editing one with a color outside the palette', () => {
+		beforeEach(() => render(customItem));
 
 		it('should press no swatch and show the color in the custom color picker', () => {
 			expect(swatches()).toHaveLength(PALETTE.length);
@@ -174,7 +200,7 @@ describe('CategoryForm', () => {
 			await render(undefined);
 			response = new Subject();
 			saveRequest.mockReturnValue(response);
-			await typeName('Mercado');
+			await typeName(typed);
 			await save();
 		});
 
@@ -184,13 +210,13 @@ describe('CategoryForm', () => {
 			)!;
 		}
 
-		it('should send the category and close only after the API accepts it', () => {
-			expect(saveRequest).toHaveBeenCalledWith({ name: 'Mercado', color: PALETTE[0] });
+		it('should send what was typed and close only after the API accepts it', () => {
+			expect(saveRequest).toHaveBeenCalledWith({ name: typed, color: PALETTE[0] });
 			expect(close).not.toHaveBeenCalled();
 
 			response.next({});
 
-			expect(close).toHaveBeenCalledWith({ name: 'Mercado', color: PALETTE[0] });
+			expect(close).toHaveBeenCalledWith({ name: typed, color: PALETTE[0] });
 		});
 
 		it('should block "Salvar", "Cancelar", Esc and a click outside, with a spinner on "Salvar"', () => {
@@ -211,7 +237,7 @@ describe('CategoryForm', () => {
 			await fixture.whenStable();
 
 			expect(close).not.toHaveBeenCalled();
-			expect(nameInput().value).toBe('Mercado');
+			expect(nameInput().value).toBe(typed);
 			expect(actionButton('Salvar').disabled).toBe(false);
 			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).toBeNull();
 			expect(actionButton('Cancelar').disabled).toBe(false);
@@ -220,7 +246,7 @@ describe('CategoryForm', () => {
 			saveRequest.mockReturnValue(of({}));
 			await save();
 
-			expect(close).toHaveBeenCalledWith({ name: 'Mercado', color: PALETTE[0] });
+			expect(close).toHaveBeenCalledWith({ name: typed, color: PALETTE[0] });
 		});
 	});
 });

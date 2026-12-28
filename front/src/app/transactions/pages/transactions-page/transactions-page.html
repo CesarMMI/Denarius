@@ -24,7 +24,7 @@
 
 <mat-card class="table">
 	<div class="rows" #rows>
-		@if (restoring()) {
+		@if (saving.restoring()) {
 			<mat-progress-bar mode="indeterminate" aria-label="Restaurando a transação" />
 		}
 		<app-transactions-table

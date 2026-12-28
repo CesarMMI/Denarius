@@ -5,7 +5,7 @@ import { DateUtils } from '../../shared/date/utils/date-utils';
 import { map, Observable } from 'rxjs';
 import { TransactionsChoice } from '../../shared/delete-with-transactions/transactions-choice';
 import { PagedList, PageRequest } from '../../shared/paging/paged-list';
-import { Account, AccountInput } from '../../shared/accounts/account';
+import { Account, AccountInput, SavedAccount } from '../../shared/accounts/account';
 import { AccountFilters } from '../types/account-filters';
 
 @Injectable({
@@ -20,18 +20,18 @@ export class AccountsService {
 		if (filters.name) params = params.set('name', filters.name);
 		if (typeof filters.withTransaction === 'boolean') params = params.set('withTransaction', filters.withTransaction);
 		if (filters.balanceSign) params = params.set('balanceSign', filters.balanceSign);
-		if (filters.month) params = params.set('dateRef', DateUtils.toDateKey(filters.month));
+		if (filters.month) params = params.set('dateRef', DateUtils.toApiDate(filters.month));
 		if (sort?.direction) params = params.set('orderBy', sort.active).set('asc', sort.direction === 'asc');
 		if (page) params = params.set('page', page.page).set('pageSize', page.pageSize);
 		return this.httpClient.get<PagedList<Account>>('accounts', { params });
 	}
 
 	create(account: AccountInput) {
-		return this.httpClient.post<Account>('accounts', account);
+		return this.httpClient.post<SavedAccount>('accounts', account);
 	}
 
 	update(id: string, account: AccountInput) {
-		return this.httpClient.put<Account>(`accounts/${id}`, account);
+		return this.httpClient.put<SavedAccount>(`accounts/${id}`, account);
 	}
 
 	/** The API refuses to delete an account with transactions without the `choice` of what to do with them. */
