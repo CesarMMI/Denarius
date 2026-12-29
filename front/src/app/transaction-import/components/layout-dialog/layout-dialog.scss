@@ -10,3 +10,14 @@ form {
 	row-gap: 1.5rem;
 	min-width: 400px;
 }
+
+// Stronger than a hint: the choice changed without the user asking.
+.dropped {
+	color: var(--mat-sys-on-surface);
+	font: var(--mat-sys-title-small);
+}
+
+// The floating label is outside the box of the field, and scrolling to the field would cut it.
+mat-form-field {
+	scroll-margin-top: 0.75rem;
+}

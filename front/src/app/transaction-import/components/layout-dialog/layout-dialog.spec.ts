@@ -26,6 +26,19 @@ describe('LayoutDialog', () => {
 	let close: ReturnType<typeof vi.fn>;
 	let saveRequest: ReturnType<typeof vi.fn>;
 	let dialogRef: { close: typeof close; disableClose: boolean };
+	let scrolled: Element[];
+
+	// jsdom has no layout to scroll.
+	beforeEach(() => {
+		scrolled = [];
+		Element.prototype.scrollIntoView = function () {
+			scrolled.push(this);
+		};
+	});
+
+	afterEach(() => {
+		Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+	});
 
 	async function render(overrides: Partial<LayoutDialogData> = {}) {
 		close = vi.fn();
@@ -342,16 +355,39 @@ describe('LayoutDialog', () => {
 		}
 	});
 
-	describe('a default that is not in the lists', () => {
-		it('should start as "Nenhuma" and save as no default', async () => {
-			await render({ mode: 'edit', name: 'Antigo', accountId: 'conta-excluida', categoryId: 'categoria-excluida' });
+	describe('a default that is not in the lists, created since (FR-042)', () => {
+		const accounts = signal([NUBANK, ITAU]);
 
-			expect(await (await select('Conta padrão')).getValueText()).toBe('Nenhuma');
-			expect(await (await select('Categoria padrão')).getValueText()).toBe('Nenhuma');
+		beforeEach(async () => {
+			accounts.set([NUBANK, ITAU]);
+			await render({ mode: 'edit', name: 'Itaú', accountId: 'nova', categoryId: 'nova-tambem', accounts });
+		});
+
+		it('should show nothing chosen and be saved as it was', async () => {
+			expect(await (await select('Conta padrão')).getValueText()).toBe('');
+			expect(await (await select('Categoria padrão')).getValueText()).toBe('');
 
 			await save();
-			expect(saveRequest).toHaveBeenCalledWith(
-				expect.objectContaining({ name: 'Antigo', defaultAccountId: null, defaultCategoryId: null }),
+
+			expect(saveRequest).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ defaultAccountId: 'nova', defaultCategoryId: 'nova-tambem' }),
+			);
+		});
+
+		it('should show its name once the lists read again bring it', async () => {
+			accounts.set([NUBANK, ITAU, buildAccount({ id: 'nova', name: 'Conta nova' })]);
+			await fixture.whenStable();
+
+			expect(await (await select('Conta padrão')).getValueText()).toBe('Conta nova');
+		});
+
+		it('should give way to "Nenhuma" when that is chosen', async () => {
+			await pick('Conta padrão', 'Nenhuma');
+
+			await save();
+
+			expect(saveRequest).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ defaultAccountId: null, defaultCategoryId: 'nova-tambem' }),
 			);
 		});
 	});
@@ -447,5 +483,77 @@ describe('LayoutDialog', () => {
 		expect(await (await select('Conta padrão')).getValueText()).toBe('Nenhuma');
 		expect(await (await select('Categoria padrão')).getValueText()).toBe('Mercado');
 		expect(await (await nameInput()).getValue()).toBe('Itaú novo');
+	});
+
+	describe('the notice of a default that is gone (FR-073)', () => {
+		async function notice(label: string) {
+			return (await (await field(label)).getTextHints()).join();
+		}
+
+		async function dropItau(overrides: Partial<LayoutDialogData> = {}) {
+			const accounts = signal([NUBANK, ITAU]);
+			await render({ mode: 'edit', name: 'Itaú', accountId: ITAU.id, categoryId: MERCADO.id, accounts, ...overrides });
+			expect(await notice('Conta padrão')).toBe('');
+			accounts.set([NUBANK]);
+			await fixture.whenStable();
+		}
+
+		it('should say in the field which account is gone, and only there', async () => {
+			await dropItau();
+
+			expect(await notice('Conta padrão')).toBe('"Itaú" foi excluída.');
+			expect(await notice('Categoria padrão')).toBe('');
+		});
+
+		it('should say which category is gone, bringing its field into view', async () => {
+			const categories = signal([OUTROS, MERCADO]);
+			await render({ mode: 'edit', name: 'Itaú', accountId: ITAU.id, categoryId: MERCADO.id, categories });
+
+			categories.set([OUTROS]);
+			await fixture.whenStable();
+
+			expect(await notice('Categoria padrão')).toBe('"Mercado" foi excluída.');
+			expect(await notice('Conta padrão')).toBe('');
+			expect(scrolled.map((item) => item.querySelector('mat-label')?.textContent)).toEqual(['Categoria padrão']);
+		});
+
+		it('should cut a long name', async () => {
+			const long = buildAccount({ id: 'longa', name: 'a'.repeat(100) });
+			const accounts = signal([NUBANK, long]);
+			await render({ mode: 'edit', name: 'Itaú', accountId: long.id, accounts });
+
+			accounts.set([NUBANK]);
+			await fixture.whenStable();
+
+			expect(await notice('Conta padrão')).toBe(`"${'a'.repeat(39)}…" foi excluída.`);
+		});
+
+		it('should leave once another account is chosen, and come back with "Nenhuma"', async () => {
+			await dropItau();
+
+			await pick('Conta padrão', 'Nubank');
+			expect(await notice('Conta padrão')).toBe('');
+
+			await pick('Conta padrão', 'Nenhuma');
+			expect(await notice('Conta padrão')).toBe('"Itaú" foi excluída.');
+		});
+
+		it('should bring the field into view, without moving the focus', async () => {
+			await dropItau();
+
+			expect(scrolled.map((item) => item.querySelector('mat-label')?.textContent)).toEqual(['Conta padrão']);
+			expect(element.contains(document.activeElement)).toBe(false);
+		});
+
+		it('should scroll nothing when the defaults are still there', async () => {
+			const accounts = signal([NUBANK, ITAU]);
+			await render({ mode: 'edit', name: 'Itaú', accountId: ITAU.id, accounts });
+
+			accounts.set([ITAU]);
+			await fixture.whenStable();
+
+			expect(await notice('Conta padrão')).toBe('');
+			expect(scrolled).toEqual([]);
+		});
 	});
 });

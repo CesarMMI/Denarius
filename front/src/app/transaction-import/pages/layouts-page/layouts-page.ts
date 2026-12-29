@@ -65,7 +65,7 @@ export class LayoutsPage {
 	protected readonly saving = rowSaving({
 		reload: this.reloadLayouts,
 		failed: 'Não foi possível salvar o layout.',
-		missing: () => this.retry(),
+		missing: () => this.reload(),
 	});
 	/** What the dialog offers, which changes when a refusal says that something no longer exists. */
 	private readonly dialogAccounts = lastLoaded(this.accounts);
@@ -75,7 +75,8 @@ export class LayoutsPage {
 		this.paging.watch(this.layouts);
 	}
 
-	protected retry() {
+	/** The three lists: a default created since would be missing from the other two. */
+	protected reload() {
 		this.layouts.reload();
 		this.accounts.reload();
 		this.categories.reload();

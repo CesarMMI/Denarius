@@ -1,4 +1,4 @@
-import { afterNextRender, Component, ElementRef, inject, Injector, Signal, signal } from '@angular/core';
+import { afterNextRender, Component, effect, ElementRef, inject, Injector, Signal, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
@@ -11,6 +11,7 @@ import { Account } from '../../../shared/accounts/account';
 import { Category } from '../../../shared/categories/category';
 import { dropMissingChoice } from '../../../shared/dialog-choices/dialog-choices';
 import { dialogSaving } from '../../../shared/dialog-saving/dialog-saving';
+import { quotedName } from '../../../shared/quoted-name/quoted-name';
 import { draftToReading, readingToDraft } from '../../reading/reading-draft';
 import { ImportLayoutInput, ImportReading } from '../../types/import-layout';
 import { ReadingForm } from '../reading-form/reading-form';
@@ -22,7 +23,7 @@ export interface LayoutDialogData {
 	mode: LayoutDialogMode;
 	/** The name to start with: empty for a new layout, the name of the layout otherwise. */
 	name: string;
-	/** The default account and category to start with; one that is not in the lists starts as "Nenhuma". */
+	/** The default account and category to start with; one that is not in the lists is kept, for the API to judge. */
 	accountId: string | null;
 	categoryId: string | null;
 	/** The reading the layout is saved with; in "edit" mode, the one shown in the form. */
@@ -76,22 +77,28 @@ export class LayoutDialog {
 			// `required` takes spaces for a name; the API doesn't.
 			validators: [Validators.required, Validators.pattern(/\S/)],
 		}),
-		accountId: new FormControl(this.known(this.data.accountId, this.data.accounts()), { nonNullable: true }),
-		categoryId: new FormControl(this.known(this.data.categoryId, this.data.categories()), { nonNullable: true }),
+		accountId: new FormControl(this.data.accountId ?? NONE, { nonNullable: true }),
+		categoryId: new FormControl(this.data.categoryId ?? NONE, { nonNullable: true }),
 	});
 
 	private readonly dialogSaving = dialogSaving<ImportLayoutInput>(this.form);
 	protected readonly saving = this.dialogSaving.saving;
 
-	constructor() {
-		// An empty choice is "Nenhuma".
-		dropMissingChoice(this.form.controls.accountId, this.data.accounts);
-		dropMissingChoice(this.form.controls.categoryId, this.data.categories);
-	}
+	/** The defaults deleted since: an empty choice is "Nenhuma", which alone would not say that it changed. */
+	protected readonly droppedAccount = dropMissingChoice(this.form.controls.accountId, this.data.accounts);
+	protected readonly droppedCategory = dropMissingChoice(this.form.controls.categoryId, this.data.categories);
+	protected readonly quotedName = quotedName;
 
-	/** A default that is not in the list (deleted since) starts as "Nenhuma". */
-	private known(id: string | null, list: { id: string }[]) {
-		return id !== null && list.some((item) => item.id === id) ? id : NONE;
+	constructor() {
+		// The defaults are at the top of the dialog, out of sight of who saves from the end of the definition.
+		effect(() => {
+			if (!this.droppedAccount() && !this.droppedCategory()) return;
+			afterNextRender(
+				() =>
+					this.host.nativeElement.querySelector('.dropped')?.closest('mat-form-field')?.scrollIntoView({ block: 'nearest' }),
+				{ injector: this.injector },
+			);
+		});
 	}
 
 	protected submit() {

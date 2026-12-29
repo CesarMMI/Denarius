@@ -1,5 +1,5 @@
 <app-page-header text="Layouts de importação">
-	<button matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="layouts.reload()">
+	<button matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="reload()">
 		<mat-icon>refresh</mat-icon>
 	</button>
 	<a matButton="filled" routerLink="/import">
@@ -20,7 +20,7 @@
 			[deleting]="deleting()"
 			(edit)="openEdit($event)"
 			(delete)="delete($event)"
-			(retry)="retry()"
+			(retry)="reload()"
 		/>
 	</div>
 	@if (paging.total()) {

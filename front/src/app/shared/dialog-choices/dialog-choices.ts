@@ -1,4 +1,4 @@
-import { effect, linkedSignal, Signal } from '@angular/core';
+import { effect, linkedSignal, Signal, signal } from '@angular/core';
 import { FormControl } from '@angular/forms';
 
 /** The part of a resource that `lastLoaded` uses. */
@@ -18,14 +18,22 @@ export function lastLoaded<T>(resource: LoadedResource<T>): Signal<T[]> {
 
 /**
  * Empties a choice that a new `list` no longer has, showing the error of a required field. The list the dialog opened
- * with changes nothing: it may be older than the item being edited. Must be called in an injection context.
+ * with changes nothing: it may be older than the item being edited. Returns the last choice emptied, to be named to the
+ * user. Must be called in an injection context.
  */
-export function dropMissingChoice(control: FormControl<string>, list: Signal<{ id: string }[]>): void {
-	const first = list();
+export function dropMissingChoice<T extends { id: string }>(
+	control: FormControl<string>,
+	list: Signal<T[]>,
+): Signal<T | undefined> {
+	const dropped = signal<T | undefined>(undefined);
+	let last = list();
 	effect(() => {
-		const current = list();
-		if (current === first || !control.value || current.some(({ id }) => id === control.value)) return;
+		const previous = last;
+		last = list();
+		if (last === previous || !control.value || last.some(({ id }) => id === control.value)) return;
+		dropped.set(previous.find(({ id }) => id === control.value));
 		control.setValue('');
 		control.markAsTouched();
 	});
+	return dropped.asReadonly();
 }

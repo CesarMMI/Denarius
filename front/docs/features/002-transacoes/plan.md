@@ -326,7 +326,7 @@ R71 do `ROADMAP.md`, com o nome do item, que o teste de uso do R61 pediu. Na [sp
 - **Quem salva de novo antes de a recarga terminar** recebe a mesma recusa, e a página se recarrega outra vez.
 - **Limites aceitos**, apontados pelo `scenario-finder`:
   - itens com o mesmo nome, ou com os mesmos 39 primeiros caracteres, não se distinguem na mensagem;
-  - em "Editar layout", o padrão que sumiu passa a "Nenhuma" sem erro no campo. Quem avisa é a mensagem da API, por 5 s. No teste de uso, o `end-user` disse que não notaria; está em "Para decidir", no roadmap;
+  - em "Editar layout", o padrão que sumiu passa a "Nenhuma" sem erro no campo. No teste de uso, o `end-user` disse que não notaria. Resolvido depois, com um texto no campo: ver o [plan da 006](../006-importacao-de-transacoes/plan.md) ("o padrão que sai do layout sem a pessoa ver");
   - ao editar uma transação que já não existe, o diálogo continua aberto, e "Salvar" é recusado de novo até a pessoa o fechar;
   - se a recarga falhar, a página mostra o seu erro atrás do diálogo, como em "Recarregar".
 

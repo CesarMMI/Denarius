@@ -592,3 +592,74 @@ Muda o FR-043 da [spec](./spec.md): "Desfazer" que fica sem resposta, ou com um 
 ## Alteração de 2026-12-28: o nome do layout nas mensagens e as listas de "Editar layout"
 
 Mudam o cenário 23, o caso-limite das listas, o FR-038 e o FR-043 da [spec](./spec.md), e entra o FR-073: as mensagens de excluir e restaurar dizem o nome do layout, e "Editar layout" atualiza as contas e as categorias quando a API diz que uma delas não existe mais. O motivo, as decisões e as tarefas estão no [plan da 002](../002-transacoes/plan.md) ("o nome do item nas mensagens e as listas do diálogo").
+
+## Alteração de 2026-12-28: o padrão que sai do layout sem a pessoa ver
+
+Entram o cenário 42 e o SC-019, e mudam um caso-limite das listas, o FR-041, o FR-042 e o FR-073 da [spec](./spec.md).
+
+**Motivo**: em "Editar layout", quando a conta ou a categoria padrão foi excluída em outra aba, o campo passava a "Nenhuma", e só a mensagem da API avisava, por 5 s e sem dizer qual. O `end-user` não teria notado, no teste de uso do R71, e o "Salvar" seguinte grava o layout sem o padrão. A prova na cópia mostrou mais dois caminhos para a mesma perda: "Recarregar" buscava só os layouts, e um padrão criado noutra aba, fora das listas carregadas, abria como "Nenhuma" e era apagado ao salvar.
+
+### Conferência com as regras
+
+- F1: a peça comum (`shared/dialog-choices/`) só passa a devolver o que esvaziou; o texto é do diálogo. F4: `mat-hint` do Angular Material.
+- Contrato: nada muda na API. Performance: "Recarregar" faz três pedidos em vez de um, os mesmos da abertura da página. Segurança: o nome aparece como texto. Dependência nova: nenhuma.
+
+### Mudança
+
+- **`dialog-choices.ts`**: `dropMissingChoice` devolve um signal com a última escolha esvaziada, lida da lista anterior.
+- **`layout-dialog`**: um `mat-hint` em cada um dos dois campos, com `quotedName`, enquanto o campo está em "Nenhuma"; o campo rola até ficar à vista; e um padrão fora das listas é mantido, em vez de virar "Nenhuma". Um `scroll-margin-top` evita que a rolagem corte o rótulo do campo.
+- **`layouts-page`**: "Recarregar" e "Tentar de novo" passam a ser o mesmo método, que busca as três listas.
+
+### Decisões
+
+- **No campo, e não numa mensagem a mais:** a mensagem do rodapé já está ocupada pela recusa da API, e some em 5 s. O texto no campo fica até a pessoa escolher.
+- **Um texto, e não um erro:** o padrão é opcional, e um erro impediria "Salvar". Ele tem a cor do texto e um peso maior, como a mensagem do descarte dos ajustes (FR-071), para não parecer uma dica.
+- **Rolar até o campo, sem mover o foco:** os padrões ficam no alto do diálogo, e quem salva do fim da definição não os veria. O foco continua onde o FR-053 da 002 manda.
+- **"foi excluída", e não "não existe mais":** quem exclui a conta noutra aba e clica em "Desfazer" lá cria outra, com o mesmo nome, e "não existe mais" ficaria falso com ela entre as opções (achado do `scenario-finder`).
+- **O texto volta se a pessoa escolhe outra e retorna a "Nenhuma":** continua verdadeiro, e uma regra para escondê-lo pediria mais estado.
+- **Manter o padrão fora das listas:** a API tira do layout o que foi excluído (`ON DELETE SET NULL`), então um padrão desconhecido só pode ter sido criado depois das listas. Trocá-lo por "Nenhuma" apagaria uma escolha que existe.
+
+### Testes previstos
+
+Provados numa cópia do front: 12 casos novos, um deles no lugar de um de hoje, e um que muda. Com o comportamento de hoje, falham 9 dos novos e o que muda, e os outros 3 protegem o que já funciona; a suíte completa da cópia passa, com 1.922 testes, e o lint, o build e o Prettier também.
+
+| Arquivo | Cobre |
+| --- | --- |
+| `dialog-choices.spec.ts` | qual escolha foi esvaziada, a última quando acontece de novo, e nada quando ela continua na lista (FR-073) |
+| `layout-dialog.spec.ts` | o texto em cada campo, só nele, com o nome cortado, e que sai com outra escolha; a rolagem, sem mover o foco; o padrão fora das listas, que é mantido, ganha o nome quando a lista chega e dá lugar a "Nenhuma" por escolha (FR-042, FR-073, SC-019) |
+| `layouts-page.spec.ts` | "Recarregar" busca as três listas, e um padrão novo aparece com o nome (FR-041) |
+
+Dois testes de hoje mudam de expectativa:
+
+- "should start as "Nenhuma" and save as no default" verifica o contrário do FR-042 novo. Dá lugar aos três casos do padrão que é mantido.
+- "should reload from the header" passa a responder também às contas e às categorias.
+
+O jsdom não rola nem mede. No navegador, com a cópia, em 1024×640, com o diálogo rolado até o fim, os dois textos ficaram à vista, e o foco continuou em "Salvar".
+
+### Riscos e limites aceitos
+
+- **"Salvar" de novo logo depois da recusa** grava o layout com "Nenhuma", com o texto à vista só por um instante. Impedir pediria uma confirmação para um campo opcional.
+- **Leitor de tela:** o texto é lido ao chegar ao campo, e não quando aparece. A recusa da API é anunciada, como hoje.
+- **A rolagem pode esconder o campo em que a pessoa está**, se ela salvou com Enter no fim da definição. O foco continua nele.
+- **Um padrão que a página não conhece aparece vazio, sem explicação**, e, se for excluído antes do "Salvar", sai sem o texto. É raro: ele precisa ter sido criado noutra aba depois de as listas serem lidas.
+- **Exclusão desfeita noutra aba:** a conta ou a categoria volta com outra identidade, e o layout já ficou sem ela. O campo diz que ela foi excluída, com a restaurada entre as opções, e a pessoa a escolhe de novo.
+- **Na importação**, um padrão fora das listas ainda é tratado como se o layout não o tivesse. Já uma conta ou categoria da tela que saiu das listas (só depois de "Tentar de novo" delas) abre vazia em "Novo layout" e "Salvar layout", e a API recusa salvar com ela, como a spec já diz em "Listas"; antes, o layout era salvo sem o padrão, em silêncio.
+
+### Execução
+
+- **Red**: no projeto, 9 testes falharam antes do código, pelo motivo esperado, e o décimo foi visto falhar sozinho, porque o anterior do mesmo arquivo o contaminava.
+- **Suíte**: 83 arquivos e 1.922 testes, lint e Prettier limpos, build sem aviso de budget (inicial 666,61 kB, igual).
+- **Teste de uso** (`end-user`, 2026-12-28, banco em memória, já removido): os seis passos funcionaram, também só com o teclado. Dois pontos dele ficam como estão: a exclusão desfeita noutra aba (acima) e o texto, que não diz o que fazer (`ROADMAP.md`, "Para o novo visual"). O padrão que a página não conhece foi conferido à parte: o campo aparece vazio, e "Salvar" o mantém.
+- **Revisão final** (`reviewer`, 2026-12-28): aprovada, com um achado médio e dois baixos, corrigidos depois sem uma nova rodada: dois testes ganharam o que faltava (o texto que volta com "Nenhuma" e a rolagem até a categoria), vistos falhar com a regra quebrada numa cópia, e o limite da importação foi escrito.
+
+**Aprovação**: spec e plan aprovados pelo usuário em 2026-12-28, com as duas perdas a mais (o "Recarregar" e o padrão fora das listas), o teste que dá lugar a outros e um texto no lugar de um erro.
+
+## Tarefas
+
+- [X] T096 Testes que falham: o texto, a rolagem, o padrão mantido e o "Recarregar" (FR-041, FR-042, FR-073, SC-019)
+- [X] T097 `dropMissingChoice` devolve o que esvaziou, e o diálogo mostra o texto e rola até ele
+- [X] T098 O padrão fora das listas é mantido, e "Recarregar" busca as três
+- [X] T099 Suíte, lint, build e Prettier
+- [X] T100 Teste de uso com o `end-user`, no banco em memória
+- [X] T101 `docs/design.md`, a skill `scaffold-feature`, o limite sobre "Editar layout" no plan da 002, `ROADMAP.md` e `CHANGELOG.md`
+- [X] T102 Revisão final do `reviewer`

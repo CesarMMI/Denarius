@@ -34,9 +34,9 @@ describe('dropMissingChoice', () => {
 	function setup(chosen: string) {
 		const control = new FormControl(chosen, { nonNullable: true, validators: [Validators.required] });
 		const list = signal([MERCADO, LAZER]);
-		TestBed.runInInjectionContext(() => dropMissingChoice(control, list));
+		const dropped = TestBed.runInInjectionContext(() => dropMissingChoice(control, list));
 		TestBed.tick();
-		return { control, list };
+		return { control, list, dropped };
 	}
 
 	it('should empty the choice that a new list no longer has, showing the error of the field', () => {
@@ -81,6 +81,29 @@ describe('dropMissingChoice', () => {
 		TestBed.tick();
 
 		expect(control.value).toBe('criada-depois');
+	});
+
+	it('should tell which choice was emptied, and the last one when it happens again', () => {
+		const { control, list, dropped } = setup('mercado');
+		expect(dropped()).toBeUndefined();
+
+		list.set([LAZER]);
+		TestBed.tick();
+		expect(dropped()).toBe(MERCADO);
+
+		control.setValue('lazer');
+		list.set([]);
+		TestBed.tick();
+		expect(dropped()).toBe(LAZER);
+	});
+
+	it('should tell nothing when the choice is still there', () => {
+		const { list, dropped } = setup('lazer');
+
+		list.set([LAZER]);
+		TestBed.tick();
+
+		expect(dropped()).toBeUndefined();
 	});
 
 	it('should leave an empty choice alone', () => {

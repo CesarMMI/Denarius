@@ -238,9 +238,18 @@ describe('LayoutsPage', () => {
 			await load([nubank]);
 
 			headerButton('Recarregar')!.click();
-			await flushList([nubank, itau]);
+			await load([nubank, itau]);
 
 			expect(column('name')).toEqual(['Nubank', 'Itaú']);
+		});
+
+		it('should also read the accounts and the categories again, where a new default would be (FR-041)', async () => {
+			await load([nubank], [corrente], [mercado]);
+
+			headerButton('Recarregar')!.click();
+			await load([{ ...nubank, defaultAccountId: poupanca.id }], [corrente, poupanca], [mercado]);
+
+			expect(column('account')).toEqual([poupanca.name]);
 		});
 	});
 
