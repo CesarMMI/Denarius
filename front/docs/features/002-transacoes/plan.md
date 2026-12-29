@@ -64,7 +64,7 @@ Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-
 
 ## Alteração de 2026-12-22: exclusão em massa
 
-**Spec**: cenários 24 a 33, FR-036 a FR-044, SC-011 a SC-014 · **Contrato consumido**: `POST transactions/batch/delete` ([back 002](../../../../back/docs/features/002-transacoes/contracts/transactions-api.yaml), 3.3.0, já entregue) · **Depende de**: T026 a T029 da [005](../005-paginacao/plan.md)
+**Spec**: cenários 24 a 33, FR-036 a FR-044, SC-011 a SC-014 · **Contrato consumido**: `POST transactions/batch/delete` ([back 002](../../../../back/docs/features/002-transacoes/contracts/transactions-api.yaml), 3.3.0, já entregue) · **Depende de**: a alteração de 2026-12-22 da [005](../005-paginacao/plan.md#alteração-de-2026-12-22-ação-sobre-a-seleção)
 
 ### Conferência com as regras
 

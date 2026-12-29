@@ -50,3 +50,20 @@ Vitest com `HttpTestingController` para service e página, `resourceFromSnapshot
 ## Alteração de 2026-12-25
 
 O plano está no [plan de transações](../002-transacoes/plan.md), "Alteração de 2026-12-25", porque as três features mudam juntas.
+
+## Alteração de 2026-12-29: a spec só com o que vale hoje
+
+Pela regra "A spec diz o que vale hoje" do `AGENTS.md`, antes de guardar o mês e os filtros no endereço. Só documentação: nenhum comportamento muda. A [spec](./spec.md) era o texto original com uma alteração no fim; agora é um texto só, por assunto. As seções acima deste plano e o [research](./research.md) citam a spec como ela era na data deles; a última versão com a alteração é a do commit `331496b`.
+
+O que ficou manteve o número. O que saiu, e onde está a regra de hoje:
+
+| Saiu | Hoje |
+| --- | --- |
+| FR-015 (transação sem descrição) | FR-022 e o caso-limite da transação antiga |
+| FR-020 (o que a lista manteve ao ganhar o chip) | FR-007 e FR-008 |
+| FR-021 (a tabela de Transações e o back sem mudança) | valia só para a entrega do chip e do divisor |
+
+Decisões:
+
+- **Os cenários ganharam números** (1 a 15), que não tinham, para poderem ser citados.
+- **Quatro ajustes, sem mudar a tela**: o "Recarregar" do cabeçalho, que a spec não citava, entrou no FR-002 e no "Fluxo e estados"; o cenário 10 e o FR-007 não dizem mais que a lista mostra a categoria, porque o FR-014 e o FR-016 já dizem que ela aparece só na cor do chip; o FR-013 e o cenário 11 não falam mais de filtros "visíveis", porque eles estão sempre à vista; e o SC-009 diz a regra em vez de comparar com antes do chip.

@@ -77,15 +77,6 @@ Um `*.spec.ts` ao lado de cada arquivo novo, com o `HttpTestingController` e o `
 - **Endereço e filtro mudando juntos**: se um filtro mudar na mesma atualização em que o endereço muda de fora, o endereço vence e a página não volta à 1 (comentário em `url-paging.ts`). O caso é raro e não tem teste.
 - **Páginas da lista completa sem limite de concorrência**: `forkJoin` pede todas as páginas restantes de uma vez. Isso é aceito pela decisão acima, sem teto para N.
 
-## Tarefas
-
-- [X] T001 [P] Testes: `pt-br-paginator-intl.spec.ts`. Implementar: `shared/paging/pt-br-paginator-intl.ts` e `paged-list.ts`.
-- [X] T002 [P] Testes: `fetch-all-pages.spec.ts`. Implementar: `shared/paging/fetch-all-pages.ts`.
-- [X] T003 Testes: `url-paging.spec.ts`. Implementar: `shared/paging/url-paging.ts`.
-- [X] T004 Testes: `list-paginator.spec.ts`. Implementar: `shared/paging/list-paginator/`.
-- [X] T005 Atualizar `docs/design.md` com o padrão do paginador.
-- [X] T006 Verificação: suíte, lint e build pelo compose do front, depois das adoções nos planos da 001, da 002 e da 004. À mão, com a API no ar: o paginador fixo abaixo das linhas em 1366×768; a troca de página e de tamanho com o endereço; "Voltar" do navegador; `?page=99`; o item do menu estando na página 2; e, na aba Rede, uma consulta por troca.
-
 ## Verificação
 
 De dentro de `front/`, pelo compose: `npx ng test --watch=false`, `npm run lint` e `npm run build`, sem estouro de budget.
@@ -93,8 +84,8 @@ De dentro de `front/`, pelo compose: `npx ng test --watch=false`, `npm run lint`
 ## Execução
 
 - **TDD**:
-  - Nas T002 a T004 e nas adoções, os testes rodaram vermelhos antes do código, por compilação: os módulos e a assinatura `list(…, page)` ainda não existiam.
-  - A T001 (intl e tipos) foi escrita junto com o código.
+  - Na lista completa, no endereço, no paginador e nas adoções, os testes rodaram vermelhos antes do código, por compilação: os módulos e a assinatura `list(…, page)` ainda não existiam.
+  - Os rótulos em português e os tipos foram escritos junto com o código.
   - Depois, o código foi quebrado de propósito e os testes pegaram cada quebra:
     - em `url-paging.ts`: sem `equal` (9 falhas), sem a volta à página 1 (1), sem zerar o total no erro (1), sem seguir o endereço (7);
     - nas adoções: sem o `watch` nas categorias (3), sem os filtros no `resetOn` das transações (1), sem a ordem por nome no `listAll` das contas (1).
@@ -106,7 +97,7 @@ De dentro de `front/`, pelo compose: `npx ng test --watch=false`, `npm run lint`
   - Nenhum teste foi removido nem enfraquecido.
 - **Revisão final**: aprovada, só com LOW. A corrida de voltar de página antes de o endereço anterior chegar foi corrigida: o effect compara com o último endereço pedido. Ela tem o teste `should keep going back to the first page before the address of the second lands`, que falha sem a correção. Os outros dois LOW estão em Riscos.
 - **`categories-table.scss`**: o `prettier --write` corrigiu a formatação que a 004 registrou como pendente; não há mudança de estilo.
-- **T006 (verificação)**:
+- **Verificação**:
   - `ng test`: 542 testes em 41 arquivos (541 antes da correção da revisão).
   - `npm run lint` e `prettier --check` passaram.
   - `npm run build`: Initial total de 634,49 kB, sem aviso de budget; `transactions-page` de 45,32 kB, `accounts-page` de 16,39 kB e `categories-page` de 15,15 kB.
@@ -231,42 +222,6 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, nos modelos da skill `w
 - **Barra de "Restaurando" e cabeçalho fixo**: os dois ficam no topo da área que rola. A barra fica por cima, com `z-index`, e cobre a borda superior do cabeçalho enquanto aparece.
 - **Testes das páginas**: a troca do `httpResource` pelo fluxo próprio muda a forma de esperar as respostas nos specs das três páginas, que são grandes (de 500 a 1.200 linhas). Por isso, cada adoção é um lote.
 
-### Tarefas
-
-#### Lote 1: peças comuns (`shared/paging/`)
-
-- [X] T007 Testes: `infinite-list.spec.ts` (FR-014 a FR-020, SC-005, SC-006) e o fake do `IntersectionObserver`
-- [X] T008 Implementar: `shared/paging/infinite-list.ts`
-- [X] T009 [P] Testes: `list-selection.spec.ts` (FR-023 a FR-026, SC-007). Implementar: `shared/paging/list-selection.ts`
-- [X] T010 [P] Testes: `list-more.spec.ts` (FR-014 a FR-017). Implementar: `shared/paging/list-more/`
-- [X] T011 [P] Testes: `list-counter.spec.ts` (FR-021). Implementar: `shared/paging/list-counter/`
-- [X] T012 Suíte, lint e build verdes
-
-#### Lote 2: categorias
-
-- [X] T013 Testes: `categories.service.spec.ts`, `categories-table.spec.ts` e `categories-page.spec.ts` (FR-022, FR-027 a FR-030 da 005; FR-026 e SC-012 da 001)
-- [X] T014 Implementar: o service, a tabela e a página de categorias
-- [X] T015 Suíte, lint e build verdes
-
-#### Lote 3: contas
-
-- [X] T016 Testes: `accounts.service.spec.ts`, `accounts-table.spec.ts` e `accounts-page.spec.ts`, com o "Mês" como filtro (FR-019 e SC-010 da 004)
-- [X] T017 Implementar: o service, a tabela e a página de contas
-- [X] T018 Suíte, lint e build verdes
-
-#### Lote 4: transações
-
-- [X] T019 Testes: `transactions.service.spec.ts` (com `orderBy=accountName`), `transactions-table.spec.ts` e `transactions-page.spec.ts`, com os parâmetros do endereço mantidos e as listas completas de categorias e contas buscadas só ao abrir e em "Recarregar" (FR-035 e SC-010 da 002)
-- [X] T020 Implementar: o service, a tabela e a página de transações
-- [X] T021 Remover `shared/sort-menu/`, já sem uso, e o seu spec
-- [X] T022 Suíte, lint e build verdes
-
-#### Depois dos lotes (agente principal)
-
-- [X] T023 Atualizar `docs/design.md` (obrigatória): as listas com rolagem infinita, a seleção, a ordenação por coluna, o cabeçalho fixo, o contador e os filtros à vista; o paginador só nos layouts e na prévia da importação
-- [X] T024 Verificação: suíte, lint e build pelo compose; SC-008 medido à mão com 1.000 transações (criadas pelo lote da API); o cabeçalho fixo e a janela alta em 1366×768 e numa janela maior
-- [X] T025 Teste de uso com o agente `end-user` (cenários 1 a 12) e revisão final
-
 ### Execução
 
 - **TDD:** cada lote começou pelos testes do `plan.md`, vistos falhando antes do código. Os testes do botão de filtros, do menu "Ordenar", do paginador e de `page`/`pageSize` nas três páginas deram lugar aos do comportamento novo, como aprovado no portão, e o `sort-menu.spec.ts` saiu com o componente.
@@ -283,10 +238,9 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, nos modelos da skill `w
   - O agente `end-user` precisa do navegador do app desktop, que a sessão na nuvem não tem. Por isso o agente principal fez o teste num passo separado, com o Chromium, guiado só pelo que a tela mostra (papéis e textos).
   - Passaram os cenários 1 a 12 e os casos-limite da lista vazia, do clique fora do checkbox e do "Mês" das contas.
   - Uma transação criada acima das linhas à vista não tira essas linhas da tela: o navegador ajusta a rolagem em uma linha.
-- **Revisão final:** o `reviewer` aprovou a entrega, sem achados CRITICAL nem HIGH. Os três achados LOW foram corrigidos:
+- **Revisão final:** o `reviewer` aprovou a entrega, sem achados CRITICAL nem HIGH. Os três achados LOW foram corrigidos, um deles uma tarefa sem marcar; os outros:
   - o checkbox do cabeçalho de uma lista sem linhas passou a se chamar "Selecionar todas", com teste em `list-selection.spec.ts` visto falhando antes;
-  - as asserções sobre `app-sort-menu` nos specs das páginas passaram a conferir que nenhum botão abre menu;
-  - a T025 foi marcada.
+  - as asserções sobre `app-sort-menu` nos specs das páginas passaram a conferir que nenhum botão abre menu.
 - **Pendente, fora desta entrega:** o achado MEDIUM. As skills `scaffold-feature` e `write-front-tests` ainda descrevem o padrão antigo das listas.
 
 ## Alteração de 2026-12-22: ação sobre a seleção
@@ -325,13 +279,17 @@ Um `*.spec.ts` ao lado de cada arquivo novo ou alterado, nos modelos da skill `w
 | `fetch-all-pages.spec.ts` | `fetchWholeList` com uma e com várias páginas, item repetido entre páginas, leitura incompleta e totais diferentes entre as páginas (`whole` falso) e falha de uma página |
 | Páginas de categorias, contas e transações | com todas selecionadas, uma desmarcada que a recarga não traz continua descontada no contador; excluída na página, deixa de contar; depois de uma recarga que falhou e de outra que deu certo, a seleção avulsa só tem linhas carregadas |
 
-### Tarefas
-
-#### Lote 1: seleção que não esquece
-
-- [X] T026 Testes: `list-selection.spec.ts`, `infinite-list.spec.ts` e `fetch-all-pages.spec.ts` (FR-032, SC-009)
-- [X] T027 Implementar: `list-selection.ts`, `infinite-list.ts` e `fetch-all-pages.ts`, com as chamadas das três páginas ajustadas para compilar
-- [X] T028 Testes: `transactions-page.spec.ts`, `categories-page.spec.ts` e `accounts-page.spec.ts` (FR-032). Implementar: as três páginas
-- [X] T029 Suíte, lint e build verdes
-
 A documentação viva (`docs/design.md`), o teste de uso e a revisão final ficam no plano da feature que adota a ação.
+
+## Alteração de 2026-12-29: a spec só com o que vale hoje
+
+Pela regra "A spec diz o que vale hoje" do `AGENTS.md`, antes de guardar o mês e os filtros no endereço. Só documentação: nenhum comportamento muda. A [spec](./spec.md) era o texto original, da lista paginada, com duas alterações empilhadas; agora é um texto só, com os dois padrões de lista e a lista completa. As seções acima deste plano citam a spec como ela era na data delas; a última versão com as alterações é a do commit `331496b`.
+
+Nenhum requisito nem critério saiu, e todos mantiveram o número. Os cenários da lista paginada e da lista completa tinham números de 1 a 9, que se repetiam com os da rolagem infinita: passaram a ser os de 13 a 21, na mesma ordem (o antigo 1 é o 13, e o antigo 9 é o 21). Os da rolagem infinita continuam de 1 a 12, porque os testes os citam. O único número antigo neste plano é o "cenário 3" em `url-paging.spec.ts`, nos testes previstos do começo: hoje, o 15.
+
+Decisões:
+
+- **A rolagem infinita vem primeiro**: é o padrão das listas principais, e o paginador ficou para os layouts e a prévia da importação.
+- **A spec não diz quais listas adotam cada padrão**, como já era: a frase da alteração de 2026-12-18 que as nomeava saiu, e o FR-032 fala de "toda lista com seleção". Quem as nomeia é o `docs/design.md`.
+- **O histórico saiu dos requisitos**: o menu "Ordenar" no FR-027, o botão dos filtros no FR-029, a data no FR-026 e o que acontecia antes no FR-032.
+- **As tarefas entregues (T001 a T029) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T030.

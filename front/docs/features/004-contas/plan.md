@@ -69,7 +69,7 @@ Cada arquivo novo ou alterado tem o seu `*.spec.ts`.
 
 ## Riscos
 
-- Até o merge, a `main` tem o front antigo e o back antigo, então nada quebra lá. Na `feat/contas`, o front fica quebrado até a T010.
+- Até o merge, a `main` tem o front antigo e o back antigo, então nada quebra lá. Na `feat/contas`, o front fica quebrado até a página de transações enviar a conta.
 - Os testes existentes de transações montam formulários e páginas sem contas. Eles vão precisar das contas nas fixtures e nos mocks HTTP. É adaptação ao contrato novo, sem enfraquecer nenhum teste.
 - A verificação à mão precisa do banco local com a migration aplicada, o que move as transações que já existem para a "Conta principal".
 
@@ -85,30 +85,15 @@ Cada arquivo novo ou alterado tem o seu `*.spec.ts`.
 
 Na aba Rede, abrir as contas faz uma consulta, e cada mudança faz uma (SC-006).
 
-## Tarefas
-
-- [X] T001 Mover o `ColorsService` e o teste dele para `shared/colors/`, e ajustar o import de `category-form.ts`. A suíte continua verde.
-- [X] T002 [P] Testes: `accounts.service.spec.ts`. Implementar: `types/` e `services/accounts.service.ts`, e `testing/account-fixture.ts`.
-- [X] T003 [P] Testes: `account-form.spec.ts`. Implementar: `components/account-form`.
-- [X] T004 [P] Testes: `accounts-filters.spec.ts`. Implementar: `components/accounts-filters`.
-- [X] T005 [P] Testes: `accounts-table.spec.ts`. Implementar: `components/accounts-table`.
-- [X] T006 Testes: `accounts-page.spec.ts`. Implementar: `pages/accounts-page` e `accounts.routes.ts`.
-- [X] T007 Testes: `app.spec.ts` e `app.routes.spec.ts` (item e rota). Implementar: `app.ts` e `app.routes.ts`.
-- [X] T008 Testes: `transactions.service.spec.ts` (`accountId`). Implementar: os tipos e o service de transações, e a fixture.
-- [X] T009 [P] Testes: `transactions-table.spec.ts` e `transactions-filters.spec.ts`. Implementar: a coluna "Conta" e o filtro "Conta".
-- [X] T010 Testes: `transaction-form.spec.ts` e `transactions-page.spec.ts`. Implementar: o campo "Conta", a conta inicial, `?accountId=`, as regras de "Nova transação", o "Desfazer" com a conta e a carga das contas.
-- [X] T011 Verificação: suíte, lint, build e budgets pelo compose, mais a verificação à mão acima.
-- [X] T012 Atualizar `docs/design.md`: o item "Contas" no menu e o chip para categoria e conta.
-
 ## Execução
 
 - **Mês da página de contas**: o campo "Mês" fica no card de filtros, junto do nome, das transações e do sinal do saldo, como na página de transações, mas sem "Limpar mês". A pedido do usuário, ele saiu do cabeçalho, onde estava na primeira versão.
 - **TDD**:
   - Em todas as tarefas, os testes foram escritos antes do código.
-  - Na T008 a T010, a suíte de transações rodou vermelha antes da implementação, primeiro por compilação e depois com só os tipos acrescentados.
-  - Na T002 a T007, os arquivos de `accounts/` não existiam, e a primeira execução já foi com o código pronto. Para compensar, depois da revisão final o código foi quebrado de propósito: sem o `balanceSign` no service, sem o mês no link da tabela, com outra mensagem de exclusão, sem o mês atual inicial e sem o item do menu. 13 testes de contas e do app falharam, e o código foi restaurado.
+  - Na página de transações, a suíte rodou vermelha antes da implementação, primeiro por compilação e depois com só os tipos acrescentados.
+  - Na página de contas, os arquivos de `accounts/` não existiam, e a primeira execução já foi com o código pronto. Para compensar, depois da revisão final o código foi quebrado de propósito: sem o `balanceSign` no service, sem o mês no link da tabela, com outra mensagem de exclusão, sem o mês atual inicial e sem o item do menu. 13 testes de contas e do app falharam, e o código foi restaurado.
 - **Adaptação dos testes de transações**: entraram as contas nas fixtures, no mock HTTP (`expectAccounts`) e nos objetos esperados (`accountId`). Os testes de cor dos chips passaram a olhar só a coluna deles (`chipColors`), porque a tabela agora tem dois chips por linha. Nenhum teste foi removido nem enfraquecido.
-- **T011**:
+- **Verificação**:
   - `ng test` passou com 462 testes em 37 arquivos.
   - `npm run lint` passou.
   - `npm run build` terminou sem aviso de budget: Initial total de 633,92 kB, chunk `accounts-page` de 15,98 kB e `transactions-page` de 44,68 kB.
@@ -126,13 +111,6 @@ Entrega o FR-016, o FR-017 e o SC-008 da spec com as peças genéricas da [005](
 - **`accounts-page`** e **`accounts-table`**: o mesmo que nas categorias (plano da 001): `PagedList<Account>`, `urlPaging`, `watch`, `app-list-paginator` e o cartão em que só as linhas rolam.
 - **`transactions-page`**: as contas passam a vir de um `rxResource` sobre `AccountsService.listAll()`. `accountsPending` e as regras de "Nova transação" continuam iguais.
 
-### Tarefas
-
-- [X] T013 Testes: `accounts.service.spec.ts` (`page`, `pageSize` e `listAll` em ordem de nome). Implementar: o service.
-- [X] T014 [P] Testes: `accounts-table.spec.ts` (linhas a partir de `items`). Implementar: a tabela.
-- [X] T015 Testes: `accounts-page.spec.ts`, com o paginador como no T003 da 001 e o mês voltando à página 1, com uma só consulta estando na página 3. Implementar: a página. Depende de T001 a T004 da 005.
-- [X] T016 Testes: `transactions-page.spec.ts`. Cobrir: as contas por `listAll`, buscadas uma vez; a falha de uma página das contas; "Nova transação" desabilitado até as contas chegarem. Implementar: a página de transações, junto com o T003 da 002. Depende do T013.
-
 ## Alteração de 2026-11-29: peças compartilhadas
 
 Entrega o FR-018 e o SC-009 da spec. Encerra a exceção à F1 de 2026-11-11. É a mesma mudança da [001](../001-categorias/plan.md) (alteração de 2026-11-29), com as mesmas regras, decisões e riscos, aplicada às contas.
@@ -144,13 +122,6 @@ Entrega o FR-018 e o SC-009 da spec. Encerra a exceção à F1 de 2026-11-11. É
 - **`transactions/`**: a página injeta o `AccountListService`, e os componentes e specs importam `Account` e `buildAccount` de `shared/accounts/`.
 - **`../002-transacoes/contracts/transactions-ui.md`**: o `listAll()` das contas com o novo dono. `docs/design.md` não muda.
 
-### Tarefas
-
-- [X] T017 Testes: criar `shared/accounts/account-list.service.spec.ts` com os testes de `listAll` e ver a suíte falhar.
-- [X] T018 Implementar: `shared/accounts/`; tirar `listAll()` e os testes dele do `AccountsService`; trocar os imports em `accounts/` e `transactions/`; apagar `accounts/types/account.ts` e `accounts/testing/account-fixture.ts`.
-- [X] T019 Verificação: suíte, lint e build pelo compose; nenhum import de `accounts/` fora de `accounts/` (junto com o T008 da 001).
-- [X] T020 Atualizar `../002-transacoes/contracts/transactions-ui.md` (junto com o T009 da 001); `docs/design.md` não muda.
-
 ## Alteração de 2026-12-18: rolagem infinita, seleção e ordenação por coluna
 
 Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-rolagem-infinita-seleção-e-ordenação-por-coluna), que reúne as peças comuns e as adoções das três listas.
@@ -158,3 +129,23 @@ Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-
 ## Alteração de 2026-12-25: excluir com transações
 
 Entregue pelo plano da [001](../001-categorias/plan.md#alteração-de-2026-12-25-excluir-com-transações), que reúne as peças comuns e as mudanças das duas páginas (o FR-020, o SC-011 e o SC-012 desta spec).
+
+## Alteração de 2026-12-29: a spec só com o que vale hoje
+
+Pela regra "A spec diz o que vale hoje" do `AGENTS.md`, antes de guardar o mês e os filtros no endereço. Só documentação: nenhum comportamento muda. A [spec](./spec.md) era o texto original com quatro alterações empilhadas; agora é um texto só, por assunto. As seções acima deste plano citam a spec como ela era na data deles; a última versão com as alterações é a do commit `331496b`.
+
+O que ficou manteve o número. O que saiu, e onde está a regra de hoje:
+
+| Saiu | Hoje |
+| --- | --- |
+| FR-006 (menu de ordenação) | FR-019 |
+| FR-016 (paginação) | FR-019 |
+| FR-018, SC-009 (peças compartilhadas) | entregues em 2026-11-29; valiam só para aquela mudança |
+| SC-005, cenário 7 (exclusão bloqueada) | SC-011, cenários 15 e 16 |
+
+Decisões:
+
+- **Os números ficam fixos também nos cenários**, como na [001](../001-categorias/plan.md): o 15 e o 16 estão junto do 6, o outro caso da exclusão.
+- **O que o FR-005, o FR-008 e o FR-015 diziam de "Exibir filtros" e do menu "Ordenar" saiu deles**: os filtros à vista e a ordenação pelo cabeçalho são o FR-019.
+- **Três ajustes, sem mudar a tela**: o SC-002 não promete mais todos os saldos com um clique, porque as contas depois da 50ª chegam ao rolar; o SC-006 e o SC-010 lembram dos lotes que uma janela alta pede; e o FR-019 cita também o FR-032 da [005](../005-paginacao/spec.md), que vale para toda lista com seleção.
+- **As tarefas entregues (T001 a T020) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T021.
