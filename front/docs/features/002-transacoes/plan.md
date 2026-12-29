@@ -1,6 +1,6 @@
 # Plano: Gestão de transações
 
-**Spec**: [spec.md](./spec.md) · **Entregue em**: `e67d201` (página), `ef291ee` (testes de caracterização) · **Pesquisa**: [research.md](./research.md) · **Contrato da tela**: [contracts/transactions-ui.md](./contracts/transactions-ui.md)
+**Spec**: [spec.md](./spec.md) · **Entregue em**: `e67d201` (página), `ef291ee` (testes de caracterização) · **Pesquisa**: [research.md](./research.md)
 
 ## Conferência com as regras
 
@@ -177,7 +177,7 @@ Entregue pelo plano da [005](../005-paginacao/plan.md#alteração-de-2026-12-18-
 
 ## Alteração de 2026-12-27: a spec só com o que vale hoje
 
-Pela regra "A spec diz o que vale hoje" do `AGENTS.md`, antes do R58 do `ROADMAP.md`. Só documentação: nenhum comportamento muda. A [spec](./spec.md) era o texto original com quatro alterações empilhadas; agora é um texto só, por assunto. As seções acima deste plano, o [research](./research.md) e o [contrato da tela](./contracts/transactions-ui.md) citam a spec como ela era na data deles; a última versão com as alterações é a do commit `9f7055b`.
+Pela regra "A spec diz o que vale hoje" do `AGENTS.md`, antes do R58 do `ROADMAP.md`. Só documentação: nenhum comportamento muda. A [spec](./spec.md) era o texto original com quatro alterações empilhadas; agora é um texto só, por assunto. As seções acima deste plano, o [research](./research.md) e o contrato da tela (removido depois, ver [`docs/historico.md`](../../historico.md)) citam a spec como ela era na data deles; a última versão com as alterações é a do commit `9f7055b`.
 
 O que ficou manteve o número. O que saiu, e onde está a regra de hoje:
 

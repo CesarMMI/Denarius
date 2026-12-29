@@ -1,6 +1,6 @@
 # Plano: Gestão de categorias
 
-**Spec**: [spec.md](./spec.md) · **Testes de caracterização**: `da60700` · **Contrato consumido**: [`categories-api.yaml`](../../../../back/docs/features/001-categorias/contracts/categories-api.yaml); a UI está em [`contracts/categories-ui.md`](./contracts/categories-ui.md)
+**Spec**: [spec.md](./spec.md) · **Testes de caracterização**: `da60700` · **Contrato consumido**: [`categories-api.yaml`](../../../../back/docs/features/001-categorias/contracts/categories-api.yaml)
 
 Plano retroativo: documenta a arquitetura já entregue em `front/src/app/categories/` (e nas peças de `shared/` que ela usa). O trabalho que coube a esta feature foram testes de caracterização e o ajuste de dados de teste; nenhum código de produção mudou.
 
@@ -173,7 +173,7 @@ Entrega os FR-027 a FR-034 e os SC-013 a SC-015 da spec, e também o FR-020, o S
 
 ## Alteração de 2026-12-27: a spec só com o que vale hoje
 
-Pela regra "A spec diz o que vale hoje" do `AGENTS.md`, antes do R58 do `ROADMAP.md`. Só documentação: nenhum comportamento muda. A [spec](./spec.md) era o texto original com quatro alterações empilhadas; agora é um texto só, por assunto. As seções acima deste plano, o [research](./research.md) e o [contrato da tela](./contracts/categories-ui.md) citam a spec como ela era na data deles; a última versão com as alterações é a do commit `9f7055b`.
+Pela regra "A spec diz o que vale hoje" do `AGENTS.md`, antes do R58 do `ROADMAP.md`. Só documentação: nenhum comportamento muda. A [spec](./spec.md) era o texto original com quatro alterações empilhadas; agora é um texto só, por assunto. As seções acima deste plano, o [research](./research.md) e o contrato da tela (removido depois, ver [`docs/historico.md`](../../historico.md)) citam a spec como ela era na data deles; a última versão com as alterações é a do commit `9f7055b`.
 
 O que ficou manteve o número. O que saiu, e onde está a regra de hoje:
 
@@ -395,7 +395,6 @@ Em todos, continua verificado que a lista não recarrega.
   - a mensagem não diz qual item falhou. Com duas exclusões seguidas, a falha da primeira pode tomar o lugar do "Desfazer" da segunda, como qualquer mensagem já faz;
   - "Tentar de novo" não cancela uma exclusão em preparo no clique; quem a cancela é a recarga da lista, quando a restauração dá certo (FR-028);
   - uma transação restaurada que não atende aos filtros em uso não aparece na lista, sem aviso, como já é hoje com "Desfazer".
-- **Os contratos de tela** (`contracts/*-ui.md` da 001 e da 002) ainda descrevem a mensagem antiga. Eles já estão no `ROADMAP.md`, "Para decidir", com a sugestão de removê-los, e não mudam aqui.
 
 **Aprovação**: spec e plan aprovados pelo usuário em 2026-12-28, com o risco de duplicar, os 10 s, o texto da mensagem que não se seleciona com o mouse, os testes de hoje que mudam e a mudança só no FR-004 da 004.
 

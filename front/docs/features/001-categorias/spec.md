@@ -123,7 +123,7 @@ Os cenários, os requisitos e os critérios têm número fixo: os que faltam dei
 
 ## Fluxo e estados
 
-Página `/categories`, com identidade visual em [`docs/design.md`](../../design.md): cabeçalho com "Recarregar" e "Nova categoria"; filtros, sempre à vista; tabela com o checkbox de cada linha, "Nome" (rótulo colorido), "Transações" (link), "Saldo" e as ações "Editar" e "Excluir"; e, abaixo dela, o contador. O diálogo de criação e edição tem "Nome" com contador, a paleta de cores, a "Cor personalizada", "Cancelar" e "Salvar"; o da exclusão com transações está nos cenários 11 a 18. O alvo são navegadores desktop, nos temas claro e escuro do sistema. Quem pode gerenciar as categorias (usuários, permissões) está fora da aplicação. O detalhe da interface está em [`contracts/categories-ui.md`](./contracts/categories-ui.md).
+Página `/categories`, com identidade visual em [`docs/design.md`](../../design.md): cabeçalho com "Recarregar" e "Nova categoria"; filtros, sempre à vista; tabela com o checkbox de cada linha, "Nome" (rótulo colorido), "Transações" (link), "Saldo" e as ações "Editar" e "Excluir"; e, abaixo dela, o contador. O diálogo de criação e edição tem "Nome" com contador, a paleta de cores, a "Cor personalizada", "Cancelar" e "Salvar"; o da exclusão com transações está nos cenários 11 a 18. O alvo são navegadores desktop, nos temas claro e escuro do sistema. Quem pode gerenciar as categorias (usuários, permissões) está fora da aplicação.
 
 ## Critérios de sucesso
 
