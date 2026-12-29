@@ -24,8 +24,11 @@ export interface RowSaving {
 	 * on the page is asked for only when the API accepts.
 	 */
 	save(request: Observable<unknown>, done: string | (() => SavedMessage)): Observable<unknown>;
-	/** Sends the request that creates a deleted row again, showing the outcome as `save` does. */
-	restore(request: Observable<unknown>, done: string, failed?: string): void;
+	/**
+	 * Sends the request that creates a deleted row again. The row is nowhere else, so a failure that may pass, unlike a
+	 * refusal, offers to send it again.
+	 */
+	restore(request: Observable<unknown>, done: string, failed: string): void;
 	/** The reason the API gives for a refusal, or `failed` without one. */
 	showError(error: HttpErrorResponse, failed: string): void;
 }
@@ -39,24 +42,37 @@ export function rowSaving(options: RowSavingOptions): RowSaving {
 		snackBar.open(error.error?.detail ?? failed, 'Fechar', { duration: 5000 });
 	}
 
-	function save(request: Observable<unknown>, done: string | (() => SavedMessage), failed = options.failed) {
+	function showDone({ text, duration }: SavedMessage) {
+		snackBar.open(text, undefined, { duration });
+		options.reload();
+	}
+
+	function save(request: Observable<unknown>, done: string | (() => SavedMessage)) {
 		return request.pipe(
 			tap({
-				next: () => {
-					const { text, duration } = typeof done === 'string' ? { text: done, duration: 3000 } : done();
-					snackBar.open(text, undefined, { duration });
-					options.reload();
-				},
-				error: (error: HttpErrorResponse) => showError(error, failed),
+				next: () => showDone(typeof done === 'string' ? { text: done, duration: 3000 } : done()),
+				error: (error: HttpErrorResponse) => showError(error, options.failed),
 			}),
 		);
 	}
 
-	function restore(request: Observable<unknown>, done: string, failed?: string) {
+	function restore(request: Observable<unknown>, done: string, failed: string) {
 		restoring.update((count) => count + 1);
-		save(request.pipe(finalize(() => restoring.update((count) => count - 1))), done, failed)
-			// save() already showed the error.
-			.subscribe({ error: () => undefined });
+		request.pipe(finalize(() => restoring.update((count) => count - 1))).subscribe({
+			next: () => showDone({ text: done, duration: 3000 }),
+			error: (error: HttpErrorResponse) => {
+				// No answer, or an error of the server: anything else is a refusal, and would be refused again.
+				const mayPass = !error.status || error.status >= 500;
+				if (!mayPass) {
+					showError(error, failed);
+					return;
+				}
+				snackBar
+					.open(failed, 'Tentar de novo', { duration: 10000 })
+					.onAction()
+					.subscribe(() => restore(request, done, failed));
+			},
+		});
 	}
 
 	return { restoring: restoring.asReadonly(), save, restore, showError };

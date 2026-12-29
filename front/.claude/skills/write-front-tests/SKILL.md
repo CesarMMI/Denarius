@@ -85,7 +85,7 @@ Each of these cost an investigation; the last one hangs the test without an erro
   - a reload or a save asking for what is loaded, in pages of 100, keeping the rows;
   - the counter;
   - the selection: rows, the header's three clicks, cleared by a filter or the sort, kept by a reload;
-  - create/update/cancel; API `detail` vs. fallback message on errors, without reloading; delete + **Desfazer** recreating;
+  - create/update/cancel; API `detail` vs. fallback message on errors, without reloading; delete + **Desfazer** recreating, and "Tentar de novo" sending the same data when there is no answer;
   - query params the page reads, with `page`/`pageSize` leaving the URL.
 
 ## Run

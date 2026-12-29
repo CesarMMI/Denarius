@@ -437,9 +437,33 @@ describe('LayoutsPage', () => {
 			await flushList([nubank]);
 
 			snackBarAction.next();
-			failWithoutResponse(httpTesting.expectOne(LAYOUTS_URL));
+			httpTesting
+				.expectOne(LAYOUTS_URL)
+				.flush({ status: 404, detail: 'Conta não encontrada.' }, { status: 404, statusText: 'Not Found' });
 
-			expect(snackBar.open).toHaveBeenCalledWith('Não foi possível restaurar o layout.', 'Fechar', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenLastCalledWith('Conta não encontrada.', 'Fechar', { duration: 5000 });
+		});
+
+		it('should offer to restore it again, with the same data, when the API does not answer', async () => {
+			deleteItau().flush(null, { status: 204, statusText: 'No Content' });
+			await flushList([nubank]);
+			// Each message has its own action.
+			const retry = new Subject<void>();
+			snackBar.open.mockReturnValue({ onAction: () => retry });
+
+			snackBarAction.next();
+			const first = httpTesting.expectOne(LAYOUTS_URL);
+			first.error(new ProgressEvent('error'));
+			expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar o layout.', 'Tentar de novo', {
+				duration: 10000,
+			});
+
+			retry.next();
+			const second = httpTesting.expectOne(LAYOUTS_URL);
+			expect(second.request.method).toBe('POST');
+			expect(second.request.body).toEqual(first.request.body);
+			second.flush({ ...itau, id: 'itau-2' }, { status: 201, statusText: 'Created' });
+			await flushList([nubank, { ...itau, id: 'itau-2' }]);
 		});
 
 		it('should not send a second POST when "Desfazer" is used again before the response', async () => {

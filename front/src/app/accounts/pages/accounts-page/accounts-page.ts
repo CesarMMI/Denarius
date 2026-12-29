@@ -88,7 +88,12 @@ export class AccountsPage {
 		delete: (id, choice) => this.accountsService.delete(id, choice),
 		countTransactions: (id) => this.accountsService.countTransactions(id),
 		listAll: () => this.accountListService.listAll(),
-		restore: ({ name, color }) => this.saving.restore(this.accountsService.create({ name, color }), 'Conta restaurada.'),
+		restore: ({ name, color }) =>
+			this.saving.restore(
+				this.accountsService.create({ name, color }),
+				'Conta restaurada.',
+				'Não foi possível restaurar a conta.',
+			),
 		noun: 'conta',
 		deleteWarning: 'O saldo desta conta deixa de existir, e os relatórios mudam, também os de meses passados.',
 	});

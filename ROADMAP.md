@@ -13,7 +13,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26, com os achados já entregues. Falta a leitura do usuário |
 | 4. Importação | Primeira leitura feita em 2026-12-26, no back e no front, com os achados já entregues. Falta a leitura do usuário |
 | 5. Contrato | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
-| 6. Front | Primeira leitura feita em 2026-12-27, com os achados abaixo (R61 a R72). Falta a leitura do usuário |
+| 6. Front | Primeira leitura feita em 2026-12-27, com os achados abaixo (R65 e R71). Falta a leitura do usuário |
 | 7. Harness | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
 
 As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
@@ -22,26 +22,18 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| W. Pontas soltas | R61, R71 e R72 | Feature pequena |
+| W. Ponta solta | R71 | Feature pequena |
 | X. Dividir a página de transações | R65 | Refatoração; pode esperar o novo visual |
 
 ## Itens
 
 Os achados da parte 6 vêm da leitura do front fora da importação e do uso das telas com 300 transações inventadas, no `compose.uso.yaml`. O que é só aparência está em "Para o novo visual".
 
-**R61. "Desfazer" que não devolve tudo** (proposto, importância baixa)
-- Se a restauração falha, o item se perde: a mensagem de erro não oferece tentar de novo. Vale para as quatro listas.
-- Uma conta ou categoria restaurada volta com outro id, e o layout que a tinha como padrão fica sem ela. As specs deixam só o aviso fora de escopo.
-- Sugestão: "Tentar de novo" na mensagem de erro, e aceitar o caso do layout.
-
 **R65. A exclusão das selecionadas dentro da página de transações** (proposto, importância baixa)
 A `transactions-page.ts` tem 371 linhas, e cerca de um terço é a exclusão das selecionadas, que sairia para uma classe própria, como no R36. Se o novo visual vier logo, fazer junto com ele.
 
 **R71. A lista de categorias e contas envelhece dentro do diálogo** (proposto, importância baixa)
 Se a categoria ou a conta escolhida em "Nova transação" foi excluída noutra aba, "Salvar" mostra "Categoria não encontrada.", mas a lista continua com ela, ainda escolhida, e nada aponta o campo. A pessoa precisa descobrir que deve escolher outra. Achado no teste de uso do R60. Sugestão: buscar as listas de novo na recusa. Parecido ao excluir com transações: se o destino foi excluído noutra aba, a mensagem é só "Categoria de destino não encontrada.", sem dizer que a exclusão não aconteceu.
-
-**R72. Fechar a mensagem de erro tira o foco do diálogo** (proposto, importância baixa)
-Com um diálogo aberto depois de uma recusa, clicar em "Fechar" na mensagem do rodapé, que fica fora dele, faz o foco cair na página, e o Tab seguinte chega ao menu de trás. Medido em "Excluir 1 transação?"; pelo código, vale para todo diálogo que grava, também com "Salvar". Sugestão: devolver o foco ao diálogo quando a mensagem fecha.
 
 ## Para o novo visual
 
@@ -67,6 +59,7 @@ Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria ref
 - **Contratos de tela** (`contracts/*-ui.md`): só existem nas features 001 a 003 do front e repetem o que a spec e o código dizem. Os da 001 e da 002 ainda descrevem controles que saíram, como o botão dos filtros e o menu de ordenação, com as mudanças em seções no fim. Reescrevê-los ou tirá-los; a sugestão é tirar.
 - **F4, "Angular Material primeiro":** contradiz a base escolhida para o novo visual (CDK e componentes próprios). Rever quando ele começar.
 - **Filtros e mês no endereço:** Relatórios não lê nem guarda o mês nele, e as listas só o usam para começar. Quem segue um link de Categorias ou de Relatórios e volta encontra a tela sem o mês escolhido.
+- **Item excluído que só existe na mensagem:** depois dos 5 s do "Desfazer", dos 10 s do "Tentar de novo" ou de outra exclusão, ele se perde sem aviso, e a mensagem não diz qual é. Foi o que mais incomodou o `end-user` no teste do R61. Caminhos possíveis: dizer o nome do item na mensagem, dar mais tempo ou, com uma mudança na API, uma lixeira de onde restaurar.
 - **"Voltar" do navegador com um diálogo aberto:** fecha o diálogo e sai da página, e o que foi digitado em "Nova transação" se perde sem aviso. As specs aceitam (001, "Casos-limite"); decidir se vale perguntar, como na importação.
 - **Página que não carrega:** se o servidor do front cai no meio do uso, um clique no menu não faz nada nem avisa. Tratar com a publicação do app, que também precisa entregar o `index.html` em qualquer endereço.
 - **Seleção em Contas e Categorias:** marcar linhas só muda o contador, porque nenhuma ação usa a seleção (005 FR-026). Decidir se ela fica no novo visual.
@@ -95,5 +88,7 @@ Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria ref
 - **Prévia de 2.000 linhas toda na memória:** só a página em vista é desenhada. No ambiente de desenvolvimento, em 2026-12-26, a leitura leva cerca de 0,2 s, e marcar uma linha, marcar todas ou trocar o filtro, de 12 a 27 ms (medianas; a meta do SC-005 é 100 ms).
 - **Duplicada marcada à mão volta a ficar desmarcada depois de uma falha no envio:** é o que o FR-017 pede. Sem resposta da API, as transações podem ter sido registradas, e desmarcar evita repeti-las.
 - **Formas de valor não aceitas (`,50`, `5,00-`, `5,00 D`, `1 234,56`):** a linha vem inválida, com o motivo, e nada se perde. Acrescentar só quando um extrato real precisar.
+- **Item em dobro quando a resposta se perde:** se a API grava e a conexão cai antes de responder, um segundo "Salvar" ou "Tentar de novo" cria o item outra vez, e os dois aparecem na lista. Aceito por decisão de 2026-12-28, porque é raro. Evitar de vez pede um identificador enviado por quem chama a API, o que muda o contrato.
+- **Layout que perde a conta ou a categoria padrão:** quem exclui uma conta ou categoria e a restaura recebe outra identidade, e o layout que a tinha como padrão fica sem ela. Guardar a ligação pediria mudar a API para um caso raro.
 - **Um só `Update`:** corrigir a transação é uma única intenção. Um método próprio só quando houver um caso de uso próprio, como recategorizar em massa.
 - **Sem dividir a entidade em `partial`:** isso separa o arquivo, e não a responsabilidade. Os value objects (`Money`, `Name` e `Description`) tratam a causa.

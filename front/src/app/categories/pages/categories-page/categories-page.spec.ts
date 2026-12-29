@@ -533,6 +533,28 @@ describe('CategoriesPage', () => {
 			await flushList([mercado, { ...educacao, id: 'educacao-2' }]);
 		});
 
+		it('should offer to restore it again, with the same data, when the API does not answer', async () => {
+			deleteEducacao().flush(null, { status: 204, statusText: 'No Content' });
+			await flushList([mercado]);
+			// Each message has its own action.
+			const retry = new Subject<void>();
+			snackBar.open.mockReturnValue({ onAction: () => retry });
+
+			snackBarAction.next();
+			const first = httpTesting.expectOne(baseUrl);
+			first.error(new ProgressEvent('error'));
+			expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar a categoria.', 'Tentar de novo', {
+				duration: 10000,
+			});
+
+			retry.next();
+			const second = httpTesting.expectOne(baseUrl);
+			expect(second.request.method).toBe('POST');
+			expect(second.request.body).toEqual(first.request.body);
+			second.flush({ ...educacao, id: 'educacao-2' }, { status: 201, statusText: 'Created' });
+			await flushList([mercado, { ...educacao, id: 'educacao-2' }]);
+		});
+
 		it('should ask what to do with the transactions when the API refuses because of them (scenario 19)', () => {
 			dialogReturns(undefined);
 			// The list is stale: the category gained transactions after it loaded.
@@ -576,21 +598,33 @@ describe('CategoriesPage', () => {
 
 			it('should show the API error detail and not reload', async () => {
 				(await undoDeletion()).flush(
-					{ status: 500, title: 'Internal Server Error', detail: 'Ocorreu um erro inesperado.' },
-					{ status: 500, statusText: 'Internal Server Error' },
+					{ status: 400, title: 'Bad Request', detail: 'O nome não pode ser vazio.' },
+					{ status: 400, statusText: 'Bad Request' },
 				);
 
-				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Ocorreu um erro inesperado.', 'Fechar', {
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('O nome não pode ser vazio.', 'Fechar', {
 					duration: 5000,
 				});
 				expectNoListRequest();
 			});
 
-			it('should show a fallback message on a network error and not reload', async () => {
+			it('should offer to try again on an error of the server and not reload', async () => {
+				(await undoDeletion()).flush(
+					{ status: 500, title: 'Internal Server Error', detail: 'Ocorreu um erro inesperado.' },
+					{ status: 500, statusText: 'Internal Server Error' },
+				);
+
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Não foi possível restaurar a categoria.', 'Tentar de novo', {
+					duration: 10000,
+				});
+				expectNoListRequest();
+			});
+
+			it('should offer to try again on a network error and not reload', async () => {
 				failWithoutResponse(await undoDeletion());
 
-				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Não foi possível salvar a categoria.', 'Fechar', {
-					duration: 5000,
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Não foi possível restaurar a categoria.', 'Tentar de novo', {
+					duration: 10000,
 				});
 				expectNoListRequest();
 			});

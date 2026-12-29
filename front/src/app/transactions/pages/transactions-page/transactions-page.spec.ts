@@ -979,6 +979,28 @@ describe('TransactionsPage', () => {
 			expect(column('description')).toEqual(['Feira', 'Salário']);
 		});
 
+		it('should offer to restore it again, with the same data, when the API does not answer', async () => {
+			deleteFeira().flush(null, { status: 204, statusText: 'No Content' });
+			await flushList([pagamento]);
+			// Each message has its own action.
+			const retry = new Subject<void>();
+			snackBar.open.mockReturnValue({ onAction: () => retry });
+
+			snackBarAction.next();
+			const first = httpTesting.expectOne(baseUrl);
+			first.error(new ProgressEvent('error'));
+			expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar a transação.', 'Tentar de novo', {
+				duration: 10000,
+			});
+
+			retry.next();
+			const second = httpTesting.expectOne(baseUrl);
+			expect(second.request.method).toBe('POST');
+			expect(second.request.body).toEqual(first.request.body);
+			second.flush({ ...feira, id: RESTAURADA_ID }, { status: 201, statusText: 'Created' });
+			await flushList([{ ...feira, id: RESTAURADA_ID }, pagamento]);
+		});
+
 		it('should show a fallback message and keep the list when the deletion fails without a detail', async () => {
 			deleteFeira().error(new ProgressEvent('error'));
 
@@ -995,12 +1017,12 @@ describe('TransactionsPage', () => {
 						{ status: 404, title: 'Not Found', detail: 'Categoria não encontrada.' },
 						{ status: 404, statusText: 'Not Found' },
 					),
-				'Categoria não encontrada.',
+				['Categoria não encontrada.', 'Fechar', { duration: 5000 }],
 			],
 			[
 				'a fallback message',
 				(req: TestRequest) => req.error(new ProgressEvent('error')),
-				'Não foi possível salvar a transação.',
+				['Não foi possível restaurar a transação.', 'Tentar de novo', { duration: 10000 }],
 			],
 		])('should show %s and not reload when undoing fails', async (_, fail, message) => {
 			deleteFeira().flush(null, { status: 204, statusText: 'No Content' });
@@ -1011,7 +1033,7 @@ describe('TransactionsPage', () => {
 			expect(req.request.method).toBe('POST');
 			fail(req);
 
-			expect(snackBar.open).toHaveBeenLastCalledWith(message, 'Fechar', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenLastCalledWith(...message);
 			TestBed.tick();
 			httpTesting.expectNone((req) => req.method === 'GET' && req.url === baseUrl);
 		});
@@ -2477,13 +2499,17 @@ describe('TransactionsPage', () => {
 				expectNoListRequest();
 			});
 
-			it.each([400, 500, 0])('should only show the message when the undo fails (%i, scenario 42)', async (status) => {
+			it.each([
+				[400, 'Fechar', 5000],
+				[500, 'Tentar de novo', 10000],
+				[0, 'Tentar de novo', 10000],
+			])('should only show the message when the undo fails (%i, scenario 42)', async (status, action, duration) => {
 				const request = await undoAfterLeaving();
 
 				request.error(new ProgressEvent('error'), { status, statusText: 'Error' });
 
-				expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível salvar a transação.', 'Fechar', {
-					duration: 5000,
+				expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar a transação.', action, {
+					duration,
 				});
 				expect(landed).not.toHaveBeenCalled();
 				expectNoListRequest();

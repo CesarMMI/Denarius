@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Subject } from 'rxjs';
+import { defer, Subject } from 'rxjs';
 import { RowSaving, rowSaving } from './row-saving';
 
 const FAILED = 'Não foi possível salvar a conta.';
+const RESTORE_FAILED = 'Não foi possível restaurar a conta.';
 
 describe('rowSaving', () => {
 	let snackBar: { open: ReturnType<typeof vi.fn> };
@@ -80,8 +81,8 @@ describe('rowSaving', () => {
 			const other = new Subject();
 			expect(saving.restoring()).toBe(0);
 
-			saving.restore(response, 'Conta restaurada.');
-			saving.restore(other, 'Conta restaurada.');
+			saving.restore(response, 'Conta restaurada.', RESTORE_FAILED);
+			saving.restore(other, 'Conta restaurada.', RESTORE_FAILED);
 			expect(saving.restoring()).toBe(2);
 
 			response.next({});
@@ -94,18 +95,55 @@ describe('rowSaving', () => {
 			expect(saving.restoring()).toBe(0);
 		});
 
-		it('should show a refusal with the message of the page, or with the one given', () => {
-			saving.restore(response, 'Conta restaurada.');
-			response.error(refusal());
-			expect(snackBar.open).toHaveBeenLastCalledWith(FAILED, 'Fechar', { duration: 5000 });
+		it.each([
+			['the reason the API gives', 'Categoria não encontrada.', 'Categoria não encontrada.'],
+			['its own message without one', undefined, RESTORE_FAILED],
+		])('should show %s on a refusal, without offering to try again', (_, detail, message) => {
+			saving.restore(response, 'Conta restaurada.', RESTORE_FAILED);
 
-			const other = new Subject();
-			saving.restore(other, 'Layout restaurado.', 'Não foi possível restaurar o layout.');
-			other.error(refusal());
-			expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar o layout.', 'Fechar', {
-				duration: 5000,
-			});
+			response.error(refusal(detail));
+
+			expect(snackBar.open.mock.calls).toEqual([[message, 'Fechar', { duration: 5000 }]]);
 			expect(reload).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			['there is no answer', new HttpErrorResponse({ status: 0, error: new ProgressEvent('error') })],
+			['the API fails', new HttpErrorResponse({ status: 500, error: { detail: 'Ocorreu um erro inesperado.' } })],
+		])('should offer to try again, as many times as it takes, when %s', (_, failure) => {
+			const actions: Subject<void>[] = [];
+			snackBar.open.mockImplementation(() => {
+				const action = new Subject<void>();
+				actions.push(action);
+				return { onAction: () => action };
+			});
+			const answers: Subject<unknown>[] = [];
+			const request = defer(() => {
+				const answer = new Subject();
+				answers.push(answer);
+				return answer;
+			});
+
+			saving.restore(request, 'Conta restaurada.', RESTORE_FAILED);
+			answers[0].error(failure);
+			expect(snackBar.open.mock.calls).toEqual([[RESTORE_FAILED, 'Tentar de novo', { duration: 10000 }]]);
+			expect(saving.restoring()).toBe(0);
+			expect(answers).toHaveLength(1);
+
+			actions[0].next();
+			expect(answers).toHaveLength(2);
+			expect(saving.restoring()).toBe(1);
+			answers[1].error(failure);
+			expect(snackBar.open).toHaveBeenCalledTimes(2);
+			expect(snackBar.open).toHaveBeenLastCalledWith(RESTORE_FAILED, 'Tentar de novo', { duration: 10000 });
+			expect(reload).not.toHaveBeenCalled();
+
+			actions[1].next();
+			answers[2].next({});
+			answers[2].complete();
+			expect(snackBar.open).toHaveBeenLastCalledWith('Conta restaurada.', undefined, { duration: 3000 });
+			expect(reload).toHaveBeenCalledOnce();
+			expect(saving.restoring()).toBe(0);
 		});
 	});
 

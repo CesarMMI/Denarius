@@ -237,6 +237,7 @@ export class TransactionsPage {
 						this.saving.restore(
 							this.transactionsService.create({ description, categoryId, accountId, value, date }),
 							'Transação restaurada.',
+							'Não foi possível restaurar a transação.',
 						);
 					});
 			},

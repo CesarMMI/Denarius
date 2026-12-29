@@ -12,6 +12,7 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 - **Excluir uma conta ou uma categoria com transações, nas telas** (`front`, R12 e R13, `58419ec`): "Excluir" deixa de ficar bloqueado. Com transações, de qualquer mês, ele abre um diálogo com a quantidade e a escolha entre movê-las para outra conta ou categoria, já marcada, e excluí-las junto, com o aviso do que muda nos saldos e nos relatórios. Não há "Desfazer" nesse caso. Sem transações, a exclusão continua na hora, com "Desfazer".
 - **A tela aberta se atualiza sozinha** (`front`, R58): quando uma mudança termina depois da troca de tela, como um "Desfazer" clicado em Contas ou uma importação de que a pessoa saiu, Transações, Contas, Categorias e Relatórios mostram o resultado sem "Recarregar". Os filtros, as linhas carregadas, a rolagem e a seleção continuam, e a tela que ficou para trás não busca mais nada. A Importação, os layouts e outra aba do navegador ficam de fora: ali, reabrir a tela ou "Recarregar" traz os dados novos.
 - **Título da aba e endereço que não existe** (`front`, R62): a aba do navegador mostra o nome da página ("Contas · Denarius"), no lugar de só "Denarius" em todas. Um endereço que não existe abre Transações, com o endereço corrigido, em vez de uma tela vazia ao lado do menu.
+- **"Tentar de novo" quando o "Desfazer" falha** (`front`, R61): sem resposta da API, ou com um erro dela, a mensagem diz que não foi possível restaurar o item e oferece enviá-lo de novo, por 10 segundos e quantas vezes for preciso. Antes ela sumia, e o item se perdia. Vale para transações, contas, categorias e layouts de importação.
 
 ### Alterado
 
@@ -59,6 +60,7 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 
 ### Corrigido
 
+- **Fechar uma mensagem tirava o foco do diálogo** (`front`, R72): com um diálogo aberto, um clique na mensagem do rodapé levava o teclado para a página de trás, e Esc fechava o diálogo com o que foi digitado. Agora o foco continua onde estava. Em troca, o texto das mensagens não se seleciona mais com o mouse.
 - **"Voltar" depois de ficar na importação** (`front`, R63): quem usava o "Voltar" do navegador e recusava a saída pulava uma página no "Voltar" seguinte. Agora ele leva à página anterior à importação, quantas vezes a saída for recusada, e o "Avançar" continua valendo.
 - **O mês do dia escolhido no calendário** (`front`, R54): no campo "Mês", clicar no ano abre os dias, e escolher um mudava o texto do campo sem mudar a lista. Agora vale o mês daquele dia, em Transações, Categorias, Contas e Relatórios.
 - **"Nova transação" sem nenhuma categoria** (`front`, R55): em vez de um diálogo que não dá para salvar, aparece "Cadastre uma categoria antes de registrar uma transação.", com "Ver categorias". O botão espera as categorias carregarem, como já esperava as contas.

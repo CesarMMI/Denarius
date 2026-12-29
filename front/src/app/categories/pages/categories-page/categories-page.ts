@@ -84,7 +84,11 @@ export class CategoriesPage {
 		countTransactions: (id) => this.categoriesService.countTransactions(id),
 		listAll: () => this.categoryListService.listAll(),
 		restore: ({ name, color }) =>
-			this.saving.restore(this.categoriesService.create({ name, color }), 'Categoria restaurada.'),
+			this.saving.restore(
+				this.categoriesService.create({ name, color }),
+				'Categoria restaurada.',
+				'Não foi possível restaurar a categoria.',
+			),
 		noun: 'categoria',
 		moveWarning: 'Os gastos por categoria dos relatórios mudam, também os de meses passados.',
 		deleteWarning: 'Os saldos das contas e os relatórios mudam, também os de meses passados.',

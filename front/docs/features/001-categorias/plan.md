@@ -345,3 +345,73 @@ Três testes de hoje mudam a forma de uma verificação, com a mesma regra: "sho
 - [X] T031 Teste de uso no `compose.uso.yaml`: excluir com transações, em conta e em categoria, e excluir as selecionadas, com a espera e a falha.
 - [X] T032 Documentos: `docs/design.md`, a skill `scaffold-feature`, `ROADMAP.md` e `CHANGELOG.md`.
 - [X] T033 Revisão final do `reviewer`.
+
+## Alteração de 2026-12-28: tentar restaurar de novo e o foco ao fechar uma mensagem
+
+R61 e R72 do `ROADMAP.md`. Mudam os cenários 21 e 22, o FR-014, o FR-040 e o FR-041 da [spec](./spec.md); o cenário 43 e o FR-021 da [002](../002-transacoes/spec.md); o FR-004 da [004](../004-contas/spec.md); e o FR-043 da [006](../006-importacao-de-transacoes/spec.md).
+
+**Motivo**: o item excluído só existe na mensagem de "Desfazer". Se a restauração falhava, a mensagem dizia "Não foi possível salvar a transação.", sumia em 5 s, e o item se perdia. E, com um diálogo aberto, clicar em "Fechar" na mensagem punha o foco na página: o Tab chegava ao menu de trás, e Esc fechava o diálogo com o que foi digitado (medido).
+
+### Conferência com as regras
+
+- F1: as duas regras ficam onde já se decide por todas as páginas, `shared/row-saving/` e `core/providers/`. F4: só o `MatSnackBar`, sem componente próprio.
+- Contrato: nada muda na API nem nos pedidos. Segurança: a mensagem não mostra detalhe interno; no 5xx, a frase da página substitui a genérica da API. Dependência nova: nenhuma.
+- Performance: um ouvinte de `mousedown` para a aplicação toda, sem detecção de mudanças.
+
+### Mudança
+
+- **`row-saving.ts`**: `restore` deixa de usar o `save` e passa a separar a recusa (4xx, com `showError`) da falha que pode passar (sem status ou 5xx), que abre "Tentar de novo" e envia o mesmo pedido outra vez. O texto da falha passa a ser obrigatório.
+- **Páginas de contas, categorias e transações**: passam "Não foi possível restaurar …", como a de layouts já fazia.
+- **`material.providers.ts`**: um `mousedown` numa mensagem é cancelado, e com isso o navegador não tira o foco de onde está. O clique continua valendo.
+
+### Decisões
+
+- **"Tentar de novo" só quando repetir pode resolver.** Numa recusa, os mesmos dados seriam recusados outra vez.
+- **O risco de duplicar é aceito.** Sem resposta, a tela não tem como saber se a API registrou. Medido na cópia: se só a resposta se perde, a segunda tentativa cria outra transação igual, e as duas aparecem na lista. É raro, porque a API precisa cair entre gravar e responder, e "Salvar" já tem o mesmo risco. Descartado: conferir a lista antes de reenviar, porque nada na resposta diz que a transação encontrada é a restaurada; e um identificador enviado pelo front, que resolveria de vez, mas muda o contrato da API.
+- **10 s, e não uma mensagem sem prazo.** O `MatSnackBar` só tem um botão, então sem prazo ela ficaria sobre a página até a próxima. Cada falha a traz de volta por mais 10 s.
+- **Não levar o foco, em vez de devolvê-lo.** Devolver pediria saber de onde ele saiu, em cada diálogo e em cada mensagem. A regra única cobre as 18 mensagens de hoje e as novas. O custo é não poder selecionar o texto delas com o mouse.
+
+### Testes previstos
+
+| Arquivo | Cobre |
+| --- | --- |
+| `row-saving.spec.ts` | a recusa, com e sem motivo, só com "Fechar"; sem resposta e com 500, "Tentar de novo" quantas vezes for preciso, com o andamento e uma só recarga no fim (FR-040) |
+| `accounts-page`, `categories-page`, `transactions-page` e `layouts-page` (`.spec.ts`) | a frase de cada página e os mesmos dados no segundo pedido (FR-040, 002 FR-021, 006 FR-043); em contas, a segunda tentativa depois da troca de tela avisa a tela aberta (002, cenário 42) |
+| `material.providers.spec.ts` | o clique na mensagem, no botão ou no texto, não leva o foco; fora dela, nada muda (FR-041) |
+
+**Testes de hoje que mudam de expectativa**, porque fixam a mensagem que sai:
+
+- em contas e em categorias, "when undoing fails": o erro 500 e a falta de resposta passam à frase nova com "Tentar de novo", e o motivo da API passa a ser verificado com um 400;
+- em transações, "should show a fallback message and not reload when undoing fails" e os três casos do cenário 42: a frase nova e, no 500 e sem resposta, "Tentar de novo";
+- em layouts, "should show why the restoration was refused": usa um 404 com motivo, no lugar da falta de resposta;
+- em `row-saving.spec.ts`, o teste da recusa vira dois casos, e os outros passam a informar a frase da falha.
+
+Em todos, continua verificado que a lista não recarrega.
+
+**Prova numa cópia do front**: com os testes novos e o código de hoje, 16 de 367 falham. Com a solução, a suíte completa passa com 1.884 testes (eram 1.872), com lint e build limpos (inicial de 664,50 para 666,61 kB). No navegador: a API fora do ar com três tentativas, uma delas depois de ir a Contas; a recusa 404; os 10 s; e o foco depois de "Fechar" em "Nova conta" e em "Excluir 1 transação?", este com um 500 de verdade.
+
+**Execução**: os 16 testes previstos falharam antes do código. Suíte com 81 arquivos e 1.884 testes, lint, build (inicial 666,61 kB) e Prettier limpos.
+
+**Teste de uso** (`end-user`, 2026-12-28, no banco em memória, já removido), numa aba em que os dois primeiros envios de cada ação falhavam: transações, categorias e layouts voltaram uma vez só, com os mesmos dados; a de "Cinema", a partir de Contas, com o saldo atualizado sozinho; o duplo clique em "Tentar de novo" contou como um; e o foco ficou no diálogo, com o nome digitado. O que mais o incomodou são limites aprovados: depois dos 10 s, ou de outra exclusão, o item se perde sem aviso, e a mensagem não diz qual é. Está no `ROADMAP.md`, "Para decidir".
+
+**Revisão final** (`reviewer`, 2026-12-28): aprovada, com dois achados baixos, corrigidos depois sem uma nova rodada: o nome de uma seção na T038 e um caminho repetido no `save`.
+
+### Riscos
+
+- **O jsdom não move o foco no clique.** O teste confere que o `mousedown` é cancelado; o foco foi conferido no navegador.
+- **Limites aceitos**, apontados pelo `scenario-finder`:
+  - a mensagem não diz qual item falhou. Com duas exclusões seguidas, a falha da primeira pode tomar o lugar do "Desfazer" da segunda, como qualquer mensagem já faz;
+  - "Tentar de novo" não cancela uma exclusão em preparo no clique; quem a cancela é a recarga da lista, quando a restauração dá certo (FR-028);
+  - uma transação restaurada que não atende aos filtros em uso não aparece na lista, sem aviso, como já é hoje com "Desfazer".
+- **Os contratos de tela** (`contracts/*-ui.md` da 001 e da 002) ainda descrevem a mensagem antiga. Eles já estão no `ROADMAP.md`, "Para decidir", com a sugestão de removê-los, e não mudam aqui.
+
+**Aprovação**: spec e plan aprovados pelo usuário em 2026-12-28, com o risco de duplicar, os 10 s, o texto da mensagem que não se seleciona com o mouse, os testes de hoje que mudam e a mudança só no FR-004 da 004.
+
+### Tarefas
+
+- [X] T034 Testes, vistos falhar: `row-saving`, as quatro páginas e `material.providers`.
+- [X] T035 Código: `row-saving.ts`, as três páginas e `material.providers.ts`.
+- [X] T036 Suíte completa, lint, build e Prettier.
+- [X] T037 Teste de uso no `compose.uso.yaml`: desfazer com a API fora do ar e de volta, em transações e em contas, e fechar a mensagem de erro com um diálogo aberto.
+- [X] T038 Documentos: `docs/design.md` ("Mensagens"), as skills `scaffold-feature` e `write-front-tests`, `ROADMAP.md` e `CHANGELOG.md`.
+- [X] T039 Revisão final do `reviewer`.

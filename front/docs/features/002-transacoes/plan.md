@@ -263,3 +263,7 @@ Mudam o cenário 11 e o FR-016 da [spec](./spec.md): enquanto "Salvar" espera, o
 ## Alteração de 2026-12-28: o foco no diálogo de excluir as selecionadas
 
 Mudam o cenário 30 e o FR-041 da [spec](./spec.md): enquanto a exclusão espera, o foco do teclado fica em "Excluir", e continua nele depois de uma falha. O motivo, as decisões e as tarefas estão no [plan da 001](../001-categorias/plan.md) ("o foco nos diálogos de excluir").
+
+## Alteração de 2026-12-28: tentar restaurar de novo
+
+Mudam os cenários 42 e 43 e o FR-021 da [spec](./spec.md): "Desfazer" que fica sem resposta, ou com um erro da API, oferece "Tentar de novo". O motivo, as decisões e as tarefas estão no [plan da 001](../001-categorias/plan.md) ("tentar restaurar de novo e o foco ao fechar uma mensagem").

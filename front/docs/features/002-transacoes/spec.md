@@ -35,6 +35,7 @@ Os cenários, os requisitos e os critérios têm número fixo: os que faltam dei
 ### Excluir uma
 
 - **14. Excluir e desfazer**: "Excluir" exclui na hora, sem confirmação, recarrega a lista e mostra "Transação excluída." com "Desfazer" por 5 segundos; "Desfazer" registra de novo a transação (mesmos data, valor, categoria, conta e descrição) e mostra "Transação restaurada.".
+- **43. Falha ao desfazer**: sem resposta da API, ou com um erro dela, aparece "Não foi possível restaurar a transação." com "Tentar de novo" por 10 segundos, que registra de novo com os mesmos dados. Numa recusa, como "Categoria não encontrada.", aparece só o motivo, com "Fechar".
 - **15. Falha**: se a exclusão falha (por exemplo, "Transação não encontrada."), aparece a mensagem da API ou "Não foi possível excluir a transação.", e a lista não recarrega.
 - **16. Clique repetido**: um novo "Excluir" na mesma linha antes de a lista recarregar não envia outro pedido; a linha mostra a exclusão em andamento, e a lista mostra a restauração em andamento.
 
@@ -72,7 +73,7 @@ A pessoa pede uma mudança numa tela e já está em outra quando a API a aceita:
 - **39. Importação que termina depois da saída**: quem sai durante o envio e abre "Relatórios" vê ali "297 transações importadas.", e os blocos passam a contá-las.
 - **40. O que a pessoa fez continua**: na atualização, a tela mantém os filtros, o texto em digitação, a ordenação, o mês, a posição da rolagem, o foco e as linhas marcadas, e um diálogo aberto continua aberto, com o que foi digitado e as opções que tinha. A exceção é a mesma de "Recarregar": um "Excluir" que ainda prepara o seu diálogo é cancelado (FR-039, e o FR-028 da [001](../001-categorias/spec.md)).
 - **41. Tela ainda carregando**: se a API aceita a mudança enquanto a tela aberta ainda busca os dados, o que ela acaba mostrando já inclui a mudança.
-- **42. Recusa**: um "Desfazer" recusado depois da troca de tela mostra só a mensagem de erro, e a tela aberta não busca nada.
+- **42. Recusa**: um "Desfazer" recusado depois da troca de tela mostra só a mensagem de erro, e a tela aberta não busca nada. Se a mensagem oferece "Tentar de novo" e a nova tentativa dá certo, a tela aberta se atualiza, como no cenário 38.
 
 ### Casos-limite
 
@@ -95,7 +96,7 @@ A pessoa pede uma mudança numa tela e já está em outra quando a API a aceita:
 - As transações antigas que não tinham descrição receberam da API o nome da categoria delas. É uma descrição comum: aparece, é buscada, ordenada e editada como as outras, e renomear a categoria, ou trocar a da transação, não a muda.
 - A data aceita qualquer dia, passado ou futuro.
 - Editar ou excluir uma transação que já não existe é recusado com "Transação não encontrada.", e a linha fica até "Recarregar". Editar a mesma transação em duas janelas não avisa conflito: vale a última gravação.
-- "Desfazer" só existe enquanto a mensagem está à vista; outra mensagem no intervalo toma o lugar dela. A transação restaurada é um registro novo (a API não desfaz exclusões), com a data que a API tinha devolvido, e uma falha ao restaurar mostra as mensagens de um salvamento recusado.
+- "Desfazer" só existe enquanto a mensagem está à vista; outra mensagem no intervalo toma o lugar dela. A transação restaurada é um registro novo (a API não desfaz exclusões), com a data que a API tinha devolvido. Se a API a registrou e só a resposta se perdeu, "Tentar de novo" registra outra igual, que conta nos saldos: as duas aparecem na lista, e a que sobra pode ser excluída, como num segundo "Salvar" nessa situação.
 
 **Excluir várias**
 
@@ -162,7 +163,7 @@ A pessoa pede uma mudança numa tela e já está em outra quando a API a aceita:
 ### Excluir uma
 
 - **FR-020**: "Excluir" DEVE excluir a transação na hora, sem pedir confirmação, recarregar a lista e mostrar "Transação excluída." com a ação "Desfazer" por 5 segundos. Um novo "Excluir" na mesma linha antes de a lista recarregar NÃO DEVE enviar outro pedido, e a página DEVE mostrar que a exclusão, ou a restauração (FR-021), está em andamento (spinner no "Excluir" da linha; barra de progresso sobre a lista na restauração).
-- **FR-021**: "Desfazer" DEVE registrar de novo a transação excluída, com a mesma data, valor, categoria, conta e descrição, mostrar "Transação restaurada." por 3 segundos e recarregar a lista; uma recusa DEVE ser tratada como em FR-018.
+- **FR-021**: "Desfazer" DEVE registrar de novo a transação excluída, com a mesma data, valor, categoria, conta e descrição, mostrar "Transação restaurada." por 3 segundos e recarregar a lista. Uma recusa ou uma falha DEVE seguir o FR-040 da [001](../001-categorias/spec.md), com "Não foi possível restaurar a transação.".
 - **FR-022**: Uma exclusão recusada DEVE mostrar, por 5 segundos e com a ação "Fechar", a mensagem da API ou, sem motivo informado, "Não foi possível excluir a transação.", sem recarregar a lista.
 
 ### Excluir várias
@@ -187,7 +188,7 @@ A pessoa pede uma mudança numa tela e já está em outra quando a API a aceita:
 
 ## Fluxo e estados
 
-Identidade visual em [`front/docs/design.md`](../../design.md). A lista, os diálogos e os filtros seguem os cenários acima; os estados são: carregando (indicador no lugar das linhas), vazio, erro (com "Recarregar") e recarga (linhas mantidas). As mensagens (snack bars) de sucesso duram 3 segundos, ou 5 quando também avisam algo (FR-017); as de erro e a da exclusão com "Desfazer", 5. As da API são sempre em português, e sem resposta dela aparece a mensagem padrão. Filtros e ordenação valem enquanto a página está aberta: voltar a ela depois de ir a outra página começa sem filtros e das mais recentes para as mais antigas, salvo os filtros do endereço. A página não soma valores (totais ficam nos relatórios), usa sempre reais e é para navegadores desktop, sem layout para telas pequenas. A acessibilidade é a do Angular Material: o teclado é o dos componentes (foco preso no diálogo e devolvido ao fechá-lo, Enter salva), as mensagens são anunciadas, mas os estados da lista não, e o vermelho das saídas usa a cor de erro do tema, com o sinal negativo como pista adicional.
+Identidade visual em [`front/docs/design.md`](../../design.md). A lista, os diálogos e os filtros seguem os cenários acima; os estados são: carregando (indicador no lugar das linhas), vazio, erro (com "Recarregar") e recarga (linhas mantidas). As mensagens (snack bars) de sucesso duram 3 segundos, ou 5 quando também avisam algo (FR-017); as de erro e a da exclusão com "Desfazer", 5; a de uma restauração que falhou, com "Tentar de novo", 10. As da API são sempre em português, e sem resposta dela aparece a mensagem padrão. Filtros e ordenação valem enquanto a página está aberta: voltar a ela depois de ir a outra página começa sem filtros e das mais recentes para as mais antigas, salvo os filtros do endereço. A página não soma valores (totais ficam nos relatórios), usa sempre reais e é para navegadores desktop, sem layout para telas pequenas. A acessibilidade é a do Angular Material: o teclado é o dos componentes (foco preso no diálogo e devolvido ao fechá-lo, Enter salva), as mensagens são anunciadas, mas os estados da lista não, e o vermelho das saídas usa a cor de erro do tema, com o sinal negativo como pista adicional.
 
 ## Critérios de sucesso
 

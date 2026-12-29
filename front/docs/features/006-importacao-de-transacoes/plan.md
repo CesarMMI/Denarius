@@ -584,3 +584,7 @@ Mudam o FR-038 e o FR-042 da [spec](./spec.md): um nome só com espaços é recu
 ## Alteração de 2026-12-28: o histórico do navegador depois de recusar a saída
 
 Mudam o cenário 12, os casos-limite de "Saída" e o FR-023 da [spec](./spec.md), e entram o FR-072 e o SC-018: recusar o "Voltar" deixa o histórico como estava, e a pergunta aberta acompanha um segundo "Voltar". O motivo, as decisões e as tarefas estão no [plan da 007](../007-navegacao/plan.md).
+
+## Alteração de 2026-12-28: tentar restaurar um layout de novo
+
+Muda o FR-043 da [spec](./spec.md): "Desfazer" que fica sem resposta, ou com um erro da API, oferece "Tentar de novo". O motivo, as decisões e as tarefas estão no [plan da 001](../001-categorias/plan.md) ("tentar restaurar de novo e o foco ao fechar uma mensagem").
