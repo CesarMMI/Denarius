@@ -15,6 +15,7 @@ import { PtBrDatepickerIntl } from '../../../shared/date/injectables/pt-br-datep
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { dropMissingChoice } from '../../../shared/dialog-choices/dialog-choices';
 import { dialogSaving } from '../../../shared/dialog-saving/dialog-saving';
+import { FormDialog, unsavedChanges } from '../../../shared/unsaved-changes/unsaved-changes';
 import { Transaction, TransactionInput } from '../../types/transaction';
 
 export interface TransactionFormData {
@@ -45,7 +46,7 @@ export interface TransactionFormData {
 	],
 	providers: [{ provide: MatDatepickerIntl, useClass: PtBrDatepickerIntl }],
 })
-export class TransactionForm {
+export class TransactionForm implements FormDialog {
 	protected readonly data = inject<TransactionFormData>(MAT_DIALOG_DATA);
 
 	protected readonly descriptionMaxLength = 255;
@@ -80,6 +81,7 @@ export class TransactionForm {
 
 	private readonly dialogSaving = dialogSaving<TransactionInput>(this.form);
 	protected readonly saving = this.dialogSaving.saving;
+	readonly unsaved = unsavedChanges(() => this.typed());
 
 	constructor() {
 		dropMissingChoice(this.form.controls.categoryId, this.data.categories);
@@ -91,6 +93,12 @@ export class TransactionForm {
 		const { accountId } = this.data;
 		const accounts = this.data.accounts();
 		return accounts.some((account) => account.id === accountId) ? accountId : (accounts[0]?.id ?? '');
+	}
+
+	/** The date by its day: today starts with the time, and the calendar gives the days without it. */
+	private typed() {
+		const { date, ...fields } = this.form.getRawValue();
+		return { ...fields, date: date?.toDateString() };
 	}
 
 	protected submit() {

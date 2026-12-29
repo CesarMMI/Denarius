@@ -401,3 +401,78 @@ Em todos, continua verificado que a lista não recarrega.
 ## Alteração de 2026-12-28: o nome do item nas mensagens
 
 Entra o FR-042 da [spec](./spec.md), e mudam os cenários 6, 18 e 21, o FR-013, o FR-032 e o FR-040: as mensagens de excluir e restaurar dizem o nome do item, também quando a restauração é recusada, e a recusa do destino diz que nada foi excluído nem movido. Com isso, deixa de valer o primeiro limite aceito da seção acima, "a mensagem não diz qual item falhou". O motivo, as decisões e as tarefas estão no [plan da 002](../002-transacoes/plan.md) ("o nome do item nas mensagens e as listas do diálogo").
+
+## Alteração de 2026-12-29: perguntar antes de fechar sem salvar
+
+**Motivo**: Esc, um clique fora e o "Voltar" do navegador fechavam o diálogo de criar ou editar e perdiam o que foi digitado, sem aviso (medido em "Nova transação"). O `ROADMAP.md` citava só o "Voltar"; Esc e o clique fora perdem o mesmo e pedem menos para acontecer, porque basta errar o clique. Entram os cenários 23 e 24, o FR-043 e o SC-016 da [spec](./spec.md), que valem também para contas, transações e layouts; mudam o cenário 10 e o FR-016 da 002, o FR-004 da 004, a "Saída", o FR-023 e o FR-038 da 006 e um caso-limite da 007.
+
+### Conferência com as regras
+
+- F1: a regra fica em `shared/`, porque os diálogos são de três features e do próprio `shared/`. O `confirm-dialog`, que era da importação, vai junto, sem mudar. F2: nenhuma rota muda de endereço. F4: `MatDialog` e guards do Router, sem componente novo.
+- Contrato: nada muda na API nem nos pedidos. Segurança: o que foi digitado continua só na memória do diálogo. Dependência nova: nenhuma.
+- Performance: os valores só são comparados quando a pessoa tenta sair. O pacote inicial fica igual (666,44 kB; eram 666,61).
+
+### Mudança
+
+- **`shared/unsaved-changes/unsaved-changes.ts`**: `unsavedChanges(valores)`, que cada diálogo chama ao abrir, guarda os valores da abertura e diz se algo mudou; `FORM_DIALOG`, a configuração com que as cinco páginas abrem os diálogos, pergunta no Esc e no clique fora (`closePredicate`) e impede que o Material feche o diálogo no "Voltar" antes da pergunta (`closeOnNavigation: false`).
+- **`shared/unsaved-changes/leave-form.guard.ts`**: o `canDeactivate` de Transações, Contas, Categorias e Layouts. Pergunta se algo mudou e, ao sair, fecha o diálogo.
+- **`shared/confirm-dialog/`**: o componente que era de `transaction-import/components/` e, em `ask-to-leave.ts`, a parte da pergunta de saída que o guard da importação e o novo têm em comum (não fechar com a troca de endereço, e dar lugar à do "Voltar" seguinte).
+- **`leave-import.guard.ts`**: usa `askToLeave` e fecha também o diálogo do layout, com uma pergunta só.
+
+### Decisões
+
+- **Comparar os valores, e não usar o `dirty` do formulário.** A cor e a definição de leitura não o marcam, e ele continua marcado depois de a pessoa desfazer a mudança. A data é comparada pelo dia: a de hoje começa com a hora, e o calendário devolve só o dia.
+- **"Fechar sem salvar?", e não "Descartar as alterações?".** Num item novo não há alterações, e a Leitura da importação já tem o botão "Descartar alterações", que desfaz outra coisa e fica atrás do diálogo "Salvar layout".
+- **A configuração vai em cada `open`, e não como padrão da aplicação.** Como padrão, o módulo do diálogo entraria no pacote inicial: medido, 696,48 kB, quase o limite de 700. Além disso, os diálogos de excluir não precisam dela.
+- **O foco volta ao campo pelo próprio diálogo.** O Material devolve o foco a quem o tinha quando a pergunta abre, mas o clique fora já o tirou do campo, e o segundo "Voltar" já o tirou da primeira pergunta. O diálogo guarda o último campo que teve o foco e o informa à pergunta.
+- **Fechar a aba avisa também durante o "Salvar"**, porque o navegador pode cortar o pedido no caminho.
+- **Na importação, a pergunta da saída é sempre a dela.** Com um arquivo escolhido, há mais a perder que o layout, e duas perguntas seguidas cansam.
+
+### Testes previstos
+
+| Arquivo | Cobre |
+| --- | --- |
+| `unsaved-changes.spec.ts` (novo) | Esc e clique fora: fechar sem mudança, ou com ela desfeita, perguntar com mudança e não ter efeito durante o "Salvar"; ficar, com o foco no campo; "Descartar"; "Cancelar"; a aba (FR-043, SC-016) |
+| `leave-form.guard.spec.ts` (novo) | com o Router e o diálogo reais: sair sem perguntar, perguntar, descartar, ficar com o histórico intacto, "Voltar" repetido, "Avançar", a mesma página com outro endereço, a pergunta do Esc já aberta e o "Salvar" em andamento (FR-010, FR-043) |
+| `leave-import.guard.spec.ts` | uma pergunta só com o diálogo do layout aberto, descartar e ficar (006, FR-023) |
+| `transaction-form`, `name-color-form` e `layout-dialog` (`.spec.ts`) | o que conta como mudança em cada campo, a data pelo dia e a definição de "Editar layout" |
+| `app.routes.spec.ts` | o guard nas três páginas |
+
+**Testes de hoje que mudam de expectativa**, porque fixam a configuração exata de abertura ou a rota sem guard:
+
+- em `accounts-page`, `categories-page` (dois em cada), `transactions-page` (três) e `layouts-page` (um), a abertura do diálogo passa a exigir também o `FORM_DIALOG`; em `import-page`, a função que abre o diálogo de layout o confere;
+- em `transaction-import.routes.spec.ts`, "with no guard" passa a exigir o guard novo na página de layouts;
+- `confirm-dialog.spec.ts` muda de pasta, e o `MatDialog` falso de `leave-import.guard.spec.ts` ganha a lista de diálogos abertos, sem outra mudança.
+
+**Prova numa cópia do front**: a suíte completa passa com 1.973 testes (hoje são 1.922), com lint, build e Prettier limpos. Só com os nomes e os tipos, sem o comportamento, 35 falham. No navegador, no banco em memória: Esc, clique fora e clique duplo fora; "Voltar" uma e duas vezes, ficando e descartando; o foco de volta ao campo; a lista de opções aberta; a definição de "Editar layout"; a importação com "Novo layout" aberto, também com a resposta do "Salvar" chegando durante a pergunta; e "Voltar" com a API pausada.
+
+**Execução**: os 35 testes previstos falharam antes do código. Suíte com 85 arquivos e 1.976 testes, contados os três que a revisão final pediu, lint, build (inicial 666,44 kB) e Prettier limpos.
+
+**Teste de uso** (`end-user`, 2026-12-29, no banco em memória, já removido): os sete passos funcionaram, nos quatro diálogos e na importação com "Novo layout" aberto. Depois de "Continuar editando", o que ele digitou caiu no campo certo. O que mais o incomodou foi a aparência: "Descartar" chama mais atenção que o botão que preserva, e este tem um nome em cada pergunta. Está no `ROADMAP.md`, "Para o novo visual".
+
+**Revisão final** (`reviewer`, 2026-12-29): aprovado, com um achado médio e três baixos, todos resolvidos sem uma nova rodada:
+- em "Editar layout", o caractere digitado em "Outro" contava como mudança mesmo depois de o separador voltar ao que era. A comparação passou a ser a mesma de "Configuração salva" (`comparableReading`, em `reading-draft.ts`);
+- na importação, com um diálogo de layout aberto, recusar a saída depois de um segundo "Voltar" perdia o foco do campo. A pergunta da importação passou a devolvê-lo, como a dos outros diálogos;
+- faltavam o teste do aviso da aba durante o "Salvar" e a frase da aba no `design.md`.
+
+### Riscos
+
+- **Um diálogo de editar novo que não use o `FORM_DIALOG` volta a perder sem aviso.** A skill `scaffold-feature` passa a dizer como abri-lo.
+- **O jsdom não calcula em que botão o foco começa.** "Continuar editando" foi conferido no navegador.
+- **Limites aceitos**, apontados pelo `scenario-finder`:
+  - o mesmo valor escrito de outro jeito e a escolha que a página esvaziou contam como mudança, e a pergunta aparece a mais;
+  - abrir a pergunta tira o foco do campo, e um obrigatório vazio já mostra o erro dele quando a pessoa volta;
+  - se um "Salvar" ficou sem resposta mas a API gravou, "Descartar" fecha sem dizer isso, como "Cancelar" já faz;
+  - se o "Salvar" do layout termina com a pergunta da importação aberta, quem fica volta à página sem o foco num campo.
+
+**Aprovação**: spec e plan aprovados pelo usuário em 2026-12-29, com o texto "Fechar sem salvar?", a pergunta única na importação e os testes de hoje que mudam de expectativa.
+
+### Tarefas
+
+- [X] T040 Testes que falham: os dois arquivos novos, os três diálogos, os guards e as rotas (FR-043, SC-016)
+- [X] T041 `shared/confirm-dialog/` e `shared/unsaved-changes/`
+- [X] T042 Os três diálogos, as cinco páginas, as quatro rotas e o guard da importação
+- [X] T043 Suíte, lint, build e Prettier
+- [X] T044 Teste de uso com o `end-user`, no banco em memória
+- [X] T045 `docs/design.md` ("Confirmação" e "Diálogos"), as skills `scaffold-feature` e `write-front-tests`, `ROADMAP.md` e `CHANGELOG.md`
+- [X] T046 Revisão final do `reviewer`

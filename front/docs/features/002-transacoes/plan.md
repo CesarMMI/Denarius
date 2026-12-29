@@ -330,11 +330,8 @@ R71 do `ROADMAP.md`, com o nome do item, que o teste de uso do R61 pediu. Na [sp
   - ao editar uma transação que já não existe, o diálogo continua aberto, e "Salvar" é recusado de novo até a pessoa o fechar;
   - se a recarga falhar, a página mostra o seu erro atrás do diálogo, como em "Recarregar".
 
-### Tarefas
+## Alteração de 2026-12-29: perguntar antes de fechar sem salvar
 
-- [X] T061 Testes, vistos falhar: `quoted-name`, `dialog-choices`, `row-saving`, `row-deletion`, os dois diálogos e as páginas.
-- [X] T062 Código: os dois arquivos novos de `shared/`, `row-saving.ts`, `row-deletion.ts`, os dois diálogos e as cinco páginas.
-- [X] T063 Suíte completa, lint, build e Prettier.
-- [X] T064 Teste de uso no `compose.uso.yaml`: excluir e desfazer nas quatro listas, uma categoria e uma conta excluídas em outra aba com o diálogo aberto, e o destino que não existe mais.
-- [X] T065 Documentos: `docs/design.md` ("Mensagens" e "Diálogos"), as skills `scaffold-feature` e `write-front-tests`, `ROADMAP.md` e `CHANGELOG.md`.
-- [X] T066 Revisão final do `reviewer`.
+Mudam o cenário 10 e o FR-016 da [spec](./spec.md): fechar "Nova transação" ou "Editar transação" com algo mudado, por Esc, por um clique fora ou pelo "Voltar", pergunta antes. O motivo, as decisões e as tarefas estão no [plan da 001](../001-categorias/plan.md) ("perguntar antes de fechar sem salvar").
+
+**As tarefas entregues (T040 a T066) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T067.

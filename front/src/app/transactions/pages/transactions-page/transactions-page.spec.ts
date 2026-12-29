@@ -25,6 +25,7 @@ import { buildTransaction } from '../../testing/transaction-fixture';
 import { LateChanges } from '../../../shared/late-changes/late-changes';
 import { FakeIntersectionObserver } from '../../../shared/paging/testing/fake-intersection-observer';
 import { PagedList } from '../../../shared/paging/paged-list';
+import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { Transaction } from '../../types/transaction';
 import { TransactionsPage } from './transactions-page';
 
@@ -603,6 +604,7 @@ describe('TransactionsPage', () => {
 		button('Nova transação').click();
 
 		expect(dialog.open).toHaveBeenCalledWith(TransactionForm, {
+			...FORM_DIALOG,
 			data: {
 				transaction: undefined,
 				categories: expect.any(Function),
@@ -808,6 +810,7 @@ describe('TransactionsPage', () => {
 			button('Nova transação').click();
 
 			expect(dialog.open).toHaveBeenCalledWith(TransactionForm, {
+				...FORM_DIALOG,
 				data: {
 					transaction: undefined,
 					categories: expect.any(Function),
@@ -875,6 +878,7 @@ describe('TransactionsPage', () => {
 			rowButton(0, 'Editar').click();
 
 			expect(dialog.open).toHaveBeenCalledWith(TransactionForm, {
+				...FORM_DIALOG,
 				data: {
 					transaction: feira,
 					categories: expect.any(Function),

@@ -21,7 +21,8 @@ import { AccountListService } from '../../../shared/accounts/account-list.servic
 import { CategoryListService } from '../../../shared/categories/category-list.service';
 import { LateChanges } from '../../../shared/late-changes/late-changes';
 import { PageHeader } from '../../../shared/page-header/page-header';
-import { ConfirmDialog, ConfirmDialogData } from '../../components/confirm-dialog/confirm-dialog';
+import { ConfirmDialog, ConfirmDialogData } from '../../../shared/confirm-dialog/confirm-dialog';
+import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { FileStart } from '../../components/file-start/file-start';
 import { ImportPreviewTable } from '../../components/import-preview-table/import-preview-table';
 import { LayoutDialog, LayoutDialogData } from '../../components/layout-dialog/layout-dialog';
@@ -403,7 +404,7 @@ export class ImportPage {
 			categories: this.categoryList,
 			save: (input) => this.saveLayout(input, layoutId),
 		};
-		this.dialog.open(LayoutDialog, { data });
+		this.dialog.open(LayoutDialog, { ...FORM_DIALOG, data });
 	}
 
 	/**

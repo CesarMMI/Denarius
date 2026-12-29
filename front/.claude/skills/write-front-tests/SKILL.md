@@ -24,7 +24,7 @@ Every spec sits next to its file and has a model in the codebase — find the cl
 | Page | real `HttpTestingController`, fake `MatDialog` and `MatSnackBar`, `FakeIntersectionObserver` stubbed | `categories/pages/categories-page/categories-page.spec.ts`, `transactions/pages/transactions-page/transactions-page.spec.ts` |
 | App shell / router | `provideRouter` with blank components | `app.spec.ts` |
 | Real routes (redirects, lazy pages, tab titles) | `provideNavigation(routes)`, the router as the app sets it up, + a side-effect import of each page the navigation loads | `app.routes.spec.ts` |
-| The browser's "Voltar" and "Avançar" | `provideNavigation([...])` + `router.initialNavigation()`, or the router does not hear them; `Location.back()`/`forward()`, then a short timeout | `navigation.providers.spec.ts`, `leave-import.guard.spec.ts` |
+| The browser's "Voltar" and "Avançar" | `provideNavigation([...])` + `router.initialNavigation()`, or the router does not hear them; `Location.back()`/`forward()`, then a short timeout | `navigation.providers.spec.ts`, `leave-import.guard.spec.ts`, `leave-form.guard.spec.ts` |
 
 In a model, the setup and the helpers come before its first test. The page specs are long: read that part, about 200 lines, and only the tests closest to yours.
 
@@ -52,6 +52,7 @@ In a model, the setup and the helpers come before its first test. The page specs
 - **Color of a chip, tooltip of a button**: read them from the directive, with `injector.get(MatChipColor).color()` and `injector.get(MatTooltip).message` (`accounts-table.spec.ts`). A button with `disabledInteractive` says it is disabled in `aria-disabled`.
 - **A Material child** that would open an overlay: spy on its instance, as `month-field.spec.ts` does with the `MatDatepicker`.
 - **Numbers in the labels, in the locale of the app**: reset the `TestBed` and provide `provideLocale()` (the end of `list-selection.spec.ts`).
+- **What closes a dialog** (Esc, a click outside, a question over it): with the real `MatDialog`, `MATERIAL_ANIMATIONS` disabled and the dialogs read from `document` (`unsaved-changes.spec.ts`). jsdom doesn't compute where the focus starts in a dialog: check it in the browser.
 - **"Cancelar"** closes the dialog with an empty string, not with `undefined`: assert that the result is falsy.
 
 ## Pitfalls

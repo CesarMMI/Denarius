@@ -11,8 +11,9 @@ import { Account } from '../../../shared/accounts/account';
 import { Category } from '../../../shared/categories/category';
 import { dropMissingChoice } from '../../../shared/dialog-choices/dialog-choices';
 import { dialogSaving } from '../../../shared/dialog-saving/dialog-saving';
+import { FormDialog, unsavedChanges } from '../../../shared/unsaved-changes/unsaved-changes';
 import { quotedName } from '../../../shared/quoted-name/quoted-name';
-import { draftToReading, readingToDraft } from '../../reading/reading-draft';
+import { comparableReading, draftToReading, readingToDraft } from '../../reading/reading-draft';
 import { ImportLayoutInput, ImportReading } from '../../types/import-layout';
 import { ReadingForm } from '../reading-form/reading-form';
 
@@ -59,7 +60,7 @@ const TITLES: Record<LayoutDialogMode, string> = {
 		ReadingForm,
 	],
 })
-export class LayoutDialog {
+export class LayoutDialog implements FormDialog {
 	protected readonly data = inject<LayoutDialogData>(MAT_DIALOG_DATA);
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly injector = inject(Injector);
@@ -83,6 +84,7 @@ export class LayoutDialog {
 
 	private readonly dialogSaving = dialogSaving<ImportLayoutInput>(this.form);
 	protected readonly saving = this.dialogSaving.saving;
+	readonly unsaved = unsavedChanges(() => [this.form.getRawValue(), comparableReading(this.draft())]);
 
 	/** The defaults deleted since: an empty choice is "Nenhuma", which alone would not say that it changed. */
 	protected readonly droppedAccount = dropMissingChoice(this.form.controls.accountId, this.data.accounts);

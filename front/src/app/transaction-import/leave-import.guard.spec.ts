@@ -2,17 +2,18 @@ import { Location } from '@angular/common';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { firstValueFrom, isObservable, NEVER, Observable, of, Subject } from 'rxjs';
 import { provideNavigation } from '../core/providers/navigation.providers';
-import { ConfirmDialog } from './components/confirm-dialog/confirm-dialog';
+import { FORM_DIALOG, FormDialog, unsavedChanges } from '../shared/unsaved-changes/unsaved-changes';
+import { ConfirmDialog } from '../shared/confirm-dialog/confirm-dialog';
 import { leaveImportGuard } from './leave-import.guard';
 import { ImportPage } from './pages/import-page/import-page';
 
 describe('leaveImportGuard', () => {
-	let dialog: { open: ReturnType<typeof vi.fn> };
+	let dialog: { open: ReturnType<typeof vi.fn>; openDialogs: [] };
 
 	function run(hasPendingImport: boolean) {
 		const page = {
@@ -24,7 +25,7 @@ describe('leaveImportGuard', () => {
 	}
 
 	beforeEach(() => {
-		dialog = { open: vi.fn().mockReturnValue({ afterClosed: () => of(true) }) };
+		dialog = { open: vi.fn().mockReturnValue({ afterClosed: () => of(true) }), openDialogs: [] };
 		TestBed.configureTestingModule({ providers: [{ provide: MatDialog, useValue: dialog }] });
 	});
 
@@ -262,6 +263,69 @@ describe('leaveImportGuard with the "Voltar" of the browser', () => {
 		await back();
 		await answer('Descartar');
 		expect(location.path()).toBe('/accounts');
+	});
+
+	describe('with the dialog of a layout open', () => {
+		@Component({ template: '<h2 mat-dialog-title>Novo layout</h2><input />', imports: [MatDialogModule] })
+		class LayoutForm implements FormDialog {
+			readonly name = signal('');
+			readonly unsaved = unsavedChanges(() => this.name());
+		}
+
+		const titles = () => Array.from(questions()).map((dialog) => dialog.querySelector('h2')!.textContent?.trim());
+
+		beforeEach(async () => {
+			TestBed.inject(MatDialog).open(LayoutForm, FORM_DIALOG).componentInstance.name.set('Nubank');
+			await settle();
+			await back();
+		});
+
+		afterEach(() => TestBed.inject(MatDialog).openDialogs.forEach((dialog) => dialog.close('')));
+
+		it('should ask once for the import and the layout, and close both dialogs on leaving', async () => {
+			expect(titles()).toEqual(['Novo layout', 'Descartar a importação?']);
+
+			TestBed.inject(MatDialog).openDialogs.at(-1)!.close(true);
+			await settle();
+
+			expect(titles()).toEqual([]);
+			expect(location.path()).toBe('/accounts');
+		});
+
+		it('should take the place of the question of Esc', async () => {
+			TestBed.inject(MatDialog).openDialogs.at(-1)!.close(false);
+			await settle();
+			document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 27, bubbles: true }));
+			await settle();
+			expect(titles()).toEqual(['Novo layout', 'Fechar sem salvar?']);
+
+			await back();
+
+			expect(titles()).toEqual(['Novo layout', 'Descartar a importação?']);
+		});
+
+		it('should keep the layout as it was when the discard is refused', async () => {
+			TestBed.inject(MatDialog).openDialogs.at(-1)!.close(false);
+			await settle();
+
+			expect(titles()).toEqual(['Novo layout']);
+			expect(location.path()).toBe('/import');
+		});
+
+		it('should go back to the field when the discard is refused, even with the focus already lost', async () => {
+			TestBed.inject(MatDialog).openDialogs.at(-1)!.close(false);
+			await settle();
+			const input = document.querySelector<HTMLInputElement>('mat-dialog-container input')!;
+			input.focus();
+			// As a second "Voltar" does, by closing the question that had the focus.
+			input.blur();
+			await back();
+
+			TestBed.inject(MatDialog).openDialogs.at(-1)!.close(false);
+			await settle();
+
+			expect(document.activeElement).toBe(input);
+		});
 	});
 
 	it('should ask for "Avançar" too', async () => {

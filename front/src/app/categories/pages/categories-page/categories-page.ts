@@ -22,6 +22,7 @@ import { CategoriesTable } from '../../components/categories-table/categories-ta
 import { CategoriesService } from '../../services/categories.service';
 import { Category } from '../../../shared/categories/category';
 import { CategoryListService } from '../../../shared/categories/category-list.service';
+import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { CategoryFilters } from '../../types/category-filters';
 
 @Component({
@@ -114,6 +115,6 @@ export class CategoriesPage {
 					? this.saving.save(this.categoriesService.update(category.id, input), 'Categoria salva.')
 					: this.saving.save(this.categoriesService.create(input), 'Categoria criada.'),
 		};
-		this.dialog.open(NameColorForm, { data });
+		this.dialog.open(NameColorForm, { ...FORM_DIALOG, data });
 	}
 }

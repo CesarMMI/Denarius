@@ -118,6 +118,64 @@ describe('LayoutDialog', () => {
 		return element.querySelector('mat-hint')?.textContent?.trim();
 	}
 
+	describe('what would be lost by closing it', () => {
+		const lost = () => fixture.componentInstance.unsaved.exist();
+
+		it.each(['new', 'save', 'edit'] as const)(
+			'should have nothing to lose when it opens, in the "%s" mode',
+			async (mode) => {
+				await render({ mode, name: 'Nubank', accountId: NUBANK.id });
+
+				expect(lost()).toBe(false);
+			},
+		);
+
+		it('should have the name typed, until it is undone', async () => {
+			await render({ mode: 'edit', name: 'Nubank' });
+
+			await typeName('Outro');
+			expect(lost()).toBe(true);
+
+			await typeName('Nubank');
+			expect(lost()).toBe(false);
+		});
+
+		it('should have a default chosen', async () => {
+			await render({ mode: 'edit', name: 'Nubank' });
+
+			await pick('Conta padrão', 'Itaú');
+
+			expect(lost()).toBe(true);
+		});
+
+		it('should have the definition changed, until it is undone', async () => {
+			await render({ mode: 'edit', name: 'Nubank' });
+			const checkbox = element.querySelector<HTMLInputElement>('app-reading-form mat-checkbox input')!;
+
+			checkbox.click();
+			await fixture.whenStable();
+			expect(lost()).toBe(true);
+
+			checkbox.click();
+			await fixture.whenStable();
+			expect(lost()).toBe(false);
+		});
+
+		it('should not have the character typed in "Outro" once the separator is back to what it was', async () => {
+			await render({ mode: 'edit', name: 'Nubank' });
+
+			await pick('Separador', 'Outro');
+			const other = element.querySelector<HTMLInputElement>('input[formControlName="otherSeparator"]')!;
+			other.value = '#';
+			other.dispatchEvent(new Event('input'));
+			await fixture.whenStable();
+			expect(lost()).toBe(true);
+
+			await pick('Separador', 'Ponto e vírgula');
+			expect(lost()).toBe(false);
+		});
+	});
+
 	describe.each([
 		['new', 'Novo layout'],
 		['save', 'Salvar layout'],

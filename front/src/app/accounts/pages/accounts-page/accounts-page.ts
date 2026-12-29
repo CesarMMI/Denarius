@@ -23,6 +23,7 @@ import { AccountsTable } from '../../components/accounts-table/accounts-table';
 import { AccountsService } from '../../services/accounts.service';
 import { Account } from '../../../shared/accounts/account';
 import { AccountListService } from '../../../shared/accounts/account-list.service';
+import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { AccountFilters } from '../../types/account-filters';
 
 @Component({
@@ -118,6 +119,6 @@ export class AccountsPage {
 					? this.saving.save(this.accountsService.update(account.id, input), 'Conta salva.')
 					: this.saving.save(this.accountsService.create(input), 'Conta criada.'),
 		};
-		this.dialog.open(NameColorForm, { data });
+		this.dialog.open(NameColorForm, { ...FORM_DIALOG, data });
 	}
 }

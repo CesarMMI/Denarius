@@ -37,6 +37,7 @@ import { quotedName } from '../../../shared/quoted-name/quoted-name';
 import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
 import { rowSaving } from '../../../shared/row-saving/row-saving';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
+import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { DeleteSelectedButton } from '../../components/delete-selected-button/delete-selected-button';
 import {
 	DeleteSelectedDialog,
@@ -221,7 +222,7 @@ export class TransactionsPage {
 						)
 					: this.saving.save(this.transactionsService.create(input), () => this.savedMessage('Transação criada', input)),
 		};
-		this.dialog.open(TransactionForm, { data });
+		this.dialog.open(TransactionForm, { ...FORM_DIALOG, data });
 	}
 
 	protected delete({ id, description, categoryId, accountId, value, date }: Transaction) {

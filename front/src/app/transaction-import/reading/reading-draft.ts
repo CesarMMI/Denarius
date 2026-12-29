@@ -153,12 +153,12 @@ export function readingToDraft(reading: ImportReading): ReadingDraft {
 
 /** Whether two drafts define the same reading, by their values, even while a field is empty or wrong (FR-036). */
 export function sameReading(a: ReadingDraft, b: ReadingDraft): boolean {
-	const [valuesA, valuesB] = [comparable(a), comparable(b)];
+	const [valuesA, valuesB] = [comparableReading(a), comparableReading(b)];
 	return (Object.keys(valuesA) as (keyof typeof valuesA)[]).every((key) => valuesA[key] === valuesB[key]);
 }
 
 /** The values of a draft with the separator as the character it stands for, or the text of "Outro" while it is none. */
-function comparable({ separator, otherSeparator, ...values }: ReadingDraft) {
+export function comparableReading({ separator, otherSeparator, ...values }: ReadingDraft) {
 	return { ...values, separator: separatorOf({ separator, otherSeparator }) ?? otherSeparator };
 }
 

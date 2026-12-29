@@ -23,6 +23,7 @@ import { CategoriesFilters } from '../../components/categories-filters/categorie
 import { buildCategory } from '../../../shared/categories/category-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { Category } from '../../../shared/categories/category';
+import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { CategoriesPage } from './categories-page';
 
 registerLocaleData(localePt);
@@ -432,6 +433,7 @@ describe('CategoriesPage', () => {
 			button('Nova categoria').click();
 
 			expect(dialog.open).toHaveBeenCalledWith(NameColorForm, {
+				...FORM_DIALOG,
 				data: { noun: 'categoria', item: undefined, save: expect.any(Function) },
 			});
 			const req = httpTesting.expectOne(baseUrl);
@@ -452,6 +454,7 @@ describe('CategoriesPage', () => {
 			rowButton(0, 'Editar').click();
 
 			expect(dialog.open).toHaveBeenCalledWith(NameColorForm, {
+				...FORM_DIALOG,
 				data: { noun: 'categoria', item: mercado, save: expect.any(Function) },
 			});
 			const req = httpTesting.expectOne(`${baseUrl}/${mercado.id}`);

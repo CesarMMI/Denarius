@@ -13,6 +13,7 @@ import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { Category } from '../../../shared/categories/category';
 import { buildCategory } from '../../../shared/categories/category-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
+import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { LayoutDialog, LayoutDialogData } from '../../components/layout-dialog/layout-dialog';
 import { buildImportLayout, buildImportReading } from '../../testing/import-fixtures';
 import { ImportLayout, ImportLayoutInput } from '../../types/import-layout';
@@ -317,6 +318,7 @@ describe('LayoutsPage', () => {
 			rowButton(0, 'Editar').click();
 
 			expect(dialog.open).toHaveBeenCalledWith(LayoutDialog, {
+				...FORM_DIALOG,
 				data: {
 					mode: 'edit',
 					name: 'Nubank',

@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Observable } from 'rxjs';
 import { dialogSaving } from '../dialog-saving/dialog-saving';
+import { FormDialog, unsavedChanges } from '../unsaved-changes/unsaved-changes';
 
 /** The colors the dialog offers; a new item starts with the first one. */
 const DEFAULT_COLORS = [
@@ -57,7 +58,7 @@ export interface NameColorFormData {
 		MatProgressSpinnerModule,
 	],
 })
-export class NameColorForm {
+export class NameColorForm implements FormDialog {
 	private readonly data = inject<NameColorFormData>(MAT_DIALOG_DATA);
 	private readonly item = this.data.item;
 	protected readonly title = `${this.item ? 'Editar' : 'Nova'} ${this.data.noun}`;
@@ -77,6 +78,7 @@ export class NameColorForm {
 
 	private readonly dialogSaving = dialogSaving<NameColor>(this.form);
 	protected readonly saving = this.dialogSaving.saving;
+	readonly unsaved = unsavedChanges(() => this.form.getRawValue());
 
 	/** The custom color picker gives the code in lower case. */
 	protected isPicked(color: string) {

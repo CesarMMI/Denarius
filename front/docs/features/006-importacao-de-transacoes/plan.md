@@ -654,12 +654,8 @@ O jsdom não rola nem mede. No navegador, com a cópia, em 1024×640, com o diá
 
 **Aprovação**: spec e plan aprovados pelo usuário em 2026-12-28, com as duas perdas a mais (o "Recarregar" e o padrão fora das listas), o teste que dá lugar a outros e um texto no lugar de um erro.
 
-## Tarefas
+## Alteração de 2026-12-29: perguntar antes de fechar sem salvar
 
-- [X] T096 Testes que falham: o texto, a rolagem, o padrão mantido e o "Recarregar" (FR-041, FR-042, FR-073, SC-019)
-- [X] T097 `dropMissingChoice` devolve o que esvaziou, e o diálogo mostra o texto e rola até ele
-- [X] T098 O padrão fora das listas é mantido, e "Recarregar" busca as três
-- [X] T099 Suíte, lint, build e Prettier
-- [X] T100 Teste de uso com o `end-user`, no banco em memória
-- [X] T101 `docs/design.md`, a skill `scaffold-feature`, o limite sobre "Editar layout" no plan da 002, `ROADMAP.md` e `CHANGELOG.md`
-- [X] T102 Revisão final do `reviewer`
+Mudam a "Saída", o FR-023 e o FR-038 da [spec](./spec.md): os diálogos de layout perguntam antes de perder o que foi mudado, e sair da importação com um deles aberto faz uma pergunta só. O `confirm-dialog` vai para `shared/`. O motivo, as decisões e as tarefas estão no [plan da 001](../001-categorias/plan.md) ("perguntar antes de fechar sem salvar").
+
+**As tarefas entregues (T096 a T102) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T103.

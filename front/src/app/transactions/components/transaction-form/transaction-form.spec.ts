@@ -112,6 +112,61 @@ describe('TransactionForm', () => {
 		await fixture.whenStable();
 	}
 
+	describe('what would be lost by closing it', () => {
+		const lost = () => fixture.componentInstance.unsaved.exist();
+
+		it.each([
+			['new', undefined],
+			['edited', feira],
+		])('should have nothing to lose when it opens, %s', async (_, edited) => {
+			await render(edited);
+
+			expect(lost()).toBe(false);
+		});
+
+		it.each(['value', 'date', 'description'])('should have the %s typed, until it is undone', async (name) => {
+			await render(feira);
+			const before = input(name).value;
+
+			await type(name, name === 'description' ? 'Outra' : name === 'date' ? '02/01/2026' : '99,90');
+			expect(lost()).toBe(true);
+
+			await type(name, before);
+			expect(lost()).toBe(false);
+		});
+
+		it('should compare the date by its day, because today starts with the time', async () => {
+			await render(undefined);
+			const today = input('date').value;
+
+			await type('date', '02/01/2026');
+			expect(lost()).toBe(true);
+
+			await type('date', today);
+			expect(lost()).toBe(false);
+		});
+
+		it('should have the kind chosen', async () => {
+			await render(undefined);
+
+			await setSign('Entrada');
+
+			expect(lost()).toBe(true);
+		});
+
+		it.each(['categoryId', 'accountId'])('should have the %s chosen', async (name) => {
+			await render(undefined);
+
+			const select = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+				MatSelectHarness.with({ selector: `[formControlName="${name}"]` }),
+			);
+			await select.open();
+			await (await select.getOptions()).at(-1)!.click();
+
+			expect(lost()).toBe(true);
+		});
+	});
+
 	describe('creating', () => {
 		beforeEach(() => render(undefined));
 

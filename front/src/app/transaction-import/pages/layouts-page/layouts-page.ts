@@ -20,6 +20,7 @@ import { urlPaging } from '../../../shared/paging/url-paging';
 import { quotedName } from '../../../shared/quoted-name/quoted-name';
 import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
 import { rowSaving } from '../../../shared/row-saving/row-saving';
+import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { LayoutDialog, LayoutDialogData } from '../../components/layout-dialog/layout-dialog';
 import { LayoutsTable } from '../../components/layouts-table/layouts-table';
 import { ImportLayoutsService } from '../../services/import-layouts.service';
@@ -95,7 +96,7 @@ export class LayoutsPage {
 			categories: this.dialogCategories,
 			save: (input) => this.saving.save(this.layoutsService.update(layout.id, input), 'Layout salvo.'),
 		};
-		this.dialog.open(LayoutDialog, { data });
+		this.dialog.open(LayoutDialog, { ...FORM_DIALOG, data });
 	}
 
 	protected delete({ id, name, defaultAccountId, defaultCategoryId, reading }: ImportLayout) {

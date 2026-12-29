@@ -25,6 +25,7 @@ import { AccountsFilters } from '../../components/accounts-filters/accounts-filt
 import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { Account } from '../../../shared/accounts/account';
+import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { AccountFilters } from '../../types/account-filters';
 import { AccountsPage } from './accounts-page';
 
@@ -379,6 +380,7 @@ describe('AccountsPage', () => {
 			button('Nova conta').click();
 
 			expect(dialog.open).toHaveBeenCalledWith(NameColorForm, {
+				...FORM_DIALOG,
 				data: { noun: 'conta', item: undefined, save: expect.any(Function) },
 			});
 			const req = httpTesting.expectOne(baseUrl);
@@ -399,6 +401,7 @@ describe('AccountsPage', () => {
 			rowButton(0, 'Editar').click();
 
 			expect(dialog.open).toHaveBeenCalledWith(NameColorForm, {
+				...FORM_DIALOG,
 				data: { noun: 'conta', item: corrente, save: expect.any(Function) },
 			});
 			const req = httpTesting.expectOne(`${baseUrl}/${corrente.id}`);

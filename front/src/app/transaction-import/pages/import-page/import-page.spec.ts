@@ -13,7 +13,8 @@ import { LateChanges } from '../../../shared/late-changes/late-changes';
 import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { buildCategory } from '../../../shared/categories/category-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
-import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
+import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
+import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { LayoutDialog, LayoutDialogData } from '../../components/layout-dialog/layout-dialog';
 import { buildImportLayout, buildImportPreviewLine, buildImportReading } from '../../testing/import-fixtures';
 import { ImportLayout, ImportLayoutInput, ImportReading } from '../../types/import-layout';
@@ -1515,8 +1516,9 @@ describe('ImportPage', () => {
 			dialog.open.mockReturnValue({ afterClosed: () => of(undefined) });
 			button(label)!.click();
 			fixture.detectChanges();
-			const calls = dialog.open.mock.calls.filter(([component]) => component === LayoutDialog);
-			return calls.at(-1)![1].data;
+			const [, config] = dialog.open.mock.calls.filter(([component]) => component === LayoutDialog).at(-1)!;
+			expect(config).toMatchObject(FORM_DIALOG);
+			return config.data;
 		}
 
 		function inputOf(layout: ImportLayout, overrides: Partial<ImportLayoutInput> = {}): ImportLayoutInput {

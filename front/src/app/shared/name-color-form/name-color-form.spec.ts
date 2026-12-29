@@ -99,6 +99,37 @@ describe.each([
 		await fixture.whenStable();
 	}
 
+	describe('what would be lost by closing it', () => {
+		const lost = () => fixture.componentInstance.unsaved.exist();
+
+		it('should have nothing to lose when it opens, new or edited', async () => {
+			await render();
+			expect(lost()).toBe(false);
+
+			TestBed.resetTestingModule();
+			await render(item);
+			expect(lost()).toBe(false);
+		});
+
+		it('should have the name typed, until it is undone', async () => {
+			await render(item);
+
+			await typeName(renamed);
+			expect(lost()).toBe(true);
+
+			await typeName(item.name);
+			expect(lost()).toBe(false);
+		});
+
+		it('should have the color chosen', async () => {
+			await render(item);
+
+			swatches()[0].click();
+
+			expect(lost()).toBe(true);
+		});
+	});
+
 	describe('creating', () => {
 		beforeEach(() => render());
 

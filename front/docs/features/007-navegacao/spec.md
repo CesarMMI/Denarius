@@ -20,7 +20,7 @@ O endereço, o conteúdo e a saída de cada página ficam na spec dela.
 - O que vem depois de `?` num endereço que não existe continua nele, e vale o que a [002](../002-transacoes/spec.md) diz (FR-028 e FR-029): `/transacoes?month=2026-11` abre Transações com o filtro de novembro, e um `categoryId` malformado, com o erro da lista.
 - Os endereços antigos que têm um novo no lugar levam a ele, e não a Transações: `/transactions/import` abre a importação ([006](../006-importacao-de-transacoes/spec.md)).
 - Até a primeira página abrir, o título é "Denarius". Ao trocar de página pelo menu ou por um link, continua o da anterior até a nova abrir; no "Voltar" e no "Avançar", o navegador pode mostrar antes o nome que guardou. Uma página aberta cujos dados não carregaram tem o título dela.
-- Quem fica na importação volta a ver o título dela na aba ([006](../006-importacao-de-transacoes/spec.md), "Saída"). Os passos, os filtros e os diálogos não mudam o título.
+- Quem recusa a saída, na importação ([006](../006-importacao-de-transacoes/spec.md), "Saída") ou com algo mudado num diálogo ([001](../001-categorias/spec.md), FR-043), volta a ver na aba o título da página em que está. Os passos, os filtros e os diálogos não mudam o título.
 
 ## Requisitos
 

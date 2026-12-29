@@ -13,6 +13,9 @@ import './transaction-import/pages/layouts-page/layouts-page';
 import './transactions/pages/transactions-page/transactions-page';
 import { AccountsPage } from './accounts/pages/accounts-page/accounts-page';
 import { accountsRoutes } from './accounts/accounts.routes';
+import { categoriesRoutes } from './categories/categories.routes';
+import { leaveFormGuard } from './shared/unsaved-changes/leave-form.guard';
+import { transactionsRoutes } from './transactions/transactions.routes';
 
 describe('routes', () => {
 	beforeEach(() => {
@@ -37,6 +40,14 @@ describe('routes', () => {
 		expect(route.component).toBeUndefined();
 		expect(await route.loadChildren!()).toBe(accountsRoutes);
 		expect(await accountsRoutes[0].loadComponent!()).toBe(AccountsPage);
+	});
+
+	it.each([
+		['transactions', transactionsRoutes],
+		['categories', categoriesRoutes],
+		['accounts', accountsRoutes],
+	])('should guard the page of /%s against losing what was typed in a dialog', (_, [route]) => {
+		expect(route.canDeactivate).toEqual([leaveFormGuard]);
 	});
 
 	it.each([

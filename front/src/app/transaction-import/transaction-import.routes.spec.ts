@@ -3,6 +3,7 @@ import { provideLocationMocks, SpyLocation } from '@angular/common/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { routes } from '../app.routes';
+import { leaveFormGuard } from '../shared/unsaved-changes/leave-form.guard';
 import { leaveImportGuard } from './leave-import.guard';
 import { ImportPage } from './pages/import-page/import-page';
 import { LayoutsPage } from './pages/layouts-page/layouts-page';
@@ -17,10 +18,10 @@ describe('transaction import routes', () => {
 		expect(await route.loadComponent!()).toBe(ImportPage);
 	});
 
-	it('should open the layouts page on demand, with no guard, next to the import page', async () => {
+	it('should open the layouts page on demand, guarded against losing what was typed in a dialog, next to the import page', async () => {
 		const route = transactionImportRoutes.find((candidate) => candidate.path === 'layouts')!;
 
-		expect(route.canDeactivate).toBeUndefined();
+		expect(route.canDeactivate).toEqual([leaveFormGuard]);
 		expect(route.component).toBeUndefined();
 		expect(await route.loadComponent!()).toBe(LayoutsPage);
 	});
