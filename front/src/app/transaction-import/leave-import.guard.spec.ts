@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -5,6 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { firstValueFrom, isObservable, NEVER, Observable, of, Subject } from 'rxjs';
+import { provideNavigation } from '../core/providers/navigation.providers';
 import { ConfirmDialog } from './components/confirm-dialog/confirm-dialog';
 import { leaveImportGuard } from './leave-import.guard';
 import { ImportPage } from './pages/import-page/import-page';
@@ -129,5 +131,159 @@ describe('leaveImportGuard while the batch is being sent (FR-068)', () => {
 
 		expect(await leaving).toBe(true);
 		expect(router.url).toBe('/accounts');
+	});
+});
+
+/** With the app's navigation and the real dialog, since what is under test is where the browser's buttons lead. */
+describe('leaveImportGuard with the "Voltar" of the browser', () => {
+	@Component({ template: '' })
+	class ChosenFilePage {
+		readonly hasPendingImport = signal(true);
+		readonly importing = signal(false);
+		readonly importEnded = new Subject<boolean>();
+	}
+
+	@Component({ template: '' })
+	class OtherPage {}
+
+	let page: ChosenFilePage;
+	let router: Router;
+	let location: Location;
+
+	const questions = () => document.querySelectorAll('mat-dialog-container');
+
+	/**
+	 * The router takes the change of the address in a timeout, and the dialog comes and goes after it. `whenStable()`
+	 * does not serve here: a navigation that waits for the answer keeps the app unstable.
+	 */
+	async function settle() {
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		TestBed.tick();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+	}
+
+	async function back() {
+		location.back();
+		await settle();
+	}
+
+	async function answer(label: string) {
+		Array.from(questions()[0].querySelectorAll('button'))
+			.find((button) => button.textContent?.trim() === label)!
+			.click();
+		await settle();
+	}
+
+	afterEach(() => TestBed.inject(MatDialog).closeAll());
+
+	beforeEach(async () => {
+		TestBed.configureTestingModule({
+			providers: [
+				provideNavigation([
+					{ path: 'reports', component: OtherPage },
+					{ path: 'accounts', component: OtherPage },
+					{ path: 'import', component: ChosenFilePage, canDeactivate: [leaveImportGuard] },
+				]),
+				{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+			],
+		});
+		router = TestBed.inject(Router);
+		location = TestBed.inject(Location);
+		// Without it, the router does not hear the buttons of the browser.
+		router.initialNavigation();
+		const harness = await RouterTestingHarness.create();
+		for (const address of ['/reports', '/accounts']) await harness.navigateByUrl(address);
+		page = await harness.navigateByUrl('/import', ChosenFilePage);
+	});
+
+	it('should ask only once when it is pressed again with the question open', async () => {
+		await back();
+		await back();
+
+		expect(questions()).toHaveLength(1);
+	});
+
+	it('should go as many pages back as it was pressed when the import is discarded', async () => {
+		await back();
+		await back();
+
+		await answer('Descartar');
+
+		expect(router.url).toBe('/reports');
+		expect(location.path()).toBe('/reports');
+	});
+
+	it('should stay on the import when the discard is refused, and go to the page before the next time', async () => {
+		await back();
+		await back();
+
+		await answer('Cancelar');
+
+		expect(location.path()).toBe('/import');
+		expect(questions()).toHaveLength(0);
+		await back();
+		await answer('Descartar');
+		expect(location.path()).toBe('/accounts');
+	});
+
+	it('should close the question when "Avançar" brings the import back', async () => {
+		await back();
+
+		location.forward();
+		await settle();
+
+		expect(questions()).toHaveLength(0);
+		expect(router.url).toBe('/import');
+		expect(location.path()).toBe('/import');
+	});
+
+	it('should stay on the import when it reaches an earlier visit to it, and go on from there', async () => {
+		page.hasPendingImport.set(false);
+		await router.navigateByUrl('/accounts');
+		await router.navigateByUrl('/import');
+		await back();
+		await back();
+
+		expect(questions()).toHaveLength(0);
+		expect(router.url).toBe('/import');
+		await back();
+		await answer('Descartar');
+		expect(location.path()).toBe('/accounts');
+	});
+
+	it('should go to the page before after the API refuses the import with the question open', async () => {
+		await back();
+		await back();
+
+		page.importEnded.next(false);
+		await settle();
+
+		expect(location.path()).toBe('/import');
+		await back();
+		await answer('Descartar');
+		expect(location.path()).toBe('/accounts');
+	});
+
+	it('should ask for "Avançar" too', async () => {
+		page.hasPendingImport.set(false);
+		await router.navigateByUrl('/reports');
+		await back();
+
+		location.forward();
+		await settle();
+
+		expect(questions()).toHaveLength(1);
+		await answer('Descartar');
+		expect(location.path()).toBe('/reports');
+	});
+
+	it('should follow it when the question came from the menu', async () => {
+		router.navigateByUrl('/reports');
+		await settle();
+		await back();
+
+		await answer('Descartar');
+
+		expect(location.path()).toBe('/accounts');
 	});
 });

@@ -32,4 +32,9 @@ export const routes: Routes = [
 		path: 'reports',
 		loadChildren: () => import('./reports/reports.routes').then((m) => m.reportsRoutes),
 	},
+	// An address that does not exist opens the same page as the root.
+	{
+		path: '**',
+		redirectTo: 'transactions',
+	},
 ];

@@ -50,7 +50,7 @@ Os cenários, os requisitos e os critérios têm número fixo: os que faltam dei
 - Ao recarregar (por "Recarregar", salvar, excluir ou desfazer), as linhas atuais ficam visíveis, sem indicador, até a nova lista chegar; já uma mudança de filtro ou de ordenação troca as linhas pelo indicador.
 - Filtros e ordenação valem só enquanto a página está aberta: não vão para o endereço e voltam ao padrão a cada visita.
 - Só uma mensagem aparece por vez; uma nova substitui a anterior, e uma exclusão cuja mensagem foi substituída não pode mais ser desfeita.
-- Acessibilidade, a do Material (foco preso no diálogo e devolvido ao botão; mensagens anunciadas sem mover o foco). Pontos fracos, trabalho futuro de uma feature própria (junto com os da [002](../002-transacoes/spec.md)): link da quantidade anunciado só pelo número, foco perdido depois de excluir na hora, "Desfazer" com 5 s fixos, #F6BF26 e #C0CA33 com cerca de 1,7:1 de contraste no diálogo, estados da lista não anunciados e título da aba fixo em "Denarius".
+- Acessibilidade, a do Material (foco preso no diálogo e devolvido ao botão; mensagens anunciadas sem mover o foco). Pontos fracos, trabalho futuro de uma feature própria (junto com os da [002](../002-transacoes/spec.md)): link da quantidade anunciado só pelo número, foco perdido depois de excluir na hora, "Desfazer" com 5 s fixos, #F6BF26 e #C0CA33 com cerca de 1,7:1 de contraste no diálogo, e estados da lista não anunciados.
 
 **Criar e editar**
 

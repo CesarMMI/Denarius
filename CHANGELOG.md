@@ -11,6 +11,7 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 - **Excluir uma conta ou uma categoria com transações** (`back`, R12 e R13, `91c7ef8`): a exclusão aceita uma escolha, `deleteTransactions=true`, que exclui todas as transações junto, ou `moveTransactionsTo={id}`, que as move para outra conta ou categoria. As duas são definitivas e tudo ou nada. Sem a escolha, a API continua recusando, então nada muda para quem já a usa. Um layout de importação que tinha a conta ou a categoria como padrão fica sem padrão. Contratos de contas e de categorias 3.1.0.
 - **Excluir uma conta ou uma categoria com transações, nas telas** (`front`, R12 e R13, `58419ec`): "Excluir" deixa de ficar bloqueado. Com transações, de qualquer mês, ele abre um diálogo com a quantidade e a escolha entre movê-las para outra conta ou categoria, já marcada, e excluí-las junto, com o aviso do que muda nos saldos e nos relatórios. Não há "Desfazer" nesse caso. Sem transações, a exclusão continua na hora, com "Desfazer".
 - **A tela aberta se atualiza sozinha** (`front`, R58): quando uma mudança termina depois da troca de tela, como um "Desfazer" clicado em Contas ou uma importação de que a pessoa saiu, Transações, Contas, Categorias e Relatórios mostram o resultado sem "Recarregar". Os filtros, as linhas carregadas, a rolagem e a seleção continuam, e a tela que ficou para trás não busca mais nada. A Importação, os layouts e outra aba do navegador ficam de fora: ali, reabrir a tela ou "Recarregar" traz os dados novos.
+- **Título da aba e endereço que não existe** (`front`, R62): a aba do navegador mostra o nome da página ("Contas · Denarius"), no lugar de só "Denarius" em todas. Um endereço que não existe abre Transações, com o endereço corrigido, em vez de uma tela vazia ao lado do menu.
 
 ### Alterado
 
@@ -58,6 +59,7 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 
 ### Corrigido
 
+- **"Voltar" depois de ficar na importação** (`front`, R63): quem usava o "Voltar" do navegador e recusava a saída pulava uma página no "Voltar" seguinte. Agora ele leva à página anterior à importação, quantas vezes a saída for recusada, e o "Avançar" continua valendo.
 - **O mês do dia escolhido no calendário** (`front`, R54): no campo "Mês", clicar no ano abre os dias, e escolher um mudava o texto do campo sem mudar a lista. Agora vale o mês daquele dia, em Transações, Categorias, Contas e Relatórios.
 - **"Nova transação" sem nenhuma categoria** (`front`, R55): em vez de um diálogo que não dá para salvar, aparece "Cadastre uma categoria antes de registrar uma transação.", com "Ver categorias". O botão espera as categorias carregarem, como já esperava as contas.
 - **Link da quantidade com o mês** (`front`, R56): em Categorias, com um mês escolhido, a quantidade abre só as transações daquele mês.

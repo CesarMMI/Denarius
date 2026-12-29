@@ -57,7 +57,7 @@ Exemplo: o arquivo `extrato.txt`, separado por `;`, sem cabeçalho e sem linhas 
 - **9. Importar**: "Importar 297 transações" abre a confirmação "Importar 297 transações na conta Nubank?", com o total de entradas, o de saídas e "1 linha inválida fica de fora.". Confirmada, a página registra as selecionadas num só lote, vai para `/transactions?accountId=<conta>` e mostra "297 transações importadas.".
 - **10. Recusa da API**: se a API recusar o lote por itens inválidos, nada é registrado, a prévia continua como estava e cada linha recusada mostra, como aviso, o motivo que a API deu (por exemplo, "Categoria não encontrada.", se ela foi excluída noutra aba).
 - **11. Falha**: se a API falhar ou não responder, a página mostra a mensagem da API ou "Não foi possível importar as transações." com "Fechar", a prévia continua, e a página lê o arquivo de novo com a conta antes de deixar importar outra vez: se o lote tiver sido registrado apesar da falha, as linhas aparecem como possíveis duplicadas, desmarcadas.
-- **12. Sair**: o menu, "Layouts" ou o "Voltar" do navegador com um arquivo escolhido pergunta "Descartar a importação?" antes de sair; fechar ou recarregar a aba usa o aviso do próprio navegador. Durante o envio, a pergunta é "Sair da importação?" (FR-068): quem sai continua na página que escolheu e lê ali "297 transações importadas.".
+- **12. Sair**: o menu, "Layouts", o "Voltar" ou o "Avançar" do navegador com um arquivo escolhido pergunta "Descartar a importação?" antes de sair; fechar ou recarregar a aba usa o aviso do próprio navegador. Durante o envio, a pergunta é "Sair da importação?" (FR-068): quem sai continua na página que escolheu e lê ali "297 transações importadas.".
 
 ### Casos-limite
 
@@ -84,6 +84,12 @@ Exemplo: o arquivo `extrato.txt`, separado por `;`, sem cabeçalho e sem linhas 
   - Escolher "Importação" no menu com a importação aberta não a reabre nem descarta o arquivo escolhido.
   - Recusado o descarte, a importação continua aberta, com o mesmo endereço e "Importação" marcado.
   - O "Voltar" do navegador sai da importação, com a confirmação do FR-023, e não volta um passo.
+  - Quem recusa o "Voltar" várias vezes continua com a mesma página antes da importação: o "Voltar" que sair de fato leva a ela (FR-072).
+  - "Voltar" duas vezes, sem responder à pergunta entre elas, vale por duas páginas: "Descartar" leva à segunda.
+  - Se a segunda é uma visita anterior à própria importação (Importação, "Layouts", "Importar"), a pergunta fecha, o arquivo continua, e o "Voltar" seguinte parte dali.
+  - Com a pergunta aberta pelo "Voltar" ou pelo "Avançar", a barra de endereços e o nome da aba já são os da outra página, porque o navegador os troca antes de o app responder; a tela ainda é a da importação. Quem fica vê os dois voltarem.
+  - Se a página anterior é de fora do app, o "Voltar" usa o aviso do próprio navegador, como fechar a aba. Quem sai durante o envio não vê o resultado.
+  - Voltar pelo navegador a uma importação registrada ou descartada abre uma vazia, no passo Arquivo.
 
 ## Requisitos
 
@@ -168,8 +174,9 @@ Exemplo: o arquivo `extrato.txt`, separado por `;`, sem cabeçalho e sem linhas 
 
 ### Saída, acessibilidade e privacidade
 
-- **FR-023**: Sair da página com um arquivo escolhido, mesmo sem prévia, pelo menu, por "Layouts" ou pelo "Voltar" do navegador, DEVE pedir confirmação ("Descartar a importação?"); fechar ou recarregar a aba DEVE acionar o aviso do navegador. Depois de uma importação registrada, a saída não pede confirmação.
+- **FR-023**: Sair da página com um arquivo escolhido, mesmo sem prévia, pelo menu, por "Layouts", pelo "Voltar" ou pelo "Avançar" do navegador, DEVE pedir confirmação ("Descartar a importação?"); fechar ou recarregar a aba DEVE acionar o aviso do navegador. Depois de uma importação registrada, a saída não pede confirmação.
 - **FR-068**: Enquanto a API responde à importação, a pergunta da saída DEVE ser "Sair da importação?", com "As transações já foram enviadas, e sair não cancela o registro. O resultado aparece numa mensagem.", "Ficar" e "Sair". Quem sai NÃO DEVE ser levado a outra página pela resposta, que aparece só na mensagem: a do FR-020 ou, numa recusa ou falha, "Não foi possível importar as transações.". Se a resposta chega com a pergunta aberta, ela fecha sozinha: com o lote registrado, a pessoa vai para onde tinha escolhido; numa recusa ou falha, fica na importação, como se não tivesse saído.
+- **FR-072**: Quando a pessoa fica na importação, porque recusou a saída ou porque a API recusou o lote com a pergunta aberta (FR-068), o histórico do navegador DEVE continuar como estava: o "Voltar" seguinte leva à página anterior, e o "Avançar", à que vinha depois, se houver. Se um deles é usado com a pergunta aberta, tenha ela vindo dele, do menu ou de "Layouts", a pergunta DEVE passar a valer para a página a que o navegador chegou. Se essa página é a importação, a pergunta DEVE fechar, sem descartar nada.
 - **FR-024**: A marcação e a categoria de cada linha DEVEM ter nomes acessíveis com o número da linha ("Importar a linha 12", "Categoria da linha 12"), e o andamento da verificação das duplicadas e da importação DEVE ser anunciado aos leitores de tela. O descarte dos ajustes (FR-071) também, em qualquer passo; com a Leitura aberta, depois do estado da leitura e no mesmo anúncio (FR-060).
 - **FR-045**: O início do arquivo DEVE ter o nome acessível "Início do arquivo".
 - **FR-060**: Ao trocar de passo, o foco do teclado DEVE ir ao nome do passo aberto, e os textos que os leitores de tela anunciam sobre os passos DEVEM estar em português. O conteúdo dos passos fechados NÃO DEVE receber foco nem ser lido. Com a Leitura aberta, o estado da leitura (FR-055) DEVE ser anunciado ao abrir o passo e a cada mudança; com outro passo aberto, o andamento da leitura não é anunciado, só o descarte dos ajustes (FR-024).
@@ -198,6 +205,7 @@ A ordem na tela está no FR-051. Os estados que os requisitos não descrevem:
 - **SC-015**: Em 100% das trocas de layout, a conta da tela é a padrão do layout escolhido ou, sem ela, a que já estava na tela, se não era a padrão do layout de que se saiu; senão, o campo fica vazio. O mesmo vale para a categoria padrão.
 - **SC-016**: Em 100% das vezes em que ajustes são descartados (FR-071), a Conferência diz isso na próxima vez que mostra a prévia, mesmo depois de várias leituras seguidas.
 - **SC-017**: Em 100% dos usos da caixa do cabeçalho, nenhuma linha que o filtro esconde muda de marcação.
+- **SC-018**: Em 100% das saídas recusadas, quantas forem seguidas, o "Voltar" seguinte leva à página que vinha antes da importação (FR-072).
 
 ## Fora de escopo
 

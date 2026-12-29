@@ -53,7 +53,7 @@ src/app/{plural}/
 
 - Every file with behavior has its `.spec.ts` beside it. Classes have no `Component` suffix; use `templateUrl`/`styleUrl`, not inline.
 - Once another feature uses the entity, its type, fixture and full list (`{singular}-list.service.ts`, which goes through the pages with `fetchAllPages`) move to `shared/{plural}/`, as `shared/categories/` and `shared/accounts/` did.
-- **Wiring:** a lazy route in `app.routes.ts` (`loadChildren`), the link at the end of `links` in `core/components/sidenav/sidenav.ts`, and the new link in `app.spec.ts`, which asserts the exact list. Import nothing of the feature eagerly: the initial bundle is near its budget.
+- **Wiring:** a lazy route in `app.routes.ts` (`loadChildren`), before the final `**`; the `title` of the page in `{plural}.routes.ts`, the same text as its header (the tab shows it), and its case in `app.routes.spec.ts`; the link at the end of `links` in `core/components/sidenav/sidenav.ts`, and the new link in `app.spec.ts`, which asserts the exact list. Import nothing of the feature eagerly: the initial bundle is near its budget.
 
 ## What the files don't tell
 

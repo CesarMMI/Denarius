@@ -13,7 +13,7 @@ Identidade visual e padrões de interface do front. Vale para toda feature; a sp
 ## Layout
 
 - Menu lateral fixo, com o ícone e o nome "Denarius" no topo. Itens: **Relatórios** (`insights`), **Transações** (`receipt_long`), **Importação** (`upload_file`), **Categorias** (`sell`), **Contas** (`account_balance_wallet`). O item da seção aberta fica marcado, também nas subpáginas dela (como os layouts, na Importação), e é anunciado aos leitores de tela como a página atual.
-- Cada página abre com um cabeçalho (`shared/page-header`): título em destaque e as ações da página à direita.
+- Cada página abre com um cabeçalho (`shared/page-header`): título em destaque e as ações da página à direita. O título da aba do navegador é o mesmo nome, seguido de " · Denarius" ([007](features/007-navegacao/spec.md)).
 - Conteúdo em cards de cantos arredondados, com espaçamento consistente; títulos de bloco dentro do card.
 - Tabelas Material; só as linhas rolam, e o cabeçalho da página, os filtros, o cabeçalho das colunas e o contador (ou o paginador) ficam à vista. Os filtros ficam sempre no card, sem botão para ocultá-los.
 - **Listas com rolagem infinita** ([005](features/005-paginacao/spec.md), alteração de 2026-12-18), nas transações, nas categorias e nas contas:

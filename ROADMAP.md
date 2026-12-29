@@ -22,7 +22,7 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| W. Pontas soltas | R61, R62, R63, R71 e R72 | Feature pequena |
+| W. Pontas soltas | R61, R71 e R72 | Feature pequena |
 | X. Dividir a página de transações | R65 | Refatoração; pode esperar o novo visual |
 
 ## Itens
@@ -33,12 +33,6 @@ Os achados da parte 6 vêm da leitura do front fora da importação e do uso das
 - Se a restauração falha, o item se perde: a mensagem de erro não oferece tentar de novo. Vale para as quatro listas.
 - Uma conta ou categoria restaurada volta com outro id, e o layout que a tinha como padrão fica sem ela. As specs deixam só o aviso fora de escopo.
 - Sugestão: "Tentar de novo" na mensagem de erro, e aceitar o caso do layout.
-
-**R62. Endereço desconhecido abre uma tela vazia** (proposto, importância baixa)
-`/transacoes` mostra só o menu, sem dizer nada. Sugestão: uma rota final que leve a Transações. Junto, dar um título a cada página: hoje a aba do navegador diz "Denarius" em todas.
-
-**R63. "Voltar" pula uma página depois de recusar a saída da importação** (proposto, importância baixa)
-O `canceledNavigationResolution` do Angular está no padrão; a opção `computed` corrige. Conferir as outras saídas de página antes.
 
 **R65. A exclusão das selecionadas dentro da página de transações** (proposto, importância baixa)
 A `transactions-page.ts` tem 371 linhas, e cerca de um terço é a exclusão das selecionadas, que sairia para uma classe própria, como no R36. Se o novo visual vier logo, fazer junto com ele.
@@ -73,6 +67,8 @@ Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria ref
 - **Contratos de tela** (`contracts/*-ui.md`): só existem nas features 001 a 003 do front e repetem o que a spec e o código dizem. Os da 001 e da 002 ainda descrevem controles que saíram, como o botão dos filtros e o menu de ordenação, com as mudanças em seções no fim. Reescrevê-los ou tirá-los; a sugestão é tirar.
 - **F4, "Angular Material primeiro":** contradiz a base escolhida para o novo visual (CDK e componentes próprios). Rever quando ele começar.
 - **Filtros e mês no endereço:** Relatórios não lê nem guarda o mês nele, e as listas só o usam para começar. Quem segue um link de Categorias ou de Relatórios e volta encontra a tela sem o mês escolhido.
+- **"Voltar" do navegador com um diálogo aberto:** fecha o diálogo e sai da página, e o que foi digitado em "Nova transação" se perde sem aviso. As specs aceitam (001, "Casos-limite"); decidir se vale perguntar, como na importação.
+- **Página que não carrega:** se o servidor do front cai no meio do uso, um clique no menu não faz nada nem avisa. Tratar com a publicação do app, que também precisa entregar o `index.html` em qualquer endereço.
 - **Seleção em Contas e Categorias:** marcar linhas só muda o contador, porque nenhuma ação usa a seleção (005 FR-026). Decidir se ela fica no novo visual.
 - **Transferências e estornos:** hoje contam como receita ou despesa nos relatórios. Se importar, pedem um conceito próprio no domínio.
 - **Autenticação:** a aplicação supõe um único usuário e não tem login. Tratar antes de uma demo pública.

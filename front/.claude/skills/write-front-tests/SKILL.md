@@ -23,7 +23,8 @@ Every spec sits next to its file and has a model in the codebase — find the cl
 | Dialog form | fake `MatDialogRef` + `MAT_DIALOG_DATA` with a `save` spy in a `render()` helper | `transactions/components/transaction-form/transaction-form.spec.ts` |
 | Page | real `HttpTestingController`, fake `MatDialog` and `MatSnackBar`, `FakeIntersectionObserver` stubbed | `categories/pages/categories-page/categories-page.spec.ts`, `transactions/pages/transactions-page/transactions-page.spec.ts` |
 | App shell / router | `provideRouter` with blank components | `app.spec.ts` |
-| Real routes (redirects, lazy pages) | `provideRouter(routes)` + a side-effect import of each page the navigation loads | `app.routes.spec.ts` |
+| Real routes (redirects, lazy pages, tab titles) | `provideNavigation(routes)`, the router as the app sets it up, + a side-effect import of each page the navigation loads | `app.routes.spec.ts` |
+| The browser's "Voltar" and "Avançar" | `provideNavigation([...])` + `router.initialNavigation()`, or the router does not hear them; `Location.back()`/`forward()`, then a short timeout | `navigation.providers.spec.ts`, `leave-import.guard.spec.ts` |
 
 In a model, the setup and the helpers come before its first test. The page specs are long: read that part, about 200 lines, and only the tests closest to yours.
 
@@ -63,7 +64,7 @@ Each of these cost an investigation; the last one hangs the test without an erro
 - **`mat-select` bound with `[formField]` goes through its ControlValueAccessor**: `triggerEventHandler('valueChange')` does not change the form. Use `MatSelectHarness.clickOptions({ text })`. For `MonthField`, `By.directive(MonthField)` then `componentInstance.value.set(new Date(...))`.
 - **Debounced text filters** (`debounce(path.x!, 300)`) update the model only after the pause, or at once on blur (`markAsTouched` flushes). Test both: `MatInputHarness.setValue` + 300 ms; `setValue` + `.blur()`.
 - **`expectOne`/`expectNone` with a string compare it with the URL *with* its query string.** For a request with params (the lists always send `orderBy`/`asc`, the reports `month`), use a predicate on `req.url`, or `expectNone` never fails. And call `expectNone` before awaiting stability: after `await fixture.whenStable()`, a pending reload hangs the test and the assertion never runs.
-- **Navigating the real routes loads the lazy pages inside the test.** With `provideRouter(routes)`, `navigateByUrl` runs each `loadChildren`/`loadComponent`, and the first load of a page brings Material and forms (Chart.js for `/reports`) into the worker within the test's 5 s timeout: the test passes alone and times out now and then under the full suite. Import each page the navigation reaches for its side effect (`import './transactions/pages/transactions-page/transactions-page';`), with a comment saying why, so the cost moves to the import phase. Don't raise the timeout.
+- **Navigating the real routes loads the lazy pages inside the test.** With the app's `routes`, `navigateByUrl` runs each `loadChildren`/`loadComponent`, and the first load of a page brings Material and forms (Chart.js for `/reports`) into the worker within the test's 5 s timeout: the test passes alone and times out now and then under the full suite. Import each page the navigation reaches for its side effect (`import './transactions/pages/transactions-page/transactions-page';`), with a comment saying why, so the cost moves to the import phase. Don't raise the timeout.
 - **In page specs, never drive an action through a harness when it triggers a list request**: the harness's `whenStable()` waits on the request and hangs forever. Change filters through the filters component's `model` (`filters()!.filters.set({...})`) and sort by clicking the column's `th.mat-sort-header` (`sortBy('Saldo')`), then `expectList()`.
 
 ## What to cover
@@ -100,6 +101,7 @@ docker compose run --rm --no-deps web npx prettier --write <changed specs>
 
 ## Common Mistakes
 
+- `await TestBed.inject(ApplicationRef).whenStable()` with a navigation waiting for a guard's question → the same hang: a pending navigation keeps the app unstable. Wait with a short timeout and `TestBed.tick()`.
 - `await fixture.whenStable()` with a list request pending → the test hangs until Vitest's timeout. Use `detectChanges()` for loading states and `expectList()` (which ticks) before awaiting.
 - A page or `app-list-more` spec without the `FakeIntersectionObserver` stub → `IntersectionObserver is not defined`; forgetting `setVisible(false)` before flushing a batch → the next one is asked at once and `verify()` fails.
 - Using a harness in a page spec for an action that reloads the list → same hang.
