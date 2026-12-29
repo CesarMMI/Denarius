@@ -14,6 +14,7 @@ import { infiniteList } from '../../../shared/paging/infinite-list';
 import { ListCounter } from '../../../shared/paging/list-counter/list-counter';
 import { ListMore } from '../../../shared/paging/list-more/list-more';
 import { listSelection } from '../../../shared/paging/list-selection';
+import { quotedName } from '../../../shared/quoted-name/quoted-name';
 import { rowSaving } from '../../../shared/row-saving/row-saving';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
 import { CategoriesFilters } from '../../components/categories-filters/categories-filters';
@@ -86,8 +87,8 @@ export class CategoriesPage {
 		restore: ({ name, color }) =>
 			this.saving.restore(
 				this.categoriesService.create({ name, color }),
-				'Categoria restaurada.',
-				'Não foi possível restaurar a categoria.',
+				`Categoria ${quotedName(name)} restaurada.`,
+				`Não foi possível restaurar a categoria ${quotedName(name)}.`,
 			),
 		noun: 'categoria',
 		moveWarning: 'Os gastos por categoria dos relatórios mudam, também os de meses passados.',

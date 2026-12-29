@@ -13,7 +13,7 @@ O que falta fazer no Denarius. Reúne os pontos encontrados na revisão de códi
 | 3. Consultas e relatórios | Primeira leitura feita em 2026-12-26, com os achados já entregues. Falta a leitura do usuário |
 | 4. Importação | Primeira leitura feita em 2026-12-26, no back e no front, com os achados já entregues. Falta a leitura do usuário |
 | 5. Contrato | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
-| 6. Front | Primeira leitura feita em 2026-12-27, com os achados abaixo (R65 e R71). Falta a leitura do usuário |
+| 6. Front | Primeira leitura feita em 2026-12-27, com o achado abaixo (R65). Falta a leitura do usuário |
 | 7. Harness | Primeira leitura feita em 2026-12-27, com os achados já entregues. Falta a leitura do usuário |
 
 As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revisadas.
@@ -22,7 +22,6 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
-| W. Ponta solta | R71 | Feature pequena |
 | X. Dividir a página de transações | R65 | Refatoração; pode esperar o novo visual |
 
 ## Itens
@@ -30,10 +29,7 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 Os achados da parte 6 vêm da leitura do front fora da importação e do uso das telas com 300 transações inventadas, no `compose.uso.yaml`. O que é só aparência está em "Para o novo visual".
 
 **R65. A exclusão das selecionadas dentro da página de transações** (proposto, importância baixa)
-A `transactions-page.ts` tem 371 linhas, e cerca de um terço é a exclusão das selecionadas, que sairia para uma classe própria, como no R36. Se o novo visual vier logo, fazer junto com ele.
-
-**R71. A lista de categorias e contas envelhece dentro do diálogo** (proposto, importância baixa)
-Se a categoria ou a conta escolhida em "Nova transação" foi excluída noutra aba, "Salvar" mostra "Categoria não encontrada.", mas a lista continua com ela, ainda escolhida, e nada aponta o campo. A pessoa precisa descobrir que deve escolher outra. Achado no teste de uso do R60. Sugestão: buscar as listas de novo na recusa. Parecido ao excluir com transações: se o destino foi excluído noutra aba, a mensagem é só "Categoria de destino não encontrada.", sem dizer que a exclusão não aconteceu.
+A `transactions-page.ts` tem 378 linhas, e cerca de um terço é a exclusão das selecionadas, que sairia para uma classe própria, como no R36. Se o novo visual vier logo, fazer junto com ele.
 
 ## Para o novo visual
 
@@ -59,7 +55,8 @@ Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria ref
 - **Contratos de tela** (`contracts/*-ui.md`): só existem nas features 001 a 003 do front e repetem o que a spec e o código dizem. Os da 001 e da 002 ainda descrevem controles que saíram, como o botão dos filtros e o menu de ordenação, com as mudanças em seções no fim. Reescrevê-los ou tirá-los; a sugestão é tirar.
 - **F4, "Angular Material primeiro":** contradiz a base escolhida para o novo visual (CDK e componentes próprios). Rever quando ele começar.
 - **Filtros e mês no endereço:** Relatórios não lê nem guarda o mês nele, e as listas só o usam para começar. Quem segue um link de Categorias ou de Relatórios e volta encontra a tela sem o mês escolhido.
-- **Item excluído que só existe na mensagem:** depois dos 5 s do "Desfazer", dos 10 s do "Tentar de novo" ou de outra exclusão, ele se perde sem aviso, e a mensagem não diz qual é. Foi o que mais incomodou o `end-user` no teste do R61. Caminhos possíveis: dizer o nome do item na mensagem, dar mais tempo ou, com uma mudança na API, uma lixeira de onde restaurar.
+- **Item excluído que só existe na mensagem:** depois dos 5 s do "Desfazer", dos 10 s do "Tentar de novo" ou de outra exclusão, ele se perde sem aviso. Foi o que mais incomodou o `end-user` no teste do R61. Caminhos possíveis: dar mais tempo ou, com uma mudança na API, uma lixeira de onde restaurar.
+- **Padrão de um layout que sai sem aviso no campo:** em "Editar layout", se a conta ou a categoria padrão foi excluída em outra aba, "Salvar" é recusado, e o campo passa a "Nenhuma". Só a mensagem da API avisa, por 5 s e sem dizer o nome, e o "Salvar" seguinte grava o layout sem o padrão. A spec aceita (006, FR-073); o `end-user` não teria notado. Caminho possível: um texto no campo, como o de "Este layout não tem conta padrão." na importação.
 - **"Voltar" do navegador com um diálogo aberto:** fecha o diálogo e sai da página, e o que foi digitado em "Nova transação" se perde sem aviso. As specs aceitam (001, "Casos-limite"); decidir se vale perguntar, como na importação.
 - **Página que não carrega:** se o servidor do front cai no meio do uso, um clique no menu não faz nada nem avisa. Tratar com a publicação do app, que também precisa entregar o `index.html` em qualquer endereço.
 - **Seleção em Contas e Categorias:** marcar linhas só muda o contador, porque nenhuma ação usa a seleção (005 FR-026). Decidir se ela fica no novo visual.

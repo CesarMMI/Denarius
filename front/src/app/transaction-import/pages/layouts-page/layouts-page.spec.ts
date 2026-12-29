@@ -314,11 +314,14 @@ describe('LayoutsPage', () => {
 					accountId: corrente.id,
 					categoryId: mercado.id,
 					reading: nubank.reading,
-					accounts: [corrente, poupanca],
-					categories: [mercado],
+					accounts: expect.any(Function),
+					categories: expect.any(Function),
 					save: expect.any(Function),
 				} satisfies LayoutDialogData,
 			});
+			const data = dialog.open.mock.lastCall![1].data as LayoutDialogData;
+			expect(data.accounts()).toEqual([corrente, poupanca]);
+			expect(data.categories()).toEqual([mercado]);
 		});
 
 		it('should hand over the defaults the layout has even when they are not in the lists (the dialog shows "Nenhuma")', () => {
@@ -327,7 +330,7 @@ describe('LayoutsPage', () => {
 			rowButton(2, 'Editar').click();
 
 			const data = dialog.open.mock.calls[0][1].data as LayoutDialogData;
-			expect(data.accounts.map((account) => account.id)).not.toContain(data.accountId);
+			expect(data.accounts().map((account) => account.id)).not.toContain(data.accountId);
 			expect(data.accountId).toBe('conta-excluida');
 		});
 
@@ -375,6 +378,41 @@ describe('LayoutsPage', () => {
 			expectNoListRequest();
 		});
 
+		it('should read the page again when something no longer exists, changing what the dialog offers (FR-073)', async () => {
+			dialogReturns({ name: 'X', defaultAccountId: corrente.id, defaultCategoryId: null, reading: nubank.reading });
+			rowButton(0, 'Editar').click();
+			const data = dialog.open.mock.lastCall![1].data as LayoutDialogData;
+
+			httpTesting
+				.expectOne(`${LAYOUTS_URL}/${nubank.id}`)
+				.flush({ detail: 'Conta não encontrada.' }, { status: 404, statusText: 'Not Found' });
+			const lists = expectLists();
+			lists.accounts.flush(page([poupanca]));
+			lists.categories.flush(page([mercado]));
+			await flushList([{ ...nubank, defaultAccountId: null }, itau]);
+
+			expect(data.accounts()).toEqual([poupanca]);
+			expect(data.categories()).toEqual([mercado]);
+		});
+
+		it('should keep what the dialog offers when the lists fail to load (FR-073)', async () => {
+			dialogReturns({ name: 'X', defaultAccountId: corrente.id, defaultCategoryId: null, reading: nubank.reading });
+			rowButton(0, 'Editar').click();
+			const data = dialog.open.mock.lastCall![1].data as LayoutDialogData;
+			const offered = { accounts: data.accounts(), categories: data.categories() };
+
+			httpTesting
+				.expectOne(`${LAYOUTS_URL}/${nubank.id}`)
+				.flush({ detail: 'Conta não encontrada.' }, { status: 404, statusText: 'Not Found' });
+			const lists = expectLists();
+			lists.accounts.error(new ProgressEvent('error'));
+			lists.categories.error(new ProgressEvent('error'));
+			await flushList([nubank, itau]);
+
+			expect(offered.accounts).not.toEqual([]);
+			expect({ accounts: data.accounts(), categories: data.categories() }).toEqual(offered);
+		});
+
 		it('should show a fallback message when the refusal has no detail', () => {
 			dialogReturns({ name: 'X', defaultAccountId: null, defaultCategoryId: null, reading: nubank.reading });
 
@@ -404,7 +442,7 @@ describe('LayoutsPage', () => {
 			deleteItau().flush(null, { status: 204, statusText: 'No Content' });
 
 			expect(dialog.open).not.toHaveBeenCalled();
-			expect(snackBar.open).toHaveBeenCalledWith('Layout excluído.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Layout "Itaú" excluído.', 'Desfazer', { duration: 5000 });
 			await flushList([nubank]);
 			expect(column('name')).toEqual(['Nubank']);
 		});
@@ -427,7 +465,7 @@ describe('LayoutsPage', () => {
 			});
 			req.flush({ ...itau, id: 'itau-2' }, { status: 201, statusText: 'Created' });
 
-			expect(snackBar.open).toHaveBeenCalledWith('Layout restaurado.', undefined, { duration: 3000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Layout "Itaú" restaurado.', undefined, { duration: 3000 });
 			await flushList([nubank, { ...itau, id: 'itau-2' }]);
 			expect(progressBar()).toBeNull();
 		});
@@ -441,7 +479,11 @@ describe('LayoutsPage', () => {
 				.expectOne(LAYOUTS_URL)
 				.flush({ status: 404, detail: 'Conta não encontrada.' }, { status: 404, statusText: 'Not Found' });
 
-			expect(snackBar.open).toHaveBeenLastCalledWith('Conta não encontrada.', 'Fechar', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenLastCalledWith(
+				'Não foi possível restaurar o layout "Itaú". Conta não encontrada.',
+				'Fechar',
+				{ duration: 5000 },
+			);
 		});
 
 		it('should offer to restore it again, with the same data, when the API does not answer', async () => {
@@ -454,7 +496,7 @@ describe('LayoutsPage', () => {
 			snackBarAction.next();
 			const first = httpTesting.expectOne(LAYOUTS_URL);
 			first.error(new ProgressEvent('error'));
-			expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar o layout.', 'Tentar de novo', {
+			expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar o layout "Itaú".', 'Tentar de novo', {
 				duration: 10000,
 			});
 

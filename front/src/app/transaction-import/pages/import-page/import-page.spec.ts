@@ -1666,9 +1666,9 @@ describe('ImportPage', () => {
 					accountId: CORRENTE_ID,
 					categoryId: SALARIO_ID,
 					reading: buildImportReading(),
-					accounts: [corrente, poupanca],
-					categories: [mercado, salario],
 				});
+				expect(data.accounts()).toEqual([corrente, poupanca]);
+				expect(data.categories()).toEqual([mercado, salario]);
 			});
 
 			it('should create the layout, say so, ask for the layouts again and choose it, without reading or touching the screen', async () => {

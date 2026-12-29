@@ -8,6 +8,7 @@ import { filter, forkJoin, Observable, Subscription, tap } from 'rxjs';
 import { LateChanges } from '../late-changes/late-changes';
 import { InfiniteList } from '../paging/infinite-list';
 import { ListSelection } from '../paging/list-selection';
+import { quotedName } from '../quoted-name/quoted-name';
 import {
 	DELETE_WITH_TRANSACTIONS_DESCRIPTION,
 	DeleteWithTransactionsDialog,
@@ -131,7 +132,7 @@ export function rowDeletion<T extends DeletableRow>(options: RowDeletionOptions<
 				reloadDeleted();
 				// The API has no undelete, so undoing creates the row again.
 				snackBar
-					.open(`${Noun} excluída.`, 'Desfazer', { duration: 5000 })
+					.open(`${Noun} ${quotedName(row.name)} excluída.`, 'Desfazer', { duration: 5000 })
 					.onAction()
 					.subscribe(() => {
 						cancel();
@@ -202,11 +203,14 @@ export function rowDeletion<T extends DeletableRow>(options: RowDeletionOptions<
 						},
 						error: (error: HttpErrorResponse) => {
 							const gone = error.status === 404;
-							showError(
-								gone ? `A ${noun} já tinha sido excluída. Confira as transações.` : (error.error?.detail ?? deleteFailed),
-							);
+							const refused = error.status === 400;
+							const reason: string | undefined = error.error?.detail;
+							if (gone) showError(`A ${noun} já tinha sido excluída. Confira as transações.`);
+							// The reason is about the destination, and does not say what became of the row.
+							else if (refused && reason) showError(`${reason} Nada foi excluído nem movido.`);
+							else showError(reason ?? deleteFailed);
 							// The row or the destination no longer exists: the dialog is out of date, and trying again would fail.
-							if (gone || error.status === 400) {
+							if (gone || refused) {
 								reload();
 								if (!closed) ref.close(true);
 								return;

@@ -190,7 +190,7 @@ Decisões:
 
 - **Os números ficam fixos também nos cenários**, como na [006](../006-importacao-de-transacoes/plan.md).
 - **Duas correções, sem mudar a tela**: o FR-001 diz o lugar de hoje no menu, entre "Importação" e "Contas"; e o SC-006 e o SC-012 lembram dos lotes que uma janela alta pede, como a [005](../005-paginacao/spec.md) já dizia.
-- **As tarefas entregues (T001 a T028) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T034. A única medição que só estava numa tarefa foi para as decisões de 2026-12-25.
+- **As tarefas entregues (T001 a T039) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T040. A única medição que só estava numa tarefa foi para as decisões de 2026-12-25.
 
 Revisão final (`reviewer`, 2026-12-27): aprovada. Conferiu 231 itens das duas specs antigas, com os casos-limite e o "Fora de escopo", e nenhuma regra se perdeu. Os quatro achados, um médio e três baixos, eram citações a tarefas que saíram, a conta em três itens da 002 e as metas de tempo da 005; estão corrigidos.
 
@@ -338,14 +338,6 @@ Três testes de hoje mudam a forma de uma verificação, com a mesma regra: "sho
   - os leitores de tela ouvem só que o botão ficou indisponível, como em "Salvar", sem um anúncio do andamento;
   - num navegador que não dá foco ao botão clicado, como o Safari, não há foco para manter.
 
-### Tarefas
-
-- [X] T029 Testes, vistos falhar, e depois o código: os dois diálogos de excluir.
-- [X] T030 Suíte completa, lint e build.
-- [X] T031 Teste de uso no `compose.uso.yaml`: excluir com transações, em conta e em categoria, e excluir as selecionadas, com a espera e a falha.
-- [X] T032 Documentos: `docs/design.md`, a skill `scaffold-feature`, `ROADMAP.md` e `CHANGELOG.md`.
-- [X] T033 Revisão final do `reviewer`.
-
 ## Alteração de 2026-12-28: tentar restaurar de novo e o foco ao fechar uma mensagem
 
 R61 e R72 do `ROADMAP.md`. Mudam os cenários 21 e 22, o FR-014, o FR-040 e o FR-041 da [spec](./spec.md); o cenário 43 e o FR-021 da [002](../002-transacoes/spec.md); o FR-004 da [004](../004-contas/spec.md); e o FR-043 da [006](../006-importacao-de-transacoes/spec.md).
@@ -394,7 +386,7 @@ Em todos, continua verificado que a lista não recarrega.
 
 **Teste de uso** (`end-user`, 2026-12-28, no banco em memória, já removido), numa aba em que os dois primeiros envios de cada ação falhavam: transações, categorias e layouts voltaram uma vez só, com os mesmos dados; a de "Cinema", a partir de Contas, com o saldo atualizado sozinho; o duplo clique em "Tentar de novo" contou como um; e o foco ficou no diálogo, com o nome digitado. O que mais o incomodou são limites aprovados: depois dos 10 s, ou de outra exclusão, o item se perde sem aviso, e a mensagem não diz qual é. Está no `ROADMAP.md`, "Para decidir".
 
-**Revisão final** (`reviewer`, 2026-12-28): aprovada, com dois achados baixos, corrigidos depois sem uma nova rodada: o nome de uma seção na T038 e um caminho repetido no `save`.
+**Revisão final** (`reviewer`, 2026-12-28): aprovada, com dois achados baixos, corrigidos depois sem uma nova rodada: o nome de uma seção numa tarefa e um caminho repetido no `save`.
 
 ### Riscos
 
@@ -407,11 +399,6 @@ Em todos, continua verificado que a lista não recarrega.
 
 **Aprovação**: spec e plan aprovados pelo usuário em 2026-12-28, com o risco de duplicar, os 10 s, o texto da mensagem que não se seleciona com o mouse, os testes de hoje que mudam e a mudança só no FR-004 da 004.
 
-### Tarefas
+## Alteração de 2026-12-28: o nome do item nas mensagens
 
-- [X] T034 Testes, vistos falhar: `row-saving`, as quatro páginas e `material.providers`.
-- [X] T035 Código: `row-saving.ts`, as três páginas e `material.providers.ts`.
-- [X] T036 Suíte completa, lint, build e Prettier.
-- [X] T037 Teste de uso no `compose.uso.yaml`: desfazer com a API fora do ar e de volta, em transações e em contas, e fechar a mensagem de erro com um diálogo aberto.
-- [X] T038 Documentos: `docs/design.md` ("Mensagens"), as skills `scaffold-feature` e `write-front-tests`, `ROADMAP.md` e `CHANGELOG.md`.
-- [X] T039 Revisão final do `reviewer`.
+Entra o FR-042 da [spec](./spec.md), e mudam os cenários 6, 18 e 21, o FR-013, o FR-032 e o FR-040: as mensagens de excluir e restaurar dizem o nome do item, também quando a restauração é recusada, e a recusa do destino diz que nada foi excluído nem movido. Com isso, deixa de valer o primeiro limite aceito da seção acima, "a mensagem não diz qual item falhou". O motivo, as decisões e as tarefas estão no [plan da 002](../002-transacoes/plan.md) ("o nome do item nas mensagens e as listas do diálogo").

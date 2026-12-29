@@ -457,7 +457,7 @@ describe('AccountsPage', () => {
 		it('should delete the account, reload and offer to undo', async () => {
 			deleteEducacao().flush(null, { status: 204, statusText: 'No Content' });
 
-			expect(snackBar.open).toHaveBeenCalledWith('Conta excluída.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Conta "Carteira" excluída.', 'Desfazer', { duration: 5000 });
 			const reload = expectList();
 			expect(asked(reload)).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=100`);
 			reload.flush(page([corrente]));
@@ -476,7 +476,7 @@ describe('AccountsPage', () => {
 			expect(req.request.body).toEqual({ name: carteira.name, color: carteira.color });
 			req.flush({ ...carteira, id: 'carteira-2' }, { status: 201, statusText: 'Created' });
 
-			expect(snackBar.open).toHaveBeenCalledWith('Conta restaurada.', undefined, { duration: 3000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Conta "Carteira" restaurada.', undefined, { duration: 3000 });
 			await flushList([corrente, { ...carteira, id: 'carteira-2' }]);
 		});
 
@@ -490,7 +490,7 @@ describe('AccountsPage', () => {
 			snackBarAction.next();
 			const first = httpTesting.expectOne(baseUrl);
 			first.error(new ProgressEvent('error'));
-			expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar a conta.', 'Tentar de novo', {
+			expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar a conta "Carteira".', 'Tentar de novo', {
 				duration: 10000,
 			});
 
@@ -549,9 +549,13 @@ describe('AccountsPage', () => {
 					{ status: 400, statusText: 'Bad Request' },
 				);
 
-				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('O nome não pode ser vazio.', 'Fechar', {
-					duration: 5000,
-				});
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+					'Não foi possível restaurar a conta "Carteira". O nome não pode ser vazio.',
+					'Fechar',
+					{
+						duration: 5000,
+					},
+				);
 				expectNoListRequest();
 			});
 
@@ -561,18 +565,26 @@ describe('AccountsPage', () => {
 					{ status: 500, statusText: 'Internal Server Error' },
 				);
 
-				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Não foi possível restaurar a conta.', 'Tentar de novo', {
-					duration: 10000,
-				});
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+					'Não foi possível restaurar a conta "Carteira".',
+					'Tentar de novo',
+					{
+						duration: 10000,
+					},
+				);
 				expectNoListRequest();
 			});
 
 			it('should offer to try again on a network error and not reload', async () => {
 				failWithoutResponse(await undoDeletion());
 
-				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Não foi possível restaurar a conta.', 'Tentar de novo', {
-					duration: 10000,
-				});
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+					'Não foi possível restaurar a conta "Carteira".',
+					'Tentar de novo',
+					{
+						duration: 10000,
+					},
+				);
 				expectNoListRequest();
 			});
 		});
@@ -736,7 +748,7 @@ describe('AccountsPage', () => {
 			rowButton(1, 'Excluir').click();
 
 			expect(deleteRequests(carteira.id)).toHaveLength(0);
-			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Conta excluída.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Conta "Carteira" excluída.', 'Desfazer', { duration: 5000 });
 			reload.flush(page([corrente, pets]));
 			await fixture.whenStable();
 			expect(column('name')).toEqual(['Conta corrente', 'Pets']);
@@ -1208,7 +1220,7 @@ describe('AccountsPage', () => {
 			expect(landed).not.toHaveBeenCalled();
 			request.flush({ ...carteira, id: 'restaurada' }, { status: 201, statusText: 'Created' });
 
-			expect(snackBar.open).toHaveBeenLastCalledWith('Conta restaurada.', undefined, { duration: 3000 });
+			expect(snackBar.open).toHaveBeenLastCalledWith('Conta "Carteira" restaurada.', undefined, { duration: 3000 });
 			expect(landed).toHaveBeenCalledOnce();
 			expectNoListRequest();
 		});

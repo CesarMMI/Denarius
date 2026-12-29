@@ -399,8 +399,8 @@ export class ImportPage {
 			accountId: this.layoutInUse.accountId(),
 			categoryId: this.layoutInUse.categoryId(),
 			reading,
-			accounts: this.accountList(),
-			categories: this.categoryList(),
+			accounts: this.accountList,
+			categories: this.categoryList,
 			save: (input) => this.saveLayout(input, layoutId),
 		};
 		this.dialog.open(LayoutDialog, { data });

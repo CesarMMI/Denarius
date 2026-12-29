@@ -267,3 +267,74 @@ Mudam o cenário 30 e o FR-041 da [spec](./spec.md): enquanto a exclusão espera
 ## Alteração de 2026-12-28: tentar restaurar de novo
 
 Mudam os cenários 42 e 43 e o FR-021 da [spec](./spec.md): "Desfazer" que fica sem resposta, ou com um erro da API, oferece "Tentar de novo". O motivo, as decisões e as tarefas estão no [plan da 001](../001-categorias/plan.md) ("tentar restaurar de novo e o foco ao fechar uma mensagem").
+
+## Alteração de 2026-12-28: o nome do item nas mensagens e as listas do diálogo
+
+R71 do `ROADMAP.md`, com o nome do item, que o teste de uso do R61 pediu. Na [spec](./spec.md), mudam os cenários 11, 14, 38 e 43, dois casos-limite, o FR-016, o FR-018, o FR-020, o FR-021, o FR-031 e o SC-010, e entram o cenário 44 e o FR-053. Mudam também a [001](../001-categorias/spec.md) (cenários 6, 18 e 21, FR-013, FR-032 e FR-040, e o FR-042, novo), a [004](../004-contas/spec.md) (cenário 6, FR-004 e FR-014) e a [006](../006-importacao-de-transacoes/spec.md) (cenário 23, o caso-limite das listas, FR-038 e FR-043, e o FR-073, novo).
+
+**Motivo**: o item excluído só existe na mensagem, e ela não dizia qual era: com duas exclusões seguidas, ou em outra tela, não dava para saber o que "Desfazer" traria de volta. E, com a categoria escolhida excluída em outra aba, "Salvar" era recusado, mas a lista continuava com ela, escolhida. Fechar e reabrir o diálogo não resolvia, só "Recarregar" (medido).
+
+**Aprovação**: spec e plan aprovados pelo usuário em 2026-12-28, com o corte em 40 caracteres, a recarga da página inteira no 404, o campo vazio, a importação de fora e os testes de hoje que mudam.
+
+### Conferência com as regras
+
+- F1: quem busca são as páginas, e os diálogos continuam sem HTTP. O que serve a mais de uma feature fica em `shared/`. F4: nenhum componente próprio.
+- Contrato: nada muda na API. Segurança: a mensagem mostra como texto só o que a lista já mostra. Dependência nova: nenhuma.
+- Performance: a página se recarrega só numa recusa 404, uma vez por recusa, com os mesmos pedidos do "Recarregar".
+
+### Mudanças
+
+- **`shared/quoted-name/`** (novo): o nome entre aspas, cortado em 40 caracteres. Usado pelas quatro páginas e por `row-deletion.ts`.
+- **`shared/dialog-choices/`** (novo): `lastLoaded`, a lista como carregou por último, para uma busca que falha não esvaziar o diálogo; e `dropMissingChoice`, que esvazia a escolha que saiu da lista e mostra o erro do campo.
+- **`row-saving.ts`**: a opção `missing`, chamada quando `save` recebe um 404 com a página ainda aberta. Transações e Layouts se recarregam nela. E, numa recusa, `restore` mostra a frase com o nome do item, seguida do motivo.
+- **`TransactionForm` e `LayoutDialog`**: `accounts` e `categories` passam de listas a signals. A importação passa os dela, que não buscam nada enquanto o diálogo está aberto.
+- **`row-deletion.ts`**: no 400, o motivo da API seguido de "Nada foi excluído nem movido.".
+
+### Decisões
+
+- **O nome só nas mensagens de excluir e restaurar**, também quando a restauração é recusada: nelas o item já saiu da tela. Em "Transação salva.", ele está à vista, e, na exclusão com transações, o diálogo acabou de dizê-lo.
+- **40 caracteres.** A descrição pode ter 255, e a mensagem inteira tomaria a tela. Conferido numa janela de 561 px: a mensagem de excluir, com o nome cortado, cabe numa linha.
+- **O 404 recarrega a página inteira, e não só as duas listas.** As outras recusas falam do que foi digitado, e o 404 diz que a tela está desatualizada, como já é ao excluir com transações (001, FR-032). Só com as listas novas, as linhas da categoria excluída ficariam sem etiqueta atrás do diálogo, e uma transação que já não existe continuaria na lista.
+- **O campo fica vazio, em vez de passar à primeira opção**, para ninguém salvar numa categoria que não escolheu. O foco não se move, porque a recarga termina depois da recusa, e a pessoa pode já estar em outro campo.
+- **A lista com que o diálogo abriu não esvazia nada.** Ela pode ser mais antiga que a transação editada, com uma categoria criada depois; hoje "Salvar" funciona nesse caso, e continua funcionando.
+- **A importação fica de fora.** As listas dela são as da Conferência, e atualizá-las ali poderia mudar o que a pessoa já escolheu, como decidido no R58.
+
+### Testes previstos
+
+| Arquivo | Cobre |
+| --- | --- |
+| `quoted-name.spec.ts` | o nome inteiro até 40 caracteres, o corte, sem espaço antes das reticências e sem partir um emoji (001, FR-042) |
+| `dialog-choices.spec.ts` | a última lista numa busca que falha; a escolha que sai, a que sai durante a espera, a que fica, a que a primeira lista não tinha e a vazia (FR-053) |
+| `row-saving.spec.ts` | `missing` só no 404 e só com a página aberta; a recusa da restauração, com e sem motivo (001, FR-040) |
+| `transaction-form.spec.ts`, `layout-dialog.spec.ts` | o campo vazio com o erro e sem envio, ou "Nenhuma", e o resto intacto (cenário 44, 006 FR-073) |
+| `transactions-page.spec.ts`, `layouts-page.spec.ts` | o 404 recarrega a página e muda as opções do diálogo; a busca que falha mantém as opções; em transações, as outras recusas não buscam nada |
+| `row-deletion.spec.ts` | a recusa do destino, com e sem motivo (001, FR-032) |
+
+**Testes de hoje que mudam de expectativa**:
+
+- os que fixam as mensagens de excluir e restaurar, nas quatro páginas e em `row-deletion.spec.ts`, passam a exigir o nome;
+- a recusa do "Desfazer", nas quatro páginas e em `row-saving.spec.ts`, passa a exigir a frase com o nome antes do motivo; e a do destino, em `row-deletion.spec.ts`, a frase completa;
+- em `transactions-page.spec.ts`, "should show the API error detail and not reload when saving fails" usava um 404, que agora recarrega: passa a usar um 400, e o 404 ganha testes próprios;
+- os que conferem os dados entregues aos diálogos, nas páginas de transações, de layouts e da importação, leem as listas dos signals. Em três de transações, o conteúdo das listas passa a ser conferido por um teste novo.
+
+**Prova numa cópia do front**: a suíte completa passa com 1.909 testes (hoje são 1.884), com lint e build limpos (inicial de 666,61 kB, igual). Sem o comportamento novo, só com os nomes e os tipos, falham os testes das regras novas e os que mudam de expectativa pela mensagem; os que protegem o que já funciona passam. No navegador: a categoria excluída em outra aba, com a nova escolha salva em seguida; a mesma coisa ao editar, com a linha corrigida atrás do diálogo; a transação que já não existia, que sai da lista; a conta de um layout; o destino que não existe; o "Desfazer" recusado; e o nome nas mensagens, inclusive cortado.
+
+**Revisão final** (`reviewer`, 2026-12-28): aprovada, com um achado médio e três baixos, corrigidos depois sem uma nova rodada: a regra do 404 larga demais no `design.md`, dois casos sem teste (a busca que falha em "Editar layout" e a lista que chega durante a espera) e a numeração das tarefas na 001. Com os dois testes, a suíte tem 1.911.
+
+### Riscos
+
+- **Quem salva de novo antes de a recarga terminar** recebe a mesma recusa, e a página se recarrega outra vez.
+- **Limites aceitos**, apontados pelo `scenario-finder`:
+  - itens com o mesmo nome, ou com os mesmos 39 primeiros caracteres, não se distinguem na mensagem;
+  - em "Editar layout", o padrão que sumiu passa a "Nenhuma" sem erro no campo. Quem avisa é a mensagem da API, por 5 s. No teste de uso, o `end-user` disse que não notaria; está em "Para decidir", no roadmap;
+  - ao editar uma transação que já não existe, o diálogo continua aberto, e "Salvar" é recusado de novo até a pessoa o fechar;
+  - se a recarga falhar, a página mostra o seu erro atrás do diálogo, como em "Recarregar".
+
+### Tarefas
+
+- [X] T061 Testes, vistos falhar: `quoted-name`, `dialog-choices`, `row-saving`, `row-deletion`, os dois diálogos e as páginas.
+- [X] T062 Código: os dois arquivos novos de `shared/`, `row-saving.ts`, `row-deletion.ts`, os dois diálogos e as cinco páginas.
+- [X] T063 Suíte completa, lint, build e Prettier.
+- [X] T064 Teste de uso no `compose.uso.yaml`: excluir e desfazer nas quatro listas, uma categoria e uma conta excluídas em outra aba com o diálogo aberto, e o destino que não existe mais.
+- [X] T065 Documentos: `docs/design.md` ("Mensagens" e "Diálogos"), as skills `scaffold-feature` e `write-front-tests`, `ROADMAP.md` e `CHANGELOG.md`.
+- [X] T066 Revisão final do `reviewer`.

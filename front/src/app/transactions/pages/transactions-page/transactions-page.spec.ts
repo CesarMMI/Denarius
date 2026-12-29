@@ -32,7 +32,6 @@ registerLocaleData(localePt);
 
 const MERCADO_ID = '3f2a1c4e-0000-4000-8000-0000000000a1';
 const SALARIO_ID = '3f2a1c4e-0000-4000-8000-0000000000a2';
-const REMOVIDA_ID = '3f2a1c4e-0000-4000-8000-0000000000a3';
 const FEIRA_ID = '7b1d2e3f-0000-4000-8000-0000000000b1';
 const PAO_ID = '7b1d2e3f-0000-4000-8000-0000000000b2';
 const PAGAMENTO_ID = '7b1d2e3f-0000-4000-8000-0000000000b3';
@@ -606,8 +605,8 @@ describe('TransactionsPage', () => {
 		expect(dialog.open).toHaveBeenCalledWith(TransactionForm, {
 			data: {
 				transaction: undefined,
-				categories: [mercado, salario],
-				accounts: [corrente, poupanca],
+				categories: expect.any(Function),
+				accounts: expect.any(Function),
 				accountId: POUPANCA_ID,
 				save: expect.any(Function),
 			},
@@ -811,8 +810,8 @@ describe('TransactionsPage', () => {
 			expect(dialog.open).toHaveBeenCalledWith(TransactionForm, {
 				data: {
 					transaction: undefined,
-					categories: [mercado, salario],
-					accounts: [corrente, poupanca],
+					categories: expect.any(Function),
+					accounts: expect.any(Function),
 					accountId: '',
 					save: expect.any(Function),
 				},
@@ -827,6 +826,50 @@ describe('TransactionsPage', () => {
 			expect(column('description')).toContain('Pão');
 		});
 
+		describe('when something no longer exists (FR-053)', () => {
+			function formLists() {
+				const { categories, accounts } = dialog.open.mock.lastCall![1].data;
+				return { categories: categories(), accounts: accounts() };
+			}
+
+			function refuse(status: number) {
+				dialogReturns(input);
+				button('Nova transação').click();
+				expect(formLists()).toEqual({ categories: [mercado, salario], accounts: [corrente, poupanca] });
+				httpTesting.expectOne(baseUrl).flush({ detail: 'Recusada.' }, { status, statusText: 'Error' });
+				TestBed.tick();
+			}
+
+			it('should read the page again, changing what the form offers', async () => {
+				refuse(404);
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Recusada.', 'Fechar', { duration: 5000 });
+
+				expectCategories().flush(page([salario]));
+				expectAccounts().flush(page([corrente]));
+				await flushList([pagamento]);
+
+				expect(formLists()).toEqual({ categories: [salario], accounts: [corrente] });
+				expect(column('description')).toEqual(['Salário']);
+			});
+
+			it('should keep what the form offers when the lists fail to load', async () => {
+				refuse(404);
+
+				expectCategories().error(new ProgressEvent('error'));
+				expectAccounts().error(new ProgressEvent('error'));
+				await flushList([feira, pagamento]);
+
+				expect(formLists()).toEqual({ categories: [mercado, salario], accounts: [corrente, poupanca] });
+			});
+
+			it.each([400, 500])('should not read anything on another refusal (%i)', (status) => {
+				refuse(status);
+
+				httpTesting.expectNone((req) => [categoriesUrl, accountsUrl].includes(req.url));
+				expectNoListRequest();
+			});
+		});
+
 		it('should update the transaction edited and reload', async () => {
 			dialogReturns(input);
 			rowButton(0, 'Editar').click();
@@ -834,8 +877,8 @@ describe('TransactionsPage', () => {
 			expect(dialog.open).toHaveBeenCalledWith(TransactionForm, {
 				data: {
 					transaction: feira,
-					categories: [mercado, salario],
-					accounts: [corrente, poupanca],
+					categories: expect.any(Function),
+					accounts: expect.any(Function),
 					accountId: '',
 					save: expect.any(Function),
 				},
@@ -912,17 +955,19 @@ describe('TransactionsPage', () => {
 		});
 
 		it('should show the API error detail and not reload when saving fails', async () => {
-			dialogReturns({ ...input, categoryId: REMOVIDA_ID });
+			dialogReturns(input);
 			button('Nova transação').click();
 
 			httpTesting
 				.expectOne(baseUrl)
 				.flush(
-					{ status: 404, title: 'Not Found', detail: 'Categoria não encontrada.' },
-					{ status: 404, statusText: 'Not Found' },
+					{ status: 400, title: 'Bad Request', detail: 'O valor da transação não pode ser zero.' },
+					{ status: 400, statusText: 'Bad Request' },
 				);
 
-			expect(snackBar.open).toHaveBeenCalledWith('Categoria não encontrada.', 'Fechar', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledWith('O valor da transação não pode ser zero.', 'Fechar', {
+				duration: 5000,
+			});
 			expectNoListRequest();
 		});
 
@@ -952,7 +997,7 @@ describe('TransactionsPage', () => {
 		it('should delete the transaction, reload and offer to undo', async () => {
 			deleteFeira().flush(null, { status: 204, statusText: 'No Content' });
 
-			expect(snackBar.open).toHaveBeenCalledWith('Transação excluída.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Transação "Feira" excluída.', 'Desfazer', { duration: 5000 });
 			await flushList([pagamento]);
 			expect(column('description')).toEqual(['Salário']);
 		});
@@ -974,7 +1019,7 @@ describe('TransactionsPage', () => {
 			});
 			req.flush({ ...feira, id: RESTAURADA_ID }, { status: 201, statusText: 'Created' });
 
-			expect(snackBar.open).toHaveBeenCalledWith('Transação restaurada.', undefined, { duration: 3000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Transação "Feira" restaurada.', undefined, { duration: 3000 });
 			await flushList([{ ...feira, id: RESTAURADA_ID }, pagamento]);
 			expect(column('description')).toEqual(['Feira', 'Salário']);
 		});
@@ -989,7 +1034,7 @@ describe('TransactionsPage', () => {
 			snackBarAction.next();
 			const first = httpTesting.expectOne(baseUrl);
 			first.error(new ProgressEvent('error'));
-			expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar a transação.', 'Tentar de novo', {
+			expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar a transação "Feira".', 'Tentar de novo', {
 				duration: 10000,
 			});
 
@@ -1017,12 +1062,12 @@ describe('TransactionsPage', () => {
 						{ status: 404, title: 'Not Found', detail: 'Categoria não encontrada.' },
 						{ status: 404, statusText: 'Not Found' },
 					),
-				['Categoria não encontrada.', 'Fechar', { duration: 5000 }],
+				['Não foi possível restaurar a transação "Feira". Categoria não encontrada.', 'Fechar', { duration: 5000 }],
 			],
 			[
 				'a fallback message',
 				(req: TestRequest) => req.error(new ProgressEvent('error')),
-				['Não foi possível restaurar a transação.', 'Tentar de novo', { duration: 10000 }],
+				['Não foi possível restaurar a transação "Feira".', 'Tentar de novo', { duration: 10000 }],
 			],
 		])('should show %s and not reload when undoing fails', async (_, fail, message) => {
 			deleteFeira().flush(null, { status: 204, statusText: 'No Content' });
@@ -1097,7 +1142,7 @@ describe('TransactionsPage', () => {
 			rowButton(0, 'Excluir').click();
 
 			expect(deleteRequests(feira.id)).toHaveLength(0);
-			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Transação excluída.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Transação "Feira" excluída.', 'Desfazer', { duration: 5000 });
 			reload.flush(page([pagamento]));
 			await fixture.whenStable();
 			expect(column('description')).toEqual(['Salário']);
@@ -2494,7 +2539,7 @@ describe('TransactionsPage', () => {
 
 				request.flush({ ...pagamento, id: RESTAURADA_ID }, created);
 
-				expect(snackBar.open).toHaveBeenLastCalledWith('Transação restaurada.', undefined, { duration: 3000 });
+				expect(snackBar.open).toHaveBeenLastCalledWith('Transação "Salário" restaurada.', undefined, { duration: 3000 });
 				expect(landed).toHaveBeenCalledOnce();
 				expectNoListRequest();
 			});
@@ -2508,7 +2553,7 @@ describe('TransactionsPage', () => {
 
 				request.error(new ProgressEvent('error'), { status, statusText: 'Error' });
 
-				expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar a transação.', action, {
+				expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar a transação "Salário".', action, {
 					duration,
 				});
 				expect(landed).not.toHaveBeenCalled();

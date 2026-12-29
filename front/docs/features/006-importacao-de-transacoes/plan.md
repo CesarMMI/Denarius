@@ -588,3 +588,7 @@ Mudam o cenário 12, os casos-limite de "Saída" e o FR-023 da [spec](./spec.md)
 ## Alteração de 2026-12-28: tentar restaurar um layout de novo
 
 Muda o FR-043 da [spec](./spec.md): "Desfazer" que fica sem resposta, ou com um erro da API, oferece "Tentar de novo". O motivo, as decisões e as tarefas estão no [plan da 001](../001-categorias/plan.md) ("tentar restaurar de novo e o foco ao fechar uma mensagem").
+
+## Alteração de 2026-12-28: o nome do layout nas mensagens e as listas de "Editar layout"
+
+Mudam o cenário 23, o caso-limite das listas, o FR-038 e o FR-043 da [spec](./spec.md), e entra o FR-073: as mensagens de excluir e restaurar dizem o nome do layout, e "Editar layout" atualiza as contas e as categorias quando a API diz que uma delas não existe mais. O motivo, as decisões e as tarefas estão no [plan da 002](../002-transacoes/plan.md) ("o nome do item nas mensagens e as listas do diálogo").

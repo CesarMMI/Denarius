@@ -1,4 +1,4 @@
-import { afterNextRender, Component, ElementRef, inject, Injector, signal } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, Signal, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { Observable } from 'rxjs';
 import { Account } from '../../../shared/accounts/account';
 import { Category } from '../../../shared/categories/category';
+import { dropMissingChoice } from '../../../shared/dialog-choices/dialog-choices';
 import { dialogSaving } from '../../../shared/dialog-saving/dialog-saving';
 import { draftToReading, readingToDraft } from '../../reading/reading-draft';
 import { ImportLayoutInput, ImportReading } from '../../types/import-layout';
@@ -26,8 +27,8 @@ export interface LayoutDialogData {
 	categoryId: string | null;
 	/** The reading the layout is saved with; in "edit" mode, the one shown in the form. */
 	reading: ImportReading;
-	accounts: Account[];
-	categories: Category[];
+	accounts: Signal<Account[]>;
+	categories: Signal<Category[]>;
 	/** Sends the layout to the API; the dialog closes only once it succeeds. */
 	save: (input: ImportLayoutInput) => Observable<unknown>;
 }
@@ -75,12 +76,18 @@ export class LayoutDialog {
 			// `required` takes spaces for a name; the API doesn't.
 			validators: [Validators.required, Validators.pattern(/\S/)],
 		}),
-		accountId: new FormControl(this.known(this.data.accountId, this.data.accounts), { nonNullable: true }),
-		categoryId: new FormControl(this.known(this.data.categoryId, this.data.categories), { nonNullable: true }),
+		accountId: new FormControl(this.known(this.data.accountId, this.data.accounts()), { nonNullable: true }),
+		categoryId: new FormControl(this.known(this.data.categoryId, this.data.categories()), { nonNullable: true }),
 	});
 
 	private readonly dialogSaving = dialogSaving<ImportLayoutInput>(this.form);
 	protected readonly saving = this.dialogSaving.saving;
+
+	constructor() {
+		// An empty choice is "Nenhuma".
+		dropMissingChoice(this.form.controls.accountId, this.data.accounts);
+		dropMissingChoice(this.form.controls.categoryId, this.data.categories);
+	}
 
 	/** A default that is not in the list (deleted since) starts as "Nenhuma". */
 	private known(id: string | null, list: { id: string }[]) {

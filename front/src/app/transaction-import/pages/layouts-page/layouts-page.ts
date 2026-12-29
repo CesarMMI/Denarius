@@ -12,10 +12,12 @@ import { RouterLink } from '@angular/router';
 import { take } from 'rxjs';
 import { AccountListService } from '../../../shared/accounts/account-list.service';
 import { CategoryListService } from '../../../shared/categories/category-list.service';
+import { lastLoaded } from '../../../shared/dialog-choices/dialog-choices';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { ListPaginator } from '../../../shared/paging/list-paginator/list-paginator';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { urlPaging } from '../../../shared/paging/url-paging';
+import { quotedName } from '../../../shared/quoted-name/quoted-name';
 import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
 import { rowSaving } from '../../../shared/row-saving/row-saving';
 import { LayoutDialog, LayoutDialogData } from '../../components/layout-dialog/layout-dialog';
@@ -60,7 +62,14 @@ export class LayoutsPage {
 
 	/** The ids of the layouts being deleted, from the click until they leave the list or the API refuses. */
 	protected readonly deleting = signal<ReadonlySet<string>>(new Set());
-	protected readonly saving = rowSaving({ reload: this.reloadLayouts, failed: 'Não foi possível salvar o layout.' });
+	protected readonly saving = rowSaving({
+		reload: this.reloadLayouts,
+		failed: 'Não foi possível salvar o layout.',
+		missing: () => this.retry(),
+	});
+	/** What the dialog offers, which changes when a refusal says that something no longer exists. */
+	private readonly dialogAccounts = lastLoaded(this.accounts);
+	private readonly dialogCategories = lastLoaded(this.categories);
 
 	constructor() {
 		this.paging.watch(this.layouts);
@@ -81,8 +90,8 @@ export class LayoutsPage {
 			accountId: layout.defaultAccountId,
 			categoryId: layout.defaultCategoryId,
 			reading: layout.reading,
-			accounts: this.accounts.value(),
-			categories: this.categories.value(),
+			accounts: this.dialogAccounts,
+			categories: this.dialogCategories,
 			save: (input) => this.saving.save(this.layoutsService.update(layout.id, input), 'Layout salvo.'),
 		};
 		this.dialog.open(LayoutDialog, { data });
@@ -98,14 +107,14 @@ export class LayoutsPage {
 				this.reloadLayouts();
 				// The API has no undelete, so undoing creates the layout again.
 				this.snackBar
-					.open('Layout excluído.', 'Desfazer', { duration: 5000 })
+					.open(`Layout ${quotedName(name)} excluído.`, 'Desfazer', { duration: 5000 })
 					.onAction()
 					.pipe(take(1))
 					.subscribe(() =>
 						this.saving.restore(
 							this.layoutsService.create({ name, defaultAccountId, defaultCategoryId, reading }),
-							'Layout restaurado.',
-							'Não foi possível restaurar o layout.',
+							`Layout ${quotedName(name)} restaurado.`,
+							`Não foi possível restaurar o layout ${quotedName(name)}.`,
 						),
 					);
 			},

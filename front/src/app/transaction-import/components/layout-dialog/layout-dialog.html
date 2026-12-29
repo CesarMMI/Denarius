@@ -14,7 +14,7 @@
 				<mat-label>Conta padrão</mat-label>
 				<mat-select formControlName="accountId">
 					<mat-option [value]="none">Nenhuma</mat-option>
-					@for (account of data.accounts; track account.id) {
+					@for (account of data.accounts(); track account.id) {
 						<mat-option [value]="account.id">{{ account.name }}</mat-option>
 					}
 				</mat-select>
@@ -24,7 +24,7 @@
 				<mat-label>Categoria padrão</mat-label>
 				<mat-select formControlName="categoryId">
 					<mat-option [value]="none">Nenhuma</mat-option>
-					@for (category of data.categories; track category.id) {
+					@for (category of data.categories(); track category.id) {
 						<mat-option [value]="category.id">{{ category.name }}</mat-option>
 					}
 				</mat-select>

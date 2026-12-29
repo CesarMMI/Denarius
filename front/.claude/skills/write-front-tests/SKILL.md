@@ -20,7 +20,7 @@ Every spec sits next to its file and has a model in the codebase — find the cl
 | Infinite list, selection | a `Host` whose `fetch` returns `Subject`s the test answers; `listSelection` in `TestBed.runInInjectionContext` | `shared/paging/infinite-list.spec.ts`, `shared/paging/list-selection.spec.ts` |
 | Component with `model`/inputs, directive | a `Host` component binding it | `shared/paging/list-more`, `shared/date/components/month-field`, `shared/mat-chip-color` specs |
 | Filters (Signal Forms + Material fields) | `Host` with `[(filters)]` + component harnesses | `transactions/components/transactions-filters/transactions-filters.spec.ts` |
-| Dialog form | fake `MatDialogRef` + `MAT_DIALOG_DATA` with a `save` spy in a `render()` helper | `transactions/components/transaction-form/transaction-form.spec.ts` |
+| Dialog form | fake `MatDialogRef` + `MAT_DIALOG_DATA` with a `save` spy, and the lists it offers as signals, in a `render()` helper | `transactions/components/transaction-form/transaction-form.spec.ts` |
 | Page | real `HttpTestingController`, fake `MatDialog` and `MatSnackBar`, `FakeIntersectionObserver` stubbed | `categories/pages/categories-page/categories-page.spec.ts`, `transactions/pages/transactions-page/transactions-page.spec.ts` |
 | App shell / router | `provideRouter` with blank components | `app.spec.ts` |
 | Real routes (redirects, lazy pages, tab titles) | `provideNavigation(routes)`, the router as the app sets it up, + a side-effect import of each page the navigation loads | `app.routes.spec.ts` |
@@ -85,7 +85,7 @@ Each of these cost an investigation; the last one hangs the test without an erro
   - a reload or a save asking for what is loaded, in pages of 100, keeping the rows;
   - the counter;
   - the selection: rows, the header's three clicks, cleared by a filter or the sort, kept by a reload;
-  - create/update/cancel; API `detail` vs. fallback message on errors, without reloading; delete + **Desfazer** recreating, and "Tentar de novo" sending the same data when there is no answer;
+  - create/update/cancel; API `detail` vs. fallback message on errors, without reloading (a 404 of a form that offers other items reloads); delete + **Desfazer** recreating, and "Tentar de novo" sending the same data when there is no answer;
   - query params the page reads, with `page`/`pageSize` leaving the URL.
 
 ## Run

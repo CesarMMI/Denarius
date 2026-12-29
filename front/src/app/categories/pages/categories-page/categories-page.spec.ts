@@ -510,7 +510,7 @@ describe('CategoriesPage', () => {
 		it('should delete the category, reload and offer to undo', async () => {
 			deleteEducacao().flush(null, { status: 204, statusText: 'No Content' });
 
-			expect(snackBar.open).toHaveBeenCalledWith('Categoria excluída.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Categoria "Educação" excluída.', 'Desfazer', { duration: 5000 });
 			const reload = expectList();
 			expect(asked(reload)).toBe('orderBy=name&asc=true&page=1&pageSize=100');
 			reload.flush(page([mercado]));
@@ -529,7 +529,7 @@ describe('CategoriesPage', () => {
 			expect(req.request.body).toEqual({ name: educacao.name, color: educacao.color });
 			req.flush({ ...educacao, id: 'educacao-2' }, { status: 201, statusText: 'Created' });
 
-			expect(snackBar.open).toHaveBeenCalledWith('Categoria restaurada.', undefined, { duration: 3000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Categoria "Educação" restaurada.', undefined, { duration: 3000 });
 			await flushList([mercado, { ...educacao, id: 'educacao-2' }]);
 		});
 
@@ -543,9 +543,13 @@ describe('CategoriesPage', () => {
 			snackBarAction.next();
 			const first = httpTesting.expectOne(baseUrl);
 			first.error(new ProgressEvent('error'));
-			expect(snackBar.open).toHaveBeenLastCalledWith('Não foi possível restaurar a categoria.', 'Tentar de novo', {
-				duration: 10000,
-			});
+			expect(snackBar.open).toHaveBeenLastCalledWith(
+				'Não foi possível restaurar a categoria "Educação".',
+				'Tentar de novo',
+				{
+					duration: 10000,
+				},
+			);
 
 			retry.next();
 			const second = httpTesting.expectOne(baseUrl);
@@ -602,9 +606,13 @@ describe('CategoriesPage', () => {
 					{ status: 400, statusText: 'Bad Request' },
 				);
 
-				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('O nome não pode ser vazio.', 'Fechar', {
-					duration: 5000,
-				});
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+					'Não foi possível restaurar a categoria "Educação". O nome não pode ser vazio.',
+					'Fechar',
+					{
+						duration: 5000,
+					},
+				);
 				expectNoListRequest();
 			});
 
@@ -614,18 +622,26 @@ describe('CategoriesPage', () => {
 					{ status: 500, statusText: 'Internal Server Error' },
 				);
 
-				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Não foi possível restaurar a categoria.', 'Tentar de novo', {
-					duration: 10000,
-				});
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+					'Não foi possível restaurar a categoria "Educação".',
+					'Tentar de novo',
+					{
+						duration: 10000,
+					},
+				);
 				expectNoListRequest();
 			});
 
 			it('should offer to try again on a network error and not reload', async () => {
 				failWithoutResponse(await undoDeletion());
 
-				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Não foi possível restaurar a categoria.', 'Tentar de novo', {
-					duration: 10000,
-				});
+				expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+					'Não foi possível restaurar a categoria "Educação".',
+					'Tentar de novo',
+					{
+						duration: 10000,
+					},
+				);
 				expectNoListRequest();
 			});
 		});
@@ -789,7 +805,9 @@ describe('CategoriesPage', () => {
 			rowButton(1, 'Excluir').click();
 
 			expect(deleteRequests(educacao.id)).toHaveLength(0);
-			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Categoria excluída.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Categoria "Educação" excluída.', 'Desfazer', {
+				duration: 5000,
+			});
 			reload.flush(page([mercado, pets]));
 			await fixture.whenStable();
 			expect(column('name')).toEqual(['Mercado', 'Pets']);
@@ -1246,7 +1264,7 @@ describe('CategoriesPage', () => {
 			expect(landed).not.toHaveBeenCalled();
 			request.flush({ ...educacao, id: 'restaurada' }, { status: 201, statusText: 'Created' });
 
-			expect(snackBar.open).toHaveBeenLastCalledWith('Categoria restaurada.', undefined, { duration: 3000 });
+			expect(snackBar.open).toHaveBeenLastCalledWith('Categoria "Educação" restaurada.', undefined, { duration: 3000 });
 			expect(landed).toHaveBeenCalledOnce();
 			expectNoListRequest();
 		});

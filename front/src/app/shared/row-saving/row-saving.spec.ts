@@ -10,15 +10,17 @@ const RESTORE_FAILED = 'Não foi possível restaurar a conta.';
 describe('rowSaving', () => {
 	let snackBar: { open: ReturnType<typeof vi.fn> };
 	let reload: ReturnType<typeof vi.fn<() => void>>;
+	let missing: ReturnType<typeof vi.fn<() => void>>;
 	let saving: RowSaving;
 	let response: Subject<unknown>;
 
 	beforeEach(() => {
 		snackBar = { open: vi.fn() };
 		reload = vi.fn<() => void>();
+		missing = vi.fn<() => void>();
 		response = new Subject();
 		TestBed.configureTestingModule({ providers: [{ provide: MatSnackBar, useValue: snackBar }] });
-		saving = TestBed.runInInjectionContext(() => rowSaving({ reload, failed: FAILED }));
+		saving = TestBed.runInInjectionContext(() => rowSaving({ reload, failed: FAILED, missing }));
 	});
 
 	function refusal(detail?: string) {
@@ -74,6 +76,30 @@ describe('rowSaving', () => {
 			expect(reload).not.toHaveBeenCalled();
 			expect(error).toHaveBeenCalledOnce();
 		});
+
+		it('should not read the page again after it was left', () => {
+			saving.save(response, 'Conta salva.').subscribe({ error: () => undefined });
+			TestBed.resetTestingModule();
+
+			response.error(new HttpErrorResponse({ status: 404 }));
+
+			expect(snackBar.open).toHaveBeenCalledOnce();
+			expect(missing).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			[404, 1],
+			[400, 0],
+			[500, 0],
+			[0, 0],
+		])('should read the page again only when something no longer exists (%i)', (status, times) => {
+			saving.save(response, 'Conta salva.').subscribe({ error: () => undefined });
+
+			response.error(new HttpErrorResponse({ status }));
+
+			expect(missing).toHaveBeenCalledTimes(times);
+			expect(reload).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('restore', () => {
@@ -96,8 +122,8 @@ describe('rowSaving', () => {
 		});
 
 		it.each([
-			['the reason the API gives', 'Categoria não encontrada.', 'Categoria não encontrada.'],
-			['its own message without one', undefined, RESTORE_FAILED],
+			['the reason the API gives after it', 'Categoria não encontrada.', `${RESTORE_FAILED} Categoria não encontrada.`],
+			['only its own message without a reason', undefined, RESTORE_FAILED],
 		])('should show %s on a refusal, without offering to try again', (_, detail, message) => {
 			saving.restore(response, 'Conta restaurada.', RESTORE_FAILED);
 

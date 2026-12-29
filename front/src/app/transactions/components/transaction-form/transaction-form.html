@@ -25,7 +25,7 @@
 		<mat-form-field>
 			<mat-label>Categoria</mat-label>
 			<mat-select formControlName="categoryId">
-				@for (category of data.categories; track category.id) {
+				@for (category of data.categories(); track category.id) {
 					<mat-option [value]="category.id">{{ category.name }}</mat-option>
 				}
 			</mat-select>
@@ -35,7 +35,7 @@
 		<mat-form-field>
 			<mat-label>Conta</mat-label>
 			<mat-select formControlName="accountId">
-				@for (account of data.accounts; track account.id) {
+				@for (account of data.accounts(); track account.id) {
 					<mat-option [value]="account.id">{{ account.name }}</mat-option>
 				}
 			</mat-select>

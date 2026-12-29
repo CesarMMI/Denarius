@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, Signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -13,13 +13,14 @@ import { Account } from '../../../shared/accounts/account';
 import { Category } from '../../../shared/categories/category';
 import { PtBrDatepickerIntl } from '../../../shared/date/injectables/pt-br-datepicker-intl';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
+import { dropMissingChoice } from '../../../shared/dialog-choices/dialog-choices';
 import { dialogSaving } from '../../../shared/dialog-saving/dialog-saving';
 import { Transaction, TransactionInput } from '../../types/transaction';
 
 export interface TransactionFormData {
 	transaction?: Transaction;
-	categories: Category[];
-	accounts: Account[];
+	categories: Signal<Category[]>;
+	accounts: Signal<Account[]>;
 	/** The account of the filter in use, where a new transaction starts; empty for none. */
 	accountId: string;
 	/** Sends the transaction to the API; the dialog closes only once it succeeds. */
@@ -62,7 +63,7 @@ export class TransactionForm {
 			nonNullable: true,
 			validators: [Validators.required],
 		}),
-		categoryId: new FormControl(this.transaction?.categoryId ?? this.data.categories[0]?.id ?? '', {
+		categoryId: new FormControl(this.transaction?.categoryId ?? this.data.categories()[0]?.id ?? '', {
 			nonNullable: true,
 			validators: [Validators.required],
 		}),
@@ -80,9 +81,15 @@ export class TransactionForm {
 	private readonly dialogSaving = dialogSaving<TransactionInput>(this.form);
 	protected readonly saving = this.dialogSaving.saving;
 
+	constructor() {
+		dropMissingChoice(this.form.controls.categoryId, this.data.categories);
+		dropMissingChoice(this.form.controls.accountId, this.data.accounts);
+	}
+
 	/** The account of the filter, if it is among the accounts, or else the first one. */
 	private initialAccountId() {
-		const { accounts, accountId } = this.data;
+		const { accountId } = this.data;
+		const accounts = this.data.accounts();
 		return accounts.some((account) => account.id === accountId) ? accountId : (accounts[0]?.id ?? '');
 	}
 

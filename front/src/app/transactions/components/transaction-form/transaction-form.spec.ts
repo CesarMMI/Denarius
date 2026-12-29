@@ -1,5 +1,6 @@
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideLocale } from '../../../core/providers/locale.providers';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { MatDatepicker } from '@angular/material/datepicker';
@@ -44,6 +45,8 @@ describe('TransactionForm', () => {
 	let element: HTMLElement;
 	let close: ReturnType<typeof vi.fn>;
 	let saveRequest: ReturnType<typeof vi.fn>;
+	let categoryList: WritableSignal<Category[]>;
+	let accountList: WritableSignal<Account[]>;
 	let dialogRef: { close: typeof close; disableClose: boolean };
 
 	async function render(
@@ -55,13 +58,15 @@ describe('TransactionForm', () => {
 		close = vi.fn();
 		saveRequest = vi.fn(() => of({}));
 		dialogRef = { close, disableClose: false };
+		categoryList = signal(options);
+		accountList = signal(accountOptions);
 		TestBed.configureTestingModule({
 			providers: [
 				provideLocale(),
 				{ provide: MatDialogRef, useValue: dialogRef },
 				{
 					provide: MAT_DIALOG_DATA,
-					useValue: { transaction, categories: options, accounts: accountOptions, accountId, save: saveRequest },
+					useValue: { transaction, categories: categoryList, accounts: accountList, accountId, save: saveRequest },
 				},
 			],
 		});
@@ -548,6 +553,52 @@ describe('TransactionForm', () => {
 			await save();
 
 			expect(close).toHaveBeenCalledWith(expect.objectContaining({ value: -12.5 }));
+		});
+	});
+
+	describe('when the lists are read again (FR-053)', () => {
+		function select(name: string) {
+			return TestbedHarnessEnvironment.loader(fixture).getHarness(
+				MatSelectHarness.with({ selector: `[formControlName="${name}"]` }),
+			);
+		}
+
+		function error(name: string) {
+			return element
+				.querySelector(`mat-select[formControlName="${name}"]`)!
+				.closest('mat-form-field')!
+				.querySelector('mat-error')
+				?.textContent?.trim();
+		}
+
+		it.each([
+			['categoryId', 'Escolha uma categoria', ['Mercado'], () => categoryList.set([categories[0]])],
+			['accountId', 'Escolha uma conta', ['Conta corrente'], () => accountList.set([accounts[0]])],
+		])('should empty %s when what was chosen is gone, asking for another', async (name, message, left, readAgain) => {
+			await render(feira);
+			expect(error(name)).toBeUndefined();
+
+			readAgain();
+			await fixture.whenStable();
+
+			const field = await select(name);
+			expect(await field.getValueText()).toBe('');
+			expect(error(name)).toBe(message);
+			await field.open();
+			expect(await Promise.all((await field.getOptions()).map((option) => option.getText()))).toEqual(left);
+			element.querySelector('form')!.dispatchEvent(new Event('submit'));
+			expect(saveRequest).not.toHaveBeenCalled();
+		});
+
+		it('should keep what was chosen and is still there', async () => {
+			await render(feira);
+
+			categoryList.set([categories[1]]);
+			accountList.set([accounts[1]]);
+			await fixture.whenStable();
+
+			expect(await (await select('categoryId')).getValueText()).toBe('Salário');
+			expect(await (await select('accountId')).getValueText()).toBe('Poupança');
 		});
 	});
 });

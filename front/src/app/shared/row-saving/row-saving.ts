@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { inject, Signal, signal } from '@angular/core';
+import { DestroyRef, inject, Signal, signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { finalize, Observable, tap } from 'rxjs';
 
@@ -14,6 +14,8 @@ export interface RowSavingOptions {
 	reload: () => void;
 	/** What to say of a refusal that the API gives no reason for. */
 	failed: string;
+	/** Reads the page again when the API says that the row, or something it refers to, no longer exists. */
+	missing?: () => void;
 }
 
 export interface RowSaving {
@@ -36,6 +38,7 @@ export interface RowSaving {
 /** How a page creates, edits and restores the rows of its list. Must be called in an injection context. */
 export function rowSaving(options: RowSavingOptions): RowSaving {
 	const snackBar = inject(MatSnackBar);
+	const destroyRef = inject(DestroyRef);
 	const restoring = signal(0);
 
 	function showError(error: HttpErrorResponse, failed: string) {
@@ -51,7 +54,11 @@ export function rowSaving(options: RowSavingOptions): RowSaving {
 		return request.pipe(
 			tap({
 				next: () => showDone(typeof done === 'string' ? { text: done, duration: 3000 } : done()),
-				error: (error: HttpErrorResponse) => showError(error, options.failed),
+				error: (error: HttpErrorResponse) => {
+					showError(error, options.failed);
+					// A refusal says nothing to the page that is open by now.
+					if (error.status === 404 && !destroyRef.destroyed) options.missing?.();
+				},
 			}),
 		);
 	}
@@ -64,7 +71,9 @@ export function rowSaving(options: RowSavingOptions): RowSaving {
 				// No answer, or an error of the server: anything else is a refusal, and would be refused again.
 				const mayPass = !error.status || error.status >= 500;
 				if (!mayPass) {
-					showError(error, failed);
+					const reason: string | undefined = error.error?.detail;
+					// The row is no longer on screen: the reason alone would not say what is missing.
+					snackBar.open(reason ? `${failed} ${reason}` : failed, 'Fechar', { duration: 5000 });
 					return;
 				}
 				snackBar

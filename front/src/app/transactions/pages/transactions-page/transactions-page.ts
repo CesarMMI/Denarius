@@ -26,12 +26,14 @@ import { filter, Subscription, tap } from 'rxjs';
 import { AccountListService } from '../../../shared/accounts/account-list.service';
 import { CategoryListService } from '../../../shared/categories/category-list.service';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
+import { lastLoaded } from '../../../shared/dialog-choices/dialog-choices';
 import { reloadOnLateChange } from '../../../shared/late-changes/late-changes';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { infiniteList } from '../../../shared/paging/infinite-list';
 import { ListCounter } from '../../../shared/paging/list-counter/list-counter';
 import { ListMore } from '../../../shared/paging/list-more/list-more';
 import { listSelection } from '../../../shared/paging/list-selection';
+import { quotedName } from '../../../shared/quoted-name/quoted-name';
 import { reloadWhenIdle } from '../../../shared/reload-when-idle/reload-when-idle';
 import { rowSaving } from '../../../shared/row-saving/row-saving';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
@@ -121,6 +123,7 @@ export class TransactionsPage {
 	protected readonly saving = rowSaving({
 		reload: () => this.transactions.reload(),
 		failed: 'Não foi possível salvar a transação.',
+		missing: () => this.reload(),
 	});
 	/** Every category, through every page: they name and color the rows, and feed the filters and the form. */
 	protected readonly categories = rxResource({ stream: () => this.categoryListService.listAll() });
@@ -128,6 +131,9 @@ export class TransactionsPage {
 	/** Every account, through every page, for the same uses; a transaction can't be saved without one. */
 	protected readonly accounts = rxResource({ stream: () => this.accountListService.listAll() });
 	protected readonly accountList = computed(() => (this.accounts.hasValue() ? this.accounts.value() : []));
+	/** What the form offers, which changes when a refusal says that something no longer exists. */
+	private readonly formCategories = lastLoaded(this.categories);
+	private readonly formAccounts = lastLoaded(this.accounts);
 	/** Until both first load, an empty list can't tell "no category" or "no account" from "not loaded yet". */
 	protected readonly categoriesPending = computed(() => !this.categories.hasValue() && !this.categories.error());
 	protected readonly accountsPending = computed(() => !this.accounts.hasValue() && !this.accounts.error());
@@ -205,8 +211,8 @@ export class TransactionsPage {
 		}
 		const data: TransactionFormData = {
 			transaction,
-			categories: this.categoryList(),
-			accounts: this.accountList(),
+			categories: this.formCategories,
+			accounts: this.formAccounts,
 			accountId: this.filters().accountId ?? '',
 			save: (input) =>
 				transaction
@@ -230,14 +236,14 @@ export class TransactionsPage {
 				this.transactions.reload();
 				// The API has no undelete, so undoing creates the transaction again.
 				this.snackBar
-					.open('Transação excluída.', 'Desfazer', { duration: 5000 })
+					.open(`Transação ${quotedName(description)} excluída.`, 'Desfazer', { duration: 5000 })
 					.onAction()
 					.subscribe(() => {
 						this.cancelPreparation();
 						this.saving.restore(
 							this.transactionsService.create({ description, categoryId, accountId, value, date }),
-							'Transação restaurada.',
-							'Não foi possível restaurar a transação.',
+							`Transação ${quotedName(description)} restaurada.`,
+							`Não foi possível restaurar a transação ${quotedName(description)}.`,
 						);
 					});
 			},

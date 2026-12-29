@@ -153,7 +153,7 @@ describe('rowDeletion', () => {
 
 			expect(forget).toHaveBeenCalledExactlyOnceWith('vazia');
 			expect(list.reload).toHaveBeenCalledOnce();
-			expect(lastMessage()).toEqual(['Categoria excluída.', 'Desfazer', { duration: 5000 }]);
+			expect(lastMessage()).toEqual(['Categoria "Vazia" excluída.', 'Desfazer', { duration: 5000 }]);
 			// It stays blocked until it leaves the list.
 			expect(deleting()).toEqual(['vazia']);
 
@@ -321,7 +321,8 @@ describe('rowDeletion', () => {
 		});
 
 		it.each([
-			[400, 'Categoria de destino não encontrada.', 'Categoria de destino não encontrada.'],
+			[400, 'Categoria de destino não encontrada.', 'Categoria de destino não encontrada. Nada foi excluído nem movido.'],
+			[400, undefined, 'Não foi possível excluir a categoria.'],
 			[404, 'Categoria não encontrada.', 'A categoria já tinha sido excluída. Confira as transações.'],
 		])(
 			'should close, reload and explain when the screen is out of date (%i, scenario 18)',
@@ -380,7 +381,7 @@ describe('rowDeletion', () => {
 			await settle();
 
 			expect(dialog()).toBeNull();
-			expect(lastMessage()).toEqual(['Categoria excluída.', 'Desfazer', { duration: 5000 }]);
+			expect(lastMessage()).toEqual(['Categoria "Lazer" excluída.', 'Desfazer', { duration: 5000 }]);
 		});
 
 		it('should show the error, without going round again, when the API refuses even so', () => {

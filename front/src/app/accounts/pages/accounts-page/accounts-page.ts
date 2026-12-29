@@ -15,6 +15,7 @@ import { infiniteList } from '../../../shared/paging/infinite-list';
 import { ListCounter } from '../../../shared/paging/list-counter/list-counter';
 import { ListMore } from '../../../shared/paging/list-more/list-more';
 import { listSelection } from '../../../shared/paging/list-selection';
+import { quotedName } from '../../../shared/quoted-name/quoted-name';
 import { rowSaving } from '../../../shared/row-saving/row-saving';
 import { shallowEqual } from '../../../shared/shallow-equal/shallow-equal';
 import { AccountsFilters } from '../../components/accounts-filters/accounts-filters';
@@ -91,8 +92,8 @@ export class AccountsPage {
 		restore: ({ name, color }) =>
 			this.saving.restore(
 				this.accountsService.create({ name, color }),
-				'Conta restaurada.',
-				'Não foi possível restaurar a conta.',
+				`Conta ${quotedName(name)} restaurada.`,
+				`Não foi possível restaurar a conta ${quotedName(name)}.`,
 			),
 		noun: 'conta',
 		deleteWarning: 'O saldo desta conta deixa de existir, e os relatórios mudam, também os de meses passados.',

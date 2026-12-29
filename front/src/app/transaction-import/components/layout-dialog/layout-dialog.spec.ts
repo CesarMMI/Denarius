@@ -1,5 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
@@ -36,8 +37,8 @@ describe('LayoutDialog', () => {
 			accountId: null,
 			categoryId: null,
 			reading: READING,
-			accounts: [NUBANK, ITAU],
-			categories: [OUTROS, MERCADO],
+			accounts: signal([NUBANK, ITAU]),
+			categories: signal([OUTROS, MERCADO]),
 			save: saveRequest as unknown as LayoutDialogData['save'],
 			...overrides,
 		};
@@ -433,5 +434,18 @@ describe('LayoutDialog', () => {
 
 			expect(document.activeElement).toBe(skippedLines);
 		});
+	});
+
+	it('should go to "Nenhuma" when a default is gone from the lists read again, keeping the other (FR-073)', async () => {
+		const accounts = signal([NUBANK, ITAU]);
+		await render({ mode: 'edit', name: 'Itaú', accountId: ITAU.id, categoryId: MERCADO.id, accounts });
+		await typeName('Itaú novo');
+
+		accounts.set([NUBANK]);
+		await fixture.whenStable();
+
+		expect(await (await select('Conta padrão')).getValueText()).toBe('Nenhuma');
+		expect(await (await select('Categoria padrão')).getValueText()).toBe('Mercado');
+		expect(await (await nameInput()).getValue()).toBe('Itaú novo');
 	});
 });
