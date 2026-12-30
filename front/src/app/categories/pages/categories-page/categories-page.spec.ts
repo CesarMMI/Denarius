@@ -1327,5 +1327,91 @@ describe('CategoriesPage', () => {
 
 			expect(TestBed.inject(Router).url).toBe('/');
 		});
+
+		/** Lets the router write the address. */
+		async function written() {
+			TestBed.tick();
+			await settle();
+			TestBed.tick();
+			return TestBed.inject(Router).url;
+		}
+
+		it('should open with the filters, the month and the sort of the address, in one request (007, FR-003)', async () => {
+			await openAt('/?withTransaction=false&month=2026-07&orderBy=transactionCount&asc=false');
+
+			const req = expectList();
+			expect(asked(req)).toBe(
+				'withTransaction=false&dateRef=2026-07-01&orderBy=transactionCount&asc=false&page=1&pageSize=50',
+			);
+			req.flush(page([mercado]));
+			await written();
+			expect(element.querySelector<HTMLInputElement>('app-month-field input')!.value).toBe('07/2026');
+			expect(listRequests()).toHaveLength(0);
+		});
+
+		it('should drop what is invalid from the address (007, FR-004)', async () => {
+			await openAt('/?withTransaction=1&month=2026-7&orderBy=color&asc=true');
+
+			const req = expectList();
+			expect(asked(req)).toBe('orderBy=name&asc=true&page=1&pageSize=50');
+			req.flush(page([mercado]));
+
+			expect(await written()).toBe('/');
+		});
+
+		it('should keep the filters, the month and the sort in the address, but not the name (007, FR-003)', async () => {
+			await flushList([mercado]);
+			const filters = fixture.debugElement.query(By.directive(CategoriesFilters)).componentInstance.filters;
+
+			filters.set({ name: 'merc', withTransaction: true, month: new Date(2026, 6, 1) });
+			sortBy('Saldo');
+
+			expect(await written()).toBe('/?withTransaction=true&month=2026-07&orderBy=balance&asc=false');
+			expectList().flush(page([]));
+		});
+
+		it.each([
+			'withTransaction=true',
+			'withTransaction=false',
+			'orderBy=name&asc=false',
+			'orderBy=transactionCount&asc=true',
+			'orderBy=balance&asc=true',
+		])('should open with "%s", ask the API for it and keep it in the address (007, FR-003)', async (params) => {
+			await openAt(`/?${params}`);
+
+			const req = expectList();
+			expect(asked(req)).toContain(params);
+			req.flush(page([]));
+			expect(await written()).toBe(`/?${params}`);
+		});
+
+		it('should empty the name when the address changes, and when the menu asks for the same one (007, FR-005)', async () => {
+			await openAt('/?withTransaction=true');
+			expectList().flush(page([]));
+			await written();
+			const name = element.querySelector<HTMLInputElement>('app-categories-filters input')!;
+			async function search(text: string) {
+				const { filters } = fixture.debugElement.query(By.directive(CategoriesFilters)).componentInstance;
+				filters.set({ ...filters(), name: text });
+				const req = expectList();
+				expect(asked(req)).toContain(`name=${text}`);
+				req.flush(page([]));
+				await fixture.whenStable();
+				expect(name.value).toBe(text);
+			}
+
+			for (const text of ['abc', 'def']) {
+				await search(text);
+				await TestBed.inject(Router).navigateByUrl('/');
+				const req = expectList();
+				expect(asked(req)).toBe('orderBy=name&asc=true&page=1&pageSize=50');
+				req.flush(page([]));
+				await fixture.whenStable();
+				expect(name.value).toBe('');
+			}
+
+			await TestBed.inject(Router).navigateByUrl('/');
+			expect(listRequests()).toHaveLength(0);
+		});
 	});
 });

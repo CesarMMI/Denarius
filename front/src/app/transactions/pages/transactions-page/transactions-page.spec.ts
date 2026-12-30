@@ -2665,5 +2665,121 @@ describe('TransactionsPage', () => {
 
 			expect(TestBed.inject(Router).url).toBe(`/?categoryId=${SALARIO_ID}`);
 		});
+
+		/** Lets the router write the address. */
+		async function written() {
+			TestBed.tick();
+			await settle();
+			TestBed.tick();
+			return TestBed.inject(Router).url;
+		}
+
+		/** Answers the categories, the accounts and the list, and says what the list was asked. */
+		async function answer() {
+			expectCategories().flush(page([mercado, salario]));
+			expectAccounts().flush(page([corrente, poupanca]));
+			const req = expectList();
+			req.flush(page([pagamento]));
+			await fixture.whenStable();
+			return asked(req);
+		}
+
+		it('should open with the filters and the sort of the address, in one request (007, FR-003)', async () => {
+			await create({ type: 'out', accountId: POUPANCA_ID, month: '2026-07', orderBy: 'value', asc: 'true' });
+
+			expect(await answer()).toBe(
+				`type=out&accountId=${POUPANCA_ID}&dateRef=2026-07-01&orderBy=value&asc=true&page=1&pageSize=50`,
+			);
+			await written();
+			expectNoListRequest();
+		});
+
+		it('should drop what is invalid from the address, but a category or an account (007, FR-004)', async () => {
+			await create({ type: 'x', categoryId: 'nao-e-uuid', month: 'setembro', orderBy: 'id', asc: 'true' });
+
+			expect(await answer()).toBe('categoryId=nao-e-uuid&orderBy=date&asc=false&page=1&pageSize=50');
+
+			expect(await written()).toBe('/?categoryId=nao-e-uuid');
+		});
+
+		it('should keep the filters and the sort in the address, but not the description (007, FR-003)', async () => {
+			await create({ categoryId: SALARIO_ID });
+			await answer();
+
+			const filters = fixture.debugElement.query(By.directive(TransactionsFilters)).componentInstance.filters;
+			filters.set({
+				description: 'fei',
+				type: 'in',
+				categoryId: MERCADO_ID,
+				accountId: CORRENTE_ID,
+				month: new Date(2026, 8, 1),
+			});
+			sortBy('Descrição');
+
+			expect(await written()).toBe(
+				`/?categoryId=${MERCADO_ID}&type=in&accountId=${CORRENTE_ID}&month=2026-09&orderBy=description&asc=true`,
+			);
+			expectList().flush(page([]));
+		});
+
+		it('should drop every filter and ask for nothing but the list when the address loses them (007, FR-005)', async () => {
+			await create({ categoryId: SALARIO_ID });
+			await answer();
+			rowCheckboxes()[0].click();
+			await fixture.whenStable();
+			expect(counter()).toContain('1 selecionada');
+
+			await TestBed.inject(Router).navigateByUrl('/');
+
+			const req = expectList();
+			expect(asked(req)).toBe('orderBy=date&asc=false&page=1&pageSize=50');
+			req.flush(page([pagamento]));
+			await fixture.whenStable();
+			expect(TestBed.inject(Router).url).toBe('/');
+			expect(counter()).toBe('1 transação');
+		});
+
+		it.each([
+			'type=in',
+			'type=out',
+			'orderBy=date&asc=true',
+			'orderBy=description&asc=false',
+			'orderBy=categoryName&asc=true',
+			'orderBy=accountName&asc=true',
+			'orderBy=value&asc=true',
+		])('should open with "%s", ask the API for it and keep it in the address (007, FR-003)', async (params) => {
+			await create(Object.fromEntries(new URLSearchParams(params)));
+
+			expect(await answer()).toContain(params);
+			expect(await written()).toBe(`/?${params}`);
+		});
+
+		it('should empty the description when the address changes, and when the menu asks for the same one (007, FR-005)', async () => {
+			await create({ type: 'in' });
+			await answer();
+			const description = element.querySelector<HTMLInputElement>('app-transactions-filters input')!;
+			async function search(text: string) {
+				const { filters } = fixture.debugElement.query(By.directive(TransactionsFilters)).componentInstance;
+				filters.set({ ...filters(), description: text });
+				const req = expectList();
+				expect(asked(req)).toContain(`description=${text}`);
+				req.flush(page([]));
+				await fixture.whenStable();
+				expect(description.value).toBe(text);
+			}
+
+			for (const text of ['abc', 'def']) {
+				await search(text);
+				await TestBed.inject(Router).navigateByUrl('/');
+				const req = expectList();
+				expect(asked(req)).toBe('orderBy=date&asc=false&page=1&pageSize=50');
+				req.flush(page([]));
+				await fixture.whenStable();
+				expect(description.value).toBe('');
+			}
+
+			await TestBed.inject(Router).navigateByUrl('/');
+			expectNoListRequest();
+		});
 	});
 });

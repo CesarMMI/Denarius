@@ -53,7 +53,7 @@ Exemplos com uma lista de 60 itens que atendem aos filtros.
 
 **Casos-limite**
 - Os outros parâmetros do endereço continuam lá quando a página ou o tamanho mudam.
-- Os filtros e a ordenação não ficam no endereço. Por isso, um endereço salvo com `page` abre aquela página da lista com os filtros e a ordenação padrão.
+- Uma lista paginada não guarda filtros nem ordenação no endereço: um endereço salvo com `page` abre aquela página da lista com os filtros e a ordenação padrão.
 - Entre duas consultas, a lista pode mudar em outra janela. Um item pode então repetir-se ou faltar entre páginas vizinhas até "Recarregar", sem erro.
 
 ### Lista completa
@@ -75,7 +75,7 @@ Exemplos com uma lista de 60 itens que atendem aos filtros.
 - **FR-017**: Mudar um filtro ou a ordenação DEVE mostrar o primeiro lote do novo resultado, com a rolagem no topo, numa única consulta.
 - **FR-018**: "Recarregar" e uma mudança aceita pela API (criar, editar, excluir, "Desfazer") DEVEM trazer de novo pelo menos tantos itens quantos estavam carregados, sem mudar a posição da rolagem, com as linhas atuais à vista até a nova versão chegar. Se qualquer consulta da recarga falhar, a lista DEVE ir para o seu estado de erro, e "Recarregar" tenta de novo.
 - **FR-019**: Um item que chega num lote seguinte e já está carregado (porque a lista mudou entre os lotes) NÃO DEVE aparecer duas vezes.
-- **FR-020**: Uma lista com rolagem infinita NÃO DEVE ter paginador nem guardar `page` e `pageSize` no endereço. Esses parâmetros, num endereço salvo, DEVEM ser ignorados e retirados do endereço sem nova entrada no histórico, mantendo os outros parâmetros.
+- **FR-020**: Uma lista com rolagem infinita NÃO DEVE ter paginador nem guardar `page` e `pageSize` no endereço. Esses dois parâmetros, num endereço salvo, DEVEM ser ignorados e retirados do endereço sem nova entrada no histórico, mantendo os outros. Os filtros e a ordenação da lista ficam no endereço ([007](../007-navegacao/spec.md), FR-003).
 
 **Contador**
 
@@ -143,6 +143,6 @@ Exemplos com uma lista de 60 itens que atendem aos filtros.
 ## Fora de escopo
 
 - Quais listas adotam cada padrão e as metas de cada uma: ficam na spec de cada feature.
-- O back; os filtros e a ordenação no endereço; ir direto para uma página digitando o número.
+- O back; os filtros e a ordenação de uma lista paginada no endereço (os das listas com rolagem infinita são da [007](../007-navegacao/spec.md)); ir direto para uma página digitando o número.
 - As ações sobre as linhas selecionadas, que ficam na spec da lista que as declara (FR-026); selecionar um intervalo com Shift+clique; guardar a seleção ao sair da página.
 - Renderizar só as linhas visíveis (virtualização), salvo se o SC-008 falhar; avisar que um item salvo ficou depois das linhas carregadas; ordenar a lista de layouts de importação, que tem ordem fixa na API.

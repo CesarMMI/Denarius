@@ -12,8 +12,8 @@ Os requisitos e os critérios têm número fixo: os que faltam deixaram de valer
 
 ### Mês e blocos
 
-- **1. Abrir**: ao escolher "Relatórios" no menu, a página abre no mês atual.
-- **2. Trocar o mês**: escolher outro mês, no seletor ou em "Mês anterior" e "Próximo mês", faz os cinco blocos mostrarem esse mês, cada um carregado uma única vez.
+- **1. Abrir**: ao escolher "Relatórios" no menu, a página abre no mês atual, também se já estava aberta em outro.
+- **2. Trocar o mês**: escolher outro mês, no seletor ou em "Mês anterior" e "Próximo mês", faz os cinco blocos mostrarem esse mês, cada um carregado uma única vez. Depois de "Ver todas", "Voltar" traz a página de volta nesse mês.
 - **3. Bloco com falha**: "Tentar novamente", num bloco que falhou, recarrega só esse bloco.
 
 ### Resumo
@@ -50,7 +50,7 @@ Os requisitos e os critérios têm número fixo: os que faltam deixaram de valer
 ### Página e mês
 
 - **FR-001**: A aplicação DEVE oferecer uma página de relatórios em `/reports`, com link no menu de navegação, carregada só quando aberta.
-- **FR-002**: A página DEVE abrir no mês atual (America/Sao_Paulo) e oferecer, no topo, um seletor de mês que atualiza todos os blocos, com botões para o mês anterior e o próximo, e "Recarregar", que busca de novo os cinco blocos do mês escolhido.
+- **FR-002**: A página DEVE abrir no mês do endereço (`/reports?month=YYYY-MM`, [007](../007-navegacao/spec.md), FR-003 a FR-006) ou, sem ele, no mês atual (America/Sao_Paulo), e oferecer, no topo, um seletor de mês que atualiza todos os blocos, com botões para o mês anterior e o próximo, e "Recarregar", que busca de novo os cinco blocos do mês escolhido.
 - **FR-008**: Cada bloco DEVE carregar de forma independente e mostrar os seus próprios estados de carregamento, vazio e erro, o de erro com um botão que tenta de novo só aquele bloco.
 - **FR-009**: Os valores monetários DEVEM aparecer em BRL com formatação pt-BR, inclusive nos tooltips e eixos dos gráficos; os meses DEVEM aparecer por extenso onde são nomeados.
 - **FR-010**: As despesas DEVEM aparecer no mesmo vermelho nos gráficos e na lista, exceto nas linhas da comparação acumulada, que DEVEM usar `primary` no mês atual e `secondary` no mês anterior; os cards de resumo as mostram como valores negativos, sem cor. Nas barras, as receitas usam o verde do tema (`tertiary`); legenda, tooltips e ordem fixa das barras as distinguem para daltônicos.

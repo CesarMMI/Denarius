@@ -7,7 +7,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDatepicker } from '@angular/material/datepicker';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { BaseChartDirective } from 'ng2-charts';
 import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { CumulativeComparisonChart } from '../../components/cumulative-comparison-chart/cumulative-comparison-chart';
@@ -289,5 +289,79 @@ describe('ReportsPage', () => {
 		await load();
 
 		expect(element.querySelector('app-transactions-list a')!.getAttribute('href')).toBe('/transactions?month=2026-10');
+	});
+
+	describe('the address', () => {
+		/** Opens the page again at an address, as a saved link does. */
+		async function openAt(address: string) {
+			for (const report of names) expectReport(report);
+			fixture.destroy();
+			await TestBed.inject(Router).navigateByUrl(address);
+			fixture = TestBed.createComponent(ReportsPage);
+			element = fixture.nativeElement;
+		}
+
+		function expectMonth(month: string) {
+			for (const report of names) {
+				const req = expectReport(report);
+				expect(req.request.params.toString()).toBe(`month=${month}`);
+				req.flush(reports[report]);
+			}
+		}
+
+		async function address() {
+			TestBed.tick();
+			await new Promise((resolve) => setTimeout(resolve));
+			return TestBed.inject(Router).url;
+		}
+
+		it('should open in the month of the address, in one request per block (007, FR-003)', async () => {
+			await openAt('/?month=2026-07');
+
+			expectMonth('2026-07');
+			expect(await address()).toBe('/?month=2026-07');
+		});
+
+		it('should open in the current month and correct the address when its month is invalid (007, FR-004)', async () => {
+			await openAt('/?month=2026-00');
+
+			expectMonth('2026-10');
+			expect(await address()).toBe('/');
+		});
+
+		it('should keep the month in the address, but not the current one (007, FR-003)', async () => {
+			await load();
+
+			headerButton('Mês anterior').click();
+			expectMonth('2026-09');
+			expect(await address()).toBe('/?month=2026-09');
+
+			headerButton('Próximo mês').click();
+			expectMonth('2026-10');
+			expect(await address()).toBe('/');
+		});
+
+		it('should go to the month of a new address, as the menu gives (007, FR-005)', async () => {
+			await openAt('/?month=2026-07');
+			expectMonth('2026-07');
+			await address();
+
+			await TestBed.inject(Router).navigateByUrl('/');
+
+			expectMonth('2026-10');
+			expect(await address()).toBe('/');
+		});
+
+		it('should go to the new current month from the menu once the month has turned (007, FR-005)', async () => {
+			await openAt('/');
+			expectMonth('2026-10');
+			await address();
+			vi.setSystemTime(new Date('2026-11-01T15:00:00Z'));
+
+			await TestBed.inject(Router).navigateByUrl('/');
+
+			expectMonth('2026-11');
+			expect(await address()).toBe('/');
+		});
 	});
 });

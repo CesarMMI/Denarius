@@ -61,6 +61,7 @@ src/app/{plural}/
 
 **Page.**
 - `filters` and `sort` use `shallowEqual`, so only a real change reloads the list and clears the selection.
+- `keepInAddress` (`shared/address/`), first in the constructor, keeps the filters, the month and the sort in the address and reads them back: `read` sets the signals from the parameters, `write` says them with `null` for a default. Names and values are the API's own, but the month is `month=YYYY-MM`. The text of a search stays out. The page starts its signals with the defaults, and doesn't read `ActivatedRoute` itself.
 - `infiniteList` already loads the batches, starts over on a new query and reloads what was loaded without moving the scroll. Don't keep list state by hand or subscribe to `list()`.
 - A response may arrive after its page was left ("Desfazer" lives in the snackbar). The `reload()` of `infiniteList` then asks for nothing and tells the open page through `LateChanges`, so don't guard it with `destroyRef.destroyed`. A page that shows balances, counts or transactions calls `reloadOnLateChange` in its constructor with what "Recarregar" does; an `rxResource` goes through `reloadWhenIdle`, because a read under way may bring the data of before the change. A change that reloads no list, like the import, calls `notify()` itself, and only when its page was already left (`destroyRef.destroyed`).
 - `mat-paginator` (`list-paginator`, `url-paging`) is only for the import layouts and the import preview. A new list has no paginator, no sort menu and no show/hide button for the filters.

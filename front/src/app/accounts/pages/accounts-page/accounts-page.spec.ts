@@ -1301,5 +1301,111 @@ describe('AccountsPage', () => {
 
 			expect(TestBed.inject(Router).url).toBe('/');
 		});
+
+		/** Lets the router write the address. */
+		async function written() {
+			TestBed.tick();
+			await settle();
+			TestBed.tick();
+			return TestBed.inject(Router).url;
+		}
+
+		it('should open with the filters, the month and the sort of the address, in one request (007, FR-003)', async () => {
+			await openAt('/?withTransaction=true&balanceSign=negative&month=2026-07&orderBy=balance&asc=false');
+
+			const req = expectList();
+			expect(asked(req)).toBe(
+				'withTransaction=true&balanceSign=negative&dateRef=2026-07-01&orderBy=balance&asc=false&page=1&pageSize=50',
+			);
+			req.flush(page([corrente]));
+			await written();
+			expect(element.querySelector<HTMLInputElement>('app-month-field input')!.value).toBe('07/2026');
+			expect(listRequests()).toHaveLength(0);
+		});
+
+		it('should open in the current month and drop what is invalid from the address (007, FR-004)', async () => {
+			await openAt('/?withTransaction=sim&balanceSign=1&month=2026-13&orderBy=id&asc=true');
+
+			const req = expectList();
+			expect(asked(req)).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=50`);
+			req.flush(page([corrente]));
+
+			expect(await written()).toBe('/');
+		});
+
+		it('should drop the defaults and half a sort from the address, in one request (007, FR-004)', async () => {
+			await openAt(`/?month=${currentMonth.slice(0, 7)}&orderBy=name&asc=true`);
+
+			const req = expectList();
+			expect(asked(req)).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=50`);
+			req.flush(page([corrente]));
+			expect(await written()).toBe('/');
+			expect(listRequests()).toHaveLength(0);
+
+			await TestBed.inject(Router).navigateByUrl('/?asc=false');
+			expect(await written()).toBe('/');
+			expect(listRequests()).toHaveLength(0);
+		});
+
+		it('should keep the filters, the month and the sort in the address, but not the name (007, FR-003)', async () => {
+			await flushList([corrente]);
+			const filters = fixture.debugElement.query(By.directive(AccountsFilters)).componentInstance.filters;
+
+			filters.set({ name: 'itau', withTransaction: false, balanceSign: 'zero', month: new Date(2026, 6, 1) });
+			sortBy('Saldo atual');
+
+			expect(await written()).toBe(
+				'/?withTransaction=false&balanceSign=zero&month=2026-07&orderBy=currentBalance&asc=false',
+			);
+			expectList().flush(page([]));
+		});
+
+		it.each([
+			'withTransaction=true',
+			'withTransaction=false',
+			'balanceSign=positive',
+			'balanceSign=negative',
+			'balanceSign=zero',
+			'orderBy=name&asc=false',
+			'orderBy=currentBalance&asc=true',
+			'orderBy=balance&asc=true',
+			'orderBy=monthBalance&asc=true',
+		])('should open with "%s", ask the API for it and keep it in the address (007, FR-003)', async (params) => {
+			await openAt(`/?${params}`);
+
+			const req = expectList();
+			expect(asked(req)).toContain(params);
+			req.flush(page([]));
+			expect(await written()).toBe(`/?${params}`);
+		});
+
+		it('should empty the name when the address changes, and when the menu asks for the same one (007, FR-005)', async () => {
+			await openAt('/?balanceSign=zero');
+			expectList().flush(page([]));
+			await written();
+			const name = element.querySelector<HTMLInputElement>('app-accounts-filters input')!;
+			async function search(text: string) {
+				const { filters } = fixture.debugElement.query(By.directive(AccountsFilters)).componentInstance;
+				filters.set({ ...filters(), name: text });
+				const req = expectList();
+				expect(asked(req)).toContain(`name=${text}`);
+				req.flush(page([]));
+				await fixture.whenStable();
+				expect(name.value).toBe(text);
+			}
+
+			for (const text of ['abc', 'def']) {
+				await search(text);
+				await TestBed.inject(Router).navigateByUrl('/');
+				const req = expectList();
+				expect(asked(req)).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=50`);
+				req.flush(page([]));
+				await fixture.whenStable();
+				expect(name.value).toBe('');
+			}
+
+			await TestBed.inject(Router).navigateByUrl('/');
+			expect(listRequests()).toHaveLength(0);
+		});
 	});
 });

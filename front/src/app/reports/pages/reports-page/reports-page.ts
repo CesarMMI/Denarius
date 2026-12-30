@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { keepInAddress, writeMonth } from '../../../shared/address/keep-in-address';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { reloadOnLateChange } from '../../../shared/late-changes/late-changes';
@@ -65,6 +66,10 @@ export class ReportsPage {
 	);
 
 	constructor() {
+		keepInAddress({
+			read: (params) => this.month.set(DateUtils.fromMonthKey(params.get('month')) ?? DateUtils.currentMonth()),
+			write: () => ({ month: writeMonth(this.month()) }),
+		});
 		// A block still loading may bring the numbers of before the change, so it is read again once it lands.
 		const reloads = [
 			this.summary,

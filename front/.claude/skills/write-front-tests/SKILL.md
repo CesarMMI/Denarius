@@ -22,6 +22,7 @@ Every spec sits next to its file and has a model in the codebase — find the cl
 | Filters (Signal Forms + Material fields) | `Host` with `[(filters)]` + component harnesses | `transactions/components/transactions-filters/transactions-filters.spec.ts` |
 | Dialog form | fake `MatDialogRef` + `MAT_DIALOG_DATA` with a `save` spy, and the lists it offers as signals, in a `render()` helper | `transactions/components/transaction-form/transaction-form.spec.ts` |
 | Page | real `HttpTestingController`, fake `MatDialog` and `MatSnackBar`, `FakeIntersectionObserver` stubbed | `categories/pages/categories-page/categories-page.spec.ts`, `transactions/pages/transactions-page/transactions-page.spec.ts` |
+| What a page keeps in the address | `router.navigateByUrl(address)` before the page is created; after a change, a tick, a short timeout and `router.url` | the `the address` group of `accounts/pages/accounts-page/accounts-page.spec.ts`; the history itself, in `shared/address/keep-in-address.spec.ts` |
 | App shell / router | `provideRouter` with blank components | `app.spec.ts` |
 | Real routes (redirects, lazy pages, tab titles) | `provideNavigation(routes)`, the router as the app sets it up, + a side-effect import of each page the navigation loads | `app.routes.spec.ts` |
 | The browser's "Voltar" and "Avançar" | `provideNavigation([...])` + `router.initialNavigation()`, or the router does not hear them; `Location.back()`/`forward()`, then a short timeout | `navigation.providers.spec.ts`, `leave-import.guard.spec.ts`, `leave-form.guard.spec.ts` |

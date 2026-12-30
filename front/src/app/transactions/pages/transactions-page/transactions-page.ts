@@ -21,9 +21,10 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ActivatedRoute, NavigationStart, Router, RouterLink } from '@angular/router';
+import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { filter, Subscription, tap } from 'rxjs';
 import { AccountListService } from '../../../shared/accounts/account-list.service';
+import { keepInAddress, oneOf, readSort, writeSort } from '../../../shared/address/keep-in-address';
 import { CategoryListService } from '../../../shared/categories/category-list.service';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { lastLoaded } from '../../../shared/dialog-choices/dialog-choices';
@@ -51,6 +52,9 @@ import { Transaction, TransactionInput } from '../../types/transaction';
 import { MAX_DELETE } from '../../types/transaction-batch-delete';
 import { TransactionFilters } from '../../types/transaction-filters';
 import { meetsFilters } from './meets-filters';
+
+const DEFAULT_SORT: Sort = { active: 'date', direction: 'desc' };
+const SORT_COLUMNS = ['date', 'description', 'categoryName', 'accountName', 'value'];
 
 @Component({
 	selector: 'app-transactions-page',
@@ -83,22 +87,13 @@ export class TransactionsPage {
 	/** Always in the header: where the focus goes when the button of the selection goes away. */
 	private readonly reloadButton = viewChild.required('reloadButton', { read: ElementRef });
 
-	/**
-	 * The categories page links here with a category, the accounts page with an account and a month, and the reports
-	 * page with a month (`YYYY-MM`); the filters start with them.
-	 */
-	private readonly queryParams = inject(ActivatedRoute).snapshot.queryParamMap;
-	private readonly categoryId = this.queryParams.get('categoryId') ?? '';
-	private readonly accountId = this.queryParams.get('accountId') ?? '';
-	private readonly month = DateUtils.fromMonthKey(this.queryParams.get('month'));
-
 	/** The filters and the sort only notify, and reload the list, when their content changes. */
 	protected readonly filters = signal<TransactionFilters>(
-		{ description: '', type: '', categoryId: this.categoryId, accountId: this.accountId, month: this.month },
+		{ description: '', type: '', categoryId: '', accountId: '', month: null },
 		{ equal: shallowEqual },
 	);
 
-	protected readonly sort = signal<Sort>({ active: 'date', direction: 'desc' }, { equal: shallowEqual });
+	protected readonly sort = signal<Sort>(DEFAULT_SORT, { equal: shallowEqual });
 
 	/** The selected rows; a change of the filters or of the sort clears them. */
 	protected readonly selection = listSelection(() => [this.filters(), this.sort()]);
@@ -153,6 +148,30 @@ export class TransactionsPage {
 	private preparation?: Subscription;
 
 	constructor() {
+		// The categories page links here with a category, the accounts page with an account, and both, like the reports
+		// page, with a month. The description stays out of the address, which the browser keeps in its history.
+		keepInAddress({
+			read: (params) => {
+				this.filters.set({
+					description: '',
+					type: oneOf(params.get('type'), ['in', 'out']),
+					categoryId: params.get('categoryId') ?? '',
+					accountId: params.get('accountId') ?? '',
+					month: DateUtils.fromMonthKey(params.get('month')),
+				});
+				this.sort.set(readSort(params, SORT_COLUMNS, DEFAULT_SORT));
+			},
+			write: () => {
+				const { type, categoryId, accountId, month } = this.filters();
+				return {
+					type: type || null,
+					categoryId: categoryId || null,
+					accountId: accountId || null,
+					month: month ? DateUtils.toMonthKey(month) : null,
+					...writeSort(this.sort(), DEFAULT_SORT),
+				};
+			},
+		});
 		const reloadCategories = reloadWhenIdle(this.categories);
 		const reloadAccounts = reloadWhenIdle(this.accounts);
 		reloadOnLateChange(() => {

@@ -13,7 +13,7 @@ Os cenários, os requisitos e os critérios têm número fixo: os que faltam dei
 ### Página de contas
 
 - **1. Abrir**: ao escolher "Contas" no menu, a página abre em `/accounts`, com o item marcado e o mês atual no campo "Mês". Cada linha mostra o nome num rótulo na cor da conta, o "Saldo atual", o "Saldo no fim do mês" e o "Movimento do mês", em BRL. Os valores negativos aparecem em vermelho, e a lista vem em ordem de nome A–Z.
-- **2. Mês**: escolher outro mês recarrega a lista com o saldo no fim daquele mês e o movimento dele. O "Saldo atual" não muda, porque é sempre o de hoje. Num mês passado, o saldo no fim do mês é o saldo com que a conta fechou. No mês atual, ele inclui as transações futuras do mês.
+- **2. Mês**: escolher outro mês recarrega a lista com o saldo no fim daquele mês e o movimento dele. O "Saldo atual" não muda, porque é sempre o de hoje. Num mês passado, o saldo no fim do mês é o saldo com que a conta fechou. No mês atual, ele inclui as transações futuras do mês. Depois de abrir o "Movimento do mês" de uma conta, "Voltar" traz a lista de volta naquele mês.
 - **3. Estados da lista**: enquanto carrega sem linhas, aparece um indicador. Sem contas, "Nenhuma conta encontrada.". Com falha, "Não foi possível carregar as contas.", e "Recarregar" busca a lista de novo.
 - **4. Criar e editar**: "Nova conta" abre o diálogo com "Nome" vazio, o contador "0/100" e a primeira cor da paleta. "Salvar" mostra "Conta criada." e atualiza a lista, e a conta nova aparece com os saldos zerados. "Editar" abre "Editar conta" com o nome e a cor, e "Salvar" mostra "Conta salva.". Não há campo de saldo. Sem nome, ou com um nome só de espaços, o diálogo continua aberto e mostra "Informe um nome".
 - **5. Recusa ao salvar**: a página mostra a mensagem da API, ou "Não foi possível salvar a conta.", com "Fechar".
@@ -35,6 +35,7 @@ Os cenários, os requisitos e os critérios têm número fixo: os que faltam dei
 - O nome da conta segue as regras do nome da categoria: até 100 caracteres, espaços das pontas removidos pela API, e nome só com espaços recusado no próprio campo. A cor também segue as da categoria. Nomes e mensagens da API aparecem como texto, nunca como marcação.
 - Uma transação cuja conta não está entre as carregadas, por ter sido criada em outra janela, aparece sem rótulo na coluna "Conta" até "Recarregar", como a categoria.
 - Um `accountId` malformado no endereço mostra "Não foi possível carregar as transações.". Um id bem formado de uma conta que não existe traz a lista vazia.
+- Os filtros, o mês e a ordenação ficam no endereço, menos o "Nome" ([007](../007-navegacao/spec.md), FR-003 a FR-007): "Voltar" e recarregar a página os devolvem, e escolher "Contas" no menu começa no mês atual, sem filtros e na ordem padrão.
 - Duas contas podem ter o mesmo nome e a mesma cor. Nesse caso, elas só se distinguem pelos saldos.
 - A "Conta principal", criada pela migration do back para as transações que já existiam, é uma conta comum: pode ser renomeada e excluída como as outras.
 
@@ -50,7 +51,7 @@ Os cenários, os requisitos e os critérios têm número fixo: os que faltam dei
 
 ### Mês e filtros
 
-- **FR-003**: O campo "Mês" DEVE começar no mês atual, estar sempre preenchido e não oferecer "Limpar". Mudar o mês DEVE recarregar a lista com os saldos daquele mês. O "Saldo atual" é sempre o de hoje.
+- **FR-003**: O campo "Mês" DEVE começar no mês do endereço (`/accounts?month=YYYY-MM`) ou, sem ele, no mês atual, estar sempre preenchido e não oferecer "Limpar". Mudar o mês DEVE recarregar a lista com os saldos daquele mês. O "Saldo atual" é sempre o de hoje.
 - **FR-005**: Os filtros DEVEM ser "Nome" (parte do nome, sem diferenciar maiúsculas nem acentos, aplicado depois de uma pausa de 300 ms ou ao sair do campo), "Transações" ("Todas", "Com transações", "Sem transações": transações de qualquer data) e "Saldo no fim do mês" ("Todos", "Positivo", "Negativo", "Zero"). Cada um deles, quando preenchido, DEVE ter o seu botão "Limpar …". A filtragem DEVE ser feita pela API.
 - **FR-008**: Escolher de novo o mesmo mês, ou terminar de digitar com o nome já aplicado, NÃO DEVE refazer a consulta, como nas outras páginas.
 

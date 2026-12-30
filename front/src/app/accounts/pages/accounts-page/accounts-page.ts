@@ -6,6 +6,15 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import {
+	keepInAddress,
+	oneOf,
+	readFlag,
+	readSort,
+	writeFlag,
+	writeMonth,
+	writeSort,
+} from '../../../shared/address/keep-in-address';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { rowDeletion } from '../../../shared/delete-with-transactions/row-deletion';
 import { reloadOnLateChange } from '../../../shared/late-changes/late-changes';
@@ -25,6 +34,9 @@ import { Account } from '../../../shared/accounts/account';
 import { AccountListService } from '../../../shared/accounts/account-list.service';
 import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { AccountFilters } from '../../types/account-filters';
+
+const DEFAULT_SORT: Sort = { active: 'name', direction: 'asc' };
+const SORT_COLUMNS = ['name', 'currentBalance', 'balance', 'monthBalance'];
 
 @Component({
 	selector: 'app-accounts-page',
@@ -58,7 +70,7 @@ export class AccountsPage {
 		{ equal: shallowEqual },
 	);
 
-	protected readonly sort = signal<Sort>({ active: 'name', direction: 'asc' }, { equal: shallowEqual });
+	protected readonly sort = signal<Sort>(DEFAULT_SORT, { equal: shallowEqual });
 
 	/** The selected rows; a change of the filters (the month included) or of the sort clears them. */
 	protected readonly selection = listSelection(() => [this.filters(), this.sort()]);
@@ -101,6 +113,27 @@ export class AccountsPage {
 	});
 
 	constructor() {
+		// The name stays out of the address, which the browser keeps in its history.
+		keepInAddress({
+			read: (params) => {
+				this.filters.set({
+					name: '',
+					withTransaction: readFlag(params.get('withTransaction')),
+					balanceSign: oneOf(params.get('balanceSign'), ['positive', 'negative', 'zero']),
+					month: DateUtils.fromMonthKey(params.get('month')) ?? DateUtils.currentMonth(),
+				});
+				this.sort.set(readSort(params, SORT_COLUMNS, DEFAULT_SORT));
+			},
+			write: () => {
+				const { withTransaction, balanceSign, month } = this.filters();
+				return {
+					withTransaction: writeFlag(withTransaction),
+					balanceSign: balanceSign || null,
+					month: writeMonth(month),
+					...writeSort(this.sort(), DEFAULT_SORT),
+				};
+			},
+		});
 		reloadOnLateChange(() => this.reload());
 	}
 
