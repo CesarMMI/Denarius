@@ -460,7 +460,7 @@ describe('AccountsPage', () => {
 		it('should delete the account, reload and offer to undo', async () => {
 			deleteEducacao().flush(null, { status: 204, statusText: 'No Content' });
 
-			expect(snackBar.open).toHaveBeenCalledWith('Conta "Carteira" excluída.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Conta "Carteira" excluída.', 'Desfazer', { duration: 10000 });
 			const reload = expectList();
 			expect(asked(reload)).toBe(`dateRef=${currentMonth}&orderBy=name&asc=true&page=1&pageSize=100`);
 			reload.flush(page([corrente]));
@@ -751,7 +751,7 @@ describe('AccountsPage', () => {
 			rowButton(1, 'Excluir').click();
 
 			expect(deleteRequests(carteira.id)).toHaveLength(0);
-			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Conta "Carteira" excluída.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Conta "Carteira" excluída.', 'Desfazer', { duration: 10000 });
 			reload.flush(page([corrente, pets]));
 			await fixture.whenStable();
 			expect(column('name')).toEqual(['Conta corrente', 'Pets']);

@@ -14,7 +14,7 @@ import './transactions/pages/transactions-page/transactions-page';
 import { AccountsPage } from './accounts/pages/accounts-page/accounts-page';
 import { accountsRoutes } from './accounts/accounts.routes';
 import { categoriesRoutes } from './categories/categories.routes';
-import { leaveFormGuard } from './shared/unsaved-changes/leave-form.guard';
+import { LEAVE_FORM } from './shared/unsaved-changes/leave-form.guard';
 import { transactionsRoutes } from './transactions/transactions.routes';
 
 describe('routes', () => {
@@ -47,7 +47,7 @@ describe('routes', () => {
 		['categories', categoriesRoutes],
 		['accounts', accountsRoutes],
 	])('should guard the page of /%s against losing what was typed in a dialog', (_, [route]) => {
-		expect(route.canDeactivate).toEqual([leaveFormGuard]);
+		expect(route).toMatchObject(LEAVE_FORM);
 	});
 
 	it.each([

@@ -6,7 +6,7 @@ import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dial
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideNavigation } from '../../core/providers/navigation.providers';
-import { leaveFormGuard } from './leave-form.guard';
+import { LEAVE_FORM } from './leave-form.guard';
 import { FORM_DIALOG, FormDialog, unsavedChanges } from './unsaved-changes';
 
 @Component({ template: '<h2 mat-dialog-title>Formulário</h2><input />', imports: [MatDialogModule] })
@@ -60,7 +60,7 @@ describe('leaveFormGuard with the "Voltar" of the browser', () => {
 				provideNavigation([
 					{ path: 'reports', component: OtherPage },
 					{ path: 'accounts', component: OtherPage },
-					{ path: 'list', component: ListPage, canDeactivate: [leaveFormGuard] },
+					{ path: 'list', component: ListPage, ...LEAVE_FORM },
 				]),
 				{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
 			],
@@ -161,17 +161,114 @@ describe('leaveFormGuard with the "Voltar" of the browser', () => {
 		expect(location.path()).toBe('/reports');
 	});
 
-	it('should keep the dialog, without asking, when the page before is the same one with another address', async () => {
-		form.close('');
-		await router.navigateByUrl('/list?categoryId=1');
-		form = TestBed.inject(MatDialog).open(TypedForm, FORM_DIALOG);
-		await type('Feira');
+	describe('to the same page with other filters', () => {
+		beforeEach(async () => {
+			form.close('');
+			await router.navigateByUrl('/list?categoryId=1');
+			form = TestBed.inject(MatDialog).open(TypedForm, FORM_DIALOG);
+			await settle();
+		});
 
-		await back();
+		it('should ask before losing what was typed, and change nothing when the person goes on editing', async () => {
+			const input = document.querySelector<HTMLInputElement>('mat-dialog-container input')!;
+			input.focus();
+			await type('Feira');
 
-		expect(location.path()).toBe('/list');
-		expect(titles()).toEqual(['Formulário']);
-		expect(form.componentInstance.text()).toBe('Feira');
+			await back();
+			expect(titles()).toEqual(['Formulário', 'Fechar sem salvar?']);
+			await answer('Continuar editando');
+
+			expect(titles()).toEqual(['Formulário']);
+			expect(form.componentInstance.text()).toBe('Feira');
+			expect(document.activeElement).toBe(input);
+			expect(router.url).toBe('/list?categoryId=1');
+			expect(location.path()).toBe('/list?categoryId=1');
+		});
+
+		it('should close the dialog and change the filters when the changes are discarded', async () => {
+			await type('Feira');
+			await back();
+
+			await answer('Descartar');
+
+			expect(titles()).toEqual([]);
+			expect(router.url).toBe('/list');
+			expect(location.path()).toBe('/list');
+		});
+
+		it('should go as far back as it was pressed, after asking only once', async () => {
+			await type('Feira');
+			await back();
+			await back();
+
+			expect(titles()).toEqual(['Formulário', 'Fechar sem salvar?']);
+			await answer('Descartar');
+
+			expect(titles()).toEqual([]);
+			expect(location.path()).toBe('/accounts');
+		});
+
+		it('should take the question away when "Avançar" comes back to the address in use', async () => {
+			await type('Feira');
+			await back();
+
+			location.forward();
+			await settle();
+
+			expect(titles()).toEqual(['Formulário']);
+			expect(form.componentInstance.text()).toBe('Feira');
+			expect(location.path()).toBe('/list?categoryId=1');
+			await back();
+			await answer('Descartar');
+			expect(location.path()).toBe('/list');
+		});
+
+		it('should close the dialog without asking when nothing was typed', async () => {
+			await back();
+
+			expect(titles()).toEqual([]);
+			expect(location.path()).toBe('/list');
+		});
+
+		it('should change nothing when the page before is the same one with the same filters', async () => {
+			form.close('');
+			await router.navigateByUrl('/list');
+			await router.navigate([], { queryParams: { categoryId: 1 }, replaceUrl: true });
+			form = TestBed.inject(MatDialog).open(TypedForm, FORM_DIALOG);
+			await type('Feira');
+
+			await back();
+
+			expect(titles()).toEqual(['Formulário']);
+			expect(form.componentInstance.text()).toBe('Feira');
+			expect(location.path()).toBe('/list?categoryId=1');
+			await back();
+			expect(titles()).toEqual(['Formulário', 'Fechar sem salvar?']);
+		});
+
+		it('should keep the dialog while saving, as the answer arrives on this page', async () => {
+			await type('Feira');
+			form.disableClose = true;
+
+			await back();
+
+			expect(titles()).toEqual(['Formulário']);
+			expect(location.path()).toBe('/list');
+		});
+
+		it.each(['', 'Feira'])(
+			'should keep the dialog when the page itself corrects its address, with "%s" typed',
+			async (text) => {
+				await type(text);
+
+				await router.navigate([], { queryParams: { page: null }, replaceUrl: true });
+				await router.navigate([], { queryParams: { categoryId: 2 }, replaceUrl: true });
+				await settle();
+
+				expect(titles()).toEqual(['Formulário']);
+				expect(location.path()).toBe('/list?categoryId=2');
+			},
+		);
 	});
 
 	it('should ask for "Avançar" too, and keep the page after in its place', async () => {

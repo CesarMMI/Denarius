@@ -26,9 +26,9 @@ O endereço, o conteúdo, os filtros e a saída de cada página ficam na spec de
 - Escolher outro filtro mantém o texto da busca, também o que ainda está sendo digitado. O texto digitado menos de 300 ms antes de um "Voltar" pelo teclado, na mesma página, pode continuar no campo; a lista segue o que está nele.
 - Mudar um filtro enquanto outra página está abrindo não a impede de abrir, e essa última escolha não volta com o "Voltar".
 - Um filtro por uma conta ou categoria que foi excluída depois traz a lista vazia, com o campo em branco e o botão de limpar à vista ([002](../002-transacoes/spec.md), "Casos-limite").
-- Com um diálogo aberto, um "Voltar" que só troca os filtros da mesma página deixa aberto o de criar ou editar, sem perguntar, e fecha o de excluir, sem excluir nada. Uma exclusão já confirmada continua, com o que foi escolhido, e o resultado aparece.
+- Com um diálogo aberto, um "Voltar" que só troca os filtros da mesma página faz o mesmo que um que sai dela: o de criar ou editar pergunta antes, se algo mudou ([001](../001-categorias/spec.md), FR-043), e o de excluir fecha, sem excluir nada. Só com um "Salvar" em andamento é diferente: o diálogo continua aberto até a resposta. Uma exclusão já confirmada continua, com o que foi escolhido, e o resultado aparece.
 - Um parâmetro que a página não conhece fica no endereço, sem efeito, até a pessoa clicar no menu.
-- Recusar a saída da página, na pergunta de um diálogo ([001](../001-categorias/spec.md), FR-043), deixa os filtros e o texto da busca como estavam.
+- Recusar a saída da página, ou a troca dos filtros, na pergunta de um diálogo ([001](../001-categorias/spec.md), FR-043), deixa os filtros e o texto da busca como estavam.
 - A posição da rolagem, as linhas selecionadas e um diálogo aberto não ficam no endereço: ao voltar, a lista começa do início, sem seleção.
 - Um endereço que começa como o de uma página e continua com algo que não existe (`/accounts/1`, `/import/layouts/1`) também não existe, e abre Transações.
 - Maiúsculas contam: `/Accounts` não existe.

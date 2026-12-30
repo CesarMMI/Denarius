@@ -513,7 +513,7 @@ describe('CategoriesPage', () => {
 		it('should delete the category, reload and offer to undo', async () => {
 			deleteEducacao().flush(null, { status: 204, statusText: 'No Content' });
 
-			expect(snackBar.open).toHaveBeenCalledWith('Categoria "Educação" excluída.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Categoria "Educação" excluída.', 'Desfazer', { duration: 10000 });
 			const reload = expectList();
 			expect(asked(reload)).toBe('orderBy=name&asc=true&page=1&pageSize=100');
 			reload.flush(page([mercado]));
@@ -809,7 +809,7 @@ describe('CategoriesPage', () => {
 
 			expect(deleteRequests(educacao.id)).toHaveLength(0);
 			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Categoria "Educação" excluída.', 'Desfazer', {
-				duration: 5000,
+				duration: 10000,
 			});
 			reload.flush(page([mercado, pets]));
 			await fixture.whenStable();

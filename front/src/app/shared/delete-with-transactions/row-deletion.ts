@@ -132,7 +132,7 @@ export function rowDeletion<T extends DeletableRow>(options: RowDeletionOptions<
 				reloadDeleted();
 				// The API has no undelete, so undoing creates the row again.
 				snackBar
-					.open(`${Noun} ${quotedName(row.name)} excluída.`, 'Desfazer', { duration: 5000 })
+					.open(`${Noun} ${quotedName(row.name)} excluída.`, 'Desfazer', { duration: 10000 })
 					.onAction()
 					.subscribe(() => {
 						cancel();

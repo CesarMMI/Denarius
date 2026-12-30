@@ -256,7 +256,7 @@ export class TransactionsPage {
 				this.transactions.reload();
 				// The API has no undelete, so undoing creates the transaction again.
 				this.snackBar
-					.open(`Transação ${quotedName(description)} excluída.`, 'Desfazer', { duration: 5000 })
+					.open(`Transação ${quotedName(description)} excluída.`, 'Desfazer', { duration: 10000 })
 					.onAction()
 					.subscribe(() => {
 						this.cancelPreparation();

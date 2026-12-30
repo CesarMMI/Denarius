@@ -453,7 +453,7 @@ describe('LayoutsPage', () => {
 			deleteItau().flush(null, { status: 204, statusText: 'No Content' });
 
 			expect(dialog.open).not.toHaveBeenCalled();
-			expect(snackBar.open).toHaveBeenCalledWith('Layout "Itaú" excluído.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Layout "Itaú" excluído.', 'Desfazer', { duration: 10000 });
 			await flushList([nubank]);
 			expect(column('name')).toEqual(['Nubank']);
 		});

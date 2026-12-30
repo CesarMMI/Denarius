@@ -153,7 +153,7 @@ describe('rowDeletion', () => {
 
 			expect(forget).toHaveBeenCalledExactlyOnceWith('vazia');
 			expect(list.reload).toHaveBeenCalledOnce();
-			expect(lastMessage()).toEqual(['Categoria "Vazia" excluída.', 'Desfazer', { duration: 5000 }]);
+			expect(lastMessage()).toEqual(['Categoria "Vazia" excluída.', 'Desfazer', { duration: 10000 }]);
 			// It stays blocked until it leaves the list.
 			expect(deleting()).toEqual(['vazia']);
 
@@ -381,7 +381,7 @@ describe('rowDeletion', () => {
 			await settle();
 
 			expect(dialog()).toBeNull();
-			expect(lastMessage()).toEqual(['Categoria "Lazer" excluída.', 'Desfazer', { duration: 5000 }]);
+			expect(lastMessage()).toEqual(['Categoria "Lazer" excluída.', 'Desfazer', { duration: 10000 }]);
 		});
 
 		it('should show the error, without going round again, when the API refuses even so', () => {

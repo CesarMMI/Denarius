@@ -44,7 +44,7 @@ Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria ref
 - **Campo "Mês":** clicar no ano, no alto do calendário, mostra os dias, e não os anos, que só vêm num segundo clique.
 - **"Cor personalizada", nos diálogos de conta e de categoria:** o quadrado copia a cor marcada e parece uma bolinha repetida; sem texto à vista, só a dica diz o que ele é; e, com uma cor fora da paleta, nada mostra que é ele o escolhido.
 - **"Informe um nome":** fica quase encostado na primeira fileira de cores.
-- **"Nova transação":** abre sempre em "Saída", mesmo com o filtro "Entradas" em uso.
+- **"Nova transação":** abre sempre em "Saída", mesmo com o filtro "Entradas" em uso; e o "Valor" lê "4590" como R$ 4.590,00, enquanto apps de banco preenchem pelos centavos.
 - **Fontes:** o texto e os ícones vêm do Google Fonts, no `index.html`. Sem internet, os ícones viram palavras.
 
 ## Para decidir ao longo da revisão
@@ -53,8 +53,7 @@ Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria ref
 - **Enums repetidos no `Domain` e no `Application`:** os quatro da importação e os de ordenação têm os mesmos membros nos dois, com a conversão à mão (cerca de metade das 99 linhas do `ImportReadingMapper`). A repetição protege os nomes do JSON quando o `Domain` muda. Avaliar junto com o item acima.
 - **Specs com seções de alteração:** as 002 e 006 do back ainda têm seções de alteração ou itens "Retirado". Pela regra do `AGENTS.md` ("A spec diz o que vale hoje"), cada uma é reescrita na próxima mudança dela.
 - **F4, "Angular Material primeiro":** contradiz a base escolhida para o novo visual (CDK e componentes próprios). Rever quando ele começar.
-- **"Voltar" com um diálogo de criar ou editar aberto, na mesma página:** se só os filtros mudam, eles mudam por trás do diálogo, sem pergunta. Nada se perde, mas foi o que mais confundiu o `end-user` no teste dos filtros no endereço. Caminho possível: perguntar também nesse caso.
-- **Item excluído que só existe na mensagem:** depois dos 5 s do "Desfazer", dos 10 s do "Tentar de novo" ou de outra exclusão, ele se perde sem aviso. Foi o que mais incomodou o `end-user` no teste do R61. Caminhos possíveis: dar mais tempo ou, com uma mudança na API, uma lixeira de onde restaurar.
+- **Item excluído que só existe na mensagem:** depois dos 10 s do "Desfazer" e do "Tentar de novo", ou de outra exclusão, ele se perde sem aviso, e um diálogo aberto nesse tempo cobre a mensagem. Foi o que mais incomodou o `end-user` no teste do R61. Caminho possível: com uma mudança na API, uma lixeira de onde restaurar.
 - **Página que não carrega:** se o servidor do front cai no meio do uso, um clique no menu não faz nada nem avisa. Tratar com a publicação do app, que também precisa entregar o `index.html` em qualquer endereço.
 - **Seleção em Contas e Categorias:** marcar linhas só muda o contador, porque nenhuma ação usa a seleção (005 FR-026). Decidir se ela fica no novo visual.
 - **Transferências e estornos:** hoje contam como receita ou despesa nos relatórios. Se importar, pedem um conceito próprio no domínio.

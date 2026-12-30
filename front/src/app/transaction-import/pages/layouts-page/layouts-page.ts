@@ -109,7 +109,7 @@ export class LayoutsPage {
 				this.reloadLayouts();
 				// The API has no undelete, so undoing creates the layout again.
 				this.snackBar
-					.open(`Layout ${quotedName(name)} excluído.`, 'Desfazer', { duration: 5000 })
+					.open(`Layout ${quotedName(name)} excluído.`, 'Desfazer', { duration: 10000 })
 					.onAction()
 					.pipe(take(1))
 					.subscribe(() =>

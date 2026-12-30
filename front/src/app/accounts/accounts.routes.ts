@@ -1,11 +1,11 @@
 import { Routes } from '@angular/router';
-import { leaveFormGuard } from '../shared/unsaved-changes/leave-form.guard';
+import { LEAVE_FORM } from '../shared/unsaved-changes/leave-form.guard';
 
 export const accountsRoutes: Routes = [
 	{
 		path: '',
 		title: 'Contas',
-		canDeactivate: [leaveFormGuard],
+		...LEAVE_FORM,
 		loadComponent: () => import('./pages/accounts-page/accounts-page').then((m) => m.AccountsPage),
 	},
 ];

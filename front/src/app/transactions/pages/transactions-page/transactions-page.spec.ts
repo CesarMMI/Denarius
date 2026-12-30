@@ -1001,7 +1001,7 @@ describe('TransactionsPage', () => {
 		it('should delete the transaction, reload and offer to undo', async () => {
 			deleteFeira().flush(null, { status: 204, statusText: 'No Content' });
 
-			expect(snackBar.open).toHaveBeenCalledWith('Transação "Feira" excluída.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledWith('Transação "Feira" excluída.', 'Desfazer', { duration: 10000 });
 			await flushList([pagamento]);
 			expect(column('description')).toEqual(['Salário']);
 		});
@@ -1146,7 +1146,9 @@ describe('TransactionsPage', () => {
 			rowButton(0, 'Excluir').click();
 
 			expect(deleteRequests(feira.id)).toHaveLength(0);
-			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Transação "Feira" excluída.', 'Desfazer', { duration: 5000 });
+			expect(snackBar.open).toHaveBeenCalledExactlyOnceWith('Transação "Feira" excluída.', 'Desfazer', {
+				duration: 10000,
+			});
 			reload.flush(page([pagamento]));
 			await fixture.whenStable();
 			expect(column('description')).toEqual(['Salário']);

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { leaveFormGuard } from '../shared/unsaved-changes/leave-form.guard';
+import { LEAVE_FORM } from '../shared/unsaved-changes/leave-form.guard';
 import { leaveImportGuard } from './leave-import.guard';
 
 export const transactionImportRoutes: Routes = [
@@ -12,7 +12,7 @@ export const transactionImportRoutes: Routes = [
 	{
 		path: 'layouts',
 		title: 'Layouts de importação',
-		canDeactivate: [leaveFormGuard],
+		...LEAVE_FORM,
 		loadComponent: () => import('./pages/layouts-page/layouts-page').then((m) => m.LayoutsPage),
 	},
 ];

@@ -190,7 +190,7 @@ Decisões:
 
 - **Os números ficam fixos também nos cenários**, como na [006](../006-importacao-de-transacoes/plan.md).
 - **Duas correções, sem mudar a tela**: o FR-001 diz o lugar de hoje no menu, entre "Importação" e "Contas"; e o SC-006 e o SC-012 lembram dos lotes que uma janela alta pede, como a [005](../005-paginacao/spec.md) já dizia.
-- **As tarefas entregues (T001 a T039) saíram deste plano**, pela regra do `AGENTS.md`; a próxima é a T040. A única medição que só estava numa tarefa foi para as decisões de 2026-12-25.
+- **As tarefas entregues saem deste plano**, pela regra do `AGENTS.md`: até 2026-12-30, da T001 à T046. A única medição que só estava numa tarefa foi para as decisões de 2026-12-25.
 
 Revisão final (`reviewer`, 2026-12-27): aprovada. Conferiu 231 itens das duas specs antigas, com os casos-limite e o "Fora de escopo", e nenhuma regra se perdeu. Os quatro achados, um médio e três baixos, eram citações a tarefas que saíram, a conta em três itens da 002 e as metas de tempo da 005; estão corrigidos.
 
@@ -467,12 +467,65 @@ Entra o FR-042 da [spec](./spec.md), e mudam os cenários 6, 18 e 21, o FR-013, 
 
 **Aprovação**: spec e plan aprovados pelo usuário em 2026-12-29, com o texto "Fechar sem salvar?", a pergunta única na importação e os testes de hoje que mudam de expectativa.
 
+## Alteração de 2026-12-30: 10 segundos para desfazer e a pergunta na mesma página
+
+**Motivo**: no teste de uso dos filtros no endereço ([007](../007-navegacao/plan.md)), o `end-user` perdeu uma transação porque o "Desfazer" sumiu em 5 s, e o que mais o confundiu foi o "Voltar" que trocava os filtros por trás de "Nova transação" aberta, sem perguntar. Isso ficou mais comum: clicar no menu na página aberta agora cria um passo no histórico. Mudam, na [spec](./spec.md), os cenários 6 e 24, os "Casos-limite", o FR-013, o FR-043, o SC-004 e o SC-016; na [002](../002-transacoes/spec.md), os cenários 10 e 14, o FR-020 e o SC-004; o cenário 6 da [004](../004-contas/spec.md); o FR-043 da [006](../006-importacao-de-transacoes/spec.md); e dois casos-limite da [007](../007-navegacao/spec.md). Feature pequena, só no front.
+
+### Conferência com as regras
+
+- F1: a regra continua em `shared/unsaved-changes/`. F2: nenhuma rota muda de endereço. F4: opções do Router e do `MatSnackBar`, sem componente novo.
+- Contrato: nada muda na API nem nos pedidos. Segurança: o que foi digitado continua só na memória do diálogo. Dependência nova: nenhuma.
+- Performance: nenhum pedido a mais. O pacote inicial fica igual (666,46 kB).
+
+### Mudança
+
+- **`leave-form.guard.ts`**: `LEAVE_FORM`, o que a rota de uma página com diálogo de criar ou editar recebe: o `leaveFormGuard`, que não muda, e a regra de quando ele roda na mesma página (`runGuardsAndResolvers`): só no "Voltar" e no "Avançar", e nunca com um "Salvar" em andamento. As quatro rotas passam a usá-lo.
+- **`row-deletion.ts`, `transactions-page.ts` e `layouts-page.ts`**: a mensagem com "Desfazer" dura 10 s.
+
+### Decisões
+
+- **O diálogo sem mudanças fecha, em vez de continuar aberto como hoje.** É o que Esc e o "Voltar" que sai da página já fazem, e a regra passa a ser uma só, qualquer que seja o destino.
+- **Com um "Salvar" em andamento, o diálogo continua aberto, como hoje.** A resposta chega nesta mesma página; fechá-lo perderia o que foi digitado se a API recusasse.
+- **O que a própria página muda no endereço não conta.** A lista de layouts vai sozinha para a última página quando a dela fica vazia, e as listas gravam os filtros. Com a opção pronta do Router (`paramsOrQueryParamsChange`), essas mudanças fechariam o diálogo ou perguntariam: medido, três testes falham, contado o do "Salvar" em andamento. Por isso a regra é uma função. Ela usa `inject`, que o Router instalado (21.2) aceita ali, embora a documentação do tipo não o diga; os testes do guard quebram se isso mudar.
+- **A opção e o guard vão juntos numa constante.** Uma página nova que esquecesse a opção perderia a pergunta sem nenhum erro.
+- **10 s, como "Tentar de novo".** Sem prazo, a mensagem ficaria sobre a página; e mais tempo não evita o que também a tira da tela, que é outra mensagem.
+
+### Testes previstos
+
+| Arquivo | Cobre |
+| --- | --- |
+| `leave-form.guard.spec.ts` (+8) | na mesma página: perguntar e ficar, com o endereço, o texto e o foco como estavam; descartar; "Voltar" repetido; "Avançar" que volta ao endereço em uso; "Voltar" para um endereço igual; sem mudanças; durante o "Salvar"; e a página que corrige o próprio endereço, com e sem algo digitado (FR-010, FR-043) |
+
+**Testes de hoje que mudam de expectativa**:
+
+- "should keep the dialog, without asking, when the page before is the same one with another address", do guard, dá lugar aos novos: a regra é a contrária;
+- nove verificações da mensagem com "Desfazer" passam de 5 para 10 s: duas em `accounts-page`, `categories-page`, `transactions-page` e `row-deletion`, e uma em `layouts-page` (`.spec.ts`);
+- as quatro que conferem o guard nas rotas, em `app.routes.spec.ts` e `transaction-import.routes.spec.ts`, passam a exigir o `LEAVE_FORM` inteiro.
+
+**Prova numa cópia do front**: com o comportamento de hoje, falham 17 testes: quatro dos novos e os 13 que mudam de 5 para 10 s ou conferem as rotas. Com a solução, a suíte passa com 2.046 testes (hoje são 2.039), com lint, build e Prettier limpos. No navegador, com um banco em memória: em Transações e em Contas, "Voltar" para outros filtros com algo digitado, ficando (com o texto da busca) e descartando; em Transações, também duas vezes seguidas e com a pergunta do Esc já aberta; o diálogo sem mudanças; o foco de volta ao campo, com a digitação a continuar; o "Salvar" com a API pausada, que terminou na mesma página; e a mensagem de excluir, que ficou 10 s.
+
+**Execução**: os 17 testes previstos falharam antes do código. Suíte com 86 arquivos e 2.046 testes, lint, build (inicial 666,46 kB) e Prettier limpos.
+
+**Teste de uso** (`end-user`, 2026-12-30, no banco em memória, já removido): os oito passos funcionaram. Aos 7 s ainda deu para desfazer, e o tempo da mensagem pareceu bom; a pergunta não apareceu quando não devia, e o texto e o foco continuaram como estavam. O que mais o incomodou foi um limite aceito: excluir duas transações seguidas deixa desfazer só a segunda, sem aviso. Também notou que o primeiro clique em "Desfazer" com um diálogo aberto só fecha o diálogo, outro limite.
+
+**Revisão final** (`reviewer`, 2026-12-30): aprovado, com dois achados baixos, resolvidos sem uma nova rodada. O SC-016 ainda abria a exceção do "Salvar" para qualquer "Voltar", e o "Voltar" entre duas visitas iguais não tinha teste. Com ele, a suíte passa a ter 2.047.
+
+### Riscos
+
+- **Limites aceitos**, apontados pelo `scenario-finder`:
+  - um diálogo aberto logo depois de excluir cobre a mensagem, e "Desfazer" não aceita clique até ele fechar (medido). Já era assim, mas em 10 s é mais fácil acontecer. Pôr a mensagem na frente pediria mudar a ordem das camadas do Material;
+  - outra exclusão ainda toma o lugar da primeira mensagem, como já estava decidido;
+  - um "Voltar" que fecha o diálogo aberto por "Editar" troca a lista, e o foco não tem a linha para onde voltar. Entrou nos pontos fracos de acessibilidade da spec;
+  - com duas visitas iguais seguidas no histórico, o "Voltar" entre elas não muda nada;
+  - um layout, uma conta ou uma categoria restaurados com a importação aberta só aparecem nela ao abri-la de novo, como o que muda em outra aba.
+
+**Aprovação**: spec e plan aprovados pelo usuário em 2026-12-30, com o diálogo sem mudanças que passa a fechar, o "Salvar" em andamento como hoje e os testes que mudam de expectativa.
+
 ### Tarefas
 
-- [X] T040 Testes que falham: os dois arquivos novos, os três diálogos, os guards e as rotas (FR-043, SC-016)
-- [X] T041 `shared/confirm-dialog/` e `shared/unsaved-changes/`
-- [X] T042 Os três diálogos, as cinco páginas, as quatro rotas e o guard da importação
-- [X] T043 Suíte, lint, build e Prettier
-- [X] T044 Teste de uso com o `end-user`, no banco em memória
-- [X] T045 `docs/design.md` ("Confirmação" e "Diálogos"), as skills `scaffold-feature` e `write-front-tests`, `ROADMAP.md` e `CHANGELOG.md`
-- [X] T046 Revisão final do `reviewer`
+- [X] T047 Testes que falham: o guard, as quatro rotas e as nove verificações da mensagem (FR-013, FR-043)
+- [X] T048 `LEAVE_FORM`, as quatro rotas e os três pontos da mensagem
+- [X] T049 Suíte, lint, build e Prettier
+- [X] T050 Teste de uso com o `end-user`, no banco em memória
+- [X] T051 `docs/design.md` ("Mensagens" e "Diálogos"), a skill `scaffold-feature`, `ROADMAP.md` e `CHANGELOG.md`
+- [X] T052 Revisão final do `reviewer`
