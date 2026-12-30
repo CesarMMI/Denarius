@@ -26,11 +26,11 @@ Os requisitos e os critérios têm número fixo: os que faltam deixaram de valer
 
 - **7. Despesas por categoria**: a rosca tem uma fatia por categoria, na cor dela, da maior para a menor, com legenda; com mais de cinco categorias, as quatro maiores e uma quinta, "Outras", em cor neutra. O tooltip mostra a categoria, o valor em BRL e a participação nas despesas do mês.
 - **8. Receitas e despesas**: as barras cobrem os doze meses que terminam no mês escolhido, do mais antigo ao mais recente, receitas em verde e despesas em vermelho; um mês sem movimentação continua no eixo, zerado. O tooltip mostra o mês por extenso e os dois valores em BRL.
-- **9. Despesas acumuladas**: no mês atual, a linha do mês (`primary`) vai até hoje ou até a última despesa lançada no mês, o que vier depois, e a do mês anterior (`secondary`) cobre o mês inteiro. A série vem pronta da API (back, FR-013); o front só a desenha. O tooltip mostra os totais dos dois meses até o dia, em BRL.
+- **9. Despesas acumuladas**: no mês atual, a linha do mês, vermelha e mais grossa, vai até hoje ou até a última despesa lançada no mês, o que vier depois, e a do mês anterior, cinza, cobre o mês inteiro. A série vem pronta da API (back, FR-013); o front só a desenha. O tooltip mostra os totais dos dois meses até o dia, em BRL.
 
 ### Transações do mês
 
-- **10. Lista**: aparecem as dez transações mais recentes, da mais nova à mais antiga, com data (dd/MM), descrição e valor, despesas em vermelho, sob um título que conta todas as transações do mês. Só a lista rola, não a página.
+- **10. Lista**: aparecem as dez transações mais recentes, da mais nova à mais antiga, com data (dd/MM), descrição e valor, receitas em verde, sob um título que conta todas as transações do mês. Só a lista rola, não a página.
 - **11. Ver todas**: abre a página de transações com o filtro "Mês" definido para o mês.
 - **12. Categoria na cor**: a descrição aparece dentro de um chip com a cor da categoria, e o nome da categoria não aparece; duas transações da mesma categoria têm chips da mesma cor.
 - **13. Descrição longa**: mais larga que a coluna, ela é cortada por reticências dentro do chip, que não sai do cartão, sem rolagem horizontal.
@@ -53,7 +53,7 @@ Os requisitos e os critérios têm número fixo: os que faltam deixaram de valer
 - **FR-002**: A página DEVE abrir no mês do endereço (`/reports?month=YYYY-MM`, [007](../007-navegacao/spec.md), FR-003 a FR-006) ou, sem ele, no mês atual (America/Sao_Paulo), e oferecer, no topo, um seletor de mês que atualiza todos os blocos, com botões para o mês anterior e o próximo, e "Recarregar", que busca de novo os cinco blocos do mês escolhido.
 - **FR-008**: Cada bloco DEVE carregar de forma independente e mostrar os seus próprios estados de carregamento, vazio e erro, o de erro com um botão que tenta de novo só aquele bloco.
 - **FR-009**: Os valores monetários DEVEM aparecer em BRL com formatação pt-BR, inclusive nos tooltips e eixos dos gráficos; os meses DEVEM aparecer por extenso onde são nomeados.
-- **FR-010**: As despesas DEVEM aparecer no mesmo vermelho nos gráficos e na lista, exceto nas linhas da comparação acumulada, que DEVEM usar `primary` no mês atual e `secondary` no mês anterior; os cards de resumo as mostram como valores negativos, sem cor. Nas barras, as receitas usam o verde do tema (`tertiary`); legenda, tooltips e ordem fixa das barras as distinguem para daltônicos.
+- **FR-010**: As despesas DEVEM aparecer no mesmo vermelho nas barras e na linha do mês da comparação acumulada, com a do mês anterior em cinza e mais fina; os cards de resumo as mostram como valores negativos, na cor do texto, como o de receitas. Nas barras, as receitas usam o verde. A lista e os saldos seguem as cores de movimento e de saldo ([008](../008-novo-visual/spec.md), FR-006 e FR-007). Legenda, tooltips e ordem fixa das barras as distinguem para daltônicos.
 - **FR-011**: A página DEVE ocupar a altura disponível da janela sem rolagem da página no desktop, numa grade de cards com cantos arredondados, espaçamentos consistentes e títulos; janelas estreitas ou baixas DEVEM recolhê-la numa única coluna com rolagem.
 - **FR-012**: A página DEVE seguir os temas claro e escuro da aplicação; os gráficos são redesenhados quando o tema do sistema muda.
 
@@ -89,7 +89,7 @@ Os requisitos e os critérios têm número fixo: os que faltam deixaram de valer
 - **SC-001**: Numa janela de desktop de 1366×768 ou maior, os cinco blocos ficam visíveis ao mesmo tempo, sem rolar a página.
 - **SC-002**: Escolher um mês atualiza os cinco blocos com essa única ação.
 - **SC-003**: Um bloco que falha nunca esconde nem bloqueia os outros quatro, e pode ser tentado de novo sozinho.
-- **SC-004**: 100% dos valores monetários da página estão em BRL com formatação pt-BR, e 100% das despesas nos gráficos e na lista usam o mesmo vermelho, exceto as linhas da comparação acumulada (`primary` e `secondary`).
+- **SC-004**: 100% dos valores monetários da página estão em BRL com formatação pt-BR, e 100% das despesas nos gráficos usam o mesmo vermelho, exceto a linha do mês anterior, cinza, e as fatias, na cor da categoria.
 - **SC-005**: Usuários que nunca abrem a página de relatórios não baixam nada a mais quando a aplicação inicia.
 - **SC-006**: Em 100% das linhas da lista de transações, a cor do chip é a que a API devolveu para a categoria da transação.
 - **SC-007**: Em qualquer sequência de transações, o número de divisores é igual ao número de mudanças de dia entre as linhas exibidas.
