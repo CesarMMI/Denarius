@@ -1,5 +1,4 @@
 using Denarius.Application.Shared;
-using Denarius.Domain.Shared;
 
 namespace Denarius.Application.Tests.Shared;
 

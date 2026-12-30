@@ -1,27 +1,21 @@
 using Denarius.Application.Shared;
-using Denarius.Domain.Categories;
 
 namespace Denarius.Application.Categories.List;
 
-internal class ListCategoriesUseCase(ICategoryRepository categoryRepository) : IListCategoriesUseCase
+internal class ListCategoriesUseCase(ICategoryQueries categoryQueries) : IListCategoriesUseCase
 {
     public async Task<ListCategoriesOutput> Execute(ListCategoriesInput input)
     {
         // Only the year and the month of the date count.
         var month = input.DateRef is { } dateRef ? YearMonth.FromDate(dateRef) : (YearMonth?)null;
 
-        var categories = await categoryRepository.ListWithUsageAsync(new CategoryListQuery
+        var categories = await categoryQueries.ListWithUsageAsync(new CategoryListQuery
         {
             Name = input.Name.ToSearchText(),
             From = month?.FirstDay,
             To = month?.LastDay,
             WithTransaction = input.WithTransaction,
-            SortBy = input.OrderBy switch
-            {
-                CategoryOrderField.TransactionCount => CategorySortField.TransactionCount,
-                CategoryOrderField.Balance => CategorySortField.Balance,
-                _ => CategorySortField.Name
-            },
+            SortBy = input.OrderBy,
             Ascending = input.Asc
         }, input.ToPage());
 

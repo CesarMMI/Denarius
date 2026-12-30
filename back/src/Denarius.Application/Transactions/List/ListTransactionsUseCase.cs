@@ -1,9 +1,8 @@
 using Denarius.Application.Shared;
-using Denarius.Domain.Transactions;
 
 namespace Denarius.Application.Transactions.List;
 
-internal class ListTransactionsUseCase(ITransactionRepository transactionRepository) : IListTransactionsUseCase
+internal class ListTransactionsUseCase(ITransactionQueries transactionQueries) : IListTransactionsUseCase
 {
     public async Task<ListTransactionsOutput> Execute(ListTransactionsInput input)
     {
@@ -14,26 +13,14 @@ internal class ListTransactionsUseCase(ITransactionRepository transactionReposit
             Description = input.Description.ToSearchText(),
             From = month?.FirstDay,
             To = month?.LastDay,
-            Type = input.Type switch
-            {
-                TransactionType.In => TransactionKind.In,
-                TransactionType.Out => TransactionKind.Out,
-                _ => TransactionKind.All
-            },
+            Type = input.Type,
             CategoryId = input.CategoryId,
             AccountId = input.AccountId,
-            SortBy = input.OrderBy switch
-            {
-                TransactionOrderField.Description => TransactionSortField.Description,
-                TransactionOrderField.Value => TransactionSortField.Value,
-                TransactionOrderField.CategoryName => TransactionSortField.CategoryName,
-                TransactionOrderField.AccountName => TransactionSortField.AccountName,
-                _ => TransactionSortField.Date
-            },
+            SortBy = input.OrderBy,
             Ascending = input.Asc
         };
 
-        var transactions = await transactionRepository.ListAsync(query, input.ToPage());
+        var transactions = await transactionQueries.ListAsync(query, input.ToPage());
 
         return new ListTransactionsOutput(transactions.Items.Select(transaction => new ListTransactionsItemOutput(transaction)).ToList(), transactions.Total);
     }

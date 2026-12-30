@@ -74,6 +74,7 @@ public class ImportLayoutsControllerTests
         {
             services.AddApplication();
             services.AddSingleton<DomainImports.IImportLayoutRepository>(new SavedLayoutRepository(MakeLayout()));
+            services.AddScoped(_ => DispatchProxy.Create<IImportLayoutQueries, ImportsControllerTests.UnusedRepository>());
             services.AddScoped(_ => DispatchProxy.Create<ICategoryRepository, ImportsControllerTests.UnusedRepository>());
             services.AddScoped(_ => DispatchProxy.Create<IAccountRepository, ImportsControllerTests.UnusedRepository>());
             services.AddScoped(_ => DispatchProxy.Create<IUnitOfWork, ImportsControllerTests.UnusedRepository>());
@@ -557,7 +558,6 @@ public class ImportLayoutsControllerTests
         public Task<IReadOnlySet<Guid>> GetExistingIdsAsync(IReadOnlyCollection<Guid> ids) => throw new InvalidOperationException("The ids must not be checked.");
         public Task AddAsync(DomainImports.ImportLayout added) => throw new InvalidOperationException("The layout must not be saved.");
         public Task DeleteAsync(DomainImports.ImportLayout deleted) => throw new InvalidOperationException("The layout must not be deleted.");
-        public Task<PagedResult<DomainImports.ImportLayout>> ListAsync(Page page) => throw new InvalidOperationException("The layouts must not be listed.");
     }
 
     private sealed class FakeCreate(Func<CreateImportLayoutInput, CreateImportLayoutOutput> handler) : ICreateImportLayoutUseCase

@@ -7,29 +7,29 @@ using NSubstitute;
 namespace Denarius.Application.Tests.Categories.List;
 
 /// <summary>
-/// The use case only turns the input into a query and the repository result into the output. Since 2026-11-16 the usage,
-/// the filters and the order are computed in the database, and their tests are in CategoryRepositoryTests.
+/// The use case only turns the input into a query and its result into the output. Since 2026-11-16 the usage,
+/// the filters and the order are computed in the database, and their tests are in CategoryQueriesTests.
 /// </summary>
 public class ListCategoriesUseCaseTests
 {
-    private readonly ICategoryRepository _categoryRepository = Substitute.For<ICategoryRepository>();
+    private readonly ICategoryQueries _categoryQueries = Substitute.For<ICategoryQueries>();
     private readonly IListCategoriesUseCase _useCase;
     private CategoryListQuery? _query;
     private Page? _page;
 
     public ListCategoriesUseCaseTests()
     {
-        _categoryRepository.ListWithUsageAsync(Arg.Do<CategoryListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
+        _categoryQueries.ListWithUsageAsync(Arg.Do<CategoryListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
             .Returns(new PagedResult<CategoryUsage>([], 0));
-        _useCase = new ListCategoriesUseCase(_categoryRepository);
+        _useCase = new ListCategoriesUseCase(_categoryQueries);
     }
 
     [Fact]
-    public async Task Execute_ReturnsTheCategoriesInTheRepositoryOrderWithTheirUsage()
+    public async Task Execute_ReturnsTheCategoriesInTheQueryOrderWithTheirUsage()
     {
         var lazer = new Category(new Name("Lazer"), new Color("#FF0000"));
         var mercado = new Category(new Name("Mercado"), new Color("#00FF00"));
-        _categoryRepository.ListWithUsageAsync(Arg.Any<CategoryListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<CategoryUsage>(
+        _categoryQueries.ListWithUsageAsync(Arg.Any<CategoryListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<CategoryUsage>(
         [
             new CategoryUsage(mercado, 2, -30m, true),
             new CategoryUsage(lazer, 0, 0m, false)
@@ -51,7 +51,7 @@ public class ListCategoriesUseCaseTests
     {
         var lazer = new Category(new Name("Lazer"), new Color("#FF0000"));
         var mercado = new Category(new Name("Mercado"), new Color("#00FF00"));
-        _categoryRepository.ListWithUsageAsync(Arg.Any<CategoryListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<CategoryUsage>(
+        _categoryQueries.ListWithUsageAsync(Arg.Any<CategoryListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<CategoryUsage>(
         [
             new CategoryUsage(lazer, 0, 0m, true),
             new CategoryUsage(mercado, 0, 0m, false)
@@ -83,7 +83,7 @@ public class ListCategoriesUseCaseTests
             From = null,
             To = null,
             WithTransaction = null,
-            SortBy = CategorySortField.Name,
+            SortBy = CategoryOrderField.Name,
             Ascending = true
         }, _query);
     }
@@ -143,14 +143,14 @@ public class ListCategoriesUseCaseTests
     }
 
     [Theory]
-    [InlineData(CategoryOrderField.Name, CategorySortField.Name, true)]
-    [InlineData(CategoryOrderField.TransactionCount, CategorySortField.TransactionCount, false)]
-    [InlineData(CategoryOrderField.Balance, CategorySortField.Balance, true)]
-    public async Task Execute_WithOrder_AsksForIt(CategoryOrderField orderBy, CategorySortField expected, bool ascending)
+    [InlineData(CategoryOrderField.Name, true)]
+    [InlineData(CategoryOrderField.TransactionCount, false)]
+    [InlineData(CategoryOrderField.Balance, true)]
+    public async Task Execute_WithOrder_AsksForIt(CategoryOrderField orderBy, bool ascending)
     {
         await _useCase.Execute(new ListCategoriesInput { OrderBy = orderBy, Asc = ascending });
 
-        Assert.Equal(expected, _query?.SortBy);
+        Assert.Equal(orderBy, _query?.SortBy);
         Assert.Equal(ascending, _query?.Ascending);
     }
 
@@ -166,7 +166,7 @@ public class ListCategoriesUseCaseTests
     public async Task Execute_WithPage_AsksForThatPageAndReturnsTheTotal()
     {
         var lazer = new Category(new Name("Lazer"), new Color("#FF0000"));
-        _categoryRepository.ListWithUsageAsync(Arg.Do<CategoryListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
+        _categoryQueries.ListWithUsageAsync(Arg.Do<CategoryListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
             .Returns(new PagedResult<CategoryUsage>([new CategoryUsage(lazer, 1, 1m, true)], 33));
 
         var output = await _useCase.Execute(new ListCategoriesInput { Page = 4, PageSize = 10 });
@@ -184,6 +184,6 @@ public class ListCategoriesUseCaseTests
         var exception = await Assert.ThrowsAsync<AppException>(() => _useCase.Execute(new ListCategoriesInput { Name = text }));
 
         Assert.Equal("O texto da busca tem um caractere inválido.", exception.Message);
-        await _categoryRepository.DidNotReceive().ListWithUsageAsync(Arg.Any<CategoryListQuery>(), Arg.Any<Page>());
+        await _categoryQueries.DidNotReceive().ListWithUsageAsync(Arg.Any<CategoryListQuery>(), Arg.Any<Page>());
     }
 }

@@ -1,9 +1,8 @@
 using Denarius.Application.Shared;
-using Denarius.Domain.Accounts;
 
 namespace Denarius.Application.Accounts.List;
 
-internal class ListAccountsUseCase(IAccountRepository accountRepository, TimeProvider timeProvider) : IListAccountsUseCase
+internal class ListAccountsUseCase(IAccountQueries accountQueries, TimeProvider timeProvider) : IListAccountsUseCase
 {
     public async Task<ListAccountsOutput> Execute(ListAccountsInput input)
     {
@@ -11,27 +10,15 @@ internal class ListAccountsUseCase(IAccountRepository accountRepository, TimePro
         // Only the year and the month of the date count.
         var month = input.DateRef is { } dateRef ? YearMonth.FromDate(dateRef) : YearMonth.FromDate(today);
 
-        var accounts = await accountRepository.ListWithBalancesAsync(new AccountListQuery
+        var accounts = await accountQueries.ListWithBalancesAsync(new AccountListQuery
         {
             MonthStart = month.FirstDay,
             MonthEnd = month.LastDay,
             Today = today,
             Name = input.Name.ToSearchText(),
             WithTransaction = input.WithTransaction,
-            BalanceSign = input.BalanceSign switch
-            {
-                AccountBalanceSign.Positive => BalanceSign.Positive,
-                AccountBalanceSign.Negative => BalanceSign.Negative,
-                AccountBalanceSign.Zero => BalanceSign.Zero,
-                _ => BalanceSign.All
-            },
-            SortBy = input.OrderBy switch
-            {
-                AccountOrderField.Balance => AccountSortField.Balance,
-                AccountOrderField.MonthBalance => AccountSortField.MonthBalance,
-                AccountOrderField.CurrentBalance => AccountSortField.CurrentBalance,
-                _ => AccountSortField.Name
-            },
+            BalanceSign = input.BalanceSign,
+            SortBy = input.OrderBy,
             Ascending = input.Asc
         }, input.ToPage());
 

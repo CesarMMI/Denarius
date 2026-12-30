@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 
-namespace Denarius.Infrastructure.Repositories;
+namespace Denarius.Infrastructure.Queries;
 
 public static class QueryableOrderingExtensions
 {

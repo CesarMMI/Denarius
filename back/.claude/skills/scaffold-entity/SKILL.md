@@ -12,7 +12,7 @@ Denarius is a .NET 10 Clean Architecture solution (`Denarius.Domain` → `Denari
 Reference files to read before starting:
 - `src/Denarius.Domain/Accounts/*`, `Shared/Entity.cs`, `Shared/DomainException.cs`
 - `src/Denarius.Application/Accounts/*`, `Shared/*Exception.cs`
-- `src/Denarius.Infrastructure/Persistence/Configurations/AccountConfiguration.cs`, `Repositories/AccountRepository.cs`
+- `src/Denarius.Infrastructure/Persistence/Configurations/AccountConfiguration.cs`, `Repositories/AccountRepository.cs`, `Queries/AccountQueries.cs`
 - `src/Denarius.WebAPI/Controllers/AccountsController.cs`, `Middleware/GlobalExceptionHandler.cs`
 
 Domain and Application are grouped by context (`Accounts/`, `Categories/`, ...), not by kind of file; what several contexts use is in `Shared/`. In Application, each operation has its own folder. Namespaces follow the folders (`Denarius.Application.Accounts.Create`).
@@ -53,7 +53,7 @@ public interface I{Entity}Repository : IRepository<{Entity}>
 {
 }
 ```
-Add custom query signatures here only if the use case needs more than the base CRUD in `IRepository<T>` (a paged `List` does: see `IAccountRepository.ListWithBalancesAsync`); the types of those queries (`AccountListQuery`, `AccountSortField`) go in the same folder. A query that sums or projects instead of giving out the entity goes in an interface of `Application` (**add-use-case**, "Before Starting").
+Add signatures here only for what a use case that writes needs beyond the base CRUD in `IRepository<T>` (see `IAccountRepository.LockForDeletionAsync`). The query of the paged `List` is not here: it goes in an interface of `Application` (**add-use-case**, "Before Starting").
 
 ### 2. Application (`Denarius.Application`)
 
@@ -67,7 +67,7 @@ public interface I{Verb}{Entity}UseCase : IUseCase<{Verb}{Entity}Input, Task<{Ve
 ```
 `Delete` returns only `Task`, and the names of `List` are in the plural: `List{Entity}sInput` and `List{Entity}sOutput` (see the interfaces in `Accounts/*`).
 
-`{Entity}s/{Verb}/{Verb}{Entity}UseCase.cs` — class is `internal`, interface is `public`; primary-constructor DI of `I{Entity}Repository` and `IUnitOfWork`; always ends a mutation with `await unitOfWork.SaveChangesAsync()`. A use case that loads by id throws `NotFoundException` when the repository returns `null` (see "Errors").
+`{Entity}s/{Verb}/{Verb}{Entity}UseCase.cs` — class is `internal`, interface is `public`; primary-constructor DI of `I{Entity}Repository` and `IUnitOfWork`; always ends a mutation with `await unitOfWork.SaveChangesAsync()`. A use case that loads by id throws `NotFoundException` when the repository returns `null` (see "Errors"). `List` takes only `I{Entity}Queries`, which is in its folder with the types of the query (`{Entity}ListQuery` and, when it sums, the record of each result): see `Accounts/List/*`.
 
 Register **every** new use case in `Denarius.Application/DependencyInjection.cs`:
 ```csharp
@@ -78,16 +78,19 @@ services.AddScoped<I{Verb}{Entity}UseCase, {Verb}{Entity}UseCase>();
 
 `Persistence/Configurations/{Entity}Configuration.cs` — `IEntityTypeConfiguration<{Entity}>`, `ToTable("{Entity}s")`, `HasKey`, `.Property(...).HasMaxLength(...).IsRequired()` per field, `.ComplexProperty(...)` for any Value Object (see the `add-value-object` skill).
 
-`Repositories/{Entity}Repository.cs` (a one-liner until its interface has custom queries):
+`Repositories/{Entity}Repository.cs` (a one-liner until its interface has signatures of its own):
 ```csharp
 public class {Entity}Repository(DenariusDbContext context) : Repository<{Entity}>(context), I{Entity}Repository;
 ```
+
+`Queries/{Entity}Queries.cs` — the query of the paged `List`, with `AsNoTracking()`, the filters and the order in the database, `ThenById` as the last tie-break and `ToPagedResultAsync` (see `AccountQueries.cs`).
 
 Add `public DbSet<{Entity}> {Entity}s => Set<{Entity}>();` to `DenariusDbContext`.
 
 Register in `Denarius.Infrastructure/DependencyInjection.cs`:
 ```csharp
 services.AddScoped<I{Entity}Repository, {Entity}Repository>();
+services.AddScoped<I{Entity}Queries, {Entity}Queries>();
 ```
 
 Generate the migration (Infrastructure holds migrations, WebAPI is the startup project). From `back/`, in the `migrate` container, which has `dotnet-ef` (like the tests, don't build and load the project on the host; see `back/AGENTS.md`). Only `src/` is mounted there, so the migration lands in `src/Denarius.Infrastructure/Migrations`:
@@ -106,11 +109,11 @@ To see the API running with it, use `compose.uso.yaml`, at the root of the repos
 
 ## Testing
 
-Once the entity and its use cases exist, use the **write-tests** skill to cover them: validation rules and `Update()` behavior on the entity/value objects (`Denarius.Domain.Tests`), the happy path + each `DomainException`/`NotFoundException` for each use case with a mocked repository/unit of work (`Denarius.Application.Tests`), the status code of each action (`Denarius.WebAPI.Tests`), and the repository queries and the migration (`Denarius.Infrastructure.Tests`). Do this per use case as you add it, not as a single pass at the end.
+Once the entity and its use cases exist, use the **write-tests** skill to cover them: validation rules and `Update()` behavior on the entity/value objects (`Denarius.Domain.Tests`), the happy path + each `DomainException`/`NotFoundException` for each use case with a mocked repository/unit of work (`Denarius.Application.Tests`), the status code of each action (`Denarius.WebAPI.Tests`), and the repository, the queries and the migration (`Denarius.Infrastructure.Tests`). Do this per use case as you add it, not as a single pass at the end.
 
 ## Common Mistakes
 
-- Forgetting to register the new use case/repository in **both** `DependencyInjection.cs` files (Application and Infrastructure) — DI resolution fails at startup, not compile time.
+- Forgetting to register the new use case/repository/queries in **both** `DependencyInjection.cs` files (Application and Infrastructure) — DI resolution fails at startup, not compile time.
 - Skipping the private parameterless constructor: EF Core then reads rows through the public one, and a rule added later breaks the reading of older rows.
 - Writing validation exception messages in English — this codebase's domain messages are pt-BR (see `Name.cs`).
 - Throwing `ArgumentException` or another unmapped exception for a rule: the handler answers 500 instead of 400.

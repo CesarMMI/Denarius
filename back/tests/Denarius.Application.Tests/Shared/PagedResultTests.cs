@@ -1,6 +1,6 @@
-using Denarius.Domain.Shared;
+using Denarius.Application.Shared;
 
-namespace Denarius.Domain.Tests.Shared;
+namespace Denarius.Application.Tests.Shared;
 
 public class PagedResultTests
 {

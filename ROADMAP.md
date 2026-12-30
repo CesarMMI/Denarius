@@ -49,8 +49,6 @@ Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria ref
 
 ## Para decidir ao longo da revisão
 
-- **Paginação e ordenação no `Domain`:** `Page`, `PagedResult` e os campos de ordenação das telas ficam no `Domain` por enquanto; avaliar depois se pertencem ao `Application`, para onde já foram as consultas dos relatórios (`IReportQueries`).
-- **Enums repetidos no `Domain` e no `Application`:** os quatro da importação e os de ordenação têm os mesmos membros nos dois, com a conversão à mão (cerca de metade das 99 linhas do `ImportReadingMapper`). A repetição protege os nomes do JSON quando o `Domain` muda. Avaliar junto com o item acima.
 - **Specs com seções de alteração:** as 002 e 006 do back ainda têm seções de alteração ou itens "Retirado". Pela regra do `AGENTS.md` ("A spec diz o que vale hoje"), cada uma é reescrita na próxima mudança dela.
 - **F4, "Angular Material primeiro":** contradiz a base escolhida para o novo visual (CDK e componentes próprios). Rever quando ele começar.
 - **Item excluído que só existe na mensagem:** depois dos 10 s do "Desfazer" e do "Tentar de novo", ou de outra exclusão, ele se perde sem aviso, e um diálogo aberto nesse tempo cobre a mensagem. Foi o que mais incomodou o `end-user` no teste do R61. Caminho possível: com uma mudança na API, uma lixeira de onde restaurar.

@@ -14,7 +14,7 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
 - If the operation targets one entity by id (`GetById`, `Update`, `Delete`), a missing id throws `NotFoundException` with a pt-BR message, as in `UpdateAccountUseCase.cs:11-12`. Any other exception type or status code is a contract change: ask the user.
 - If the input references **another** entity by id, check it with `EnsureExistsAsync` (`Application/Shared/ExistenceChecks.cs`; add an overload for a new entity), which asks the database only whether the row exists. An empty id of a required reference goes to the entity, which rejects it as missing (400): see `TransactionReferences.cs`.
 - If the operation writes in more than one step (an `ExecuteDeleteAsync` or `ExecuteUpdateAsync` in a repository, which are saved at once, plus a `SaveChangesAsync`), run all of it inside `IUnitOfWork.ExecuteInTransactionAsync`, so that a failure undoes everything. A single `SaveChangesAsync` is already atomic and needs none. What the operation checks before writing is read inside the transaction, after a row lock when another request could change it (`DeleteAccountUseCase`, `AccountRepository.LockForDeletionAsync`). A deletion that may move rows to another entity takes its locks through `DeletionLock`, which keeps their order in one place; the repository only gives its fixed SQL.
-- If the operation only reads and gives out something other than the entity (sums, a projection with columns of several tables), its query does not go in the entity's repository: declare it in an interface at the root of the context in `Application`, with a record for each result, and implement it in `Infrastructure/{Context}`, as `IReportQueries` and `ReportQueries` do. The query also does the filtering, the sums and the ordering; the use case keeps the order it receives.
+- If the operation is a list or a report, its query does not go in the entity's repository, which keeps what writing needs: declare it in an interface of `Application` and implement it in `Infrastructure/Queries`. The interface stays in the folder of the operation (`Accounts/List/IAccountQueries.cs`), or at the root of the context when several operations use it (`Reports/IReportQueries.cs`), with a record for what it asks (`AccountListQuery`, with the enums of the input) and for each result that is not the entity (`AccountBalances`). The query also does the filtering, the sums, the ordering and the paging; the use case keeps the order it receives.
 - If the operation mutates the entity, check whether `{Entity}.cs` already exposes a method for it (e.g. `Update(...)`). If not, add that domain method first — use cases should not mutate entity state directly, they call entity methods.
 
 ## Steps
@@ -43,6 +43,7 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
            // mutate via the entity's own method, never by setting properties directly; the loaded entity is tracked, so the
            // repository has no Update: SaveChangesAsync writes the columns that changed
            // await unitOfWork.SaveChangesAsync() for any mutation (Create/Update/Delete) — skip for pure reads (GetById/List)
+           // a List takes only I{Entity}Queries in the constructor (ListAccountsUseCase)
        }
    }
    ```
@@ -51,6 +52,10 @@ Narrower slice of `scaffold-entity` for when the entity already has its Domain/I
 3. **Register in `Denarius.Application/DependencyInjection.cs`**:
    ```csharp
    services.AddScoped<I{Verb}{Entity}UseCase, {Verb}{Entity}UseCase>();
+   ```
+   A list or a report also needs its query registered, in `Denarius.Infrastructure/DependencyInjection.cs`:
+   ```csharp
+   services.AddScoped<I{Entity}Queries, {Entity}Queries>();
    ```
 
 4. **Controller action** in `Controllers/{Entity}sController.cs`:

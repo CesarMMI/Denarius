@@ -1,6 +1,6 @@
-namespace Denarius.Domain.Shared;
+namespace Denarius.Application.Shared;
 
-/// <summary>Which page of a list a repository returns. The API validates the request; an invalid page here is a bug.</summary>
+/// <summary>Which page of a list a query returns. The API validates the request; an invalid page here is a bug.</summary>
 public record Page
 {
     public const int DefaultSize = 10;

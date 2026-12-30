@@ -624,6 +624,7 @@ public class TransactionsControllerTests
                 {
                     services.AddApplication();
                     services.AddSingleton(transactions);
+                    services.AddSingleton(DispatchProxy.Create<ITransactionQueries, Store>());
                     services.AddSingleton(DispatchProxy.Create<ICategoryRepository, Store>());
                     services.AddSingleton(DispatchProxy.Create<IAccountRepository, Store>());
                     var unitOfWork = DispatchProxy.Create<IUnitOfWork, Store>();

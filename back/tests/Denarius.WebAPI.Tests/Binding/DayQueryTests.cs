@@ -2,7 +2,13 @@ using System.Net;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using Denarius.Application;
+using Denarius.Application.Accounts.List;
+using Denarius.Application.Categories.List;
+using Denarius.Application.Transactions.List;
+using Denarius.Domain.Accounts;
+using Denarius.Domain.Categories;
 using Denarius.Domain.Shared;
+using Denarius.Domain.Transactions;
 using Denarius.WebAPI.Binding;
 using Denarius.WebAPI.Controllers;
 using Denarius.WebAPI.Middleware;
@@ -12,15 +18,11 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using DomainAccounts = Denarius.Domain.Accounts;
-using DomainCategories = Denarius.Domain.Categories;
-using DomainTransactions = Denarius.Domain.Transactions;
 
 namespace Denarius.WebAPI.Tests.Binding;
 
 /// <summary>
-/// <c>dateRef</c> of the three lists: the forms it accepts and refuses, and the month that reaches the repository, with the real use
-/// cases.
+/// <c>dateRef</c> of the three lists: the forms it accepts and refuses, and the month that reaches the query, with the real use cases.
 /// </summary>
 public class DayQueryTests
 {
@@ -33,8 +35,8 @@ public class DayQueryTests
         public override DateTimeOffset GetUtcNow() => new(2026, 9, 10, 12, 0, 0, TimeSpan.Zero);
     }
 
-    /// <summary>A repository with no rows, which keeps the query of the list asked.</summary>
-    public class ListRepository : DispatchProxy
+    /// <summary>Queries that find no rows and keep the query of the list asked.</summary>
+    public class EmptyQueries : DispatchProxy
     {
         public List<object> Queries { get; set; } = [];
 
@@ -57,10 +59,14 @@ public class DayQueryTests
                 {
                     services.AddSingleton<TimeProvider>(new FixedTime());
                     services.AddApplication();
-                    AddRepository<DomainAccounts.IAccountRepository>(services, queries);
-                    AddRepository<DomainCategories.ICategoryRepository>(services, queries);
-                    AddRepository<DomainTransactions.ITransactionRepository>(services, queries);
-                    services.AddScoped(_ => DispatchProxy.Create<IUnitOfWork, ListRepository>());
+                    AddQueries<IAccountQueries>(services, queries);
+                    AddQueries<ICategoryQueries>(services, queries);
+                    AddQueries<ITransactionQueries>(services, queries);
+                    // The other use cases of the controllers need these, but no list does.
+                    services.AddScoped(_ => DispatchProxy.Create<IAccountRepository, EmptyQueries>());
+                    services.AddScoped(_ => DispatchProxy.Create<ICategoryRepository, EmptyQueries>());
+                    services.AddScoped(_ => DispatchProxy.Create<ITransactionRepository, EmptyQueries>());
+                    services.AddScoped(_ => DispatchProxy.Create<IUnitOfWork, EmptyQueries>());
                     services.AddErrorHandling();
                     services.AddControllers(options => options.UseCamelCaseRoutes().UseCamelCaseQueries())
                         .UseInvalidRequestAnswers()
@@ -75,20 +81,20 @@ public class DayQueryTests
             })
             .StartAsync();
 
-    private static void AddRepository<T>(IServiceCollection services, List<object> queries) where T : class =>
+    private static void AddQueries<T>(IServiceCollection services, List<object> queries) where T : class =>
         services.AddScoped(_ =>
         {
-            var repository = DispatchProxy.Create<T, ListRepository>();
-            ((ListRepository)(object)repository).Queries = queries;
-            return repository;
+            var proxy = DispatchProxy.Create<T, EmptyQueries>();
+            ((EmptyQueries)(object)proxy).Queries = queries;
+            return proxy;
         });
 
-    /// <summary>The first day of the month that the list asked of its repository; <c>null</c> when it asked for no month.</summary>
+    /// <summary>The first day of the month that the list asked for; <c>null</c> when it asked for no month.</summary>
     private static DateOnly? MonthOf(object query) => query switch
     {
-        DomainAccounts.AccountListQuery accounts => accounts.MonthStart,
-        DomainCategories.CategoryListQuery categories => categories.From,
-        DomainTransactions.TransactionListQuery transactions => transactions.From,
+        AccountListQuery accounts => accounts.MonthStart,
+        CategoryListQuery categories => categories.From,
+        TransactionListQuery transactions => transactions.From,
         _ => throw new InvalidOperationException(query.GetType().Name)
     };
 

@@ -8,7 +8,7 @@ namespace Denarius.Application.Tests.Accounts.List;
 
 public class ListAccountsUseCaseTests
 {
-    private readonly IAccountRepository _accountRepository = Substitute.For<IAccountRepository>();
+    private readonly IAccountQueries _accountQueries = Substitute.For<IAccountQueries>();
     private readonly TimeProvider _timeProvider = Substitute.For<TimeProvider>();
     private readonly IListAccountsUseCase _useCase;
     private AccountListQuery? _query;
@@ -18,17 +18,17 @@ public class ListAccountsUseCaseTests
     {
         // 2026-09-10 in São Paulo (UTC-3), already 2026-09-11 in UTC.
         _timeProvider.GetUtcNow().Returns(new DateTimeOffset(2026, 9, 11, 1, 0, 0, TimeSpan.Zero));
-        _accountRepository.ListWithBalancesAsync(Arg.Do<AccountListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
+        _accountQueries.ListWithBalancesAsync(Arg.Do<AccountListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
             .Returns(new PagedResult<AccountBalances>([], 0));
-        _useCase = new ListAccountsUseCase(_accountRepository, _timeProvider);
+        _useCase = new ListAccountsUseCase(_accountQueries, _timeProvider);
     }
 
     [Fact]
-    public async Task Execute_ReturnsTheAccountsInTheRepositoryOrderWithTheirBalances()
+    public async Task Execute_ReturnsTheAccountsInTheQueryOrderWithTheirBalances()
     {
         var bank = new Account(new Name("Banco"), new Color("#0000FF"));
         var wallet = new Account(new Name("Carteira"), new Color("#00FF00"));
-        _accountRepository.ListWithBalancesAsync(Arg.Any<AccountListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<AccountBalances>(
+        _accountQueries.ListWithBalancesAsync(Arg.Any<AccountListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<AccountBalances>(
         [
             new AccountBalances(bank, 100m, -20m, 120m, true),
             new AccountBalances(wallet, 0m, 0m, 0m, false)
@@ -59,7 +59,7 @@ public class ListAccountsUseCaseTests
     public async Task Execute_WithPage_AsksForThatPageAndReturnsTheTotal()
     {
         var bank = new Account(new Name("Banco"), new Color("#0000FF"));
-        _accountRepository.ListWithBalancesAsync(Arg.Do<AccountListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
+        _accountQueries.ListWithBalancesAsync(Arg.Do<AccountListQuery>(q => _query = q), Arg.Do<Page>(p => _page = p))
             .Returns(new PagedResult<AccountBalances>([new AccountBalances(bank, 1m, 1m, 1m, true)], 23));
 
         var output = await _useCase.Execute(new ListAccountsInput { Page = 3, PageSize = 10 });
@@ -106,8 +106,8 @@ public class ListAccountsUseCaseTests
 
         Assert.Null(_query?.Name);
         Assert.Null(_query?.WithTransaction);
-        Assert.Equal(BalanceSign.All, _query?.BalanceSign);
-        Assert.Equal(AccountSortField.Name, _query?.SortBy);
+        Assert.Equal(AccountBalanceSign.All, _query?.BalanceSign);
+        Assert.Equal(AccountOrderField.Name, _query?.SortBy);
         Assert.True(_query?.Ascending);
     }
 
@@ -132,27 +132,27 @@ public class ListAccountsUseCaseTests
     }
 
     [Theory]
-    [InlineData(AccountBalanceSign.All, BalanceSign.All)]
-    [InlineData(AccountBalanceSign.Positive, BalanceSign.Positive)]
-    [InlineData(AccountBalanceSign.Negative, BalanceSign.Negative)]
-    [InlineData(AccountBalanceSign.Zero, BalanceSign.Zero)]
-    public async Task Execute_WithBalanceSign_AsksForIt(AccountBalanceSign sign, BalanceSign expected)
+    [InlineData(AccountBalanceSign.All)]
+    [InlineData(AccountBalanceSign.Positive)]
+    [InlineData(AccountBalanceSign.Negative)]
+    [InlineData(AccountBalanceSign.Zero)]
+    public async Task Execute_WithBalanceSign_AsksForIt(AccountBalanceSign sign)
     {
         await _useCase.Execute(new ListAccountsInput { BalanceSign = sign });
 
-        Assert.Equal(expected, _query?.BalanceSign);
+        Assert.Equal(sign, _query?.BalanceSign);
     }
 
     [Theory]
-    [InlineData(AccountOrderField.Name, AccountSortField.Name, true)]
-    [InlineData(AccountOrderField.Balance, AccountSortField.Balance, false)]
-    [InlineData(AccountOrderField.MonthBalance, AccountSortField.MonthBalance, true)]
-    [InlineData(AccountOrderField.CurrentBalance, AccountSortField.CurrentBalance, false)]
-    public async Task Execute_WithOrder_AsksForIt(AccountOrderField orderBy, AccountSortField expected, bool ascending)
+    [InlineData(AccountOrderField.Name, true)]
+    [InlineData(AccountOrderField.Balance, false)]
+    [InlineData(AccountOrderField.MonthBalance, true)]
+    [InlineData(AccountOrderField.CurrentBalance, false)]
+    public async Task Execute_WithOrder_AsksForIt(AccountOrderField orderBy, bool ascending)
     {
         await _useCase.Execute(new ListAccountsInput { OrderBy = orderBy, Asc = ascending });
 
-        Assert.Equal(expected, _query?.SortBy);
+        Assert.Equal(orderBy, _query?.SortBy);
         Assert.Equal(ascending, _query?.Ascending);
     }
 
@@ -164,6 +164,6 @@ public class ListAccountsUseCaseTests
         var exception = await Assert.ThrowsAsync<AppException>(() => _useCase.Execute(new ListAccountsInput { Name = text }));
 
         Assert.Equal("O texto da busca tem um caractere inválido.", exception.Message);
-        await _accountRepository.DidNotReceive().ListWithBalancesAsync(Arg.Any<AccountListQuery>(), Arg.Any<Page>());
+        await _accountQueries.DidNotReceive().ListWithBalancesAsync(Arg.Any<AccountListQuery>(), Arg.Any<Page>());
     }
 }

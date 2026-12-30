@@ -1,5 +1,5 @@
-using Denarius.Domain.Shared;
-using Denarius.Infrastructure.Repositories;
+using Denarius.Application.Shared;
+using Denarius.Infrastructure.Queries;
 using Microsoft.EntityFrameworkCore;
 
 namespace Denarius.Infrastructure.Tests.Listing;

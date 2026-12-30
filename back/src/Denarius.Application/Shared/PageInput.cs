@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using Denarius.Domain.Shared;
 
 namespace Denarius.Application.Shared;
 
@@ -9,8 +8,8 @@ namespace Denarius.Application.Shared;
 /// </summary>
 public abstract record PageInput
 {
-    public const int DefaultSize = Domain.Shared.Page.DefaultSize;
-    public const int MaxSize = Domain.Shared.Page.MaxSize;
+    public const int DefaultSize = Shared.Page.DefaultSize;
+    public const int MaxSize = Shared.Page.MaxSize;
 
     [Range(1, int.MaxValue)]
     public int Page { get; init; } = 1;

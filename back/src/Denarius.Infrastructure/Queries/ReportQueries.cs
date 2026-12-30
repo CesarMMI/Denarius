@@ -3,10 +3,9 @@ using Denarius.Application.Shared;
 using Denarius.Domain.Categories;
 using Denarius.Domain.Transactions;
 using Denarius.Infrastructure.Persistence;
-using Denarius.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 
-namespace Denarius.Infrastructure.Reports;
+namespace Denarius.Infrastructure.Queries;
 
 public class ReportQueries(DenariusDbContext context) : IReportQueries
 {

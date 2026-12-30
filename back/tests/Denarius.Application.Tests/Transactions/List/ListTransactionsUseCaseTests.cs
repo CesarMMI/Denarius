@@ -9,20 +9,20 @@ namespace Denarius.Application.Tests.Transactions.List;
 
 public class ListTransactionsUseCaseTests
 {
-    private readonly ITransactionRepository _transactionRepository = Substitute.For<ITransactionRepository>();
+    private readonly ITransactionQueries _transactionQueries = Substitute.For<ITransactionQueries>();
     private readonly IListTransactionsUseCase _useCase;
     private TransactionListQuery? _query;
     private Page? _page;
 
     public ListTransactionsUseCaseTests()
     {
-        _transactionRepository.ListAsync(Arg.Do<TransactionListQuery>(query => _query = query), Arg.Do<Page>(page => _page = page))
+        _transactionQueries.ListAsync(Arg.Do<TransactionListQuery>(query => _query = query), Arg.Do<Page>(page => _page = page))
             .Returns(new PagedResult<Transaction>([], 0));
-        _useCase = new ListTransactionsUseCase(_transactionRepository);
+        _useCase = new ListTransactionsUseCase(_transactionQueries);
     }
 
     [Fact]
-    public async Task Execute_TransactionsExist_ReturnsThemMappedToOutputInTheOrderTheRepositoryGivesThem()
+    public async Task Execute_TransactionsExist_ReturnsThemMappedToOutputInTheOrderTheQueryGivesThem()
     {
         var transactions = new List<Transaction>
         {
@@ -30,13 +30,13 @@ public class ListTransactionsUseCaseTests
             new(new Description("Farmácia"), new DateOnly(2026, 9, 15), new Money(42.5m), Guid.NewGuid(), Guid.NewGuid())
         };
 
-        _transactionRepository.ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<Transaction>(transactions, 2));
+        _transactionQueries.ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<Transaction>(transactions, 2));
 
         var output = await _useCase.Execute(new ListTransactionsInput());
 
         Assert.Equal(["Compras", "Farmácia"], output.Items.Select(o => o.Description));
         Assert.Equal([150.75m, 42.5m], output.Items.Select(o => o.Value));
-        await _transactionRepository.Received(1).ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>());
+        await _transactionQueries.Received(1).ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>());
     }
 
     [Fact]
@@ -65,10 +65,10 @@ public class ListTransactionsUseCaseTests
     }
 
     [Fact]
-    public async Task Execute_ReturnsTheTotalTheRepositoryGives()
+    public async Task Execute_ReturnsTheTotalTheQueryGives()
     {
         var transaction = new Transaction(new Description("Compras"), new DateOnly(2026, 9, 15), new Money(-1m), Guid.NewGuid(), Guid.NewGuid());
-        _transactionRepository.ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<Transaction>([transaction], 41));
+        _transactionQueries.ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>()).Returns(new PagedResult<Transaction>([transaction], 41));
 
         var output = await _useCase.Execute(new ListTransactionsInput { Page = 5, PageSize = 10 });
 
@@ -86,9 +86,9 @@ public class ListTransactionsUseCaseTests
             Description = null,
             From = null,
             To = null,
-            Type = TransactionKind.All,
+            Type = TransactionType.All,
             CategoryId = null,
-            SortBy = TransactionSortField.Date,
+            SortBy = TransactionOrderField.Date,
             Ascending = false
         }, _query);
     }
@@ -139,14 +139,14 @@ public class ListTransactionsUseCaseTests
     }
 
     [Theory]
-    [InlineData(TransactionType.All, TransactionKind.All)]
-    [InlineData(TransactionType.In, TransactionKind.In)]
-    [InlineData(TransactionType.Out, TransactionKind.Out)]
-    public async Task Execute_WithType_AsksForThatType(TransactionType type, TransactionKind expected)
+    [InlineData(TransactionType.All)]
+    [InlineData(TransactionType.In)]
+    [InlineData(TransactionType.Out)]
+    public async Task Execute_WithType_AsksForThatType(TransactionType type)
     {
         await _useCase.Execute(new ListTransactionsInput { Type = type });
 
-        Assert.Equal(expected, _query?.Type);
+        Assert.Equal(type, _query?.Type);
     }
 
     [Fact]
@@ -160,21 +160,21 @@ public class ListTransactionsUseCaseTests
     }
 
     [Theory]
-    [InlineData(TransactionOrderField.Date, TransactionSortField.Date, true)]
-    [InlineData(TransactionOrderField.Date, TransactionSortField.Date, false)]
-    [InlineData(TransactionOrderField.Description, TransactionSortField.Description, true)]
-    [InlineData(TransactionOrderField.Description, TransactionSortField.Description, false)]
-    [InlineData(TransactionOrderField.Value, TransactionSortField.Value, true)]
-    [InlineData(TransactionOrderField.Value, TransactionSortField.Value, false)]
-    [InlineData(TransactionOrderField.CategoryName, TransactionSortField.CategoryName, true)]
-    [InlineData(TransactionOrderField.CategoryName, TransactionSortField.CategoryName, false)]
-    [InlineData(TransactionOrderField.AccountName, TransactionSortField.AccountName, true)]
-    [InlineData(TransactionOrderField.AccountName, TransactionSortField.AccountName, false)]
-    public async Task Execute_WithOrderBy_AsksForThatFieldAndDirection(TransactionOrderField orderBy, TransactionSortField expected, bool ascending)
+    [InlineData(TransactionOrderField.Date, true)]
+    [InlineData(TransactionOrderField.Date, false)]
+    [InlineData(TransactionOrderField.Description, true)]
+    [InlineData(TransactionOrderField.Description, false)]
+    [InlineData(TransactionOrderField.Value, true)]
+    [InlineData(TransactionOrderField.Value, false)]
+    [InlineData(TransactionOrderField.CategoryName, true)]
+    [InlineData(TransactionOrderField.CategoryName, false)]
+    [InlineData(TransactionOrderField.AccountName, true)]
+    [InlineData(TransactionOrderField.AccountName, false)]
+    public async Task Execute_WithOrderBy_AsksForThatFieldAndDirection(TransactionOrderField orderBy, bool ascending)
     {
         await _useCase.Execute(new ListTransactionsInput { OrderBy = orderBy, Asc = ascending });
 
-        Assert.Equal(expected, _query?.SortBy);
+        Assert.Equal(orderBy, _query?.SortBy);
         Assert.Equal(ascending, _query?.Ascending);
     }
 
@@ -204,6 +204,6 @@ public class ListTransactionsUseCaseTests
         var exception = await Assert.ThrowsAsync<AppException>(() => _useCase.Execute(new ListTransactionsInput { Description = text }));
 
         Assert.Equal("O texto da busca tem um caractere inválido.", exception.Message);
-        await _transactionRepository.DidNotReceive().ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>());
+        await _transactionQueries.DidNotReceive().ListAsync(Arg.Any<TransactionListQuery>(), Arg.Any<Page>());
     }
 }

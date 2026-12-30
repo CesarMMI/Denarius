@@ -5,7 +5,11 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Denarius.Application;
+using Denarius.Application.Accounts.List;
+using Denarius.Application.Categories.List;
+using Denarius.Application.Imports.Layouts.List;
 using Denarius.Application.Shared;
+using Denarius.Application.Transactions.List;
 using Denarius.WebAPI.Binding;
 using Denarius.WebAPI.Controllers;
 using Denarius.WebAPI.Middleware;
@@ -142,6 +146,10 @@ public class InvalidRequestTests
             AddRepository<DomainCategories.ICategoryRepository>(services, category);
             AddRepository<DomainTransactions.ITransactionRepository>(services, transaction);
             AddRepository<DomainImports.IImportLayoutRepository>(services, layout);
+            services.AddScoped(_ => DispatchProxy.Create<IAccountQueries, SavedRepository>());
+            services.AddScoped(_ => DispatchProxy.Create<ICategoryQueries, SavedRepository>());
+            services.AddScoped(_ => DispatchProxy.Create<ITransactionQueries, SavedRepository>());
+            services.AddScoped(_ => DispatchProxy.Create<IImportLayoutQueries, SavedRepository>());
             services.AddScoped(_ => DispatchProxy.Create<DomainShared.IUnitOfWork, SavedRepository>());
         });
 

@@ -61,7 +61,7 @@ Só o relatório de transações do mês muda, no formato da data e na descriç�
 
 Refatoração, sem mudança na spec nem nos contratos (itens R25 e R26 do roadmap).
 
-- **`IReportQueries`**, em `Application/Reports`, recebe as quatro consultas que estavam no `ITransactionRepository`, com um tipo com nome para cada resultado no lugar das tuplas. O `ReportQueries`, em `Infrastructure/Reports`, a implementa. A [pesquisa](./research.md#agregação-no-banco) tinha rejeitado essa interface porque todas as de repositório ficavam no `Domain`; a regra B1 agora separa os repositórios das entidades das consultas só de leitura.
+- **`IReportQueries`**, em `Application/Reports`, recebe as quatro consultas que estavam no `ITransactionRepository`, com um tipo com nome para cada resultado no lugar das tuplas. O `ReportQueries`, em `Infrastructure/Queries`, a implementa. A [pesquisa](./research.md#agregação-no-banco) tinha rejeitado essa interface porque todas as de repositório ficavam no `Domain`; a regra B1 agora separa os repositórios das entidades das consultas só de leitura.
 - **Ordem no banco**: as despesas por categoria (maior valor, nome na ordem alfabética portuguesa, categoria mais antiga, id) e as transações do mês (data e registro mais recentes, id) saem ordenadas da consulta, com a mesma ordem de antes. O nome deixa de depender da cultura do servidor, e o empate total ganha uma ordem fixa.
 - **Testes**: a ordem é conferida em `ReportQueriesTests`, contra o PostgreSQL; os dos casos de uso conferem que ela é mantida.
 

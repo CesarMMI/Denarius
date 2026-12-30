@@ -1,7 +1,7 @@
-using Denarius.Domain.Shared;
+using Denarius.Application.Shared;
 using Microsoft.EntityFrameworkCore;
 
-namespace Denarius.Infrastructure.Repositories;
+namespace Denarius.Infrastructure.Queries;
 
 public static class QueryablePagingExtensions
 {

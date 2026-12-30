@@ -17,6 +17,7 @@ Cada entrada diz o que mudou para quem usa ou mantém o sistema, com o projeto (
 
 ### Alterado
 
+- **Consultas das listagens fora do `Domain`** (`back`): as listas de contas, categorias, transações e layouts ganham interfaces próprias no `Application`, como as dos relatórios, e o `Domain` deixa de conhecer filtros, ordem e página. Cinco enums que repetiam os da entrada saem, então um campo novo de ordenação entra num lugar só. As respostas da API e o SQL são os mesmos. O `back/AGENTS.md` diz onde fica cada interface.
 - **"Desfazer" por 10 segundos** (`front`): a mensagem de uma exclusão, em transações, contas, categorias e layouts de importação, fica o dobro do tempo na tela, como já ficava a de "Tentar de novo".
 - **Pergunta também quando o "Voltar" só troca os filtros** (`front`): com um diálogo de criar ou editar aberto e algo mudado, o "Voltar" e o "Avançar" que ficam na mesma página perguntam "Fechar sem salvar?", como os que saem dela, e quem continua mantém os filtros. Antes, os filtros mudavam por trás do diálogo. Um diálogo sem mudanças agora fecha.
 - **Pergunta antes de fechar um diálogo sem salvar** (`front`): em transações, contas, categorias e layouts de importação, Esc, um clique fora do diálogo e o "Voltar" ou o "Avançar" do navegador perguntam "Fechar sem salvar?" quando algo foi mudado, e "Continuar editando" volta ao campo com tudo como estava. Antes, o que foi digitado se perdia sem aviso. Fechar ou recarregar a aba usa o aviso do próprio navegador. "Cancelar", e um diálogo em que nada mudou, continuam fechando na hora.

@@ -1,4 +1,4 @@
-namespace Denarius.Domain.Shared;
+namespace Denarius.Application.Shared;
 
 /// <summary>The items of one page, in order, and how many items meet the filters across every page.</summary>
 public record PagedResult<T>(IReadOnlyList<T> Items, int Total)

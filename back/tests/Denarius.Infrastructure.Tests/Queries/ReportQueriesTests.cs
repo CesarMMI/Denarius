@@ -4,10 +4,10 @@ using Denarius.Domain.Accounts;
 using Denarius.Domain.Categories;
 using Denarius.Domain.Shared;
 using Denarius.Domain.Transactions;
-using Denarius.Infrastructure.Reports;
+using Denarius.Infrastructure.Queries;
 using Microsoft.EntityFrameworkCore;
 
-namespace Denarius.Infrastructure.Tests.Reports;
+namespace Denarius.Infrastructure.Tests.Queries;
 
 public class ReportQueriesTests(PostgreSqlFixture fixture) : IClassFixture<PostgreSqlFixture>, IAsyncLifetime
 {

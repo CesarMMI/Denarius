@@ -19,9 +19,9 @@
   - `IAccountRepository.ListWithBalancesAsync(AccountListQuery)`, que devolve, já filtrada e ordenada, uma lista de `AccountBalances` (record em `Domain/Repositories`: `Account`, `Balance`, `MonthBalance`, `CurrentBalance`, `HasTransactions`).
   - `AccountListQuery`, no padrão de `TransactionListQuery`, com:
     - `Name`, o mês (início e fim exclusivo) e o dia seguinte a hoje;
-    - `WithTransaction?` e `BalanceSign` (`All`, `Positive`, `Negative`, `Zero`);
-    - `SortBy` (`AccountSortField`: `Name`, `Balance`, `MonthBalance`, `CurrentBalance`) e `Ascending`.
-  - Os enums do Domain (`AccountSortField`, `BalanceSign`) e os do Application (`AccountOrderField`, `AccountBalanceSign`) ficam separados, seguindo o precedente de `TransactionSortField`/`TransactionKind` e `TransactionOrderField`/`TransactionType`: os do Application são o formato público, e os do Domain, a consulta.
+    - `WithTransaction?` e `BalanceSign` (`AccountBalanceSign`: `All`, `Positive`, `Negative`, `Zero`);
+    - `SortBy` (`AccountOrderField`: `Name`, `Balance`, `MonthBalance`, `CurrentBalance`) e `Ascending`.
+  - Os dois enums são os da entrada. Até 2026-12-30, a consulta e os tipos dela ficavam no `Domain`, com enums próprios.
   - `ITransactionRepository.ExistsByAccountIdAsync`.
   - `TransactionListQuery.AccountId`.
 - **Aplicação**:

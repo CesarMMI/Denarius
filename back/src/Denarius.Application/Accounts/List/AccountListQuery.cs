@@ -1,6 +1,6 @@
-namespace Denarius.Domain.Accounts;
+namespace Denarius.Application.Accounts.List;
 
-/// <summary>What <see cref="IAccountRepository.ListWithBalancesAsync"/> sums, filters and sorts by; the filters combine with AND.</summary>
+/// <summary>What <see cref="IAccountQueries.ListWithBalancesAsync"/> sums, filters and sorts by; the filters combine with AND.</summary>
 public record AccountListQuery
 {
     /// <summary>First day of the month the balances refer to.</summary>
@@ -19,9 +19,9 @@ public record AccountListQuery
     public bool? WithTransaction { get; init; }
 
     /// <summary>Filters by the sign of the balance at the end of the month.</summary>
-    public BalanceSign BalanceSign { get; init; } = BalanceSign.All;
+    public AccountBalanceSign BalanceSign { get; init; } = AccountBalanceSign.All;
 
-    public AccountSortField SortBy { get; init; } = AccountSortField.Name;
+    public AccountOrderField SortBy { get; init; } = AccountOrderField.Name;
 
     public bool Ascending { get; init; } = true;
 }

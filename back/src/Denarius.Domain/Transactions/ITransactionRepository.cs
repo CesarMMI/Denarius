@@ -4,9 +4,6 @@ namespace Denarius.Domain.Transactions;
 
 public interface ITransactionRepository : IRepository<Transaction>
 {
-    /// <summary>One page of the transactions that meet every filter of the query, in the order it asks for, and their total.</summary>
-    Task<PagedResult<Transaction>> ListAsync(TransactionListQuery query, Page page);
-
     Task<bool> ExistsByCategoryIdAsync(Guid categoryId);
 
     Task<bool> ExistsByAccountIdAsync(Guid accountId);

@@ -1,6 +1,6 @@
-namespace Denarius.Domain.Transactions;
+namespace Denarius.Application.Transactions.List;
 
-/// <summary>What <see cref="ITransactionRepository.ListAsync"/> filters and sorts by; every filter is optional and they combine with AND.</summary>
+/// <summary>What <see cref="ITransactionQueries.ListAsync"/> filters and sorts by; every filter is optional and they combine with AND.</summary>
 public record TransactionListQuery
 {
     /// <summary>Already trimmed. Matches a part of the description, ignoring case and accents; <c>null</c> means no search.</summary>
@@ -12,13 +12,13 @@ public record TransactionListQuery
     /// <summary>Keeps transactions dated up to this day (inclusive).</summary>
     public DateOnly? To { get; init; }
 
-    public TransactionKind Type { get; init; } = TransactionKind.All;
+    public TransactionType Type { get; init; } = TransactionType.All;
 
     public Guid? CategoryId { get; init; }
 
     public Guid? AccountId { get; init; }
 
-    public TransactionSortField SortBy { get; init; } = TransactionSortField.Date;
+    public TransactionOrderField SortBy { get; init; } = TransactionOrderField.Date;
 
     public bool Ascending { get; init; }
 }
