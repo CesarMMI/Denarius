@@ -11,10 +11,7 @@
 			<mat-progress-spinner mode="indeterminate" diameter="32" aria-label="Carregando" />
 		} @else if (resource.error()) {
 			<p>{{ errorText() }}</p>
-			<button matButton (click)="retry.emit()">
-				<mat-icon fontIcon="refresh" />
-				Tentar novamente
-			</button>
+			<button appButton="secondary" icon="refresh" (click)="retry.emit()">Tentar novamente</button>
 		} @else if (empty()) {
 			<p>{{ emptyText() }}</p>
 		} @else {

@@ -1,14 +1,13 @@
 import { formatNumber } from '@angular/common';
 import { Component, computed, inject, LOCALE_ID, signal, viewChild } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { Observable } from 'rxjs';
 import { TransactionsChoice } from './transactions-choice';
+import { Button } from '../button/button';
 
 /** What is deleted, as the texts name it. They count on both nouns being feminine. */
 export type DeletableNoun = 'conta' | 'categoria';
@@ -46,15 +45,7 @@ export const DELETE_WITH_TRANSACTIONS_DESCRIPTION = 'delete-with-transactions-de
 	selector: 'app-delete-with-transactions-dialog',
 	templateUrl: './delete-with-transactions-dialog.html',
 	styleUrl: './delete-with-transactions-dialog.scss',
-	imports: [
-		ReactiveFormsModule,
-		MatButtonModule,
-		MatDialogModule,
-		MatFormFieldModule,
-		MatProgressSpinnerModule,
-		MatRadioModule,
-		MatSelectModule,
-	],
+	imports: [ReactiveFormsModule, Button, MatDialogModule, MatFormFieldModule, MatRadioModule, MatSelectModule],
 })
 export class DeleteWithTransactionsDialog {
 	protected readonly data = inject<DeleteWithTransactionsDialogData>(MAT_DIALOG_DATA);

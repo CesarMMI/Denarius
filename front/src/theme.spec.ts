@@ -35,6 +35,12 @@ describe('theme', async () => {
 				['surface-raised', 'surface-hover'].map((surface): [string, string, number] => [mark, surface, 4.5]),
 			),
 			['surface-page', 'text-default', 4.5],
+			// The buttons, also under the pointer.
+			['surface-page', 'action-hover', 4.5],
+			['feedback-danger', 'surface-page', 4.5],
+			['text-default', 'line-subtle', 4.5],
+			['line-control', 'surface-page', 3],
+			['line-control', 'surface-hover', 3],
 			...['line-control', 'feedback-focus', 'data-income', 'data-expense', 'data-other', 'text-muted'].map(
 				(mark): [string, string, number] => [mark, 'surface-raised', 3],
 			),
@@ -70,9 +76,11 @@ describe('theme', async () => {
 			.map((path) => read(`app/${path}`));
 
 		it('should draw exactly the icons the app names', () => {
-			// In a template, `fontIcon="x"`; in the links of the menu, `icon: 'x'`.
+			// In a template, `fontIcon="x"` or the `icon="x"` of a button; in the links of the menu, `icon: 'x'`.
 			const named = sources.flatMap((source) =>
-				[...source.matchAll(/\bfontIcon="(\w+)"|\bicon: '(\w+)'/g)].map(([, attribute, link]) => attribute ?? link),
+				[...source.matchAll(/\b(?:fontIcon|icon)="(\w+)"|\bicon: '(\w+)'/g)].map(
+					([, attribute, link]) => attribute ?? link,
+				),
 			);
 			const drawn = [...read('_icons.scss').matchAll(/^\t'(\w+)':/gm)].map(([, icon]) => icon);
 
@@ -197,6 +205,40 @@ describe('theme', async () => {
 		expect(
 			fields.filter((field) => !field.includes(' appearance="outline"') || !field.includes(' subscriptSizing="dynamic"')),
 		).toEqual([]);
+	});
+
+	// An attribute with no component behind it says nothing when it is wrong, or when the import is missing.
+	it('should give every button one of the kinds of the design (SC-006)', () => {
+		const files = readdirSync('src/app', { recursive: true, encoding: 'utf8' });
+		const templates = files.filter((file) => file.endsWith('.html'));
+		const tags = templates.flatMap((file) =>
+			[
+				...read(`app/${file}`).matchAll(/<button\b(?:[^>"]|"[^"]*")*>|<a\b(?:[^>"]|"[^"]*")*appButton(?:[^>"]|"[^"]*")*>/g),
+			].map(([tag]) => ({ file, tag: tag.replace(/\s+/g, ' ') })),
+		);
+		// The color dots are not buttons of action.
+		const own = tags.filter(({ tag }) => !tag.includes('[attr.aria-pressed]'));
+
+		expect(own.length).toBeGreaterThan(50);
+		expect(own.filter(({ tag }) => !/ appButton="(primary|secondary|danger|icon)"/.test(tag))).toEqual([]);
+		expect(
+			[...new Set(own.map(({ file }) => file.replace('.html', '.ts')))].filter(
+				(file) => !read(`app/${file}`).includes("/button/button';"),
+			),
+		).toEqual([]);
+		// Nor the attribute of a Material button, which the check above does not see on a link.
+		expect(
+			templates.filter((file) => /\s(mat(?:[A-Z]\w*)?Button|mat-[a-z-]*button)\b/.test(read(`app/${file}`))),
+		).toEqual([]);
+		expect(
+			files.filter((file) => file.endsWith('.ts') && read(`app/${file}`).includes("'@angular/material/button'")),
+		).toEqual([]);
+	});
+
+	it('should draw "Ver todas" as the other links, and not in the weaker color of its card (FR-003)', () => {
+		expect(read('app/reports/components/transactions-list/transactions-list.scss')).toMatch(
+			/^a \{\s*color: var\(--color-text-default\);/m,
+		);
 	});
 
 	it('should draw the tab of a file as a text one can read', () => {

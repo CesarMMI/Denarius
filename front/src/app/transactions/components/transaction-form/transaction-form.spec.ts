@@ -16,6 +16,7 @@ import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { buildTransaction } from '../../testing/transaction-fixture';
 import { Transaction } from '../../types/transaction';
 import { TransactionForm } from './transaction-form';
+import { isDisabled } from '../../../shared/button/testing/is-disabled';
 
 const MERCADO_ID = '3f2a1c4e-0000-4000-8000-0000000000a1';
 const SALARIO_ID = '3f2a1c4e-0000-4000-8000-0000000000a2';
@@ -577,7 +578,7 @@ describe('TransactionForm', () => {
 		it('should block "Salvar", "Cancelar", Esc and a click outside, with a spinner on "Salvar"', () => {
 			expect(actionButton('Salvar').getAttribute('aria-disabled')).toBe('true');
 			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).not.toBeNull();
-			expect(actionButton('Cancelar').disabled).toBe(true);
+			expect(isDisabled(actionButton('Cancelar'))).toBe(true);
 			expect(dialogRef.disableClose).toBe(true);
 		});
 
@@ -606,7 +607,7 @@ describe('TransactionForm', () => {
 			expect(input('value').value).toBe('12,50');
 			expect(actionButton('Salvar').getAttribute('aria-disabled')).toBeNull();
 			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).toBeNull();
-			expect(actionButton('Cancelar').disabled).toBe(false);
+			expect(isDisabled(actionButton('Cancelar'))).toBe(false);
 			expect(dialogRef.disableClose).toBe(false);
 			expect(input('value').disabled).toBe(false);
 

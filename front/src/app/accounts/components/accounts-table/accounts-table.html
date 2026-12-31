@@ -92,31 +92,24 @@
 		<td mat-cell *matCellDef="let account">
 			@let beingDeleted = deleting().has(account.id);
 			<div class="actions">
-				<!-- disabledInteractive keeps the focus and the tooltip working; the click still fires, hence the guards. -->
 				<button
-					matIconButton
+					appButton="icon"
+					compact
+					icon="edit"
 					aria-label="Editar"
 					matTooltip="Editar"
 					[disabled]="beingDeleted"
-					disabledInteractive
-					(click)="!beingDeleted && edit.emit(account)"
-				>
-					<mat-icon fontIcon="edit" />
-				</button>
+					(click)="edit.emit(account)"
+				></button>
 				<button
-					matIconButton
+					appButton="icon"
+					compact
+					icon="delete"
 					aria-label="Excluir"
 					matTooltip="Excluir"
-					[disabled]="beingDeleted"
-					disabledInteractive
-					(click)="!beingDeleted && delete.emit(account)"
-				>
-					@if (beingDeleted) {
-						<mat-progress-spinner mode="indeterminate" diameter="20" />
-					} @else {
-						<mat-icon fontIcon="delete" />
-					}
-				</button>
+					[busy]="beingDeleted"
+					(click)="delete.emit(account)"
+				></button>
 			</div>
 		</td>
 	</ng-container>

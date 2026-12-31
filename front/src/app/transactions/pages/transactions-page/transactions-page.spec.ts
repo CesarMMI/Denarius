@@ -28,6 +28,7 @@ import { PagedList } from '../../../shared/paging/paged-list';
 import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { Transaction } from '../../types/transaction';
 import { TransactionsPage } from './transactions-page';
+import { isDisabled } from '../../../shared/button/testing/is-disabled';
 
 registerLocaleData(localePt);
 
@@ -281,11 +282,11 @@ describe('TransactionsPage', () => {
 			// `whenStable()` would wait on the accounts still loading.
 			fixture.detectChanges();
 
-			expect(button('Nova transação').disabled).toBe(true);
+			expect(isDisabled(button('Nova transação'))).toBe(true);
 
 			accounts.flush(page([corrente]));
 			await fixture.whenStable();
-			expect(button('Nova transação').disabled).toBe(false);
+			expect(isDisabled(button('Nova transação'))).toBe(false);
 		});
 
 		it('should not open the form while the accounts failed to load', async () => {
@@ -358,11 +359,11 @@ describe('TransactionsPage', () => {
 			await settle();
 			fixture.detectChanges();
 
-			expect(button('Nova transação').disabled).toBe(true);
+			expect(isDisabled(button('Nova transação'))).toBe(true);
 
 			categories.flush(page([mercado, salario]));
 			await fixture.whenStable();
-			expect(button('Nova transação').disabled).toBe(false);
+			expect(isDisabled(button('Nova transação'))).toBe(false);
 		});
 
 		it('should say when there are no transactions', async () => {
@@ -1112,10 +1113,6 @@ describe('TransactionsPage', () => {
 			return rowButton(row, 'Excluir').querySelector('mat-progress-spinner');
 		}
 
-		function isDisabled(button: HTMLButtonElement) {
-			return button.getAttribute('aria-disabled') === 'true';
-		}
-
 		function progressBar() {
 			return element.querySelector('mat-card.table mat-progress-bar');
 		}
@@ -1355,14 +1352,14 @@ describe('TransactionsPage', () => {
 			expectAccounts().flush(page([corrente], 101));
 			fixture.detectChanges();
 
-			expect(button('Nova transação').disabled).toBe(true);
+			expect(isDisabled(button('Nova transação'))).toBe(true);
 
 			TestBed.tick();
 			httpTesting
 				.expectOne((req) => req.url === accountsUrl && req.params.get('page') === '2')
 				.flush(page([poupanca], 101));
 			await fixture.whenStable();
-			expect(button('Nova transação').disabled).toBe(false);
+			expect(isDisabled(button('Nova transação'))).toBe(false);
 		});
 
 		it('should fail when a later page of the accounts fails', async () => {
@@ -1745,7 +1742,7 @@ describe('TransactionsPage', () => {
 		}
 
 		function deleteLabel() {
-			return deleteButton()?.querySelector('.label')?.textContent?.trim();
+			return deleteButton()?.textContent?.trim();
 		}
 
 		function disabled() {

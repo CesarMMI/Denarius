@@ -162,6 +162,14 @@ Provado numa cópia do front, com os 60 botões trocados: os 2.118 testes de hoj
 - **FR-020 e FR-021**: em "Importar 12 transações", confirmada, o foco ficou no botão, que cresceu 26 px para a esquerda, com o texto no mesmo lugar.
 - **SC-001**, no claro e no escuro: texto do principal sob o ponteiro, 9,5:1 e 11,3:1; de perigo sob o ponteiro, 5,3:1 e 6,0:1; o contorno cinza sob o ponteiro, 3,3:1 nos dois.
 
+**Execução** (2026-12-31): os testes novos falharam antes do código, em cada lote. A suíte tem 2.158 testes (eram 2.118), e o lint, o build (inicial 636,51 kB) e o Prettier passam sem aviso.
+
+**Repetido na versão final** (2026-12-31): as mesmas medidas nas seis páginas e nas duas janelas. Ao esperar, "Salvar" e "Excluir" crescem 26 px para a esquerda e a lixeira de uma linha não muda de tamanho, com o texto e o foco no mesmo lugar. Os templates têm 61 `appButton`, e não 59, porque o `confirm-dialog` escreve a mesma linha de ações duas vezes, uma para cada tipo de pergunta.
+
+**Teste de uso** (2026-12-31, no banco em memória): o `end-user` usou os botões de todas as páginas, com o mouse e o teclado, e não achou nenhum cortado, sem resposta ou que agisse duas vezes. Uma observação era defeito desta mudança: "Ver todas" herdava a tinta fraca do card, e o FR-003 pede a cor do texto. Corrigido, com um teste em `theme.spec.ts` que falhou antes. As de aparência que ainda não estavam no `ROADMAP.md` foram para lá. Ele estranhou que "Cancelar" feche sem perguntar, quando Esc pergunta: é a regra decidida em 2026-12-29 ([plan da 001](../001-categorias/plan.md)).
+
+**Revisão final**: aprovada, com dois achados, corrigidos sem uma nova rodada: a verificação dos templates não reconhecia `matButton` num link (provada depois com um posto de propósito), e o `design.md` não dizia que a confirmação que apaga usa o botão de perigo.
+
 ### Riscos
 
 - **As medidas e as duas cores novas vêm das anotações da sessão do Penpot de 2026-12-25.** A conferência com o arquivo aberto (T013) passa a incluir os botões. Uma diferença se corrige em `button.scss` ou em `_tokens.scss`.
@@ -173,24 +181,24 @@ Provado numa cópia do front, com os 60 botões trocados: os 2.118 testes de hoj
 
 #### Lote 1: o botão
 
-- [ ] T016 Teste: `button.spec.ts` e, em `theme.spec.ts`, os pares de cores novos (FR-015, FR-017, FR-020 a FR-022, SC-001)
-- [ ] T017 Implementar: `shared/button/`, com `testing/is-disabled.ts`, os dois tokens e a regra do lint
-- [ ] T018 Suíte, lint e build verdes
+- [X] T016 Teste: `button.spec.ts` e, em `theme.spec.ts`, os pares de cores novos (FR-015, FR-017, FR-020 a FR-022, SC-001)
+- [X] T017 Implementar: `shared/button/`, com `testing/is-disabled.ts`, os dois tokens e a regra do lint
+- [X] T018 Suíte, lint e build verdes
 
 #### Lote 2: os diálogos e as perguntas
 
-- [ ] T019 Teste: `confirm-dialog`, `unsaved-changes`, `leave-import.guard` e os cinco diálogos: `name-color-form`, `transaction-form`, `layout-dialog`, `delete-with-transactions-dialog` e `delete-selected-dialog` (FR-016, FR-018 a FR-021; 006: FR-023, FR-068)
-- [ ] T020 Implementar: os botões deles, o `stayLabel` e o espaço entre as ações em `material.scss`
-- [ ] T021 Suíte, lint e build verdes
+- [X] T019 Teste: `confirm-dialog`, `unsaved-changes`, `leave-import.guard` e os cinco diálogos: `name-color-form`, `transaction-form`, `layout-dialog`, `delete-with-transactions-dialog` e `delete-selected-dialog` (FR-016, FR-018 a FR-021; 006: FR-023, FR-068)
+- [X] T020 Implementar: os botões deles, o `stayLabel` e o espaço entre as ações em `material.scss`
+- [X] T021 Suíte, lint e build verdes
 
 #### Lote 3: as páginas, os filtros e as tabelas
 
-- [ ] T022 Teste: `import-page`, `transactions-page`, `accounts-page`, `categories-page`, os três filtros, `delete-selected-button` e, em `theme.spec.ts`, o tipo de cada botão e os ícones (FR-003, FR-015, FR-016, FR-018, FR-020, FR-021, SC-006)
-- [ ] T023 Implementar: os outros templates, "Ver todas" como link, as setas de mês e a limpeza do `material.scss`
-- [ ] T024 Suíte, lint e build verdes, com o pacote inicial abaixo de 700 kB
+- [X] T022 Teste: `import-page`, `transactions-page`, `accounts-page`, `categories-page`, os três filtros, `delete-selected-button` e, em `theme.spec.ts`, o tipo de cada botão e os ícones (FR-003, FR-015, FR-016, FR-018, FR-020, FR-021, SC-006)
+- [X] T023 Implementar: os outros templates, "Ver todas" como link, as setas de mês e a limpeza do `material.scss`
+- [X] T024 Suíte, lint e build verdes, com o pacote inicial abaixo de 700 kB
 
 #### Depois dos lotes (agente principal)
 
 - [ ] T013 Conferir com o Penpot aberto os valores de `_tokens.scss` e, agora, as medidas dos botões
-- [ ] T025 Repetir na versão final as medições de SC-001, SC-004, SC-006 e SC-007, em todas as páginas e diálogos, nos dois temas
-- [ ] T026 Atualizar `docs/design.md` (os quatro tipos, os estados, a ordem nas perguntas de saída e a ação sobre a seleção), as skills `scaffold-feature` e `write-front-tests` (`busy` no lugar do `disabledInteractive`, `isDisabled`), o `ROADMAP.md` e o `CHANGELOG.md`
+- [X] T025 Repetir na versão final as medições de SC-001, SC-004, SC-006 e SC-007, em todas as páginas e diálogos, nos dois temas
+- [X] T026 Atualizar `docs/design.md` (os quatro tipos, os estados, a ordem nas perguntas de saída e a ação sobre a seleção), as skills `scaffold-feature` e `write-front-tests` (`busy` no lugar do `disabledInteractive`, `isDisabled`), o `ROADMAP.md` e o `CHANGELOG.md`

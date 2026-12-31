@@ -1,5 +1,4 @@
 import { booleanAttribute, Component, input, model } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_DATE_FORMATS, MAT_NATIVE_DATE_FORMATS } from '@angular/material/core';
 import { MatDatepickerIntl, MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -7,13 +6,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { PtBrDatepickerIntl } from '../../injectables/pt-br-datepicker-intl';
 import { DateUtils } from '../../utils/date-utils';
+import { Button } from '../../../button/button';
 
 /** Picks a month, as its first day, from the year view of the datepicker. */
 @Component({
 	selector: 'app-month-field',
 	templateUrl: './month-field.html',
 	styleUrl: './month-field.scss',
-	imports: [MatButtonModule, MatDatepickerModule, MatFormFieldModule, MatIconModule, MatInputModule],
+	imports: [Button, MatDatepickerModule, MatFormFieldModule, MatIconModule, MatInputModule],
 	providers: [
 		{
 			provide: MAT_DATE_FORMATS,

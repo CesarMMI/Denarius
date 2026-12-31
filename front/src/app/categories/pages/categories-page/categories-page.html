@@ -1,11 +1,13 @@
 <app-page-header text="Categorias">
-	<button #reloadButton matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="reload()">
-		<mat-icon fontIcon="refresh" />
-	</button>
-	<button matButton="filled" (click)="openForm()">
-		<mat-icon fontIcon="add" />
-		<span>Nova categoria</span>
-	</button>
+	<button
+		#reloadButton
+		appButton="icon"
+		icon="refresh"
+		aria-label="Recarregar"
+		matTooltip="Recarregar"
+		(click)="reload()"
+	></button>
+	<button appButton="primary" icon="add" (click)="openForm()">Nova categoria</button>
 </app-page-header>
 
 <mat-card class="filters">

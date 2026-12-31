@@ -1,6 +1,5 @@
 import { Component, input, model } from '@angular/core';
 import { debounce, form, FormField } from '@angular/forms/signals';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -8,12 +7,13 @@ import { Account } from '../../../shared/accounts/account';
 import { Category } from '../../../shared/categories/category';
 import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { TransactionFilters } from '../../types/transaction-filters';
+import { Button } from '../../../shared/button/button';
 
 @Component({
 	selector: 'app-transactions-filters',
 	templateUrl: './transactions-filters.html',
 	styleUrl: './transactions-filters.scss',
-	imports: [MatButtonModule, MatIconModule, MatInputModule, MatSelectModule, MonthField, FormField],
+	imports: [Button, MatIconModule, MatInputModule, MatSelectModule, MonthField, FormField],
 })
 export class TransactionsFilters {
 	readonly filters = model.required<TransactionFilters>();

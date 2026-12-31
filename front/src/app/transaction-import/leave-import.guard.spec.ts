@@ -39,7 +39,11 @@ describe('leaveImportGuard', () => {
 
 		const [component, config] = dialog.open.mock.calls[0];
 		expect(component).toBe(ConfirmDialog);
-		expect(config.data).toEqual({ title: 'Descartar a importação?', confirmLabel: 'Descartar' });
+		expect(config.data).toEqual({
+			title: 'Descartar a importação?',
+			stayLabel: 'Continuar importando',
+			confirmLabel: 'Descartar',
+		});
 		expect(isObservable(result)).toBe(true);
 		expect(await firstValueFrom(result as Observable<boolean>)).toBe(true);
 	});
@@ -102,7 +106,7 @@ describe('leaveImportGuard while the batch is being sent (FR-068)', () => {
 		expect(texts('mat-dialog-content')).toEqual([
 			'As transações já foram enviadas, e sair não cancela o registro. O resultado aparece numa mensagem.',
 		]);
-		expect(texts('button')).toEqual(['Ficar', 'Sair']);
+		expect(texts('button')).toEqual(['Sair', 'Ficar']);
 	});
 
 	it.each([
@@ -218,7 +222,7 @@ describe('leaveImportGuard with the "Voltar" of the browser', () => {
 		await back();
 		await back();
 
-		await answer('Cancelar');
+		await answer('Continuar importando');
 
 		expect(location.path()).toBe('/import');
 		expect(questions()).toHaveLength(0);

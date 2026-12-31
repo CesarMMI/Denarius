@@ -24,6 +24,7 @@ import { buildCategory } from '../../../shared/categories/category-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { Category } from '../../../shared/categories/category';
 import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
+import { isDisabled } from '../../../shared/button/testing/is-disabled';
 import { CategoriesPage } from './categories-page';
 
 registerLocaleData(localePt);
@@ -777,10 +778,6 @@ describe('CategoriesPage', () => {
 
 		function rowSpinner(row: number) {
 			return rowButton(row, 'Excluir').querySelector('mat-progress-spinner');
-		}
-
-		function isDisabled(button: HTMLButtonElement) {
-			return button.getAttribute('aria-disabled') === 'true';
 		}
 
 		function progressBar() {

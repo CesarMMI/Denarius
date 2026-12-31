@@ -1,9 +1,8 @@
 import { formatNumber } from '@angular/common';
 import { Component, inject, LOCALE_ID, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Observable } from 'rxjs';
+import { Button } from '../../../shared/button/button';
 
 export interface DeleteSelectedDialogData {
 	/** How many transactions will be asked to be deleted. */
@@ -21,7 +20,7 @@ export interface DeleteSelectedDialogData {
 @Component({
 	selector: 'app-delete-selected-dialog',
 	templateUrl: './delete-selected-dialog.html',
-	imports: [MatButtonModule, MatDialogModule, MatProgressSpinnerModule],
+	imports: [Button, MatDialogModule],
 })
 export class DeleteSelectedDialog {
 	private readonly data = inject<DeleteSelectedDialogData>(MAT_DIALOG_DATA);

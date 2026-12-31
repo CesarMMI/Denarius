@@ -1,16 +1,14 @@
 import { formatNumber } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID, output } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MAX_DELETE } from '../../types/transaction-batch-delete';
+import { Button } from '../../../shared/button/button';
 
 /** "Excluir <N>" for the selected transactions, with why it can't delete them or that it is working. */
 @Component({
 	selector: 'app-delete-selected-button',
 	templateUrl: './delete-selected-button.html',
 	styleUrl: './delete-selected-button.scss',
-	imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+	imports: [Button],
 })
 export class DeleteSelectedButton {
 	/** How many transactions are selected. */

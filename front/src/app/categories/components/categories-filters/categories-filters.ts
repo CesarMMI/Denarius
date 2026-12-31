@@ -4,12 +4,12 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MonthField } from '../../../shared/date/components/month-field/month-field';
 import { CategoryFilters } from '../../types/category-filters';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { Button } from '../../../shared/button/button';
 
 @Component({
 	selector: 'app-categories-filters',
-	imports: [MatButtonModule, MatIconModule, MatInputModule, MatSelectModule, MonthField, FormField],
+	imports: [Button, MatIconModule, MatInputModule, MatSelectModule, MonthField, FormField],
 	templateUrl: './categories-filters.html',
 	styleUrl: './categories-filters.scss',
 })

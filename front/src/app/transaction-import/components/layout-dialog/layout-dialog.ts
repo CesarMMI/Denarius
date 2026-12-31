@@ -1,10 +1,8 @@
 import { afterNextRender, Component, effect, ElementRef, inject, Injector, Signal, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { Observable } from 'rxjs';
 import { Account } from '../../../shared/accounts/account';
@@ -16,6 +14,7 @@ import { quotedName } from '../../../shared/quoted-name/quoted-name';
 import { comparableReading, draftToReading, readingToDraft } from '../../reading/reading-draft';
 import { ImportLayoutInput, ImportReading } from '../../types/import-layout';
 import { ReadingForm } from '../reading-form/reading-form';
+import { Button } from '../../../shared/button/button';
 
 /** "Novo layout" and "Salvar layout" come from the import and keep the reading as it is; "Editar layout" edits it too. */
 export type LayoutDialogMode = 'new' | 'save' | 'edit';
@@ -51,11 +50,10 @@ const TITLES: Record<LayoutDialogMode, string> = {
 	styleUrl: './layout-dialog.scss',
 	imports: [
 		ReactiveFormsModule,
-		MatButtonModule,
+		Button,
 		MatDialogModule,
 		MatFormFieldModule,
 		MatInputModule,
-		MatProgressSpinnerModule,
 		MatSelectModule,
 		ReadingForm,
 	],

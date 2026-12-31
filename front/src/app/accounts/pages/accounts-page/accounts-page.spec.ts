@@ -26,6 +26,7 @@ import { buildAccount } from '../../../shared/accounts/account-fixture';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { Account } from '../../../shared/accounts/account';
 import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
+import { isDisabled } from '../../../shared/button/testing/is-disabled';
 import { AccountFilters } from '../../types/account-filters';
 import { AccountsPage } from './accounts-page';
 
@@ -720,10 +721,6 @@ describe('AccountsPage', () => {
 
 		function rowSpinner(row: number) {
 			return rowButton(row, 'Excluir').querySelector('mat-progress-spinner');
-		}
-
-		function isDisabled(button: HTMLButtonElement) {
-			return button.getAttribute('aria-disabled') === 'true';
 		}
 
 		function progressBar() {

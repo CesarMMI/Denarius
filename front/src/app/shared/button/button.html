@@ -1,0 +1,6 @@
+@if (busy()) {
+	<mat-progress-spinner mode="indeterminate" diameter="18" aria-hidden="true" />
+} @else if (icon(); as name) {
+	<mat-icon [fontIcon]="name" />
+}
+<ng-content />

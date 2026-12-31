@@ -2,7 +2,6 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
@@ -38,7 +37,7 @@ describe('CategoriesFilters', () => {
 	}
 
 	function clearButton(label: string) {
-		return loader.getHarnessOrNull(MatButtonHarness.with({ selector: `[aria-label="${label}"]` }));
+		return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
 	}
 
 	async function name() {
@@ -75,14 +74,15 @@ describe('CategoriesFilters', () => {
 		['Limpar nome', 'name'],
 		['Limpar transações no período', 'withTransaction'],
 	] as const)('should only offer "%s" while the filter is set, and empty it', async (label, filter) => {
-		expect(await clearButton(label)).toBeNull();
+		expect(clearButton(label)).toBeNull();
 
 		const filters: CategoryFilters = { name: 'mer', withTransaction: false, month: null };
 		host.filters.set(filters);
 		await fixture.whenStable();
-		await (await clearButton(label))!.click();
+		clearButton(label)!.click();
+		await fixture.whenStable();
 
 		expect(host.filters()).toEqual({ ...filters, [filter]: '' });
-		expect(await clearButton(label)).toBeNull();
+		expect(clearButton(label)).toBeNull();
 	});
 });

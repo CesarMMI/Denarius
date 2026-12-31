@@ -11,13 +11,29 @@ describe('ConfirmDialog', () => {
 		TestBed.tick();
 	}
 
+	/** The actions from left to right, each with its kind of button. */
+	function actions() {
+		return Array.from(document.querySelectorAll('mat-dialog-actions button'), (action) => [
+			action.textContent?.trim(),
+			['primary', 'secondary', 'danger'].find((kind) => action.classList.contains(kind)),
+		]);
+	}
+
 	function button(label: string) {
 		return Array.from(document.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')).find(
 			(candidate) => candidate.textContent?.trim() === label,
 		)!;
 	}
 
-	afterEach(() => TestBed.inject(MatDialog).closeAll());
+	// jsdom lays nothing out, and the CDK only focuses what takes up room.
+	beforeEach(() => {
+		vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+	});
+
+	afterEach(() => {
+		TestBed.inject(MatDialog).closeAll();
+		vi.restoreAllMocks();
+	});
 
 	it('should show the title, the text and the two actions', async () => {
 		await open({
@@ -67,13 +83,42 @@ describe('ConfirmDialog', () => {
 	});
 
 	it('should name the action that gives up as asked', async () => {
-		await open({ title: 'Sair da importação?', cancelLabel: 'Ficar', confirmLabel: 'Sair' });
+		await open({ title: 'Sair da importação?', stayLabel: 'Ficar', confirmLabel: 'Sair' });
 		const closed = dialogRef.afterClosed().toPromise();
 
 		expect(button('Cancelar')).toBeUndefined();
 		button('Ficar').click();
 
 		expect(await closed).toBe(false);
+	});
+
+	it('should put the answer that stays last, as the main one, with the focus on it', async () => {
+		await open({ title: 'Sair da importação?', stayLabel: 'Ficar', confirmLabel: 'Sair' });
+
+		expect(actions()).toEqual([
+			['Sair', 'secondary'],
+			['Ficar', 'primary'],
+		]);
+		expect(document.activeElement).toBe(button('Ficar'));
+	});
+
+	it('should put the confirmation last, as the main one, with the focus on "Cancelar"', async () => {
+		await open({ title: 'Importar?', confirmLabel: 'Importar' });
+
+		expect(actions()).toEqual([
+			['Cancelar', 'secondary'],
+			['Importar', 'primary'],
+		]);
+		expect(document.activeElement).toBe(button('Cancelar'));
+	});
+
+	it('should close with true when the answer that leaves is chosen', async () => {
+		await open({ title: 'Sair da importação?', stayLabel: 'Ficar', confirmLabel: 'Sair' });
+		const closed = dialogRef.afterClosed().toPromise();
+
+		button('Sair').click();
+
+		expect(await closed).toBe(true);
 	});
 
 	it('should close with true when confirmed', async () => {

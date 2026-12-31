@@ -7,12 +7,16 @@ import { ConfirmDialogData } from '../shared/confirm-dialog/confirm-dialog';
 import { closeOpenForm, openForm } from '../shared/unsaved-changes/unsaved-changes';
 import { ImportPage } from './pages/import-page/import-page';
 
-const DISCARD: ConfirmDialogData = { title: 'Descartar a importação?', confirmLabel: 'Descartar' };
+const DISCARD: ConfirmDialogData = {
+	title: 'Descartar a importação?',
+	stayLabel: 'Continuar importando',
+	confirmLabel: 'Descartar',
+};
 
 const LEAVE_WHILE_SENDING: ConfirmDialogData = {
 	title: 'Sair da importação?',
 	message: 'As transações já foram enviadas, e sair não cancela o registro. O resultado aparece numa mensagem.',
-	cancelLabel: 'Ficar',
+	stayLabel: 'Ficar',
 	confirmLabel: 'Sair',
 };
 

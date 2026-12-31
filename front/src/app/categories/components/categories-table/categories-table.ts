@@ -1,9 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, input, model, output, Signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_CHECKBOX_DEFAULT_OPTIONS, MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
@@ -13,6 +11,7 @@ import { Category } from '../../../shared/categories/category';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
 import { ListSelection } from '../../../shared/paging/list-selection';
+import { Button } from '../../../shared/button/button';
 
 /** What the table reads of the infinite list of the page. */
 export interface CategoriesTableList {
@@ -32,10 +31,9 @@ export interface CategoriesTableList {
 	imports: [
 		CurrencyPipe,
 		RouterLink,
-		MatButtonModule,
+		Button,
 		MatCheckboxModule,
 		MatChipsModule,
-		MatIconModule,
 		MatProgressSpinnerModule,
 		MatSortModule,
 		MatTableModule,

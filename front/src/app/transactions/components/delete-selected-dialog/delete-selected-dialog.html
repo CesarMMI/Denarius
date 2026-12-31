@@ -8,12 +8,6 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-	<button matButton mat-dialog-close cdkFocusInitial [disabled]="deleting()">Cancelar</button>
-	<!-- disabledInteractive keeps the focus in the dialog, where nothing else takes it while deleting. -->
-	<button matButton="filled" [disabled]="deleting()" disabledInteractive (click)="confirm()">
-		@if (deleting()) {
-			<mat-progress-spinner mode="indeterminate" diameter="18" />
-		}
-		Excluir
-	</button>
+	<button appButton="secondary" mat-dialog-close cdkFocusInitial [disabled]="deleting()">Cancelar</button>
+	<button appButton="danger" [busy]="deleting()" (click)="confirm()">Excluir</button>
 </mat-dialog-actions>

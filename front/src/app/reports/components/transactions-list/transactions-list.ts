@@ -1,6 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, input, output, Resource } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
@@ -14,16 +13,7 @@ import { ReportCard } from '../report-card/report-card';
 	selector: 'app-transactions-list',
 	templateUrl: './transactions-list.html',
 	styleUrl: './transactions-list.scss',
-	imports: [
-		CurrencyPipe,
-		DatePipe,
-		MatButtonModule,
-		MatChipsModule,
-		MatChipColor,
-		MatTableModule,
-		RouterLink,
-		ReportCard,
-	],
+	imports: [CurrencyPipe, DatePipe, MatChipsModule, MatChipColor, MatTableModule, RouterLink, ReportCard],
 })
 export class TransactionsList {
 	readonly transactions = input.required<Resource<MonthlyTransaction[] | undefined>>();

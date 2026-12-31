@@ -1,9 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, contentChild, input, output, Resource, TemplateRef } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Button } from '../../../shared/button/button';
 
 /**
  * A block of the reports page: a titled card that shows its report, or why it can't. Reloading keeps the report on
@@ -13,7 +12,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 	selector: 'app-report-card',
 	templateUrl: './report-card.html',
 	styleUrl: './report-card.scss',
-	imports: [NgTemplateOutlet, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule],
+	imports: [NgTemplateOutlet, Button, MatCardModule, MatProgressSpinnerModule],
 })
 export class ReportCard {
 	readonly heading = input.required<string>();

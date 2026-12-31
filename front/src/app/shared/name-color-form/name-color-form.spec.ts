@@ -4,6 +4,7 @@ import { of, Subject } from 'rxjs';
 import { buildAccount } from '../accounts/account-fixture';
 import { buildCategory } from '../categories/category-fixture';
 import { NameColor, NameColorForm } from './name-color-form';
+import { isDisabled } from '../button/testing/is-disabled';
 
 const PALETTE = [
 	'#F4511E',
@@ -288,7 +289,7 @@ describe.each([
 		it('should block "Salvar", "Cancelar", Esc and a click outside, with a spinner on "Salvar"', () => {
 			expect(actionButton('Salvar').getAttribute('aria-disabled')).toBe('true');
 			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).not.toBeNull();
-			expect(actionButton('Cancelar').disabled).toBe(true);
+			expect(isDisabled(actionButton('Cancelar'))).toBe(true);
 			expect(dialogRef.disableClose).toBe(true);
 		});
 
@@ -314,7 +315,7 @@ describe.each([
 			expect(nameInput().value).toBe(typed);
 			expect(actionButton('Salvar').getAttribute('aria-disabled')).toBeNull();
 			expect(actionButton('Salvar').querySelector('mat-progress-spinner')).toBeNull();
-			expect(actionButton('Cancelar').disabled).toBe(false);
+			expect(isDisabled(actionButton('Cancelar'))).toBe(false);
 			expect(dialogRef.disableClose).toBe(false);
 			expect(nameInput().disabled).toBe(false);
 			expect(swatches().some((swatch) => swatch.disabled)).toBe(false);

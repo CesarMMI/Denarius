@@ -10,6 +10,11 @@
 }
 
 <mat-dialog-actions>
-	<button matButton [mat-dialog-close]="false">{{ data.cancelLabel ?? 'Cancelar' }}</button>
-	<button matButton="filled" [mat-dialog-close]="true">{{ data.confirmLabel }}</button>
+	@if (data.stayLabel; as stayLabel) {
+		<button appButton="secondary" [mat-dialog-close]="true">{{ data.confirmLabel }}</button>
+		<button appButton="primary" [mat-dialog-close]="false" cdkFocusInitial>{{ stayLabel }}</button>
+	} @else {
+		<button appButton="secondary" [mat-dialog-close]="false">Cancelar</button>
+		<button appButton="primary" [mat-dialog-close]="true">{{ data.confirmLabel }}</button>
+	}
 </mat-dialog-actions>

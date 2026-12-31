@@ -1,8 +1,6 @@
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -26,6 +24,7 @@ import { Category } from '../../../shared/categories/category';
 import { CategoryListService } from '../../../shared/categories/category-list.service';
 import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { CategoryFilters } from '../../types/category-filters';
+import { Button } from '../../../shared/button/button';
 
 const DEFAULT_SORT: Sort = { active: 'name', direction: 'asc' };
 const SORT_COLUMNS = ['name', 'transactionCount', 'balance'];
@@ -35,9 +34,8 @@ const SORT_COLUMNS = ['name', 'transactionCount', 'balance'];
 	templateUrl: './categories-page.html',
 	styleUrl: './categories-page.scss',
 	imports: [
-		MatButtonModule,
+		Button,
 		MatCardModule,
-		MatIconModule,
 		MatProgressBarModule,
 		MatTooltipModule,
 		PageHeader,

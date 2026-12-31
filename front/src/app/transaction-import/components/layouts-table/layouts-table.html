@@ -33,31 +33,24 @@
 		<td mat-cell *matCellDef="let layout">
 			@let beingDeleted = deleting().has(layout.id);
 			<div class="actions">
-				<!-- disabledInteractive keeps the focus and the tooltip working; the click still fires, hence the guards. -->
 				<button
-					matIconButton
+					appButton="icon"
+					compact
+					icon="edit"
 					aria-label="Editar"
 					matTooltip="Editar"
 					[disabled]="beingDeleted"
-					disabledInteractive
-					(click)="!beingDeleted && edit.emit(layout)"
-				>
-					<mat-icon fontIcon="edit" />
-				</button>
+					(click)="edit.emit(layout)"
+				></button>
 				<button
-					matIconButton
+					appButton="icon"
+					compact
+					icon="delete"
 					aria-label="Excluir"
 					matTooltip="Excluir"
-					[disabled]="beingDeleted"
-					disabledInteractive
-					(click)="!beingDeleted && delete.emit(layout)"
-				>
-					@if (beingDeleted) {
-						<mat-progress-spinner mode="indeterminate" diameter="20" />
-					} @else {
-						<mat-icon fontIcon="delete" />
-					}
-				</button>
+					[busy]="beingDeleted"
+					(click)="delete.emit(layout)"
+				></button>
 			</div>
 		</td>
 	</ng-container>
@@ -70,7 +63,7 @@
 				<mat-progress-spinner diameter="24" />
 			} @else if (layouts().error() || accounts().error() || categories().error()) {
 				Não foi possível carregar os layouts.
-				<button matButton (click)="retry.emit()">Tentar de novo</button>
+				<button appButton="secondary" (click)="retry.emit()">Tentar de novo</button>
 			} @else {
 				Nenhum layout salvo. Crie um ao <a routerLink="/import">importar um arquivo</a>.
 			}

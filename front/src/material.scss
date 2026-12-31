@@ -65,10 +65,7 @@ html {
 
 	@include mat.button-overrides(
 		(
-			filled-container-shape: var(--mat-sys-corner-extra-small),
-			outlined-container-shape: var(--mat-sys-corner-extra-small),
 			text-container-shape: var(--mat-sys-corner-extra-small),
-			tonal-container-shape: var(--mat-sys-corner-extra-small),
 		)
 	);
 	@include mat.button-toggle-overrides(
@@ -197,6 +194,11 @@ a {
 	--mat-focus-indicator-display: none;
 	outline: 2px solid var(--color-feedback-focus);
 	outline-offset: 2px;
+}
+
+// The buttons are not of Material, which only sets apart its own.
+.mat-mdc-dialog-actions {
+	gap: 8px;
 }
 
 // A field is a tone above the page, also where no card is under it.

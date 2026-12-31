@@ -13,10 +13,8 @@ import {
 	viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Sort } from '@angular/material/sort';
@@ -52,6 +50,7 @@ import { Transaction, TransactionInput } from '../../types/transaction';
 import { MAX_DELETE } from '../../types/transaction-batch-delete';
 import { TransactionFilters } from '../../types/transaction-filters';
 import { meetsFilters } from './meets-filters';
+import { Button } from '../../../shared/button/button';
 
 const DEFAULT_SORT: Sort = { active: 'date', direction: 'desc' };
 const SORT_COLUMNS = ['date', 'description', 'categoryName', 'accountName', 'value'];
@@ -61,9 +60,8 @@ const SORT_COLUMNS = ['date', 'description', 'categoryName', 'accountName', 'val
 	templateUrl: './transactions-page.html',
 	styleUrl: './transactions-page.scss',
 	imports: [
-		MatButtonModule,
+		Button,
 		MatCardModule,
-		MatIconModule,
 		MatProgressBarModule,
 		MatTooltipModule,
 		PageHeader,

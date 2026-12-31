@@ -1,11 +1,11 @@
 <app-page-header text="Importar transações">
-	<a matButton routerLink="/import/layouts">Layouts</a>
+	<a appButton="secondary" routerLink="/import/layouts">Layouts</a>
 </app-page-header>
 
 @if (accounts.error() || categories.error() || layouts.error()) {
 	<mat-card class="notice">
 		<p>Não foi possível carregar as contas, as categorias e os layouts.</p>
-		<button matButton (click)="reloadLists()">Tentar de novo</button>
+		<button appButton="secondary" (click)="reloadLists()">Tentar de novo</button>
 	</mat-card>
 } @else if (!accounts.hasValue() || !categories.hasValue() || !layouts.hasValue()) {
 	<mat-progress-bar mode="indeterminate" aria-label="Carregando as contas, as categorias e os layouts" />
@@ -25,9 +25,8 @@
 				<div class="step-content">
 					<input #fileInput hidden type="file" accept=".csv,.txt" (change)="chooseFile($event)" />
 					<div class="file">
-						<button matButton="outlined" [disabled]="importing()" (click)="fileInput.click()">
-							<mat-icon fontIcon="upload_file" />
-							<span>Escolher arquivo</span>
+						<button appButton="secondary" icon="upload_file" [disabled]="importing()" (click)="fileInput.click()">
+							Escolher arquivo
 						</button>
 						@if (fileName()) {
 							<span class="file-name">{{ fileName() }}</span>
@@ -100,7 +99,7 @@
 					<p class="notice-text adjustments" [class.dropped]="read.adjustmentsDropped()">{{ notice }}</p>
 				}
 				<div class="step-actions">
-					<button matButton="filled" matStepperNext class="forward">Avançar</button>
+					<button appButton="primary" matStepperNext class="forward">Avançar</button>
 				</div>
 			</mat-step>
 
@@ -118,11 +117,11 @@
 						</mat-expansion-panel>
 					}
 					<div class="layout-actions">
-						<button matButton="outlined" [disabled]="!canSaveLayout()" (click)="saveAsLayout()">Salvar como layout</button>
+						<button appButton="secondary" [disabled]="!canSaveLayout()" (click)="saveAsLayout()">Salvar como layout</button>
 						@if (layoutInUse.differences().length) {
 							<span class="unsaved">{{ unsavedText() }}</span>
-							<button matButton [disabled]="!canSaveLayout()" (click)="saveChanges()">Salvar alterações</button>
-							<button matButton [disabled]="importing()" (click)="discardChanges()">Descartar alterações</button>
+							<button appButton="secondary" [disabled]="!canSaveLayout()" (click)="saveChanges()">Salvar alterações</button>
+							<button appButton="secondary" [disabled]="importing()" (click)="discardChanges()">Descartar alterações</button>
 						}
 					</div>
 				</div>
@@ -130,7 +129,7 @@
 					<p class="notice-text adjustments" [class.dropped]="read.adjustmentsDropped()">{{ notice }}</p>
 				}
 				<div class="step-actions">
-					<button matButton matStepperPrevious [disabled]="importing()">Voltar</button>
+					<button appButton="secondary" matStepperPrevious [disabled]="importing()">Voltar</button>
 					<div class="reading-state">
 						@if (readState(); as state) {
 							@if (state.busy) {
@@ -138,11 +137,11 @@
 							}
 							<span>{{ state.text }}</span>
 							@if (state.retry) {
-								<button matButton (click)="read.retry()">Tentar de novo</button>
+								<button appButton="secondary" (click)="read.retry()">Tentar de novo</button>
 							}
 						}
 					</div>
-					<button matButton="filled" matStepperNext class="forward" [disabled]="!read.done()">Avançar</button>
+					<button appButton="primary" matStepperNext class="forward" [disabled]="!read.done()">Avançar</button>
 				</div>
 			</mat-step>
 
@@ -167,7 +166,7 @@
 							} @else if (read.checkFailure(); as failure) {
 								<div class="notice-row" role="alert">
 									<span>{{ failure.message }}</span>
-									<button matButton (click)="read.retry()">Tentar de novo</button>
+									<button appButton="secondary" (click)="read.retry()">Tentar de novo</button>
 								</div>
 							}
 							<app-import-preview-table
@@ -186,16 +185,19 @@
 					}
 				</div>
 				<div class="step-actions">
-					<button matButton matStepperPrevious [disabled]="importing()">Voltar</button>
+					<button appButton="secondary" matStepperPrevious [disabled]="importing()">Voltar</button>
 					<!-- In the line of the actions, so the rows do not move under the pointer when it goes. -->
 					@if (read.adjustmentsDropped()) {
 						<p class="dropped">{{ adjustmentsDropped }}</p>
 					}
 					@if (read.preview()) {
-						<button matButton="filled" class="forward" [disabled]="!canImport()" (click)="confirmImport()">
-							@if (importing()) {
-								<mat-progress-spinner mode="indeterminate" diameter="18" />
-							}
+						<button
+							appButton="primary"
+							class="forward"
+							[disabled]="!canImport()"
+							[busy]="importing()"
+							(click)="confirmImport()"
+						>
 							{{ importLabel() }}
 						</button>
 					}

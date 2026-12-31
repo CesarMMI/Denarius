@@ -21,6 +21,7 @@ import { ImportLayout, ImportLayoutInput, ImportReading } from '../../types/impo
 import { ImportPreviewLine } from '../../types/import-preview-response';
 import { TransactionBatchItem } from '../../types/transaction-batch';
 import { ImportPage } from './import-page';
+import { isDisabled } from '../../../shared/button/testing/is-disabled';
 
 registerLocaleData(localePt);
 
@@ -1384,7 +1385,7 @@ describe('ImportPage', () => {
 
 			expect(text()).toContain('O arquivo não tem transações.');
 			expect(element.querySelector('app-import-preview-table')).not.toBeNull();
-			expect((button('Importar 2 transações') as HTMLButtonElement).disabled).toBe(true);
+			expect(isDisabled(button('Importar 2 transações'))).toBe(true);
 		});
 
 		it('should say the check failed, keep the import disabled and check again on "Tentar de novo"', async () => {
@@ -1396,7 +1397,7 @@ describe('ImportPage', () => {
 
 			expect(text()).toContain('Não foi possível verificar as duplicadas.');
 			expect(element.querySelector('app-import-preview-table')).not.toBeNull();
-			expect((button('Importar 2 transações') as HTMLButtonElement).disabled).toBe(true);
+			expect(isDisabled(button('Importar 2 transações'))).toBe(true);
 
 			button('Tentar de novo')!.click();
 			const read = expectRead();
@@ -1405,7 +1406,7 @@ describe('ImportPage', () => {
 			await fixture.whenStable();
 
 			expect(text()).not.toContain('Não foi possível verificar as duplicadas.');
-			expect((button('Importar 2 transações') as HTMLButtonElement).disabled).toBe(false);
+			expect(isDisabled(button('Importar 2 transações'))).toBe(false);
 		});
 
 		it('should read again when the account is chosen after a failed check', async () => {
@@ -1551,7 +1552,7 @@ describe('ImportPage', () => {
 				expect(text()).not.toContain(UNSAVED);
 				expect(button('Salvar alterações')).toBeUndefined();
 				expect(button('Descartar alterações')).toBeUndefined();
-				expect(button('Salvar como layout')!.disabled).toBe(false);
+				expect(isDisabled(button('Salvar como layout'))).toBe(false);
 			});
 
 			it('should say it while the definition differs from the layout, and stop when it is changed back by hand', async () => {
@@ -1560,8 +1561,8 @@ describe('ImportPage', () => {
 
 				toggleInvert();
 				expect(text()).toContain(UNSAVED);
-				expect(button('Salvar alterações')!.disabled).toBe(false);
-				expect(button('Descartar alterações')!.disabled).toBe(false);
+				expect(isDisabled(button('Salvar alterações'))).toBe(false);
+				expect(isDisabled(button('Descartar alterações'))).toBe(false);
 
 				toggleInvert();
 				expect(text()).not.toContain(UNSAVED);
@@ -1632,23 +1633,23 @@ describe('ImportPage', () => {
 				typeNumber('Linhas a ignorar', '101');
 
 				expect(text()).toContain(UNSAVED);
-				expect(button('Descartar alterações')!.disabled).toBe(false);
-				expect(button('Salvar alterações')!.disabled).toBe(true);
-				expect(button('Salvar como layout')!.disabled).toBe(true);
+				expect(isDisabled(button('Descartar alterações'))).toBe(false);
+				expect(isDisabled(button('Salvar alterações'))).toBe(true);
+				expect(isDisabled(button('Salvar como layout'))).toBe(true);
 			});
 
 			it('should not offer "Salvar como layout" before a file and a definition, and offer it with "Nova definição"', async () => {
 				create();
 				await load(undefined, undefined, [nubank]);
-				expect(button('Salvar como layout')!.disabled).toBe(true);
+				expect(isDisabled(button('Salvar como layout'))).toBe(true);
 
 				await chooseFile();
-				expect(button('Salvar como layout')!.disabled).toBe(true);
+				expect(isDisabled(button('Salvar como layout'))).toBe(true);
 
 				choose('Layout', 'Nova definição');
 				flushLines(expectRead());
 				await fixture.whenStable();
-				expect(button('Salvar como layout')!.disabled).toBe(false);
+				expect(isDisabled(button('Salvar como layout'))).toBe(false);
 			});
 		});
 
@@ -2097,15 +2098,15 @@ describe('ImportPage', () => {
 				fixture.detectChanges();
 				const request = httpTesting.expectOne((req) => req.method === 'POST' && req.url === 'transactions/batch');
 
-				expect(button('Salvar como layout')!.disabled).toBe(true);
-				expect(button('Salvar alterações')!.disabled).toBe(true);
-				expect(button('Descartar alterações')!.disabled).toBe(true);
+				expect(isDisabled(button('Salvar como layout'))).toBe(true);
+				expect(isDisabled(button('Salvar alterações'))).toBe(true);
+				expect(isDisabled(button('Descartar alterações'))).toBe(true);
 
 				request.flush({ detail: 'Muito grande.' }, { status: 413, statusText: 'Payload Too Large' });
 				fixture.detectChanges();
-				expect(button('Salvar como layout')!.disabled).toBe(false);
-				expect(button('Salvar alterações')!.disabled).toBe(false);
-				expect(button('Descartar alterações')!.disabled).toBe(false);
+				expect(isDisabled(button('Salvar como layout'))).toBe(false);
+				expect(isDisabled(button('Salvar alterações'))).toBe(false);
+				expect(isDisabled(button('Descartar alterações'))).toBe(false);
 				flushLines(expectRead());
 			});
 		});
@@ -2244,7 +2245,7 @@ describe('ImportPage', () => {
 			advance();
 			expect(openStepName()).toBe('Conferência');
 
-			expect(importButton('Importar 2 transações').disabled).toBe(false);
+			expect(isDisabled(importButton('Importar 2 transações'))).toBe(false);
 			startImport().flush({ created: 2 });
 
 			expect(dialog.open).toHaveBeenCalledTimes(1);
@@ -2265,24 +2266,24 @@ describe('ImportPage', () => {
 
 		it('should only enable the import with an account, a default category, a finished read and a selected row', async () => {
 			await readNewDefinition();
-			expect(importButton('Importar 2 transações').disabled).toBe(true);
+			expect(isDisabled(importButton('Importar 2 transações'))).toBe(true);
 
 			choose('Categoria padrão', 'Mercado');
-			expect(importButton('Importar 2 transações').disabled).toBe(true);
+			expect(isDisabled(importButton('Importar 2 transações'))).toBe(true);
 
 			choose('Conta', 'Conta corrente');
 			const read = expectRead();
 			fixture.detectChanges();
-			expect(importButton('Importar 2 transações').disabled).toBe(true);
+			expect(isDisabled(importButton('Importar 2 transações'))).toBe(true);
 
 			flushLines(read);
 			await fixture.whenStable();
-			expect(importButton('Importar 2 transações').disabled).toBe(false);
+			expect(isDisabled(importButton('Importar 2 transações'))).toBe(false);
 
 			checkbox(2).click();
 			checkbox(3).click();
 			fixture.detectChanges();
-			expect(importButton('Importar 0 transações').disabled).toBe(true);
+			expect(isDisabled(importButton('Importar 0 transações'))).toBe(true);
 		});
 
 		it('should keep the import disabled without a default category', async () => {
@@ -2291,7 +2292,7 @@ describe('ImportPage', () => {
 			flushLines(expectRead());
 			await fixture.whenStable();
 
-			expect(importButton('Importar 2 transações').disabled).toBe(true);
+			expect(isDisabled(importButton('Importar 2 transações'))).toBe(true);
 		});
 
 		it('should say "Importar 1 transação" for a single row', async () => {
@@ -2299,7 +2300,7 @@ describe('ImportPage', () => {
 			checkbox(2).click();
 			fixture.detectChanges();
 
-			expect(importButton('Importar 1 transação').disabled).toBe(false);
+			expect(isDisabled(importButton('Importar 1 transação'))).toBe(false);
 		});
 
 		it('should ask for confirmation with the account and the totals, and send nothing if it is cancelled', async () => {
@@ -2408,14 +2409,29 @@ describe('ImportPage', () => {
 
 			const request = startImport();
 
-			expect(importButton('Importar 2 transações').disabled).toBe(true);
+			expect(isDisabled(importButton('Importar 2 transações'))).toBe(true);
 			expect(importButton('Importar 2 transações').querySelector('mat-progress-spinner')).not.toBeNull();
-			expect(button('Escolher arquivo')!.disabled).toBe(true);
+			expect(isDisabled(button('Escolher arquivo'))).toBe(true);
 			expect(checkbox(3).disabled).toBe(true);
 			for (const label of ['Layout', 'Separador', 'Coluna da data', 'Conta', 'Categoria padrão']) {
 				expect(field(label).querySelector('mat-select')!.getAttribute('aria-disabled')).toBe('true');
 			}
 			expect(field('Linhas a ignorar').querySelector('input')!.disabled).toBe(true);
+			request.flush({ created: 2 });
+		});
+
+		it('should keep the focus on "Importar N transações" while the import is sent', async () => {
+			await readWithNubank();
+			advance();
+			advance();
+			importButton('Importar 2 transações').focus();
+
+			const request = startImport();
+
+			// A native `disabled` would take the focus away in the browser, which jsdom does not do.
+			expect(importButton('Importar 2 transações').disabled).toBe(false);
+			expect(isDisabled(importButton('Importar 2 transações'))).toBe(true);
+			expect(document.activeElement).toBe(importButton('Importar 2 transações'));
 			request.flush({ created: 2 });
 		});
 
@@ -2425,7 +2441,7 @@ describe('ImportPage', () => {
 			advance();
 
 			const request = startImport();
-			expect(stepButton('Voltar').disabled).toBe(true);
+			expect(isDisabled(stepButton('Voltar'))).toBe(true);
 			for (const name of ['Arquivo', 'Leitura']) {
 				goByName(name);
 				expect(openStepName()).toBe('Conferência');
@@ -2459,7 +2475,7 @@ describe('ImportPage', () => {
 			flushLines(expectRead(), lines);
 			await fixture.whenStable();
 
-			expect(importButton('Importar 2.000 transações').disabled).toBe(false);
+			expect(isDisabled(importButton('Importar 2.000 transações'))).toBe(false);
 			const request = startImport('Importar 2.000 transações');
 
 			expect(dialog.open.mock.calls[0][1].data.title).toBe('Importar 2.000 transações na conta Conta corrente?');
@@ -2490,7 +2506,7 @@ describe('ImportPage', () => {
 			expect(snackBar.open).toHaveBeenCalledWith('Algumas transações são inválidas.', 'Fechar', { duration: 5000 });
 			expect(navigate).not.toHaveBeenCalled();
 			expectNoRead();
-			expect(importButton('Importar 2 transações').disabled).toBe(false);
+			expect(isDisabled(importButton('Importar 2 transações'))).toBe(false);
 			expect(checkbox(3).disabled).toBe(false);
 		});
 
@@ -2534,13 +2550,13 @@ describe('ImportPage', () => {
 			expect(sent(read).accountId).toBe(CORRENTE_ID);
 			expect(sent(read).reading).toEqual(nubank.reading);
 			fixture.detectChanges();
-			expect(importButton('Importar 2 transações').disabled).toBe(true);
+			expect(isDisabled(importButton('Importar 2 transações'))).toBe(true);
 			flushLines(read, apiLines({ 2: { duplicateOf: PADARIA } }));
 			await fixture.whenStable();
 
 			// The batch was registered in spite of the failure: the row is a possible duplicate, unselected.
 			expect(checkbox(2).checked).toBe(false);
-			expect(importButton('Importar 1 transação').disabled).toBe(false);
+			expect(isDisabled(importButton('Importar 1 transação'))).toBe(false);
 		});
 
 		it('should keep the import disabled when the read after a failure fails too', async () => {
@@ -2552,7 +2568,7 @@ describe('ImportPage', () => {
 			await fixture.whenStable();
 
 			expect(text()).toContain('Não foi possível verificar as duplicadas.');
-			expect(importButton('Importar 2 transações').disabled).toBe(true);
+			expect(isDisabled(importButton('Importar 2 transações'))).toBe(true);
 		});
 
 		it('should use a generic message when the API gives none', async () => {
@@ -2756,11 +2772,11 @@ describe('ImportPage', () => {
 				advance();
 
 				expect(openStepName()).toBe('Leitura');
-				expect(stepButton('Avançar').disabled).toBe(true);
+				expect(isDisabled(stepButton('Avançar'))).toBe(true);
 
 				flushLines(read);
 				await fixture.whenStable();
-				expect(stepButton('Avançar').disabled).toBe(false);
+				expect(isDisabled(stepButton('Avançar'))).toBe(false);
 			});
 		});
 
@@ -2772,21 +2788,21 @@ describe('ImportPage', () => {
 			});
 
 			it('should wait for the read of the definition: during the pause and the request, and until it works', async () => {
-				expect(stepButton('Avançar').disabled).toBe(false);
+				expect(isDisabled(stepButton('Avançar'))).toBe(false);
 
 				toggleInvert();
-				expect(stepButton('Avançar').disabled).toBe(true);
+				expect(isDisabled(stepButton('Avançar'))).toBe(true);
 				goByName('Conferência');
 				expect(openStepName()).toBe('Leitura');
 
 				await vi.advanceTimersByTimeAsync(500);
 				const read = expectRead();
 				fixture.detectChanges();
-				expect(stepButton('Avançar').disabled).toBe(true);
+				expect(isDisabled(stepButton('Avançar'))).toBe(true);
 
 				flushLines(read);
 				fixture.detectChanges();
-				expect(stepButton('Avançar').disabled).toBe(false);
+				expect(isDisabled(stepButton('Avançar'))).toBe(false);
 				advance();
 				expect(openStepName()).toBe('Conferência');
 			});
@@ -2794,7 +2810,7 @@ describe('ImportPage', () => {
 			it('should not go on with an invalid definition', async () => {
 				typeNumber('Linhas a ignorar', '101');
 
-				expect(stepButton('Avançar').disabled).toBe(true);
+				expect(isDisabled(stepButton('Avançar'))).toBe(true);
 				goByName('Conferência');
 				expect(openStepName()).toBe('Leitura');
 			});
@@ -2808,7 +2824,7 @@ describe('ImportPage', () => {
 				expectRead().flush(body, { status, statusText: 'Error' });
 				fixture.detectChanges();
 
-				expect(stepButton('Avançar').disabled).toBe(true);
+				expect(isDisabled(stepButton('Avançar'))).toBe(true);
 				goByName('Conferência');
 				expect(openStepName()).toBe('Leitura');
 
@@ -2991,7 +3007,7 @@ describe('ImportPage', () => {
 			expect(text()).toContain('extrato.txt');
 			advance();
 			expect(openStepName()).toBe('Conferência');
-			expect(button('Importar 2 transações')!.disabled).toBe(false);
+			expect(isDisabled(button('Importar 2 transações'))).toBe(false);
 		});
 	});
 

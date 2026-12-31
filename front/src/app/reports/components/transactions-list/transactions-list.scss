@@ -42,6 +42,11 @@ mat-chip {
 	white-space: nowrap;
 }
 
+// A link is of the color of the text, and the card gives a weaker one.
+a {
+	color: var(--color-text-default);
+}
+
 // Only the days are divided, so no border between transactions of the same day.
 .same-date {
 	--mat-table-row-item-outline-color: transparent;

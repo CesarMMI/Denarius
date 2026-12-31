@@ -5,6 +5,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of, Subject } from 'rxjs';
 import { provideLocale } from '../../../core/providers/locale.providers';
 import { DeleteSelectedDialog, DeleteSelectedDialogData } from './delete-selected-dialog';
+import { isDisabled } from '../../../shared/button/testing/is-disabled';
 
 registerLocaleData(localePt);
 
@@ -87,6 +88,12 @@ describe('DeleteSelectedDialog', () => {
 		expect(paragraphs()).toEqual(['Esta ação não pode ser desfeita.', warning]);
 	});
 
+	it('should delete with the button of danger (FR-018)', async () => {
+		await render();
+
+		expect(button('Excluir').classList).toContain('danger');
+	});
+
 	it('should start with the focus on "Cancelar"', async () => {
 		// jsdom lays nothing out, and the CDK only focuses what takes up room.
 		vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
@@ -130,7 +137,7 @@ describe('DeleteSelectedDialog', () => {
 		const confirm = () => dialog()!.querySelector<HTMLButtonElement>('mat-dialog-actions button:last-child')!;
 		expect(confirm().querySelector('mat-progress-spinner')).not.toBeNull();
 		expect(confirm().getAttribute('aria-disabled')).toBe('true');
-		expect(button('Cancelar').disabled).toBe(true);
+		expect(isDisabled(button('Cancelar'))).toBe(true);
 
 		confirm().click();
 		button('Cancelar').click();
@@ -173,7 +180,7 @@ describe('DeleteSelectedDialog', () => {
 
 		expect(closed).not.toHaveBeenCalled();
 		expect(button('Excluir').getAttribute('aria-disabled')).toBeNull();
-		expect(button('Cancelar').disabled).toBe(false);
+		expect(isDisabled(button('Cancelar'))).toBe(false);
 		expect(dialog()!.querySelector('mat-progress-spinner')).toBeNull();
 
 		await click('Excluir');

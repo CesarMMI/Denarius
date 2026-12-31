@@ -44,7 +44,7 @@ describe('DeleteSelectedButton', () => {
 	}
 
 	function text() {
-		return button()!.querySelector('.label')!.textContent!.trim();
+		return button()!.textContent!.trim();
 	}
 
 	function status() {
@@ -77,6 +77,12 @@ describe('DeleteSelectedButton', () => {
 
 		expect(button()).toBeNull();
 		expect(element.textContent!.trim()).toBe('');
+	});
+
+	it('should be a button of danger, as what it opens deletes with no way back', async () => {
+		await render();
+
+		expect(button()!.classList).toContain('danger');
 	});
 
 	it('should emit the deletion on a click', async () => {

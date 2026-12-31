@@ -4,14 +4,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, effect, inject, LOCALE_ID, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatStepperIntl, MatStepperModule } from '@angular/material/stepper';
@@ -38,6 +36,7 @@ import { BatchProblemDetails } from '../../types/transaction-batch';
 import { ImportPreview } from './import-preview';
 import { ImportRead } from './import-read';
 import { LayoutInUse, NEW_DEFINITION } from './layout-in-use';
+import { Button } from '../../../shared/button/button';
 
 /** The API takes a file of up to 5 MB (FR-033). */
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -62,13 +61,12 @@ interface ReadState {
 		FileStart,
 		FormsModule,
 		ImportPreviewTable,
-		MatButtonModule,
+		Button,
 		MatCardModule,
 		MatExpansionModule,
 		MatFormFieldModule,
 		MatIconModule,
 		MatProgressBarModule,
-		MatProgressSpinnerModule,
 		MatSelectModule,
 		MatStepperModule,
 		PageHeader,

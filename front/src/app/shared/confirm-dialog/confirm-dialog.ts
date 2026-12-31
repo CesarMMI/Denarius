@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { Button } from '../button/button';
 
 export interface ConfirmDialogData {
 	title: string;
@@ -8,8 +8,8 @@ export interface ConfirmDialogData {
 	message?: string;
 	/** Optional notice under the message (FR-039). */
 	warning?: string;
-	/** The label of the action that gives up: "Cancelar" when none is given. */
-	cancelLabel?: string;
+	/** In a question before leaving, the answer that stays: it takes the place of "Cancelar", as the main one. */
+	stayLabel?: string;
 	/** The label of the action that confirms. */
 	confirmLabel: string;
 }
@@ -18,7 +18,7 @@ export interface ConfirmDialogData {
 @Component({
 	selector: 'app-confirm-dialog',
 	templateUrl: './confirm-dialog.html',
-	imports: [MatButtonModule, MatDialogModule],
+	imports: [Button, MatDialogModule],
 })
 export class ConfirmDialog {
 	protected readonly data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);

@@ -1,6 +1,5 @@
 import { Component, inject, Signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerIntl, MatDatepickerModule } from '@angular/material/datepicker';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
@@ -17,6 +16,7 @@ import { dropMissingChoice } from '../../../shared/dialog-choices/dialog-choices
 import { dialogSaving } from '../../../shared/dialog-saving/dialog-saving';
 import { FormDialog, unsavedChanges } from '../../../shared/unsaved-changes/unsaved-changes';
 import { Transaction, TransactionInput } from '../../types/transaction';
+import { Button } from '../../../shared/button/button';
 
 export interface TransactionFormData {
 	transaction?: Transaction;
@@ -35,7 +35,7 @@ export interface TransactionFormData {
 	styleUrl: './transaction-form.scss',
 	imports: [
 		ReactiveFormsModule,
-		MatButtonModule,
+		Button,
 		MatButtonToggleModule,
 		MatDatepickerModule,
 		MatDialogModule,

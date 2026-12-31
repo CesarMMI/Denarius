@@ -2,7 +2,6 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
@@ -38,7 +37,7 @@ describe('AccountsFilters', () => {
 	}
 
 	function clearButton(label: string) {
-		return loader.getHarnessOrNull(MatButtonHarness.with({ selector: `[aria-label="${label}"]` }));
+		return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
 	}
 
 	async function select(label: string) {
@@ -55,7 +54,7 @@ describe('AccountsFilters', () => {
 
 		host.filters.update((filters) => ({ ...filters, month: new Date(2026, 8, 1) }));
 		await fixture.whenStable();
-		expect(await clearButton('Limpar mês')).toBeNull();
+		expect(clearButton('Limpar mês')).toBeNull();
 	});
 
 	it('should filter by the month picked', async () => {
@@ -113,15 +112,16 @@ describe('AccountsFilters', () => {
 		['Limpar transações', 'withTransaction'],
 		['Limpar saldo no fim do mês', 'balanceSign'],
 	] as const)('should only offer "%s" while the filter is set, and empty it', async (label, filter) => {
-		expect(await clearButton(label)).toBeNull();
+		expect(clearButton(label)).toBeNull();
 
 		const month = new Date(2026, 8, 1);
 		const filters: AccountFilters = { name: 'corr', withTransaction: false, balanceSign: 'zero', month };
 		host.filters.set(filters);
 		await fixture.whenStable();
-		await (await clearButton(label))!.click();
+		clearButton(label)!.click();
+		await fixture.whenStable();
 
 		expect(host.filters()).toEqual({ ...filters, [filter]: '' });
-		expect(await clearButton(label)).toBeNull();
+		expect(clearButton(label)).toBeNull();
 	});
 });

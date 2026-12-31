@@ -39,6 +39,6 @@
 				<tr mat-row *matRowDef="let row; columns: columns" [class.same-date]="sameDate().has(row)"></tr>
 			</table>
 		</div>
-		<a matButton routerLink="/transactions" [queryParams]="monthFilter()">Ver todas</a>
+		<a routerLink="/transactions" [queryParams]="monthFilter()">Ver todas</a>
 	</ng-template>
 </app-report-card>

@@ -6,7 +6,7 @@ import { ConfirmDialog, ConfirmDialogData } from '../confirm-dialog/confirm-dial
 
 const DISCARD_CHANGES: ConfirmDialogData = {
 	title: 'Fechar sem salvar?',
-	cancelLabel: 'Continuar editando',
+	stayLabel: 'Continuar editando',
 	confirmLabel: 'Descartar',
 };
 

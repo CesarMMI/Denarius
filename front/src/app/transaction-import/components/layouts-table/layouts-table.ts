@@ -1,7 +1,5 @@
 import { Component, computed, input, output, Resource } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -11,6 +9,7 @@ import { Category } from '../../../shared/categories/category';
 import { MatChipColor } from '../../../shared/mat-chip-color/mat-chip-color';
 import { PagedList } from '../../../shared/paging/paged-list';
 import { ImportLayout } from '../../types/import-layout';
+import { Button } from '../../../shared/button/button';
 
 @Component({
 	selector: 'app-layouts-table',
@@ -18,9 +17,8 @@ import { ImportLayout } from '../../types/import-layout';
 	styleUrl: './layouts-table.scss',
 	imports: [
 		RouterLink,
-		MatButtonModule,
+		Button,
 		MatChipsModule,
-		MatIconModule,
 		MatProgressSpinnerModule,
 		MatTableModule,
 		MatTooltipModule,

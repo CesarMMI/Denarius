@@ -1,14 +1,13 @@
 import { Component, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Observable } from 'rxjs';
 import { dialogSaving } from '../dialog-saving/dialog-saving';
 import { FormDialog, unsavedChanges } from '../unsaved-changes/unsaved-changes';
+import { Button } from '../button/button';
 
 /** The colors the dialog offers; a new item starts with the first one. */
 const DEFAULT_COLORS = [
@@ -48,15 +47,7 @@ export interface NameColorFormData {
 	selector: 'app-name-color-form',
 	templateUrl: './name-color-form.html',
 	styleUrl: './name-color-form.scss',
-	imports: [
-		ReactiveFormsModule,
-		MatButtonModule,
-		MatDialogModule,
-		MatFormFieldModule,
-		MatIconModule,
-		MatInputModule,
-		MatProgressSpinnerModule,
-	],
+	imports: [ReactiveFormsModule, Button, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule],
 })
 export class NameColorForm implements FormDialog {
 	private readonly data = inject<NameColorFormData>(MAT_DIALOG_DATA);

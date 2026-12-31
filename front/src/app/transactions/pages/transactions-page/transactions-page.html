@@ -5,16 +5,17 @@
 		[reloading]="transactions.reloading()"
 		(deleteSelected)="deleteSelected()"
 	/>
-	<button #reloadButton matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="reload()">
-		<mat-icon fontIcon="refresh" />
-	</button>
-	<a matButton="outlined" routerLink="/import" (click)="cancelPreparation()">
-		<mat-icon fontIcon="upload_file" />
-		<span>Importar</span>
-	</a>
-	<button matButton="filled" [disabled]="categoriesPending() || accountsPending()" (click)="openForm()">
-		<mat-icon fontIcon="add" />
-		<span>Nova transação</span>
+	<button
+		#reloadButton
+		appButton="icon"
+		icon="refresh"
+		aria-label="Recarregar"
+		matTooltip="Recarregar"
+		(click)="reload()"
+	></button>
+	<a appButton="secondary" icon="upload_file" routerLink="/import" (click)="cancelPreparation()">Importar</a>
+	<button appButton="primary" icon="add" [disabled]="categoriesPending() || accountsPending()" (click)="openForm()">
+		Nova transação
 	</button>
 </app-page-header>
 

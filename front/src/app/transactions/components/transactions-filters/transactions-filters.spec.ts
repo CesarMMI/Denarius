@@ -2,7 +2,6 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
@@ -67,7 +66,7 @@ describe('TransactionsFilters', () => {
 	}
 
 	function clearButton(label: string) {
-		return loader.getHarnessOrNull(MatButtonHarness.with({ selector: `[aria-label="${label}"]` }));
+		return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
 	}
 
 	it('should offer every category', async () => {
@@ -124,7 +123,7 @@ describe('TransactionsFilters', () => {
 		['Limpar categoria', 'categoryId'],
 		['Limpar conta', 'accountId'],
 	] as const)('should only offer "%s" while the filter is set, and empty it', async (label, filter) => {
-		expect(await clearButton(label)).toBeNull();
+		expect(clearButton(label)).toBeNull();
 
 		const filters: TransactionFilters = {
 			description: 'feira',
@@ -135,10 +134,11 @@ describe('TransactionsFilters', () => {
 		};
 		host.filters.set(filters);
 		await fixture.whenStable();
-		await (await clearButton(label))!.click();
+		clearButton(label)!.click();
+		await fixture.whenStable();
 
 		expect(host.filters()).toEqual({ ...filters, [filter]: '' });
-		expect(await clearButton(label)).toBeNull();
+		expect(clearButton(label)).toBeNull();
 	});
 
 	it('should show the category names as plain text', async () => {
@@ -162,7 +162,8 @@ describe('TransactionsFilters', () => {
 		host.filters.update((filters) => ({ ...filters, type: 'out' }));
 		await fixture.whenStable();
 
-		await (await clearButton('Limpar tipo'))!.click();
+		clearButton('Limpar tipo')!.click();
+		await fixture.whenStable();
 
 		expect(await (await select('Tipo')).isOpen()).toBe(false);
 	});

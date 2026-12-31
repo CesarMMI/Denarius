@@ -1,8 +1,6 @@
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -34,6 +32,7 @@ import { Account } from '../../../shared/accounts/account';
 import { AccountListService } from '../../../shared/accounts/account-list.service';
 import { FORM_DIALOG } from '../../../shared/unsaved-changes/unsaved-changes';
 import { AccountFilters } from '../../types/account-filters';
+import { Button } from '../../../shared/button/button';
 
 const DEFAULT_SORT: Sort = { active: 'name', direction: 'asc' };
 const SORT_COLUMNS = ['name', 'currentBalance', 'balance', 'monthBalance'];
@@ -43,9 +42,8 @@ const SORT_COLUMNS = ['name', 'currentBalance', 'balance', 'monthBalance'];
 	templateUrl: './accounts-page.html',
 	styleUrl: './accounts-page.scss',
 	imports: [
-		MatButtonModule,
+		Button,
 		MatCardModule,
-		MatIconModule,
 		MatProgressBarModule,
 		MatTooltipModule,
 		PageHeader,

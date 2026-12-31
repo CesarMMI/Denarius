@@ -1,7 +1,5 @@
 import { httpResource } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { keepInAddress, writeMonth } from '../../../shared/address/keep-in-address';
 import { DateUtils } from '../../../shared/date/utils/date-utils';
@@ -23,6 +21,7 @@ import {
 	MonthlySummary,
 	MonthlyTransaction,
 } from '../../types/report';
+import { Button } from '../../../shared/button/button';
 
 /** The month in five blocks, each loading, failing and retrying on its own. */
 @Component({
@@ -30,8 +29,7 @@ import {
 	templateUrl: './reports-page.html',
 	styleUrl: './reports-page.scss',
 	imports: [
-		MatButtonModule,
-		MatIconModule,
+		Button,
 		MatTooltipModule,
 		MonthField,
 		PageHeader,

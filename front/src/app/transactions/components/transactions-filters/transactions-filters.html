@@ -4,9 +4,15 @@
 		<mat-icon matIconPrefix fontIcon="search" />
 		<input matInput [formField]="form.description!" />
 		@if (form.description?.()?.value()) {
-			<button matSuffix matIconButton type="button" aria-label="Limpar descrição" (click)="clear($event, 'description')">
-				<mat-icon fontIcon="close" />
-			</button>
+			<button
+				matSuffix
+				appButton="icon"
+				compact
+				icon="close"
+				type="button"
+				aria-label="Limpar descrição"
+				(click)="clear($event, 'description')"
+			></button>
 		}
 	</mat-form-field>
 	<mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -17,9 +23,15 @@
 			<mat-option value="out">Saídas</mat-option>
 		</mat-select>
 		@if (form.type?.()?.value()) {
-			<button matSuffix matIconButton type="button" aria-label="Limpar tipo" (click)="clear($event, 'type')">
-				<mat-icon fontIcon="close" />
-			</button>
+			<button
+				matSuffix
+				appButton="icon"
+				compact
+				icon="close"
+				type="button"
+				aria-label="Limpar tipo"
+				(click)="clear($event, 'type')"
+			></button>
 		}
 	</mat-form-field>
 	<mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -31,9 +43,15 @@
 			}
 		</mat-select>
 		@if (form.categoryId?.()?.value()) {
-			<button matSuffix matIconButton type="button" aria-label="Limpar categoria" (click)="clear($event, 'categoryId')">
-				<mat-icon fontIcon="close" />
-			</button>
+			<button
+				matSuffix
+				appButton="icon"
+				compact
+				icon="close"
+				type="button"
+				aria-label="Limpar categoria"
+				(click)="clear($event, 'categoryId')"
+			></button>
 		}
 	</mat-form-field>
 	<mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -45,9 +63,15 @@
 			}
 		</mat-select>
 		@if (form.accountId?.()?.value()) {
-			<button matSuffix matIconButton type="button" aria-label="Limpar conta" (click)="clear($event, 'accountId')">
-				<mat-icon fontIcon="close" />
-			</button>
+			<button
+				matSuffix
+				appButton="icon"
+				compact
+				icon="close"
+				type="button"
+				aria-label="Limpar conta"
+				(click)="clear($event, 'accountId')"
+			></button>
 		}
 	</mat-form-field>
 	<app-month-field [formField]="form.month!" clearable />

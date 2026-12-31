@@ -11,9 +11,15 @@
 		(dateChange)="chooseDay($event.value)"
 	/>
 	@if (clearable() && value()) {
-		<button matIconButton matIconSuffix type="button" aria-label="Limpar mês" (click)="value.set(null)">
-			<mat-icon fontIcon="close" />
-		</button>
+		<button
+			appButton="icon"
+			compact
+			icon="close"
+			matIconSuffix
+			type="button"
+			aria-label="Limpar mês"
+			(click)="value.set(null)"
+		></button>
 	}
 	<mat-datepicker-toggle matIconPrefix [for]="picker" />
 	<mat-datepicker #picker startView="year" (monthSelected)="value.set($event); picker.close()" />

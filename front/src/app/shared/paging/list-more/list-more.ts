@@ -1,6 +1,6 @@
 import { Component, computed, effect, ElementRef, input, Signal, signal, viewChild } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Button } from '../../button/button';
 
 /** What the component needs of an `InfiniteList`. */
 export interface MoreSource {
@@ -26,7 +26,7 @@ export interface MoreSource {
 	selector: 'app-list-more',
 	templateUrl: './list-more.html',
 	styleUrl: './list-more.scss',
-	imports: [MatButtonModule, MatProgressSpinnerModule],
+	imports: [Button, MatProgressSpinnerModule],
 })
 export class ListMore {
 	readonly list = input.required<MoreSource>();

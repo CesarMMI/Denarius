@@ -1,13 +1,19 @@
 <app-page-header text="Relatórios">
-	<button matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="reload()">
-		<mat-icon fontIcon="refresh" />
-	</button>
-	<button matIconButton aria-label="Mês anterior" matTooltip="Mês anterior" (click)="previousMonth()">
-		<mat-icon fontIcon="arrow_left" />
-	</button>
-	<button matIconButton aria-label="Próximo mês" matTooltip="Próximo mês" (click)="nextMonth()">
-		<mat-icon fontIcon="arrow_right" />
-	</button>
+	<button appButton="icon" icon="refresh" aria-label="Recarregar" matTooltip="Recarregar" (click)="reload()"></button>
+	<button
+		appButton="icon"
+		icon="chevron_left"
+		aria-label="Mês anterior"
+		matTooltip="Mês anterior"
+		(click)="previousMonth()"
+	></button>
+	<button
+		appButton="icon"
+		icon="chevron_right"
+		aria-label="Próximo mês"
+		matTooltip="Próximo mês"
+		(click)="nextMonth()"
+	></button>
 	<app-month-field [(value)]="month" />
 </app-page-header>
 

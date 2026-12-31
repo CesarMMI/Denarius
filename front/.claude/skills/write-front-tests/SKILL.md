@@ -50,7 +50,7 @@ In a model, the setup and the helpers come before its first test. The page specs
 
 ## What the DOM doesn't show
 
-- **Color of a chip, tooltip of a button**: read them from the directive, with `injector.get(MatChipColor).color()` and `injector.get(MatTooltip).message` (`accounts-table.spec.ts`). A button with `disabledInteractive` says it is disabled in `aria-disabled`.
+- **Color of a chip, tooltip of a button**: read them from the directive, with `injector.get(MatChipColor).color()` and `injector.get(MatTooltip).message` (`accounts-table.spec.ts`). A button of the app is never `disabled`: ask `isDisabled(button)` (`shared/button/testing/is-disabled.ts`), which reads its `aria-disabled`.
 - **A Material child** that would open an overlay: spy on its instance, as `month-field.spec.ts` does with the `MatDatepicker`.
 - **Numbers in the labels, in the locale of the app**: reset the `TestBed` and provide `provideLocale()` (the end of `list-selection.spec.ts`).
 - **What closes a dialog** (Esc, a click outside, a question over it): with the real `MatDialog`, `MATERIAL_ANIMATIONS` disabled and the dialogs read from `document` (`unsaved-changes.spec.ts`). jsdom doesn't compute where the focus starts in a dialog: check it in the browser.

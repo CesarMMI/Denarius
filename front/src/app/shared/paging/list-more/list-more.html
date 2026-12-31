@@ -6,7 +6,7 @@
 @if (list().moreError()) {
 	<div class="status">
 		<p>Não foi possível carregar mais {{ itemsName() }}.</p>
-		<button matButton (click)="list().retryMore()">Tentar de novo</button>
+		<button appButton="secondary" (click)="list().retryMore()">Tentar de novo</button>
 	</div>
 }
 <div #sentinel class="sentinel"></div>

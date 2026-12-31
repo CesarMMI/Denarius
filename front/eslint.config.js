@@ -25,11 +25,11 @@ module.exports = defineConfig([
 			],
 			'@angular-eslint/component-selector': [
 				'error',
-				{
-					type: 'element',
-					prefix: 'app',
-					style: 'kebab-case',
-				},
+				[
+					{ type: 'element', prefix: 'app', style: 'kebab-case' },
+					// The ones over a native element, as `button[appButton]`.
+					{ type: 'attribute', prefix: 'app', style: 'camelCase' },
+				],
 			],
 		},
 	},

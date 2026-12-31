@@ -9,6 +9,7 @@ import {
 	DeleteWithTransactionsDialog,
 	DeleteWithTransactionsDialogData,
 } from './delete-with-transactions-dialog';
+import { isDisabled } from '../button/testing/is-disabled';
 
 registerLocaleData(localePt);
 
@@ -219,6 +220,17 @@ describe('DeleteWithTransactionsDialog', () => {
 			]);
 		});
 
+		it('should confirm with the button of danger, under both names (FR-018)', async () => {
+			await render();
+
+			expect(confirmButton().classList).toContain('danger');
+
+			await pick(DELETE);
+
+			expect(confirmButton().textContent!.trim()).toBe('Excluir tudo');
+			expect(confirmButton().classList).toContain('danger');
+		});
+
 		it('should start with the focus on "Cancelar"', async () => {
 			await render();
 
@@ -299,7 +311,7 @@ describe('DeleteWithTransactionsDialog', () => {
 
 			expect(confirmButton().querySelector('mat-progress-spinner')).not.toBeNull();
 			expect(confirmButton().getAttribute('aria-disabled')).toBe('true');
-			expect(button('Cancelar')!.disabled).toBe(true);
+			expect(isDisabled(button('Cancelar'))).toBe(true);
 			expect(options().every(({ input }) => input.disabled)).toBe(true);
 			expect(select()!.getAttribute('aria-disabled')).toBe('true');
 
@@ -343,7 +355,7 @@ describe('DeleteWithTransactionsDialog', () => {
 			expect(dialog()!.querySelector('mat-progress-spinner')).toBeNull();
 			expect(select()!.textContent).toContain('Mercado');
 			expect(options().every(({ input }) => !input.disabled)).toBe(true);
-			expect(button('Cancelar')!.disabled).toBe(false);
+			expect(isDisabled(button('Cancelar'))).toBe(false);
 
 			await click(button('Mover e excluir')!);
 			expect(deleteRequest).toHaveBeenCalledTimes(2);

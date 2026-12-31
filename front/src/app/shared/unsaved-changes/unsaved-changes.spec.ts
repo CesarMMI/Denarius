@@ -92,7 +92,7 @@ describe('unsavedChanges', () => {
 
 			expect(titles()).toEqual(['Formulário', 'Fechar sem salvar?']);
 			const buttons = Array.from(document.querySelectorAll('mat-dialog-container mat-dialog-actions button'));
-			expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Continuar editando', 'Descartar']);
+			expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Descartar', 'Continuar editando']);
 			expect(closedWith).toEqual([]);
 		});
 

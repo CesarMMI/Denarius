@@ -1,10 +1,8 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -25,6 +23,7 @@ import { LayoutDialog, LayoutDialogData } from '../../components/layout-dialog/l
 import { LayoutsTable } from '../../components/layouts-table/layouts-table';
 import { ImportLayoutsService } from '../../services/import-layouts.service';
 import { ImportLayout } from '../../types/import-layout';
+import { Button } from '../../../shared/button/button';
 
 /** The saved layouts: they are edited and deleted here, and created only when importing a file (FR-041 to FR-043). */
 @Component({
@@ -32,9 +31,8 @@ import { ImportLayout } from '../../types/import-layout';
 	templateUrl: './layouts-page.html',
 	styleUrl: './layouts-page.scss',
 	imports: [
-		MatButtonModule,
+		Button,
 		MatCardModule,
-		MatIconModule,
 		MatProgressBarModule,
 		MatTooltipModule,
 		RouterLink,

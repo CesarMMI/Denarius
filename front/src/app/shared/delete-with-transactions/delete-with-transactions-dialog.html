@@ -37,13 +37,9 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-	<button matButton mat-dialog-close cdkFocusInitial [disabled]="deleting()">Cancelar</button>
+	<button appButton="secondary" mat-dialog-close cdkFocusInitial [disabled]="deleting()">Cancelar</button>
 	<!-- There is no <form> on purpose: in one, Enter on an option would confirm the deletion. -->
-	<!-- disabledInteractive keeps the focus in the dialog, where nothing else takes it while deleting. -->
-	<button matButton="filled" type="button" [disabled]="deleting()" disabledInteractive (click)="confirm()">
-		@if (deleting()) {
-			<mat-progress-spinner mode="indeterminate" diameter="18" />
-		}
+	<button appButton="danger" type="button" [busy]="deleting()" (click)="confirm()">
 		{{ action() === 'move' ? 'Mover e excluir' : 'Excluir tudo' }}
 	</button>
 </mat-dialog-actions>
