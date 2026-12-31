@@ -23,6 +23,7 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
 | X. Dividir a página de transações | R65 | Refatoração; pode esperar o novo visual |
+| Y. Passar o front para o Angular 22 | R73 | Refatoração ampla, com a revisão final e o teste de uso; melhor depois do novo visual |
 
 ## Itens
 
@@ -30,6 +31,9 @@ Os achados da parte 6 vêm da leitura do front fora da importação e do uso das
 
 **R65. A exclusão das selecionadas dentro da página de transações** (proposto, importância baixa)
 A `transactions-page.ts` tem 378 linhas, e cerca de um terço é a exclusão das selecionadas, que sairia para uma classe própria, como no R36. Se o novo visual vier logo, fazer junto com ele.
+
+**R73. O `npm audit` do front ainda aponta 27 avisos, que só saem com o Angular 22** (proposto, importância baixa)
+Medido em 2026-12-30, depois da correção do Vite: 5 altos e 22 moderados, todos em ferramentas de desenvolvimento; nas dependências de produção não resta nenhum. Os altos são o `tar`, que o `@angular/cli` usa para baixar pacotes do npm, e o `beasties` com o `css-select`, o `domutils` e o `htmlparser2`, que o `@angular/build` usa no build sobre o `index.html` do próprio projeto. O Angular 21 não aceita as versões corrigidas, e a correção que o `npm audit` indica é o `@angular/build` e o `@angular/cli` 22 e o `angular-eslint` 22, uma troca de versão principal.
 
 ## Para o novo visual
 
