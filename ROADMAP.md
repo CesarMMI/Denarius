@@ -23,7 +23,7 @@ As partes 1 (domínio do back) e 2 (transação de ponta a ponta) já foram revi
 | Etapa | Itens | Fluxo |
 | --- | --- | --- |
 | X. Dividir a página de transações | R65 | Refatoração; pode esperar o novo visual |
-| Y. Passar o front para o Angular 22 | R73 | Refatoração ampla, com a revisão final e o teste de uso; melhor depois do novo visual |
+| Y. Passar o front para o Angular 22 | R73 | Refatoração ampla, com a revisão final e o teste de uso; antes dos componentes próprios, porque o Angular Aria é prévia no 21 e mudou de forma incompatível no 22 |
 
 ## Itens
 
@@ -57,7 +57,6 @@ Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria ref
 ## Para decidir ao longo da revisão
 
 - **Specs com seções de alteração:** as 002 e 006 do back ainda têm seções de alteração ou itens "Retirado". Pela regra do `AGENTS.md` ("A spec diz o que vale hoje"), cada uma é reescrita na próxima mudança dela.
-- **F4, "Angular Material primeiro":** contradiz a base escolhida para o novo visual (CDK e componentes próprios). Rever antes da segunda parte, a dos componentes.
 - **Item excluído que só existe na mensagem:** depois dos 10 s do "Desfazer" e do "Tentar de novo", ou de outra exclusão, ele se perde sem aviso, e um diálogo aberto nesse tempo cobre a mensagem. Foi o que mais incomodou o `end-user` no teste do R61. Caminho possível: com uma mudança na API, uma lixeira de onde restaurar.
 - **Página que não carrega:** se o servidor do front cai no meio do uso, um clique no menu não faz nada nem avisa. Tratar com a publicação do app, que também precisa entregar o `index.html` em qualquer endereço.
 - **Seleção em Contas e Categorias:** marcar linhas só muda o contador, porque nenhuma ação usa a seleção (005 FR-026). Decidir se ela fica no novo visual.

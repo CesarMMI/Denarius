@@ -24,10 +24,14 @@ _Por quê:_ um link salvo que quebra é a primeira regressão que o usuário vê
 
 - O front não tem banco. Se a feature depende de uma migration do back, o `plan.md` cita a migration e diz o que acontece com o front se ela for desfeita.
 
-### F4. Angular Material primeiro
+### F4. Componentes próprios sobre o CDK
 
-- O Angular Material é a base da interface: prefira seus componentes, tokens (`--mat-sys-*`) e tema a HTML, CSS ou TypeScript próprios, e mantenha o código próprio no mínimo de que a feature precisa.
+- A interface usa componentes próprios, com o visual do `docs/design.md` e as cores só de `src/_tokens.scss`. Teclado, foco, leitores de tela e camadas não se escrevem à mão: use, nesta ordem, o elemento nativo do HTML, o Angular Aria e o Angular CDK. Comportamento próprio, só quando nenhum deles resolve, com o motivo no `plan.md`.
+- Um componente próprio fica em `shared/`, não conhece nenhuma feature e só nasce quando uma tela precisa dele.
+- O Angular Material sai um tipo de componente por vez, e cada troca alcança o app inteiro na mesma entrega. Um tipo ainda não trocado continua no Material; um já trocado não volta a ele.
 - O alvo são navegadores desktop; layout responsivo ou mobile só quando a spec pedir.
+
+_Por quê:_ o visual é do projeto, mas a acessibilidade é difícil de acertar e fácil de quebrar, e por isso vem de quem já a testou.
 
 ## Restrições técnicas
 

@@ -12,7 +12,7 @@
 - Contrato (F2 e IV): endpoints consumidos, só os que `back/docs/api.md` e o OpenAPI já oferecem. Se faltar algo, a mudança é do back e precisa da aprovação do usuário antes:
 - Rotas (F2): rota nova ou renomeada, e o redirecionamento do caminho antigo:
 - Banco (F3): migration do back de que a feature depende e o que acontece com o front se ela for desfeita, ou nenhuma:
-- Material (F4): componentes e tokens usados; o que é código próprio e por quê:
+- Componentes (F4): os próprios, novos ou usados, e a base de cada um (elemento nativo, Angular Aria ou CDK); os tipos que continuam no Material; comportamento próprio e por quê:
 - Segurança (II): sem `innerHTML` dinâmico nem `bypassSecurityTrust*`:
 - Performance (III): meta da spec, budgets do `angular.json`, carregamento sob demanda:
 - Dependência nova: motivo, manutenção, vulnerabilidades:

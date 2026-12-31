@@ -15,7 +15,7 @@ Read before starting (in `src/app/`):
 - `shared/paging/` (`infinite-list`, `list-selection`, `list-more`, `list-counter`), and `front/docs/design.md`, which says how lists, dialogs, messages and confirmations look and behave
 - `transactions/`, when the feature shows data of another one (lookups by id, selects fed by another list)
 
-The user wants the front **as simple as possible** and **leaning on Angular Material**: Material components, the color and font tokens of `src/_tokens.scss` and the `--mat-sys-*` sizes and shapes before any custom HTML/CSS/TS, desktop layout only, fewer files and less indirection. If something looks like it needs a custom component, look for the Material equivalent first. Colors come only from the tokens, never a hex value in a feature's SCSS. A look that should change for every table, card or button goes in the `mat.*-overrides` of `src/material.scss`, not in the feature; a color of the design changes only in `src/_tokens.scss`, and `src/theme.spec.ts` checks its contrast.
+The user wants the front **as simple as possible**: desktop layout only, fewer files and less indirection. A feature is built from the components that exist (rule F4 of `front/AGENTS.md`): the project's own one in `shared/` when its type was already replaced, the Angular Material one while it was not. If something looks like it needs a new component, say so in the proposal instead of writing it inside the feature. Colors come only from the tokens, never a hex value in a feature's SCSS. A look that should change for every table, card or button goes in the `mat.*-overrides` of `src/material.scss`, not in the feature; a color of the design changes only in `src/_tokens.scss`, and `src/theme.spec.ts` checks its contrast.
 
 ## Before Starting
 
