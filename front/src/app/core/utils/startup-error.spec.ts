@@ -19,4 +19,10 @@ describe('showStartupError', () => {
 
 		expect(document.body.querySelectorAll('[role="alert"]')).toHaveLength(1);
 	});
+
+	it('should leave the font of the message to the app', () => {
+		showStartupError(document);
+
+		expect(document.querySelector<HTMLElement>('[role="alert"]')?.style.fontFamily).toBe('');
+	});
 });

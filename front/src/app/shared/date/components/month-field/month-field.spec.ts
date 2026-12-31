@@ -44,6 +44,10 @@ describe('MonthField', () => {
 		expect(input().placeholder).toBe('Todos os meses');
 	});
 
+	it('should show the month in the fixed-width font (FR-010)', () => {
+		expect(input().classList).toContain('figure');
+	});
+
 	it('should show the month and its year', async () => {
 		host.month.set(new Date(2026, 8, 1));
 		await fixture.whenStable();

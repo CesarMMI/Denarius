@@ -58,26 +58,43 @@ export class IncomeVsExpenseChart {
 
 	protected readonly options = computed<ChartOptions<'bar'>>(() => {
 		const colors = this.theme.colors();
+		const fonts = this.theme.fonts();
 		const months = this.months();
 		return {
 			maintainAspectRatio: false,
 			// One tooltip per month, with both values.
 			interaction: { mode: 'index', intersect: false },
 			scales: {
-				x: { grid: { display: false }, border: { color: colors.grid }, ticks: { color: colors.text, maxRotation: 0 } },
+				x: {
+					grid: { display: false },
+					border: { color: colors.grid },
+					ticks: { color: colors.text, font: { family: fonts.figure }, maxRotation: 0 },
+				},
 				y: {
 					beginAtZero: true,
 					grid: { color: colors.grid },
 					border: { display: false },
-					ticks: { color: colors.text, callback: (value) => compactMoney.format(Number(value)), count: 5 },
+					ticks: {
+						color: colors.text,
+						font: { family: fonts.figure },
+						callback: (value) => compactMoney.format(Number(value)),
+						count: 5,
+					},
 				},
 			},
 			plugins: {
 				legend: {
 					position: 'top',
-					labels: { color: colors.text, usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 8 },
+					labels: {
+						color: colors.text,
+						font: { family: fonts.text },
+						usePointStyle: true,
+						pointStyle: 'rectRounded',
+						boxWidth: 8,
+					},
 				},
 				tooltip: {
+					...this.theme.tooltip(),
 					callbacks: {
 						title: (items) => monthName(months[items[0].dataIndex].month),
 						label: (item) => `${item.dataset.label}: ${money.format(item.parsed.y ?? 0)}`,

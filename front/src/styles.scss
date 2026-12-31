@@ -1,6 +1,24 @@
-@forward 'material';
+@use 'tokens';
+@use 'fonts';
+@use 'icons';
+@use 'material';
 
-// Money colored by its sign.
+// A value, a percentage, a quantity or a date by itself: digits of the same width line up.
+.figure {
+	font-family: var(--font-mono);
+
+	&::placeholder {
+		font-family: var(--font-sans);
+	}
+}
+
+// Money that came in.
+.positive {
+	color: var(--color-text-positive);
+	font-weight: 600;
+}
+
+// A balance below zero.
 .negative {
-	color: var(--mat-sys-error);
+	color: var(--color-feedback-danger);
 }

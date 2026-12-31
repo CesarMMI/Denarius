@@ -108,6 +108,28 @@ describe('SummaryCards', () => {
 		expect(card('Projeção de despesas').caption!.querySelector('.negative')).not.toBeNull();
 	});
 
+	it('should paint only a negative balance or savings rate red, never the income or the expenses', async () => {
+		await show(buildMonthlySummary({ balance: -1200, savingsRate: -15, projectedBalance: -1500 }));
+
+		expect(card('Saldo').value!.classList).toContain('negative');
+		expect(card('Taxa de poupança').value!.classList).toContain('negative');
+		expect(card('Projeção de despesas').caption!.querySelector('.negative')).not.toBeNull();
+		for (const title of ['Receitas', 'Despesas']) {
+			expect(card(title).value!.classList).not.toContain('negative');
+			expect(card(title).value!.classList).not.toContain('positive');
+		}
+	});
+
+	it('should size each value by the number of characters it shows, so a long one fits its card', async () => {
+		await show(buildMonthlySummary({ balance: -1234567.89 }));
+
+		const values = Array.from(element.querySelectorAll<HTMLElement>('.value'));
+		expect(text(values[0])).toBe('-R$ 1.234.567,89');
+		expect(values.map((value) => value.style.getPropertyValue('--length'))).toEqual(
+			values.map((value) => String(value.textContent!.trim().length)),
+		);
+	});
+
 	it('should show a spinner instead of the cards while loading', async () => {
 		summary.set({ status: 'loading', value: undefined });
 		await fixture.whenStable();

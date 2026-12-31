@@ -10,11 +10,26 @@ mat-toolbar {
 	h2 {
 		cursor: default;
 		font: var(--mat-sys-headline-small);
-		font-weight: 500;
 		letter-spacing: var(--mat-sys-headline-small-tracking);
 	}
 }
 
 mat-nav-list {
 	padding: 0 1rem;
+}
+
+// The page that is open, in paper on ink.
+a[aria-current='page'] {
+	--mat-list-list-item-label-text-color: var(--color-surface-page);
+	--mat-list-list-item-hover-label-text-color: var(--color-surface-page);
+	--mat-list-list-item-focus-label-text-color: var(--color-surface-page);
+	--mat-list-list-item-leading-icon-color: var(--color-surface-page);
+	--mat-list-list-item-hover-leading-icon-color: var(--color-surface-page);
+
+	// The blue would not show on the ink, so it goes around the item.
+	&:focus-visible {
+		--mat-focus-indicator-display: none;
+		outline: 2px solid var(--color-feedback-focus);
+		outline-offset: 2px;
+	}
 }

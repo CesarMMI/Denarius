@@ -12,8 +12,8 @@
 ## Onde o Chart.js é provido
 
 - **Decisão**: Manter o provider do schematic, mas movê-lo de `app.config.ts` para os `providers` da rota de
-  relatórios (`reports.routes.ts`), que o `app.routes.ts` já carrega sob demanda. O provider também define a fonte
-  padrão do Chart.js como a Roboto do app.
+  relatórios (`reports.routes.ts`), que o `app.routes.ts` já carrega sob demanda. As cores e as fontes dos
+  gráficos vêm do `ChartThemeService`.
 - **Justificativa**: O `withDefaultRegisterables()` importa todos os controllers, elementos, escalas e plugins do
   Chart.js (~200 kB). Provido em `app.config.ts`, tudo isso entra no bundle inicial (630 kB hoje, aviso do budget em
   700 kB) e é baixado por usuários que nunca abrem os relatórios — o tipo de regressão que o budget existe para pegar.

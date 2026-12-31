@@ -33,24 +33,27 @@ A `transactions-page.ts` tem 378 linhas, e cerca de um terço é a exclusão das
 
 ## Para o novo visual
 
+A primeira das três partes, cores e fontes, foi entregue ([008](front/docs/features/008-novo-visual/spec.md)). Faltam os componentes próprios, um tipo por vez, e as telas, uma por vez.
+
 Detalhes de aparência que os testes de uso acharam. Corrigi-los agora seria refazer: conferir cada um no desenho novo.
 
 - **Rótulos cortados:** "Nome", nos diálogos de conta, de categoria e de layout, e "Saldo no fim do mês", nos filtros de contas.
 - **Larguras:** a rolagem lateral das transações numa janela de 1024 px, com o filtro "Mês" cortado; um nome de 100 letras sem espaços e o maior valor aceito, que alargam as tabelas e escondem as ações; a tabela da Conferência, que com uma possível duplicada rola para o lado e quebra a "Situação" em cinco linhas, e as colunas dela, que mudam de largura a cada filtro.
-- **Textos:** "Conta" repetido no resumo da Conferência e no título ao excluir ("Excluir a conta Conta corrente?"); o valor grande demais, recusado sem dizer o máximo; nada diz que a conta ou a categoria escolhida à mão continua ao trocar de layout; o texto do padrão excluído, em "Editar layout", não diz que dá para escolher outro ou salvar sem ele.
-- **Botões:** o "Excluir tudo", com a mesma cor dos outros; o círculo do "Importar N transações", que empurra o texto; a dica "Excluir" de uma linha, que fica sobre a lixeira da seguinte e engole o primeiro clique; a da caixa desabilitada da Conferência, que cobre a primeira linha; o botão cheio dos diálogos ("Salvar", "Excluir", "Mover e excluir"), que quase não muda quando está com o foco do teclado; e as perguntas antes de descartar, em que "Descartar" chama mais atenção que o botão que preserva, e este se chama "Continuar editando" numa e "Cancelar" na da importação.
+- **Textos:** "Conta" repetido no resumo da Conferência e no título ao excluir ("Excluir a conta Conta corrente?"); o valor grande demais, recusado sem dizer o máximo; nada diz que a conta ou a categoria escolhida à mão continua ao trocar de layout; o texto do padrão excluído, em "Editar layout", não diz que dá para escolher outro ou salvar sem ele; o card "Saldo", em Relatórios, não diz que é só o do mês, e parece contradizer Contas; em "Despesas acumuladas", um mês sem dados fica na legenda, sem linha.
+- **Botões:** o "Excluir tudo" e o "Excluir N", com a mesma cor dos outros; o círculo do "Importar N transações", que empurra o texto; a dica "Excluir" de uma linha, que fica sobre a lixeira da seguinte e engole o primeiro clique; a da caixa desabilitada da Conferência, que cobre a primeira linha; e as perguntas antes de descartar, em que "Descartar" chama mais atenção que o botão que preserva, e este se chama "Continuar editando" numa e "Cancelar" na da importação.
 - **Definição de leitura:** o campo inválido que não se vê com ela fechada; a coluna que fica vazia quando outro campo a toma, sem dizer o motivo; "Salvar alterações" e "Descartar alterações", fora da vista numa janela de 768 px de altura; "Inverter o sinal dos valores", cujo efeito só se vê na Conferência; o texto do arquivo, que não mostra quais linhas são ignoradas; o diálogo "Editar layout", que muda de largura quando um erro aparece.
-- **Gráfico "Despesas acumuladas":** os dois meses em laranjas quase iguais, e a linha arredondada (`tension` de 0,2), que parece descer.
+- **Gráfico "Despesas acumuladas":** a linha arredondada (`tension` de 0,2), que parece descer.
 - **Campo "Mês":** clicar no ano, no alto do calendário, mostra os dias, e não os anos, que só vêm num segundo clique.
 - **"Cor personalizada", nos diálogos de conta e de categoria:** o quadrado copia a cor marcada e parece uma bolinha repetida; sem texto à vista, só a dica diz o que ele é; e, com uma cor fora da paleta, nada mostra que é ele o escolhido.
 - **"Informe um nome":** fica quase encostado na primeira fileira de cores.
 - **"Nova transação":** abre sempre em "Saída", mesmo com o filtro "Entradas" em uso; e o "Valor" lê "4590" como R$ 4.590,00, enquanto apps de banco preenchem pelos centavos.
-- **Fontes:** o texto e os ícones vêm do Google Fonts, no `index.html`. Sem internet, os ícones viram palavras.
+- **Títulos das colunas de números:** em Transações, Contas e Categorias, ficam de 70 a 160 px à esquerda dos números, sobretudo em Categorias.
+- **Botões só de texto:** sem a cor de antes, "Layouts", na Importação, parece um rótulo.
 
 ## Para decidir ao longo da revisão
 
 - **Specs com seções de alteração:** as 002 e 006 do back ainda têm seções de alteração ou itens "Retirado". Pela regra do `AGENTS.md` ("A spec diz o que vale hoje"), cada uma é reescrita na próxima mudança dela.
-- **F4, "Angular Material primeiro":** contradiz a base escolhida para o novo visual (CDK e componentes próprios). Rever quando ele começar.
+- **F4, "Angular Material primeiro":** contradiz a base escolhida para o novo visual (CDK e componentes próprios). Rever antes da segunda parte, a dos componentes.
 - **Item excluído que só existe na mensagem:** depois dos 10 s do "Desfazer" e do "Tentar de novo", ou de outra exclusão, ele se perde sem aviso, e um diálogo aberto nesse tempo cobre a mensagem. Foi o que mais incomodou o `end-user` no teste do R61. Caminho possível: com uma mudança na API, uma lixeira de onde restaurar.
 - **Página que não carrega:** se o servidor do front cai no meio do uso, um clique no menu não faz nada nem avisa. Tratar com a publicação do app, que também precisa entregar o `index.html` em qualquer endereço.
 - **Seleção em Contas e Categorias:** marcar linhas só muda o contador, porque nenhuma ação usa a seleção (005 FR-026). Decidir se ela fica no novo visual.

@@ -6,14 +6,14 @@
 		(deleteSelected)="deleteSelected()"
 	/>
 	<button #reloadButton matIconButton aria-label="Recarregar" matTooltip="Recarregar" (click)="reload()">
-		<mat-icon>refresh</mat-icon>
+		<mat-icon fontIcon="refresh" />
 	</button>
 	<a matButton="outlined" routerLink="/import" (click)="cancelPreparation()">
-		<mat-icon>upload_file</mat-icon>
+		<mat-icon fontIcon="upload_file" />
 		<span>Importar</span>
 	</a>
 	<button matButton="filled" [disabled]="categoriesPending() || accountsPending()" (click)="openForm()">
-		<mat-icon>add</mat-icon>
+		<mat-icon fontIcon="add" />
 		<span>Nova transação</span>
 	</button>
 </app-page-header>

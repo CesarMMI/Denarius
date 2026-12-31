@@ -22,7 +22,13 @@
 
 	<mat-form-field class="start">
 		<mat-label>Linhas a ignorar</mat-label>
-		<input matInput type="number" formControlName="skippedLines" [errorStateMatcher]="matchers.skippedLines" />
+		<input
+			matInput
+			class="figure"
+			type="number"
+			formControlName="skippedLines"
+			[errorStateMatcher]="matchers.skippedLines"
+		/>
 		@if (errors().skippedLines; as message) {
 			<mat-error>{{ message }}</mat-error>
 		}
@@ -30,7 +36,13 @@
 
 	<mat-form-field>
 		<mat-label>Número de colunas</mat-label>
-		<input matInput type="number" formControlName="columnCount" [errorStateMatcher]="matchers.columnCount" />
+		<input
+			matInput
+			class="figure"
+			type="number"
+			formControlName="columnCount"
+			[errorStateMatcher]="matchers.columnCount"
+		/>
 		@if (errors().columnCount; as message) {
 			<mat-error>{{ message }}</mat-error>
 		}

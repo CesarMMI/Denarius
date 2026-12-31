@@ -143,12 +143,28 @@ describe('TransactionsTable', () => {
 		expect(chip.querySelector('b')).toBeNull();
 	});
 
-	it('should mark the negative values', () => {
-		const [expense, income] = Array.from(element.querySelectorAll('tr[mat-row] .mat-column-value'));
+	it('should mark the income in green, and neither an expense nor zero (FR-005, FR-006)', async () => {
+		list.items.set([feira, pagamento, buildTransaction({ id: PADARIA_ID, value: 0 })]);
+		await fixture.whenStable();
+
+		const [expense, income, zero] = Array.from(element.querySelectorAll('tr[mat-row] .mat-column-value'));
+		expect(expense.textContent).toContain('-R$');
 		expect(expense.textContent).toContain('186,42');
-		expect(expense.classList).toContain('negative');
 		expect(income.textContent).toContain('8.600,00');
-		expect(income.classList).not.toContain('negative');
+		expect(income.classList).toContain('positive');
+		for (const cell of [expense, zero]) {
+			expect(cell.classList).not.toContain('positive');
+		}
+		for (const cell of [expense, income, zero]) {
+			expect(cell.classList).not.toContain('negative');
+		}
+	});
+
+	it('should show the date and the value in the fixed-width font (FR-010)', () => {
+		for (const name of ['date', 'value']) {
+			const cells = Array.from(element.querySelectorAll(`tr[mat-row] .mat-column-${name}`));
+			expect(cells.map((cell) => cell.classList.contains('figure'))).toEqual([true, true]);
+		}
 	});
 
 	it('should mark the transactions followed by another of the same date', async () => {

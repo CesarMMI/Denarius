@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Scale, TooltipItem, TooltipModel } from 'chart.js';
 import { BaseChartDirective } from 'ng2-charts';
-import { ChartColors, ChartThemeService } from '../../services/chart-theme.service';
+import { ChartColors, ChartFonts, ChartThemeService, ChartTooltipStyle } from '../../services/chart-theme.service';
 import { FakeChart } from '../../testing/fake-chart';
 import { buildIncomeVsExpense } from '../../testing/report-fixtures';
 import { IncomeVsExpense } from '../../types/report';
@@ -14,11 +14,18 @@ describe('IncomeVsExpenseChart', () => {
 		expense: 'red',
 		income: 'green',
 		neutral: 'gray',
-		primary: 'amber',
-		primaryVariant: 'brown',
+		muted: 'faded',
 		text: 'ink',
 		grid: 'line',
 		surface: 'card',
+	};
+	const fonts: ChartFonts = { text: 'sans', figure: 'mono' };
+	const tooltip: ChartTooltipStyle = {
+		backgroundColor: 'ink',
+		titleColor: 'card',
+		bodyColor: 'card',
+		titleFont: { family: 'sans' },
+		bodyFont: { family: 'sans' },
 	};
 	const months = [
 		buildIncomeVsExpense({ month: '2026-08', income: 8000, expense: 4000, balance: 4000 }),
@@ -31,7 +38,14 @@ describe('IncomeVsExpenseChart', () => {
 	let series: WritableSignal<ResourceSnapshot<IncomeVsExpense[] | undefined>>;
 
 	beforeEach(async () => {
-		TestBed.configureTestingModule({ providers: [{ provide: ChartThemeService, useValue: { colors: signal(colors) } }] });
+		TestBed.configureTestingModule({
+			providers: [
+				{
+					provide: ChartThemeService,
+					useValue: { colors: signal(colors), fonts: signal(fonts), tooltip: signal(tooltip) },
+				},
+			],
+		});
 		TestBed.overrideComponent(IncomeVsExpenseChart, {
 			remove: { imports: [BaseChartDirective] },
 			add: { imports: [FakeChart] },
@@ -88,6 +102,16 @@ describe('IncomeVsExpenseChart', () => {
 
 		expect(String(tick).replace(/\s/g, ' ')).toBe('R$ 1,2 mil');
 		expect(y.ticks).toEqual(expect.objectContaining({ count: 5 }));
+	});
+
+	it('should write the axes in the fixed-width font, and the legend and the tooltip in the text one', () => {
+		const { scales, plugins } = chart()!.options()!;
+
+		for (const axis of ['x', 'y']) {
+			expect(scales![axis]!.ticks).toEqual(expect.objectContaining({ font: { family: 'mono' } }));
+		}
+		expect(plugins!.legend!.labels).toEqual(expect.objectContaining({ font: { family: 'sans' } }));
+		expect(plugins!.tooltip).toEqual(expect.objectContaining(tooltip));
 	});
 
 	it('should spell the month out and give both values in BRL in the tooltip', () => {

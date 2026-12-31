@@ -12,7 +12,7 @@
 			#active="routerLinkActive"
 			[activated]="active.isActive"
 		>
-			<mat-icon matListItemIcon>{{ link.icon }}</mat-icon>
+			<mat-icon matListItemIcon [fontIcon]="link.icon" />
 			{{ link.label }}
 		</a>
 	}

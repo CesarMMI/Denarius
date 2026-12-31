@@ -45,6 +45,14 @@ describe('FileStart', () => {
 		expect(named.querySelectorAll('li')).toHaveLength(1);
 	});
 
+	it('should use the fixed-width font of the app, on the striped surface (FR-010)', async () => {
+		await render(linesOf('a;b'));
+
+		const style = getComputedStyle(element.querySelector('ol')!);
+		expect(style.fontFamily).toBe('var(--font-mono)');
+		expect(style.background).toContain('var(--color-surface-stripe)');
+	});
+
 	it('should show each line with its number', async () => {
 		await render(linesOf('05/11/2026;PADARIA SÃO JOÃO;-42,90\r\n04/11/2026;SALDO ANTERIOR;1.500,00\n\nfim'));
 

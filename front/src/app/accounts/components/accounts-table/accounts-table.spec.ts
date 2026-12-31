@@ -112,7 +112,22 @@ describe('AccountsTable', () => {
 		const negatives = (name: string) => cells(name).map((cell) => cell.classList.contains('negative'));
 		expect(negatives('currentBalance')).toEqual([false, false, true]);
 		expect(negatives('balance')).toEqual([true, false, false]);
-		expect(negatives('monthBalance')).toEqual([true, false, false]);
+		expect(negatives('monthBalance')).toEqual([false, false, false]);
+	});
+
+	it('should show in green only a positive month movement, never a balance (FR-006, FR-007)', () => {
+		const positives = (name: string) => cells(name).map((cell) => cell.classList.contains('positive'));
+
+		// Negative, zero and positive.
+		expect(positives('monthBalance')).toEqual([false, false, true]);
+		expect(positives('currentBalance')).toEqual([false, false, false]);
+		expect(positives('balance')).toEqual([false, false, false]);
+	});
+
+	it('should show the three values in the fixed-width font (FR-010)', () => {
+		for (const name of ['currentBalance', 'balance', 'monthBalance']) {
+			expect(cells(name).map((cell) => cell.classList.contains('figure'))).toEqual([true, true, true]);
+		}
 	});
 
 	it('should link the month movement to the transactions of the account in that month', async () => {

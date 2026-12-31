@@ -12,20 +12,22 @@ app-report-card {
 
 // A stat tile: a quiet label and the value as the loud part.
 mat-card-title {
-	font: var(--mat-sys-title-small);
-	letter-spacing: var(--mat-sys-title-small-tracking);
+	font: 600 var(--mat-sys-title-small-size) / var(--mat-sys-title-small-line-height) var(--font-serif);
 	color: var(--mat-sys-on-surface-variant);
 }
 
 mat-card-content {
+	container-type: inline-size;
 	display: flex;
 	flex-direction: column;
 	gap: 0.25rem;
 }
 
+// Every character takes 0.6em in this font, so the size that fits the card follows from the length of the value.
 .value {
-	font: var(--mat-sys-headline-small);
-	letter-spacing: var(--mat-sys-headline-small-tracking);
+	font: 600 min(var(--mat-sys-headline-small-size), 100cqi / (var(--length, 1) * 0.6)) /
+		var(--mat-sys-headline-small-line-height) var(--font-mono);
+	white-space: nowrap;
 }
 
 .caption {
@@ -34,11 +36,11 @@ mat-card-content {
 }
 
 .good {
-	color: var(--mat-sys-tertiary);
+	color: var(--color-text-positive);
 }
 
 .bad {
-	color: var(--mat-sys-error);
+	color: var(--color-feedback-danger);
 }
 
 @media (max-width: 1199.98px) {

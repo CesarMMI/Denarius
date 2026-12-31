@@ -4,9 +4,11 @@ Identidade visual e padrões de interface do front. Vale para toda feature; a sp
 
 ## Base
 
-- **Angular Material** com o tema do projeto (`src/styles.scss`). Tokens `--mat-sys-*` para cor, tipografia e forma, sem valores soltos.
+- **Livro-razão**: papel, tinta e réguas. Cor só onde ela diz algo; o resto é a cor do texto sobre o papel.
+- **Tokens próprios** (`src/_tokens.scss`): as cores, pelo papel de cada uma (`--color-*`), e as fontes (`--font-*`), sem valores soltos. O **Angular Material** recebe as cores deles pelos papéis `--mat-sys-*` (`src/material.scss`), de onde vêm também os tamanhos de letra e as formas.
 - **Densidade compacta**: o tema usa densidade `-2` e o `html` tem fonte de 14px (`src/material.scss`), para caber mais linhas por tela.
-- **Temas claro e escuro**, seguindo a preferência do sistema. Cores calculadas usam `light-dark(claro, escuro)`.
+- **Temas claro e escuro**, seguindo a preferência do sistema. Cada cor é um `light-dark(claro, escuro)`, e o `src/theme.spec.ts` confere o contraste de cada par nos dois temas: 4,5:1 no texto e 3:1 em bordas, foco e gráficos.
+- **Tudo vem do próprio app**: fontes, ícones e símbolo. Nenhum pedido sai para outro endereço além do da API.
 - **Campos de formulário** com aparência `outline`. **Tooltips** com 500 ms de atraso para aparecer e 200 ms para sumir.
 - **Idioma e formatos**: `pt-BR`. Dinheiro em BRL (`R$ 8.600,00`), data como `dd/mm/aaaa` (`dd/MM` em listas compactas), meses por extenso onde são nomeados.
 
@@ -24,16 +26,39 @@ Identidade visual e padrões de interface do front. Vale para toda feature; a sp
   - **Ação sobre a seleção** (hoje, só a exclusão nas transações): um botão `outlined` com ícone, a ação e a quantidade ("Excluir 3"), o primeiro do cabeçalho da página, só enquanto há seleção. Acima do limite, ele fica desabilitado, com o motivo à esquerda dele ("Selecione até 2.000 para excluir."). Enquanto a página busca as linhas não carregadas, ele mostra um spinner.
   - **Endereço:** guarda os filtros, o mês e a ordenação, só quando diferentes do padrão e sem criar entradas no histórico ([007](features/007-navegacao/spec.md)); o texto da busca, a seleção e a rolagem ficam fora. O mês de Relatórios segue a mesma regra. O item do menu abre a página sem filtros, também quando ela já está aberta.
 - **Listas paginadas** ([005](features/005-paginacao/spec.md)), nos layouts de importação: o paginador do Material (`shared/paging/list-paginator`) fica fixo abaixo das linhas, em português ("Itens por página", "1 – 10 de 60", "Primeira página", "Página anterior", "Próxima página", "Última página"), com 10, 25, 50 ou 100 itens e 10 por padrão. A página e o tamanho ficam no endereço (`page`, `pageSize`), só quando diferentes do padrão, sem criar entradas no histórico. Sem itens ou no erro, o paginador some e vale o estado da lista. A prévia da importação usa o mesmo paginador, mas com 50 linhas por padrão e sem nada no endereço, porque as linhas já estão todas no navegador.
-- **Passo a passo**: uma tarefa com decisões em sequência, como a importação, usa o `MatStepper` horizontal e linear num card só, com um passo por decisão e só o conteúdo do passo aberto. Os nomes dos passos ficam no alto e abrem os já concluídos. Embaixo ficam as ações: "Voltar" à esquerda e, à direita, "Avançar" ou, no último passo, a ação que conclui. Nomes e ações ficam à vista, e só o conteúdo rola; numa tabela, só as linhas. Se faltar preencher um campo, "Avançar" mostra o erro nele. Se faltar uma resposta ou uma correção, ele fica desabilitado, com o motivo ao lado. Um aviso sobre o que o passo pode desfazer, ou já desfez, fica junto das ações, fora do que rola; numa tabela, na linha das ações, para as linhas não mudarem de lugar quando ele sai.
+- **Passo a passo**: uma tarefa com decisões em sequência, como a importação, usa o `MatStepper` horizontal e linear num card só, com um passo por decisão e só o conteúdo do passo aberto. Os nomes dos passos ficam no alto e abrem os já concluídos; o aberto tem o nome em negrito, e os que faltam, o número num círculo claro. Embaixo ficam as ações: "Voltar" à esquerda e, à direita, "Avançar" ou, no último passo, a ação que conclui. Nomes e ações ficam à vista, e só o conteúdo rola; numa tabela, só as linhas. Se faltar preencher um campo, "Avançar" mostra o erro nele. Se faltar uma resposta ou uma correção, ele fica desabilitado, com o motivo ao lado. Um aviso sobre o que o passo pode desfazer, ou já desfez, fica junto das ações, fora do que rola; numa tabela, na linha das ações, para as linhas não mudarem de lugar quando ele sai.
 - **Prévia da importação** (`transaction-import/components/import-preview-table`): o checkbox do cabeçalho muda só as linhas que o filtro mostra, em todas as páginas, e nunca as que têm aviso. Sem nenhuma linha para mudar, ele fica desabilitado, com o motivo na dica e sem perder o foco.
-- **Início de um arquivo** (`transaction-import/components/file-start`): as primeiras linhas como texto, numa lista com o nome acessível do bloco ("Início do arquivo"), em fonte monoespaçada sobre `--mat-sys-surface-container`. Cada linha tem o número dela no arquivo, em cor mais fraca, e não quebra (o bloco rola na horizontal); a tabulação aparece como "→" em `--mat-sys-outline`, e uma linha longa é cortada com "…".
+- **Início de um arquivo** (`transaction-import/components/file-start`): as primeiras linhas como texto, numa lista com o nome acessível do bloco ("Início do arquivo"), na fonte de largura fixa sobre `--color-surface-stripe`. Cada linha tem o número dela no arquivo, em cor mais fraca, e não quebra (o bloco rola na horizontal); a tabulação aparece como "→" em `--color-text-muted`, e uma linha longa é cortada com "…".
 
 ## Cor
 
-- **Valor negativo** (saída) em vermelho (`--mat-sys-error`, classe global `.negative`). Entradas sem destaque.
+| Papel | Para quê |
+| --- | --- |
+| `surface-page`, `surface-raised` | O papel da página e do menu e, um tom acima, o dos cards, dos campos e dos diálogos |
+| `surface-stripe`, `surface-hover` | Um bloco dentro de um card e a linha ou opção sob o cursor |
+| `text-default`, `text-muted` | A tinta e o texto secundário. Os ícones também são de tinta, no lugar do tom mais fraco do Material. A tinta é ainda o fundo do botão principal, da opção marcada numa alternância, do item aberto do menu, dos tooltips e das mensagens, com o texto em papel |
+| `text-positive` | Dinheiro que entra e variação boa |
+| `feedback-danger` | Saldo negativo, variação ruim e erro |
+| `feedback-focus` | O foco do teclado, igual em todo o app |
+| `line-subtle`, `line-control` | As réguas entre linhas e as bordas dos campos |
+| `data-income`, `data-expense`, `data-other` | Só nos gráficos: receitas, despesas e "Outras" |
+
+- **Movimento** (o valor de uma transação, o "Saldo" de uma categoria, o "Movimento do mês" de uma conta): entrada em verde e negrito (classe global `.positive`), saída na cor do texto, com o sinal. Zero não tem marca.
+- **Saldo** (os de uma conta e, em Relatórios, o saldo, o projetado e a taxa de poupança): em vermelho quando negativo (classe global `.negative`), e na cor do texto quando positivo. Gastar não é erro: vermelho em uma saída, só nos gráficos.
+- **Links** na cor do texto, sublinhados.
+- **Foco do teclado**: o contorno azul do Material (`strong-focus-indicators`). Onde o fundo é de tinta (a alternância, o item aberto do menu e as mensagens, em volta da mensagem inteira) e no que não é do Material (as bolinhas de cor), um `outline` por fora. O contorno pede 4 px de folga onde um bloco que rola o cortaria, como nos diálogos.
+- **Símbolo** (`public/icon/denarius-icon.svg`): a tinta de cada tema, escrita no arquivo, porque uma imagem não enxerga os tokens. Os da aba e dos atalhos (`public/favicon/`) têm um contorno claro, para aparecer em qualquer fundo.
 - **Categoria e conta** aparecem como chip com o nome (`shared/mat-chip-color`): tons 90 e 30 da cor delas, o claro no fundo e o escuro no texto, trocados no tema escuro, com cerca de 7,2:1 de contraste (acima do AAA), qualquer que seja a cor. A cor vem da API, e a paleta padrão do diálogo (`shared/name-color-form`) é a mesma para as duas.
-- **Gráficos**: categorias nas cores delas e "Outras" em cor neutra; despesas no mesmo vermelho em todos; na comparação acumulada, mês atual em `primary` e mês anterior em `secondary`. Valores e eixos em pt-BR.
+- **Gráficos**: categorias nas cores delas e "Outras" em cor neutra; despesas no mesmo vermelho em todos; na comparação acumulada, o mês em vermelho e mais grosso, e o anterior em `text-muted` e fino. Valores e eixos em pt-BR. Um canvas não lê os tokens: as cores, as fontes e o tooltip vêm do `ChartThemeService`.
 - **Variações** (cards de resumo): seta, percentual e nome do mês anterior; a cor é semântica, e subir é bom para receita e saldo e ruim para despesa.
+
+## Fontes e ícones
+
+- **Com serifa** (Source Serif 4): o nome do app e os títulos de páginas, blocos e diálogos. **Sem serifa** (Source Sans 3): o resto.
+- **De largura fixa** (Source Code Pro, classe global `.figure`): o texto que é inteiro um valor, um percentual, uma quantidade ou uma data, numa coluna, num campo, num card ou no eixo de um gráfico. Um número com palavras em volta segue a frase. Num campo, a classe vai no `input`, e o `src/material.scss` passa a letra ao campo.
+- **Valor num card de Relatórios**: diminui até caber, por uma conta em CSS com o número de caracteres (`summary-cards`).
+- **Arquivos das fontes**: cinco `.woff2` em `src/fonts/`, com as licenças. Um peso ou uma fonte nova é um arquivo a mais, dentro dos 150 kB que o teste do tema confere.
+- **Ícones**: `<mat-icon fontIcon="add" />`, desenhado por `mask` na cor do texto. Um ícone novo entra em `src/_icons.scss`; sem isso, o teste do tema falha.
 
 ## Estados e feedback
 

@@ -742,7 +742,7 @@ describe('TransactionsPage', () => {
 			const link = element.querySelector<HTMLAnchorElement>('app-page-header a[href="/import"]')!;
 
 			expect(link.textContent).toContain('Importar');
-			expect(link.querySelector('mat-icon')?.textContent).toBe('upload_file');
+			expect(link.querySelector('mat-icon')?.getAttribute('data-mat-icon-name')).toBe('upload_file');
 			const actions = Array.from(element.querySelectorAll('app-page-header .actions > *'));
 			expect(actions.indexOf(link)).toBe(actions.indexOf(button('Nova transação')) - 1);
 		});

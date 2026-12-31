@@ -42,7 +42,7 @@
 					disabledInteractive
 					(click)="!beingDeleted && edit.emit(layout)"
 				>
-					<mat-icon>edit</mat-icon>
+					<mat-icon fontIcon="edit" />
 				</button>
 				<button
 					matIconButton
@@ -55,7 +55,7 @@
 					@if (beingDeleted) {
 						<mat-progress-spinner mode="indeterminate" diameter="20" />
 					} @else {
-						<mat-icon>delete</mat-icon>
+						<mat-icon fontIcon="delete" />
 					}
 				</button>
 			</div>

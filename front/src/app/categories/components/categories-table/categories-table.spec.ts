@@ -100,9 +100,20 @@ describe('CategoriesTable', () => {
 
 		const [negative, zero, positive] = Array.from(element.querySelectorAll('tr[mat-row] .mat-column-balance'));
 		expect(negative.textContent).toContain('1.842,55');
-		expect(negative.classList).toContain('negative');
+		// The balance of a category is a movement: green when money came in, and never red.
+		expect(negative.classList).not.toContain('negative');
+		expect(negative.classList).not.toContain('positive');
 		expect(zero.classList).not.toContain('negative');
+		expect(zero.classList).not.toContain('positive');
+		expect(positive.classList).toContain('positive');
 		expect(positive.classList).not.toContain('negative');
+	});
+
+	it('should show the count and the balance in the fixed-width font (FR-010)', () => {
+		for (const name of ['transactionCount', 'balance']) {
+			const cells = Array.from(element.querySelectorAll(`tr[mat-row] .mat-column-${name}`));
+			expect(cells.map((cell) => cell.classList.contains('figure'))).toEqual([true, true, true]);
+		}
 	});
 
 	it('should show a name with markup as plain text in the chip', async () => {

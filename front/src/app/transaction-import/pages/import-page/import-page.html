@@ -26,7 +26,7 @@
 					<input #fileInput hidden type="file" accept=".csv,.txt" (change)="chooseFile($event)" />
 					<div class="file">
 						<button matButton="outlined" [disabled]="importing()" (click)="fileInput.click()">
-							<mat-icon>upload_file</mat-icon>
+							<mat-icon fontIcon="upload_file" />
 							<span>Escolher arquivo</span>
 						</button>
 						@if (fileName()) {
@@ -201,6 +201,14 @@
 					}
 				</div>
 			</mat-step>
+			<ng-template matStepperIcon="edit">
+				<span class="cdk-visually-hidden">{{ stepperIntl.editableLabel }}</span>
+				<mat-icon fontIcon="edit" />
+			</ng-template>
+			<ng-template matStepperIcon="done">
+				<span class="cdk-visually-hidden">{{ stepperIntl.completedLabel }}</span>
+				<mat-icon fontIcon="check" />
+			</ng-template>
 		</mat-stepper>
 	</mat-card>
 }

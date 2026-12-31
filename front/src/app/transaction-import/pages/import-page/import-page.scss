@@ -35,8 +35,11 @@ mat-stepper {
 	flex-direction: column;
 	gap: 1rem;
 	min-height: 0;
-	// Room for the outline and the label of the first fields, which the scrolling block would cut.
+	// Room for the outline and the label of the first fields, and for the focus of the filter of the preview, which the
+	// scrolling block would cut. The margin keeps the content where it was.
 	padding-top: 0.5rem;
+	padding-left: 4px;
+	margin-left: -4px;
 	overflow: auto;
 
 	> :not(app-import-preview-table) {

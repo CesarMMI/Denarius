@@ -66,6 +66,7 @@ Each of these cost an investigation; the last one hangs the test without an erro
 - **`mat-select` bound with `[formField]` goes through its ControlValueAccessor**: `triggerEventHandler('valueChange')` does not change the form. Use `MatSelectHarness.clickOptions({ text })`. For `MonthField`, `By.directive(MonthField)` then `componentInstance.value.set(new Date(...))`.
 - **Debounced text filters** (`debounce(path.x!, 300)`) update the model only after the pause, or at once on blur (`markAsTouched` flushes). Test both: `MatInputHarness.setValue` + 300 ms; `setValue` + `.blur()`.
 - **`expectOne`/`expectNone` with a string compare it with the URL *with* its query string.** For a request with params (the lists always send `orderBy`/`asc`, the reports `month`), use a predicate on `req.url`, or `expectNone` never fails. And call `expectNone` before awaiting stability: after `await fixture.whenStable()`, a pending reload hangs the test and the assertion never runs.
+- **An icon has no text**: read it from the `data-mat-icon-name` of its `mat-icon`. That it is drawn, and the colors, fonts and contrast, are in CSS, which jsdom doesn't apply: `src/theme.spec.ts` reads the style files as text. A class that is there may still lose to a style of Material, so look at the page too.
 - **Navigating the real routes loads the lazy pages inside the test.** With the app's `routes`, `navigateByUrl` runs each `loadChildren`/`loadComponent`, and the first load of a page brings Material and forms (Chart.js for `/reports`) into the worker within the test's 5 s timeout: the test passes alone and times out now and then under the full suite. Import each page the navigation reaches for its side effect (`import './transactions/pages/transactions-page/transactions-page';`), with a comment saying why, so the cost moves to the import phase. Don't raise the timeout.
 - **In page specs, never drive an action through a harness when it triggers a list request**: the harness's `whenStable()` waits on the request and hangs forever. Change filters through the filters component's `model` (`filters()!.filters.set({...})`) and sort by clicking the column's `th.mat-sort-header` (`sortBy('Saldo')`), then `expectList()`.
 
@@ -73,7 +74,7 @@ Each of these cost an investigation; the last one hangs the test without an erro
 
 - **Service**: `list()` params — default, empty filters skipped, sort as `orderBy`/`asc`, `page`/`pageSize`, all filters together (exact `params.toString()`); the page the API sent passes through; each mutation's method, URL, body and response.
 - **Table**:
-  - rows in the order loaded; formatted money/dates (pt-BR) and `.negative` only below zero;
+  - rows in the order loaded; formatted money/dates (pt-BR), in `.figure`; `.positive` only on money that came in and `.negative` only on a balance below zero, with neither on zero;
   - spinner while `firstLoading`, error text, empty text;
   - `edit`/`delete` emit the right row; disabled actions and their tooltip (`injector.get(MatTooltip).message`), and the actions of a row being deleted;
   - the `select` column: the name of each row's checkbox, and the header's label, `checked`, `indeterminate` and `disabled` for each state;

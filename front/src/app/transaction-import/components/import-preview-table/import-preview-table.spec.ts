@@ -157,10 +157,25 @@ describe('ImportPreviewTable', () => {
 			expect(cell(4, 'value').textContent).toContain('42,90');
 		});
 
-		it('should mark only the negative values', () => {
-			expect(cell(4, 'value').classList).toContain('negative');
+		it('should mark only the positive values, in green (FR-005, FR-006)', async () => {
+			await setEntries([entry(0), entry(1, {}, { line: 9, value: 1500 }), entry(2, {}, { line: 10, value: 0 })]);
+
+			expect(cell(4, 'value').textContent).toContain('-R$');
+			expect(cell(4, 'value').textContent).toContain('42,90');
 			expect(cell(9, 'value').textContent).toContain('1.500,00');
-			expect(cell(9, 'value').classList).not.toContain('negative');
+			expect(cell(9, 'value').classList).toContain('positive');
+			for (const line of [4, 10]) {
+				expect(cell(line, 'value').classList).not.toContain('positive');
+			}
+			for (const line of [4, 9, 10]) {
+				expect(cell(line, 'value').classList).not.toContain('negative');
+			}
+		});
+
+		it('should show the line, the date and the value in the fixed-width font (FR-010)', () => {
+			for (const column of ['line', 'date', 'value']) {
+				expect(cell(4, column).classList).toContain('figure');
+			}
 		});
 
 		it('should show the category of each valid row', async () => {

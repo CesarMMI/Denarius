@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { inject, makeEnvironmentProviders, provideEnvironmentInitializer } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS, MatFormFieldDefaultOptions } from '@angular/material/form-field';
+import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { MAT_TOOLTIP_DEFAULT_OPTIONS, MatTooltipDefaultOptions } from '@angular/material/tooltip';
 import { filter, fromEvent } from 'rxjs';
 
@@ -34,5 +35,6 @@ export const provideMaterial = () =>
 				hideDelay: 200,
 			} as MatTooltipDefaultOptions,
 		},
+		{ provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'app-icon' } },
 		provideEnvironmentInitializer(keepFocusOnMessageClick),
 	]);

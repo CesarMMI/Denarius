@@ -1,14 +1,65 @@
 @use '@angular/material' as mat;
-@use 'material-theme' as theme;
+
+// Every color role of Material, in the colors of the design.
+$roles: (
+	primary: var(--color-text-default),
+	on-primary: var(--color-surface-page),
+	primary-container: var(--color-surface-hover),
+	on-primary-container: var(--color-text-default),
+	secondary: var(--color-text-muted),
+	on-secondary: var(--color-surface-page),
+	secondary-container: var(--color-surface-hover),
+	on-secondary-container: var(--color-text-default),
+	tertiary: var(--color-text-positive),
+	on-tertiary: var(--color-surface-page),
+	tertiary-container: var(--color-surface-hover),
+	on-tertiary-container: var(--color-text-default),
+	error: var(--color-feedback-danger),
+	on-error: var(--color-surface-page),
+	error-container: var(--color-surface-hover),
+	on-error-container: var(--color-feedback-danger),
+	background: var(--color-surface-page),
+	on-background: var(--color-text-default),
+	surface: var(--color-surface-page),
+	surface-dim: var(--color-surface-stripe),
+	surface-bright: var(--color-surface-raised),
+	surface-container-lowest: var(--color-surface-raised),
+	surface-container-low: var(--color-surface-raised),
+	surface-container: var(--color-surface-raised),
+	surface-container-high: var(--color-surface-raised),
+	surface-container-highest: var(--color-surface-hover),
+	surface-variant: var(--color-surface-hover),
+	surface-tint: var(--color-text-default),
+	on-surface: var(--color-text-default),
+	on-surface-variant: var(--color-text-muted),
+	outline: var(--color-line-control),
+	outline-variant: var(--color-line-subtle),
+	inverse-surface: var(--color-text-default),
+	inverse-on-surface: var(--color-surface-page),
+	inverse-primary: var(--color-surface-page),
+);
 
 html {
 	font-size: 14px;
 
 	@include mat.theme(
 		(
-			color: theme.$palette,
-			typography: Roboto,
+			color: mat.$azure-palette,
+			typography: (
+				plain-family: var(--font-sans),
+				brand-family: var(--font-serif),
+				bold-weight: 600,
+				medium-weight: 600,
+				regular-weight: 400,
+			),
 			density: -2,
+		),
+		$overrides: $roles
+	);
+	@include mat.strong-focus-indicators(
+		(
+			border-color: var(--color-feedback-focus),
+			border-width: 2px,
 		)
 	);
 
@@ -22,7 +73,9 @@ html {
 	);
 	@include mat.button-toggle-overrides(
 		(
-			divider-color: var(--mat-sys-outline-variant),
+			divider-color: var(--color-line-control),
+			selected-state-background-color: var(--color-text-default),
+			selected-state-text-color: var(--color-surface-page),
 			shape: var(--mat-sys-corner-extra-small),
 		)
 	);
@@ -37,42 +90,80 @@ html {
 			container-shape-radius: var(--mat-sys-corner-full),
 		)
 	);
+	// Material draws the icons weaker than the text; in the design they are ink too.
+	@include mat.datepicker-overrides(
+		(
+			toggle-icon-color: var(--color-text-default),
+			calendar-navigation-button-icon-color: var(--color-text-default),
+			calendar-period-button-icon-color: var(--color-text-default),
+		)
+	);
 	@include mat.dialog-overrides(
 		(
 			container-color: var(--mat-sys-surface-container-low),
 		)
 	);
+	@include mat.expansion-overrides(
+		(
+			header-indicator-color: var(--color-text-default),
+			header-text-font: var(--font-serif),
+		)
+	);
 	@include mat.form-field-overrides(
 		(
-			outlined-outline-color: var(--mat-sys-outline-variant),
+			leading-icon-color: var(--color-text-default),
+			trailing-icon-color: var(--color-text-default),
+			enabled-select-arrow-color: var(--color-text-default),
+			outlined-outline-color: var(--color-line-control),
+			outlined-focus-outline-color: var(--color-feedback-focus),
+			outlined-focus-label-text-color: var(--color-feedback-focus),
+		)
+	);
+	@include mat.icon-button-overrides(
+		(
+			icon-color: var(--color-text-default),
 		)
 	);
 	@include mat.list-overrides(
 		(
+			list-item-leading-icon-color: var(--color-text-default),
 			active-indicator-shape: var(--mat-sys-corner-extra-small),
+			active-indicator-color: var(--color-text-default),
 		)
 	);
 	@include mat.paginator-overrides(
 		(
 			container-background-color: transparent,
+			enabled-icon-color: var(--color-text-default),
+		)
+	);
+	@include mat.select-overrides(
+		(
+			enabled-arrow-color: var(--color-text-default),
 		)
 	);
 	@include mat.sidenav-overrides(
 		(
 			container-width: min(300px, 20%),
 			container-shape: 0,
-			container-background-color: var(--mat-sys-surface-container-low),
+			container-background-color: var(--color-surface-page),
 		)
 	);
+	// Only the open step and the ones done are ink. The blue shows the focus, so the grey block would say it twice.
 	@include mat.stepper-overrides(
 		(
 			container-color: transparent,
+			header-icon-background-color: var(--color-surface-hover),
+			header-icon-foreground-color: var(--color-text-muted),
+			header-label-text-weight: 400,
+			header-selected-state-label-text-color: var(--color-text-default),
+			header-focus-state-layer-color: transparent,
 		)
 	);
 	@include mat.table-overrides(
 		(
 			background-color: transparent,
-			row-item-outline-color: var(--mat-sys-surface-container-high),
+			row-item-outline-color: var(--color-line-subtle),
 		)
 	);
 	@include mat.toolbar-overrides(
@@ -84,20 +175,43 @@ html {
 
 body {
 	margin: 0;
-	color-scheme: light dark;
 	background-color: var(--mat-sys-surface);
 	color: var(--mat-sys-on-surface);
 	font: var(--mat-sys-body-medium);
 }
 
 a {
-	text-decoration: none;
-	color: var(--mat-sys-primary);
+	color: inherit;
+}
 
-	&:hover {
-		text-decoration: underline;
-		color: var(--mat-sys-on-primary-container);
-	}
+// Material shows the focus of its own controls (strong-focus-indicators, above); this is for the others.
+:focus-visible {
+	outline: 2px solid var(--color-feedback-focus);
+	outline-offset: 2px;
+}
+
+// The chosen option and the messages are ink, where the blue would not show. The group cuts what goes past its border, and
+// a message has a single button, so the blue goes around the whole of each.
+.mat-button-toggle-group:has(:focus-visible),
+.mdc-snackbar__surface:has(:focus-visible) {
+	--mat-focus-indicator-display: none;
+	outline: 2px solid var(--color-feedback-focus);
+	outline-offset: 2px;
+}
+
+// A field is a tone above the page, also where no card is under it.
+.mat-mdc-text-field-wrapper {
+	background-color: var(--color-surface-raised);
+	border-radius: var(--mat-sys-corner-extra-small);
+}
+
+// An input takes the letters of its field, over the ones of its class.
+.mat-mdc-form-field:has(.figure) {
+	@include mat.form-field-overrides(
+		(
+			container-text-font: var(--font-mono),
+		)
+	);
 }
 
 .mat-toolbar h1 {

@@ -1,11 +1,11 @@
 <form>
 	<mat-form-field>
 		<mat-label>Nome</mat-label>
-		<mat-icon matIconPrefix>search</mat-icon>
+		<mat-icon matIconPrefix fontIcon="search" />
 		<input matInput [formField]="form.name!" />
 		@if (form.name?.()?.value()) {
 			<button matSuffix matIconButton type="button" aria-label="Limpar nome" (click)="clear($event, 'name')">
-				<mat-icon>close</mat-icon>
+				<mat-icon fontIcon="close" />
 			</button>
 		}
 	</mat-form-field>
@@ -24,7 +24,7 @@
 				aria-label="Limpar transações"
 				(click)="clear($event, 'withTransaction')"
 			>
-				<mat-icon>close</mat-icon>
+				<mat-icon fontIcon="close" />
 			</button>
 		}
 	</mat-form-field>
@@ -44,7 +44,7 @@
 				aria-label="Limpar saldo no fim do mês"
 				(click)="clear($event, 'balanceSign')"
 			>
-				<mat-icon>close</mat-icon>
+				<mat-icon fontIcon="close" />
 			</button>
 		}
 	</mat-form-field>

@@ -2,6 +2,8 @@ form {
 	display: flex;
 	flex-direction: column;
 	width: 400px;
+	// The focus around the last colors, which the dialog would cut.
+	padding-bottom: 4px;
 }
 
 .colors {

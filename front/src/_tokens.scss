@@ -1,0 +1,23 @@
+// The colors and the fonts of the design ("Livro-razão"), by role. docs/design.md says what each one is for.
+html {
+	color-scheme: light dark;
+
+	--color-surface-page: light-dark(#f4f4ec, #161511);
+	--color-surface-stripe: light-dark(#ede8dc, #1f1e19);
+	--color-surface-hover: light-dark(#e3dcca, #2d2b24);
+	--color-surface-raised: light-dark(#fdfcf8, #23221c);
+	--color-text-default: light-dark(#21201b, #eae8df);
+	--color-text-muted: light-dark(#605a50, #a5a296);
+	--color-text-positive: light-dark(#046a2f, #67d283);
+	--color-line-subtle: light-dark(#d2ccbd, #38362e);
+	--color-line-control: light-dark(#7c766a, #7d7a6e);
+	--color-feedback-danger: light-dark(#a32b20, #f08e80);
+	--color-feedback-focus: light-dark(#2a54a8, #8db0f0);
+	--color-data-income: light-dark(#2e9848, #67d283);
+	--color-data-expense: light-dark(#a8352a, #dd7466);
+	--color-data-other: light-dark(#7c858c, #858e96);
+
+	--font-serif: 'Source Serif 4', Georgia, serif;
+	--font-sans: 'Source Sans 3', system-ui, sans-serif;
+	--font-mono: 'Source Code Pro', ui-monospace, Consolas, monospace;
+}

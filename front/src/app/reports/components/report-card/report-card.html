@@ -12,7 +12,7 @@
 		} @else if (resource.error()) {
 			<p>{{ errorText() }}</p>
 			<button matButton (click)="retry.emit()">
-				<mat-icon>refresh</mat-icon>
+				<mat-icon fontIcon="refresh" />
 				Tentar novamente
 			</button>
 		} @else if (empty()) {

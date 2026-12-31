@@ -6,7 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TooltipItem, TooltipModel } from 'chart.js';
 import { BaseChartDirective } from 'ng2-charts';
-import { ChartColors, ChartThemeService } from '../../services/chart-theme.service';
+import { ChartColors, ChartFonts, ChartThemeService, ChartTooltipStyle } from '../../services/chart-theme.service';
 import { FakeChart } from '../../testing/fake-chart';
 import { buildCategoryExpense, buildExpensesByCategory } from '../../testing/report-fixtures';
 import { ExpensesByCategory } from '../../types/report';
@@ -19,11 +19,18 @@ describe('ExpensesByCategoryChart', () => {
 		expense: 'red',
 		income: 'green',
 		neutral: 'gray',
-		primary: 'amber',
-		primaryVariant: 'brown',
+		muted: 'faded',
 		text: 'ink',
 		grid: 'line',
 		surface: 'card',
+	};
+	const fonts: ChartFonts = { text: 'sans', figure: 'mono' };
+	const tooltip: ChartTooltipStyle = {
+		backgroundColor: 'ink',
+		titleColor: 'card',
+		bodyColor: 'card',
+		titleFont: { family: 'sans' },
+		bodyFont: { family: 'sans' },
 	};
 
 	let fixture: ComponentFixture<ExpensesByCategoryChart>;
@@ -32,7 +39,13 @@ describe('ExpensesByCategoryChart', () => {
 
 	beforeEach(async () => {
 		TestBed.configureTestingModule({
-			providers: [provideLocale(), { provide: ChartThemeService, useValue: { colors: signal(colors) } }],
+			providers: [
+				provideLocale(),
+				{
+					provide: ChartThemeService,
+					useValue: { colors: signal(colors), fonts: signal(fonts), tooltip: signal(tooltip) },
+				},
+			],
 		});
 		TestBed.overrideComponent(ExpensesByCategoryChart, {
 			remove: { imports: [BaseChartDirective] },
@@ -138,6 +151,13 @@ describe('ExpensesByCategoryChart', () => {
 		expect(legend.position).toBe('left');
 		expect(legend.labels).toEqual(expect.objectContaining({ color: 'ink', usePointStyle: true }));
 		expect(chart()!.options()!.maintainAspectRatio).toBe(false);
+	});
+
+	it('should write the legend and the tooltip in the text font, the tooltip in its own colors', () => {
+		const { plugins } = chart()!.options()!;
+
+		expect(plugins!.legend!.labels).toEqual(expect.objectContaining({ font: { family: 'sans' } }));
+		expect(plugins!.tooltip).toEqual(expect.objectContaining(tooltip));
 	});
 
 	it('should describe the chart', () => {

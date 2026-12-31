@@ -78,6 +78,7 @@ interface ReadState {
 	providers: [{ provide: MatStepperIntl, useClass: PtBrStepperIntl }],
 })
 export class ImportPage {
+	protected readonly stepperIntl = inject(MatStepperIntl);
 	private readonly accountListService = inject(AccountListService);
 	private readonly categoryListService = inject(CategoryListService);
 	private readonly layoutsService = inject(ImportLayoutsService);

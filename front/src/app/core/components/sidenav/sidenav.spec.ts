@@ -37,14 +37,19 @@ describe('Sidenav', () => {
 		return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a[mat-list-item]'));
 	}
 
+	/** The icon of a link, which is a drawing, and its text. */
+	function section(link: HTMLAnchorElement) {
+		return `${link.querySelector('mat-icon')?.getAttribute('data-mat-icon-name')} ${link.textContent?.trim()}`;
+	}
+
 	function activeLinks() {
 		return links()
 			.filter((link) => link.classList.contains('mdc-list-item--activated'))
-			.map((link) => link.textContent?.trim());
+			.map(section);
 	}
 
 	it('should list the sections in order, with "Importação" after "Transações"', () => {
-		expect(links().map((link) => link.textContent?.trim())).toEqual([
+		expect(links().map(section)).toEqual([
 			'insights Relatórios',
 			'receipt_long Transações',
 			'upload_file Importação',

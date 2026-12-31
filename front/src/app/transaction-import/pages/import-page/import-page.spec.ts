@@ -2615,6 +2615,28 @@ describe('ImportPage', () => {
 			);
 		}
 
+		it('should name a concluded and an editable step in Portuguese, with no name of an icon', async () => {
+			const header = (name: string) => stepName(name).textContent ?? '';
+			const iconName = /edit|done|create|check/;
+			await readWithNubank();
+			advance();
+			advance();
+
+			expect(header('Arquivo')).toContain('Editável');
+			expect(header('Arquivo')).toContain('Arquivo');
+			expect(header('Arquivo')).not.toMatch(iconName);
+
+			// While the batch is sent, the steps before can't be edited: they are only concluded.
+			button('Importar 2 transações')!.click();
+			fixture.detectChanges();
+			const request = httpTesting.expectOne((req) => req.url === 'transactions/batch');
+
+			expect(header('Arquivo')).toContain('Concluído');
+			expect(header('Arquivo')).toContain('Arquivo');
+			expect(header('Arquivo')).not.toMatch(iconName);
+			request.flush({ created: 2 });
+		});
+
 		it('should show the progress of the lists in place of the steps', async () => {
 			create();
 			TestBed.tick();

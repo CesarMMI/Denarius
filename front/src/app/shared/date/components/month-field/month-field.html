@@ -2,6 +2,7 @@
 	<mat-label>Mês</mat-label>
 	<input
 		matInput
+		class="figure"
 		readonly
 		placeholder="Todos os meses"
 		[matDatepicker]="picker"
@@ -11,7 +12,7 @@
 	/>
 	@if (clearable() && value()) {
 		<button matIconButton matIconSuffix type="button" aria-label="Limpar mês" (click)="value.set(null)">
-			<mat-icon>close</mat-icon>
+			<mat-icon fontIcon="close" />
 		</button>
 	}
 	<mat-datepicker-toggle matIconPrefix [for]="picker" />

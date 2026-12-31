@@ -178,6 +178,12 @@ describe('TransactionForm', () => {
 			expect(select('Conta').textContent).toContain('Conta corrente');
 		});
 
+		it('should show the value and the date in the fixed-width font (FR-010)', () => {
+			expect(input('value').classList).toContain('figure');
+			expect(input('date').classList).toContain('figure');
+			expect(input('description').classList).not.toContain('figure');
+		});
+
 		it('should ask for the account right after the category', () => {
 			expect(Array.from(element.querySelectorAll('mat-label')).map((label) => label.textContent?.trim())).toEqual([
 				'Valor',

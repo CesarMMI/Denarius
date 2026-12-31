@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TooltipItem, TooltipModel } from 'chart.js';
 import { BaseChartDirective } from 'ng2-charts';
-import { ChartColors, ChartThemeService } from '../../services/chart-theme.service';
+import { ChartColors, ChartFonts, ChartThemeService, ChartTooltipStyle } from '../../services/chart-theme.service';
 import { FakeChart } from '../../testing/fake-chart';
 import { buildCumulativeExpenseComparison } from '../../testing/report-fixtures';
 import { CumulativeExpenseComparison } from '../../types/report';
@@ -14,11 +14,18 @@ describe('CumulativeComparisonChart', () => {
 		expense: 'red',
 		income: 'green',
 		neutral: 'gray',
-		primary: 'amber',
-		primaryVariant: 'brown',
+		muted: 'faded',
 		text: 'ink',
 		grid: 'line',
 		surface: 'card',
+	};
+	const fonts: ChartFonts = { text: 'sans', figure: 'mono' };
+	const tooltip: ChartTooltipStyle = {
+		backgroundColor: 'ink',
+		titleColor: 'card',
+		bodyColor: 'card',
+		titleFont: { family: 'sans' },
+		bodyFont: { family: 'sans' },
 	};
 
 	let fixture: ComponentFixture<CumulativeComparisonChart>;
@@ -26,7 +33,14 @@ describe('CumulativeComparisonChart', () => {
 	let comparison: WritableSignal<ResourceSnapshot<CumulativeExpenseComparison | undefined>>;
 
 	beforeEach(async () => {
-		TestBed.configureTestingModule({ providers: [{ provide: ChartThemeService, useValue: { colors: signal(colors) } }] });
+		TestBed.configureTestingModule({
+			providers: [
+				{
+					provide: ChartThemeService,
+					useValue: { colors: signal(colors), fonts: signal(fonts), tooltip: signal(tooltip) },
+				},
+			],
+		});
 		TestBed.overrideComponent(CumulativeComparisonChart, {
 			remove: { imports: [BaseChartDirective] },
 			add: { imports: [FakeChart] },
@@ -60,14 +74,26 @@ describe('CumulativeComparisonChart', () => {
 		expect(data.datasets[1].data).toEqual([100, 100, 800, 800, null]);
 	});
 
-	it('should name the lines after the months, the month in the primary color and the one before in its variant', () => {
+	it('should name the lines after the months, the month thick in the expense color and the one before thin and muted', () => {
 		const [current, previous] = chart()!.data()!.datasets;
 
-		expect(current).toEqual(expect.objectContaining({ label: 'outubro de 2026', borderColor: 'amber', borderWidth: 2 }));
-		expect(previous).toEqual(expect.objectContaining({ label: 'setembro de 2026', borderColor: 'brown' }));
+		expect(current).toEqual(expect.objectContaining({ label: 'outubro de 2026', borderColor: 'red', borderWidth: 3 }));
+		expect(previous).toEqual(
+			expect.objectContaining({ label: 'setembro de 2026', borderColor: 'faded', borderWidth: 1.5 }),
+		);
 		expect(chart()!.options()!.plugins!.legend!.labels).toEqual(
 			expect.objectContaining({ color: 'ink', pointStyle: 'line' }),
 		);
+	});
+
+	it('should write the axes in the fixed-width font, and the legend and the tooltip in the text one', () => {
+		const { scales, plugins } = chart()!.options()!;
+
+		for (const axis of ['x', 'y']) {
+			expect(scales![axis]!.ticks).toEqual(expect.objectContaining({ font: { family: 'mono' } }));
+		}
+		expect(plugins!.legend!.labels).toEqual(expect.objectContaining({ font: { family: 'sans' } }));
+		expect(plugins!.tooltip).toEqual(expect.objectContaining(tooltip));
 	});
 
 	it('should compare a January with December of the year before', async () => {

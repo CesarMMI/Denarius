@@ -98,6 +98,12 @@ describe('ReadingForm', () => {
 			expect(await (await checkbox('Inverter o sinal dos valores')).isChecked()).toBe(false);
 		});
 
+		it('should show the two numbers in the fixed-width font (FR-010)', () => {
+			const numbers = Array.from(element.querySelectorAll('input[type="number"]'));
+
+			expect(numbers.map((number) => number.classList.contains('figure'))).toEqual([true, true]);
+		});
+
 		it('should offer the separators, the date formats and the value formats', async () => {
 			expect(await optionsOf('Separador')).toEqual(['Ponto e vírgula', 'Vírgula', 'Tabulação', 'Barra vertical', 'Outro']);
 			expect(await optionsOf('Formato da data')).toEqual(['Dia/mês/ano', 'Mês/dia/ano', 'Ano/mês/dia']);

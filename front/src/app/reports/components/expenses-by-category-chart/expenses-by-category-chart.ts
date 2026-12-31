@@ -66,9 +66,16 @@ export class ExpensesByCategoryChart {
 			plugins: {
 				legend: {
 					position: 'left',
-					labels: { color: this.theme.colors().text, usePointStyle: true, pointStyle: 'circle', boxWidth: 8 },
+					labels: {
+						color: this.theme.colors().text,
+						font: { family: this.theme.fonts().text },
+						usePointStyle: true,
+						pointStyle: 'circle',
+						boxWidth: 8,
+					},
 				},
 				tooltip: {
+					...this.theme.tooltip(),
 					callbacks: {
 						label: (item) => `${item.label}: ${money.format(items[item.dataIndex].amount)}`,
 					},

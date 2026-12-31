@@ -14,9 +14,8 @@ import { ReportCard } from '../report-card/report-card';
 	imports: [BaseChartDirective, ReportCard],
 })
 export class CumulativeComparisonChart {
-	/** Thin lines; a day's points only show under the pointer. */
+	/** A day's points only show under the pointer. */
 	private static readonly lines = {
-		borderWidth: 2,
 		pointRadius: 0,
 		pointHoverRadius: 4,
 		pointHitRadius: 12,
@@ -61,15 +60,18 @@ export class CumulativeComparisonChart {
 				{
 					label: this.monthNames().current,
 					data: line(comparison?.currentMonth),
-					borderColor: colors.primary,
-					backgroundColor: colors.primary,
+					// Thicker, so the two lines differ without their colors too.
+					borderWidth: 3,
+					borderColor: colors.expense,
+					backgroundColor: colors.expense,
 					...CumulativeComparisonChart.lines,
 				},
 				{
 					label: this.monthNames().previous,
 					data: line(comparison?.previousMonth),
-					borderColor: colors.primaryVariant,
-					backgroundColor: colors.primaryVariant,
+					borderWidth: 1.5,
+					borderColor: colors.muted,
+					backgroundColor: colors.muted,
 					...CumulativeComparisonChart.lines,
 				},
 			],
@@ -78,25 +80,36 @@ export class CumulativeComparisonChart {
 
 	protected readonly options = computed<ChartOptions<'line'>>(() => {
 		const colors = this.theme.colors();
+		const fonts = this.theme.fonts();
 		return {
 			maintainAspectRatio: false,
 			// One tooltip per day, with both months.
 			interaction: { mode: 'index', intersect: false },
 			scales: {
-				x: { grid: { display: false }, border: { color: colors.grid }, ticks: { color: colors.text, maxRotation: 0 } },
+				x: {
+					grid: { display: false },
+					border: { color: colors.grid },
+					ticks: { color: colors.text, font: { family: fonts.figure }, maxRotation: 0 },
+				},
 				y: {
 					beginAtZero: true,
 					grid: { color: colors.grid },
 					border: { display: false },
-					ticks: { color: colors.text, callback: (value) => compactMoney.format(Number(value)), count: 5 },
+					ticks: {
+						color: colors.text,
+						font: { family: fonts.figure },
+						callback: (value) => compactMoney.format(Number(value)),
+						count: 5,
+					},
 				},
 			},
 			plugins: {
 				legend: {
 					position: 'top',
-					labels: { color: colors.text, usePointStyle: true, pointStyle: 'line' },
+					labels: { color: colors.text, font: { family: fonts.text }, usePointStyle: true, pointStyle: 'line' },
 				},
 				tooltip: {
+					...this.theme.tooltip(),
 					filter: (item) => item.parsed.y !== null,
 					callbacks: {
 						title: (items) => `Dia ${items[0].label}`,

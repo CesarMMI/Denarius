@@ -8,8 +8,8 @@ ol {
 	overflow-x: auto;
 	list-style: none;
 	font: var(--mat-sys-body-medium);
-	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-	background: var(--mat-sys-surface-container);
+	font-family: var(--font-mono);
+	background: var(--color-surface-stripe);
 	border-radius: var(--mat-sys-corner-small);
 }
 
@@ -32,5 +32,5 @@ li {
 }
 
 .tab {
-	color: var(--mat-sys-outline);
+	color: var(--color-text-muted);
 }

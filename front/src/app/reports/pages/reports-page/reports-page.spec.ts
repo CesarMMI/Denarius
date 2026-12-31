@@ -15,7 +15,7 @@ import { LateChanges } from '../../../shared/late-changes/late-changes';
 import { ExpensesByCategoryChart } from '../../components/expenses-by-category-chart/expenses-by-category-chart';
 import { IncomeVsExpenseChart } from '../../components/income-vs-expense-chart/income-vs-expense-chart';
 import { TransactionsList } from '../../components/transactions-list/transactions-list';
-import { ChartColors, ChartThemeService } from '../../services/chart-theme.service';
+import { ChartColors, ChartFonts, ChartThemeService, ChartTooltipStyle } from '../../services/chart-theme.service';
 import { FakeChart } from '../../testing/fake-chart';
 import {
 	buildCumulativeExpenseComparison,
@@ -34,11 +34,18 @@ describe('ReportsPage', () => {
 		expense: 'red',
 		income: 'green',
 		neutral: 'gray',
-		primary: 'amber',
-		primaryVariant: 'brown',
+		muted: 'faded',
 		text: 'ink',
 		grid: 'line',
 		surface: 'card',
+	};
+	const fonts: ChartFonts = { text: 'sans', figure: 'mono' };
+	const tooltip: ChartTooltipStyle = {
+		backgroundColor: 'ink',
+		titleColor: 'card',
+		bodyColor: 'card',
+		titleFont: { family: 'sans' },
+		bodyFont: { family: 'sans' },
 	};
 	const reports = {
 		summary: buildMonthlySummary({ month: '2026-10' }),
@@ -63,7 +70,10 @@ describe('ReportsPage', () => {
 				provideHttpClient(),
 				provideHttpClientTesting(),
 				provideRouter([]),
-				{ provide: ChartThemeService, useValue: { colors: signal(colors) } },
+				{
+					provide: ChartThemeService,
+					useValue: { colors: signal(colors), fonts: signal(fonts), tooltip: signal(tooltip) },
+				},
 			],
 		});
 		for (const chart of [ExpensesByCategoryChart, IncomeVsExpenseChart, CumulativeComparisonChart]) {

@@ -153,13 +153,28 @@ describe('TransactionsList', () => {
 		expect(rows.some((row) => row.classList.contains('same-date'))).toBe(false);
 	});
 
-	it('should sign the amounts and mark the expenses in red', () => {
-		const [expense, income] = column('amount');
+	it('should sign the amounts and mark only the income, in green (FR-005, FR-006)', async () => {
+		const nada = buildMonthlyTransaction({ id: 't3', date: '2026-09-01', type: 'in', amount: 0 });
+		transactions.set({ status: 'resolved', value: [presente, salario, nada] });
+		await fixture.whenStable();
+
+		const [expense, income, zero] = column('amount');
 
 		expect(text(expense)).toBe('-R$ 70,00');
-		expect(expense.classList).toContain('negative');
 		expect(text(income)).toBe('R$ 8.000,00');
-		expect(income.classList).not.toContain('negative');
+		expect(income.classList).toContain('positive');
+		for (const cell of [expense, zero]) {
+			expect(cell.classList).not.toContain('positive');
+		}
+		for (const cell of [expense, income, zero]) {
+			expect(cell.classList).not.toContain('negative');
+		}
+	});
+
+	it('should show the date and the value in the fixed-width font (FR-010)', () => {
+		for (const name of ['date', 'amount']) {
+			expect(column(name).map((cell) => cell.classList.contains('figure'))).toEqual([true, true]);
+		}
 	});
 
 	it('should count the transactions in the title and keep the header in view while the list scrolls', () => {
