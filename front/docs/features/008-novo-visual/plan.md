@@ -1,6 +1,8 @@
 # Plano: Novo visual
 
-**Spec**: [spec.md](./spec.md). Primeira de três partes: cores e fontes, componentes próprios e telas. Este plano cobre só a primeira. Entrega "Fontes" e "Gráfico "Despesas acumuladas"" (as cores) de "Para o novo visual", no `ROADMAP.md`.
+**Spec**: [spec.md](./spec.md). O novo visual entra em três partes: cores e fontes, componentes próprios e telas. Este plano cobre a primeira e, da segunda, os botões (última seção, com as tarefas em aberto).
+
+**Primeira parte, cores e fontes**, entregue em 2026-12-31. Levou "Fontes" e "Gráfico "Despesas acumuladas"" (as cores) de "Para o novo visual", no `ROADMAP.md`.
 
 **Por que uma feature nova:** nenhuma cobria a aparência do app inteiro. Aprovada pelo usuário em 2026-12-30.
 
@@ -89,34 +91,106 @@ Os quatro specs que montam `ChartColors` à mão mudam só nesse objeto.
 
 **Limites aceitos com a spec:** cores claras de categoria no gráfico, a cor dos botões que excluem, o alto contraste do sistema e a impressão.
 
-## Tarefas
+## Alteração de 2026-12-31: os botões
 
-### Lote 1: tokens, fontes e tema
+Primeiro componente próprio da segunda parte. Muda na [spec](./spec.md): os cenários 10 a 14, os casos-limite dos botões, o FR-001, o FR-003, o FR-005 e o FR-010, os novos FR-015 a FR-022, o SC-001, o SC-006 e o SC-007. Na [006](../006-importacao-de-transacoes/spec.md), o FR-023 e o FR-068. Feature grande, só no front.
 
-- [X] T001 Teste: contraste dos pares nos dois temas e `index.html` sem o Roboto, em `src/theme.spec.ts`; `startup-error` sem fonte própria (FR-001, FR-011, FR-013, SC-001, SC-003)
-- [X] T002 Implementar: `_tokens.scss`, `_fonts.scss` com os arquivos e as licenças, `material.scss`, `styles.scss`, `index.html`, `startup-error.ts` e o item marcado do menu (FR-001, FR-003, FR-008, FR-009, FR-012); remover `material-theme.scss`
-- [X] T003 Suíte, lint e build verdes, com o pacote inicial abaixo de 700 kB
+**Motivo**: sem o âmbar, os 18 botões só de texto passaram a parecer rótulos, "Excluir tudo" tem a cor de "Salvar", e o indicador de "Importar N transações" empurra o texto (teste de uso da primeira parte, no `ROADMAP.md`).
 
-### Lote 2: ícones e símbolo
+**Spec aprovada pelo usuário em 2026-12-31**, com cinco decisões: os botões só de texto viram secundários, e "Ver todas", um link; vermelho só para o que apaga sem volta; nas perguntas antes de sair, o principal é a resposta que fica, à direita e com o foco, e "Cancelar" vira "Continuar importando"; todo desabilitado continua ao alcance do Tab; e o indicador vem antes do texto, que não sai do lugar.
 
-- [X] T004 Teste: todo ícone citado existe, `index.html` sem outro endereço e as tintas do símbolo; `sidenav`, `transactions-page` e os passos em `import-page` (FR-002, FR-011, FR-012, SC-002)
-- [X] T005 Implementar: `_icons.scss`, `material.providers.ts`, os templates, os passos da importação, o símbolo, os PNG e o `site.webmanifest`; remover `denarius-icon.png` e `favicon.ico`
-- [X] T006 Suíte, lint e build verdes
+**Plan aprovado pelo usuário em 2026-12-31**, com quatro decisões: os testes de hoje que mudam (ver "Testes previstos"); as setas de mês em traço, exceção aos ícones novos fora do escopo; o clique de um botão desabilitado barrado pelo componente; e a regra do lint que aceita um componente como atributo.
 
-### Lote 3: valores e datas
+### Conferência com as regras
 
-- [X] T007 Teste: as tabelas e os campos de "Testes previstos" (FR-004 a FR-007, FR-010)
-- [X] T008 Implementar: `.figure`, `.positive` e `.negative` nos templates, e o "Início do arquivo"
-- [X] T009 Suíte, lint e build verdes
+- Organização (F1): o botão em `shared/button/`, sem conhecer nenhuma feature; nas features, só os templates e os `imports`.
+- Contrato e rotas (F2), banco (F3): nada muda.
+- Componentes (F4): o botão próprio, sobre o `<button>` e o `<a>` nativos. O Angular Aria e o CDK não têm botão. Comportamento próprio, um só: desabilitar por `aria-disabled` e parar o clique (ver Decisões). O `MatButton` e o `MatIconButton` saem do código do app inteiro. O ícone, o indicador, a dica e o diálogo continuam no Material.
+- Segurança (II) e dependências: nada muda.
+- Performance (III): o pacote inicial vai de 636,62 kB para 636,51 kB (aviso em 700 kB). SC-004, medido abaixo.
 
-### Lote 4: Relatórios
+### Mudanças
 
-- [X] T010 Teste: `chart-theme.service`, os três gráficos e `summary-cards` (FR-001, FR-004 a FR-007, FR-010, FR-012, FR-014, SC-005)
-- [X] T011 Implementar: `ChartThemeService`, os gráficos, `reports.routes.ts` e os cards
-- [X] T012 Suíte, lint e build verdes
+- **`shared/button/button.ts`** (novo): componente em `button[appButton], a[appButton]`. `appButton` diz o tipo (`primary`, `secondary`, `danger` ou `icon`), e os outros inputs são `icon`, `compact` (28 px), `disabled` e `busy`, que troca o ícone pelo indicador.
+- **`shared/button/testing/is-disabled.ts`** (novo): `isDisabled(botão)` para os testes, no lugar das três cópias de `accounts-page`, `categories-page` e `transactions-page`.
+- **`src/_tokens.scss`**: `action-hover` (a tinta mais suave do principal sob o ponteiro) e `text-disabled`.
+- **`src/material.scss`**: 8 px entre as ações de um diálogo, que o Material só dá aos botões dele, e a saída das formas dos botões que ninguém mais usa.
+- **`confirm-dialog`**: `stayLabel` no lugar de `cancelLabel`. Com ele, o diálogo é uma pergunta antes de sair, com a resposta que fica como principal, à direita e com o foco. Sem ele, é uma confirmação, com "Cancelar" primeiro, como hoje.
+- **Os 60 botões**, em 24 templates: 59 com `appButton` e "Ver todas" como link comum. As guardas `!beingDeleted && …` das quatro tabelas saem, porque o botão já para o clique.
+- **`eslint.config.js`**: `component-selector` aceita também um atributo com o prefixo `app`.
+- **`src/_icons.scss`**: `chevron_left` e `chevron_right` no lugar de `arrow_left` e `arrow_right`, nas setas de mês de Relatórios (ver Decisões).
 
-### Depois dos lotes (agente principal)
+### Decisões
 
-- [ ] T013 Conferir os valores de `_tokens.scss` com o Penpot aberto
-- [X] T014 Repetir na versão final as medições de SC-001 a SC-004, em todas as páginas e diálogos, nos dois temas, também a 1440 × 900
-- [X] T015 Atualizar `docs/design.md`, as skills do front (`scaffold-feature` e `write-front-tests`: ícone pelo `fontIcon`, `.figure`, `.positive` e `.negative`), o `ROADMAP.md` e o `CHANGELOG.md`
+- **Um componente com seletor de atributo**, e não uma diretiva nem um `<app-button>`. O elemento continua a ser o `<button>` ou o `<a>` da página, com o teclado, o `type`, o `form` e o Ctrl e clique do navegador, e `mat-dialog-close`, `matStepperNext` e `matTooltip` seguem funcionando nele. Uma diretiva não desenha o ícone nem o indicador, que se repetiriam em 60 lugares.
+- **`aria-disabled`, e nunca o `disabled` nativo**, que tira o botão do Tab e o foco de quem está nele (FR-020). Era o que o `disabledInteractive` do Material fazia, só onde alguém o pedia.
+- **O clique de um desabilitado para na fase de captura**, com `preventDefault` e `stopImmediatePropagation`. O `matStepperNext` avança a cada clique, sem olhar o `aria-disabled`, e um `type="submit"` envia o formulário. Um listener comum do componente não serve: o Angular chama juntos todos os do mesmo elemento (provado na cópia: com ele, o clique, o envio e o passo aconteceram). Vale para o ponteiro, Enter e Espaço, que o navegador transforma em clique.
+- **`busy` separado de `disabled`**: o indicador aparece só onde o FR-021 pede, e os que só esperam os dados da página usam `disabled`.
+- **`stayLabel` diz o tipo da pergunta**, e não um segundo campo. A ordem, a cor e o foco andam juntos (FR-019), e as três perguntas de saída são as únicas em que a resposta que fica tem um nome próprio.
+- **As setas de mês mudam de forma**, embora os ícones novos estejam fora do escopo: no tamanho do desenho (18 px), o triângulo cheio de hoje fica com cerca de 5 px e quase some. O traço é o que o paginador já usa, da mesma família (Material Icons, Apache 2.0).
+- **As medidas ficam em `button.scss`**, e não em tokens. O raio de 3 px e a altura de 36 px viram tokens quando um segundo componente precisar deles.
+- **Um teste lê os templates** e exige um tipo em cada botão. Um `appButton` sem o import do componente não dá erro no build: o botão só fica sem estilo.
+
+### Testes previstos
+
+Provado numa cópia do front, com os 60 botões trocados: os 2.118 testes de hoje passam depois dos ajustes abaixo, com mais 5 novos, e o lint e o build passam.
+
+**Testes de hoje que mudam**, a aprovar com o plano:
+
+| Teste de hoje | Passa a exigir | Por quê |
+| --- | --- | --- |
+| 59 verificações do `disabled` de um botão, em 7 specs (43 em `import-page`, 6 em `transactions-page` e 2 em cada um dos cinco diálogos) | o mesmo estado, no `aria-disabled` | FR-020 |
+| `unsaved-changes`, "should ask before discarding what was typed" | "Descartar" e depois "Continuar editando" | FR-019 |
+| `leave-import.guard`, "should ask to discard the import…", "should say that leaving does not cancel…" e "should stay on the import…" | "Continuar importando", e "Sair" antes de "Ficar" | FR-019 |
+| `confirm-dialog`, "should name the action that gives up as asked" | `stayLabel` | o nome do campo |
+| `accounts-filters`, `categories-filters` e `transactions-filters` | nada: "Limpar" é achado pelo nome, e não pelo `MatButtonHarness` | não é mais do Material |
+| `delete-selected-button` e `transactions-page`, o texto "Excluir N" | nada: é lido do botão, e não do `.label` | a marca sai |
+| `theme.spec`, "should draw exactly the icons the app names" | nada: aceita também `icon="…"` | o ícone passa ao botão |
+
+| Arquivo | Testes novos |
+| --- | --- |
+| `button.spec.ts` | o tipo e o tamanho na classe; o ícone antes do texto, e o indicador no lugar dele (FR-017, FR-021); desabilitado ou em espera: o foco fica, `aria-disabled`, nenhum clique, nenhum envio do formulário, `matStepperNext` parado e o diálogo aberto (FR-020, FR-022) |
+| `confirm-dialog.spec.ts` | a ordem, o tipo e o foco inicial, na pergunta de saída e na confirmação (FR-016, FR-019) |
+| `theme.spec.ts` | todo `<button>` com um tipo, exceto as bolinhas de cor, com o componente importado, e nenhum import de `@angular/material/button` (FR-015, SC-006); os pares de cores dos botões, também sob o ponteiro (SC-001) |
+| `delete-with-transactions-dialog`, `delete-selected-dialog` e `delete-selected-button` | o tipo de perigo (FR-018) |
+| `import-page.spec.ts` | "Importar N transações" mantém o foco na espera (FR-020) |
+
+**Medido na cópia**, na versão de produção, com o banco em memória e valores de até R$ 999.999,99, a 1440 × 900 e a 1366 × 768, nas seis páginas:
+
+- **SC-004**: o cabeçalho continua com 70 px e as linhas com 44 px. Transações mostra as mesmas 13 e 10 linhas inteiras, e o bloco de Relatórios, as mesmas 4 e 2. Nenhuma rolagem lateral nem botão cortado. Os diálogos ficam cerca de 5 px mais altos.
+- **SC-007**: nenhum botão com menos de 28 × 28 px.
+- **FR-020 e FR-021**: em "Importar 12 transações", confirmada, o foco ficou no botão, que cresceu 26 px para a esquerda, com o texto no mesmo lugar.
+- **SC-001**, no claro e no escuro: texto do principal sob o ponteiro, 9,5:1 e 11,3:1; de perigo sob o ponteiro, 5,3:1 e 6,0:1; o contorno cinza sob o ponteiro, 3,3:1 nos dois.
+
+### Riscos
+
+- **As medidas e as duas cores novas vêm das anotações da sessão do Penpot de 2026-12-25.** A conferência com o arquivo aberto (T013) passa a incluir os botões. Uma diferença se corrige em `button.scss` ou em `_tokens.scss`.
+- **Um botão desabilitado ainda recebe o clique do navegador.** Se o componente faltar, ele age. O teste dos templates cobre isso.
+- **O botão que abre o calendário continua do Material**, com 32 px, ao lado dos de 36 px em Relatórios. Ele muda com o calendário.
+- **Se for preciso desfazer**, basta reverter o commit: nada fora do front muda.
+
+### Tarefas
+
+#### Lote 1: o botão
+
+- [ ] T016 Teste: `button.spec.ts` e, em `theme.spec.ts`, os pares de cores novos (FR-015, FR-017, FR-020 a FR-022, SC-001)
+- [ ] T017 Implementar: `shared/button/`, com `testing/is-disabled.ts`, os dois tokens e a regra do lint
+- [ ] T018 Suíte, lint e build verdes
+
+#### Lote 2: os diálogos e as perguntas
+
+- [ ] T019 Teste: `confirm-dialog`, `unsaved-changes`, `leave-import.guard` e os cinco diálogos: `name-color-form`, `transaction-form`, `layout-dialog`, `delete-with-transactions-dialog` e `delete-selected-dialog` (FR-016, FR-018 a FR-021; 006: FR-023, FR-068)
+- [ ] T020 Implementar: os botões deles, o `stayLabel` e o espaço entre as ações em `material.scss`
+- [ ] T021 Suíte, lint e build verdes
+
+#### Lote 3: as páginas, os filtros e as tabelas
+
+- [ ] T022 Teste: `import-page`, `transactions-page`, `accounts-page`, `categories-page`, os três filtros, `delete-selected-button` e, em `theme.spec.ts`, o tipo de cada botão e os ícones (FR-003, FR-015, FR-016, FR-018, FR-020, FR-021, SC-006)
+- [ ] T023 Implementar: os outros templates, "Ver todas" como link, as setas de mês e a limpeza do `material.scss`
+- [ ] T024 Suíte, lint e build verdes, com o pacote inicial abaixo de 700 kB
+
+#### Depois dos lotes (agente principal)
+
+- [ ] T013 Conferir com o Penpot aberto os valores de `_tokens.scss` e, agora, as medidas dos botões
+- [ ] T025 Repetir na versão final as medições de SC-001, SC-004, SC-006 e SC-007, em todas as páginas e diálogos, nos dois temas
+- [ ] T026 Atualizar `docs/design.md` (os quatro tipos, os estados, a ordem nas perguntas de saída e a ação sobre a seleção), as skills `scaffold-feature` e `write-front-tests` (`busy` no lugar do `disabledInteractive`, `isDisabled`), o `ROADMAP.md` e o `CHANGELOG.md`
