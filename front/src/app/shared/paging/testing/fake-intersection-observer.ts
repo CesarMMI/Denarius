@@ -9,6 +9,7 @@ export class FakeIntersectionObserver implements IntersectionObserver {
 
 	readonly root: Element | Document | null;
 	readonly rootMargin: string;
+	readonly scrollMargin = '';
 	readonly thresholds: readonly number[] = [0];
 	readonly observed = new Set<Element>();
 	disconnected = false;

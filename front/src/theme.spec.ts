@@ -187,6 +187,18 @@ describe('theme', async () => {
 		expect(read('material.scss')).toMatch(/mat\.expansion-overrides\([^;]*header-text-font: var\(--font-serif\)/);
 	});
 
+	// Said in each one: the option for all of them would bring the code of the fields into the initial bundle.
+	it('should outline every form field and size its hints to the content', () => {
+		const fields = readdirSync('src/app', { recursive: true, encoding: 'utf8' })
+			.filter((file) => /\.(html|ts)$/.test(file) && !file.endsWith('.spec.ts'))
+			.flatMap((file) => [...read(`app/${file}`).matchAll(/<mat-form-field\b[^>]*>/g)].map(([tag]) => `${file}: ${tag}`));
+
+		expect(fields.length).toBeGreaterThan(30);
+		expect(
+			fields.filter((field) => !field.includes(' appearance="outline"') || !field.includes(' subscriptSizing="dynamic"')),
+		).toEqual([]);
+	});
+
 	it('should draw the tab of a file as a text one can read', () => {
 		expect(read('app/transaction-import/components/file-start/file-start.scss')).toMatch(
 			/\.tab \{\s*color: var\(--color-text-muted\)/,

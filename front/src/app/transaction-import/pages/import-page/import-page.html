@@ -40,7 +40,7 @@
 					}
 					<!-- Forms only for the "required" of each field: the step shows its error once the person tries to leave it. -->
 					<div class="fields">
-						<mat-form-field class="wide">
+						<mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
 							<mat-label>Layout</mat-label>
 							<mat-select
 								required
@@ -55,7 +55,7 @@
 							</mat-select>
 							<mat-error>Informe o layout.</mat-error>
 						</mat-form-field>
-						<mat-form-field>
+						<mat-form-field appearance="outline" subscriptSizing="dynamic">
 							<mat-label>Conta</mat-label>
 							<mat-select
 								required
@@ -74,7 +74,7 @@
 								>{{ layoutInUse.lacksAccount() ? 'Este layout não tem conta padrão. ' : '' }}Informe a conta.</mat-error
 							>
 						</mat-form-field>
-						<mat-form-field>
+						<mat-form-field appearance="outline" subscriptSizing="dynamic">
 							<mat-label>Categoria padrão</mat-label>
 							<mat-select
 								required

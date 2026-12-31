@@ -3,7 +3,7 @@
 Aplicação de finanças pessoais. O repositório tem dois projetos independentes:
 
 - `back/`: API REST em .NET 10 (Clean Architecture, EF Core, PostgreSQL). Regras em [`back/AGENTS.md`](back/AGENTS.md).
-- `front/`: SPA em Angular 21 (Angular Material, Vitest). Regras em [`front/AGENTS.md`](front/AGENTS.md).
+- `front/`: SPA em Angular 22 (Angular Material, Vitest). Regras em [`front/AGENTS.md`](front/AGENTS.md).
 
 Este arquivo reúne as regras que valem para o repositório inteiro e o fluxo de trabalho obrigatório. Junto com `back/AGENTS.md` e `front/AGENTS.md`, ele forma a constituição do projeto. Os arquivos dos projetos só acrescentam regras; nunca afrouxam as daqui.
 

@@ -7,7 +7,7 @@ description: Use when writing, fixing or extending unit tests (`*.spec.ts`) in t
 
 ## Overview
 
-Angular 21, standalone, **zoneless**, Vitest through `@angular/build:unit-test` with jsdom. `describe`/`it`/`expect`/`vi` are globals (no import). There is no `fakeAsync` (it needs zone.js): time passes for real, and the app settles with `await fixture.whenStable()` / `TestBed.tick()`.
+Angular 22, standalone, **zoneless**, `OnPush` (the default of 22, so no component says it), Vitest through `@angular/build:unit-test` with jsdom. `describe`/`it`/`expect`/`vi` are globals (no import). There is no `fakeAsync` (it needs zone.js): time passes for real, and the app settles with `await fixture.whenStable()` / `TestBed.tick()`.
 
 Every spec sits next to its file and has a model in the codebase — find the closest one and copy its setup and helpers; they are the house style:
 

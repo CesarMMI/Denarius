@@ -18,7 +18,7 @@
 		</mat-radio-group>
 
 		@if (action() === 'move') {
-			<mat-form-field>
+			<mat-form-field appearance="outline" subscriptSizing="dynamic">
 				<mat-label>{{ data.noun === 'conta' ? 'Conta' : 'Categoria' }} de destino</mat-label>
 				<mat-select [formControl]="destination">
 					@for (option of data.destinations; track option.id) {

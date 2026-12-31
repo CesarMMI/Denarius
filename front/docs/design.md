@@ -9,7 +9,7 @@ Identidade visual e padrões de interface do front. Vale para toda feature; a sp
 - **Densidade compacta**: o tema usa densidade `-2` e o `html` tem fonte de 14px (`src/material.scss`), para caber mais linhas por tela.
 - **Temas claro e escuro**, seguindo a preferência do sistema. Cada cor é um `light-dark(claro, escuro)`, e o `src/theme.spec.ts` confere o contraste de cada par nos dois temas: 4,5:1 no texto e 3:1 em bordas, foco e gráficos.
 - **Tudo vem do próprio app**: fontes, ícones e símbolo. Nenhum pedido sai para outro endereço além do da API.
-- **Campos de formulário** com aparência `outline`. **Tooltips** com 500 ms de atraso para aparecer e 200 ms para sumir.
+- **Campos de formulário** com aparência `outline` e a dica do tamanho do conteúdo (`subscriptSizing="dynamic"`), escritas em cada um: a opção global levaria os formulários para o pacote inicial, e o `theme.spec.ts` confere que nenhum ficou sem elas. **Tooltips** com 500 ms de atraso para aparecer e 200 ms para sumir.
 - **Idioma e formatos**: `pt-BR`. Dinheiro em BRL (`R$ 8.600,00`), data como `dd/mm/aaaa` (`dd/MM` em listas compactas), meses por extenso onde são nomeados.
 
 ## Layout

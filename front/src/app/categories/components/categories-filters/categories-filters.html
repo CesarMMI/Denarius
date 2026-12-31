@@ -1,5 +1,5 @@
 <form>
-	<mat-form-field>
+	<mat-form-field appearance="outline" subscriptSizing="dynamic">
 		<mat-label>Nome</mat-label>
 		<mat-icon matIconPrefix fontIcon="search" />
 		<input #search matInput [formField]="form.name!" />
@@ -9,7 +9,7 @@
 			</button>
 		}
 	</mat-form-field>
-	<mat-form-field>
+	<mat-form-field appearance="outline" subscriptSizing="dynamic">
 		<mat-label>Transações no período</mat-label>
 		<mat-select [formField]="form.withTransaction!">
 			<mat-option value="">Todas</mat-option>

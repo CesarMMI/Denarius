@@ -73,7 +73,7 @@
 			<th mat-header-cell *matHeaderCellDef>Categoria</th>
 			<td mat-cell *matCellDef="let entry">
 				@if (entry.row.reason === null) {
-					<mat-form-field subscriptSizing="dynamic">
+					<mat-form-field appearance="outline" subscriptSizing="dynamic">
 						<mat-select
 							[aria-label]="'Categoria da linha ' + entry.row.line"
 							[value]="entry.categoryId"

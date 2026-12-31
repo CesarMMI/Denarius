@@ -2,7 +2,7 @@
 
 <mat-dialog-content>
 	<form id="name-color-form" [formGroup]="form" (ngSubmit)="submit()">
-		<mat-form-field>
+		<mat-form-field appearance="outline" subscriptSizing="dynamic">
 			<mat-label>Nome</mat-label>
 			<input matInput formControlName="name" [maxlength]="nameMaxLength" />
 			<mat-hint align="end">{{ form.controls.name.value.length }}/{{ nameMaxLength }}</mat-hint>
