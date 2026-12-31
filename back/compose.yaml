@@ -23,7 +23,8 @@ services:
       POSTGRES_DB: denarius
       POSTGRES_PASSWORD: ${DB_PASSWORD:-root}
     ports:
-      - "${DB_PORT:-5433}:5432"
+      # Só este computador acessa: o banco tem dados reais e uma senha padrão.
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
     volumes:
       - ./.data:/var/lib/postgresql
     healthcheck:
@@ -46,7 +47,8 @@ services:
     <<: *back
     command: dotnet watch run --project src/Denarius.WebAPI --no-launch-profile --urls http://0.0.0.0:5276
     ports:
-      - "5276:5276"
+      # Só este computador acessa: a API não tem login.
+      - "127.0.0.1:5276:5276"
     depends_on:
       migrate:
         condition: service_completed_successfully
